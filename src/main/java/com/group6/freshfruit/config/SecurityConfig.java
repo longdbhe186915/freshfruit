@@ -20,6 +20,8 @@ public class SecurityConfig {
                 .requestMatchers("/", "/css/**", "/js/**", "/images/**", "/error").permitAll()
                 .requestMatchers("/san-pham", "/san-pham/**", "/gio-hang", "/thanh-toan",
                                  "/don-hang-cua-toi", "/admin/**").permitAll()
+                // UI mock phần đặt hàng, thanh toán (Long). Đóng lại khi có đăng nhập thật.
+                .requestMatchers("/dat-hang/**", "/thanh-toan/**", "/don-hang-cua-toi/**").permitAll()
                 .anyRequest().authenticated())
             // shortcut: form đăng nhập mặc định, thay khi Hiếu làm trang đăng nhập.
             .formLogin(Customizer.withDefaults());

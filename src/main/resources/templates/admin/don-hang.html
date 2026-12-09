@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout/admin :: head('Đơn hàng')}"></head>
-<body data-page="admin-orders" style="margin:0">
+<head th:replace="~{layout/admin :: head('Duyệt đơn hàng')}"></head>
+<body data-page="ord-admin-orders" style="margin:0">
 <div class="admin-shell">
     <aside th:replace="~{layout/admin :: sidebar('orders')}"></aside>
     <div class="admin-main">
@@ -11,21 +11,34 @@
             <div class="page-head">
                 <div>
                     <h1>Đơn hàng</h1>
-                    <p>Duyệt đơn, đổi trạng thái (mô phỏng trên giao diện).</p>
+                    <p>Duyệt hoặc từ chối đơn đang chờ xác nhận. Đơn cũ nhất nằm trên cùng.</p>
                 </div>
             </div>
 
+            <div class="stat-grid">
+                <div class="card stat-card"><div><div class="value" id="statPendingConfirm">0</div><div class="label">Chờ xác nhận</div></div></div>
+                <div class="card stat-card"><div><div class="value" id="statPendingPayment">0</div><div class="label">Chờ thanh toán online</div></div></div>
+                <div class="card stat-card"><div><div class="value" id="statConfirmed">0</div><div class="label">Đã xác nhận, chờ kho</div></div></div>
+                <div class="card stat-card"><div><div class="value" id="statRejected">0</div><div class="label">Bị từ chối</div></div></div>
+            </div>
+
             <div class="toolbar">
-                <div class="search"><input class="input" type="search" id="adminOrderSearch" placeholder="Tìm theo mã đơn hoặc khách..."></div>
-                <select class="select" id="adminOrderStatus">
-                    <option value="">Mọi trạng thái</option>
-                    <option value="pending_confirm">Chờ xác nhận</option>
-                    <option value="confirmed">Đã xác nhận</option>
-                    <option value="delivering">Đang giao</option>
-                    <option value="delivered">Đã giao</option>
-                    <option value="completed">Hoàn tất</option>
-                    <option value="cancelled">Đã hủy</option>
-                </select>
+                <div class="search">
+                    <label class="sr-only" for="adminOrderSearch">Tìm đơn</label>
+                    <input class="input" type="search" id="adminOrderSearch" placeholder="Mã đơn hoặc tên khách...">
+                </div>
+                <div>
+                    <label class="sr-only" for="adminOrderStatus">Trạng thái</label>
+                    <select class="select" id="adminOrderStatus"></select>
+                </div>
+                <div>
+                    <label class="sr-only" for="adminOrderPay">Thanh toán</label>
+                    <select class="select" id="adminOrderPay">
+                        <option value="">Mọi phương thức</option>
+                        <option value="cod">COD</option>
+                        <option value="online">VNPay</option>
+                    </select>
+                </div>
                 <span class="spacer"></span>
                 <span class="muted small" id="adminOrderCount"></span>
             </div>
@@ -34,7 +47,7 @@
                 <div class="table-wrap">
                     <table class="data-table">
                         <thead>
-                        <tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày đặt</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr>
+                        <tr><th>Mã đơn</th><th>Khách hàng</th><th>Giao hàng</th><th>Thanh toán</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr>
                         </thead>
                         <tbody id="adminOrderTableBody"></tbody>
                     </table>
@@ -55,6 +68,28 @@
         <div class="modal-footer" id="adminOrderActions"></div>
     </div>
 </div>
+
+<div class="modal-backdrop" id="rejectModal">
+    <form class="modal modal-sm" id="rejectForm" role="dialog" aria-modal="true" aria-labelledby="rejectTitle" novalidate>
+        <div class="modal-header">
+            <h3 id="rejectTitle">Từ chối đơn <span id="rejectCode"></span></h3>
+            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
+        </div>
+        <div class="modal-body">
+            <div class="field">
+                <label for="rejectReason">Lý do từ chối</label>
+                <textarea class="textarea" id="rejectReason" required maxlength="500" placeholder="Ví dụ: hết hàng đạt chuẩn trong ngày giao khách chọn."></textarea>
+                <small>Bắt buộc. Khách sẽ thấy lý do này. Hàng đang giữ được nhả lại kho.</small>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" type="button" data-modal-close>Hủy</button>
+            <button class="btn btn-danger" type="submit">Từ chối đơn</button>
+        </div>
+    </form>
+</div>
+
+<th:block th:replace="~{layout/admin :: scripts}"></th:block>
+<script th:src="@{/js/order.js}"></script>
 </body>
 </html>
-<th:block th:replace="~{layout/admin :: scripts}"></th:block>

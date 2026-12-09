@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/admin :: head('Đơn hàng')}"></head>
+<body data-page="admin-orders" style="margin:0">
+<div class="admin-shell">
+    <aside th:replace="~{layout/admin :: sidebar('orders')}"></aside>
+    <div class="admin-main">
+        <header th:replace="~{layout/admin :: header('Quản lý đơn hàng')}"></header>
+
+        <main class="admin-content">
+            <div class="page-head">
+                <div>
+                    <h1>Đơn hàng</h1>
+                    <p>Duyệt đơn, đổi trạng thái (mô phỏng trên giao diện).</p>
+                </div>
+            </div>
+
+            <div class="toolbar">
+                <div class="search"><input class="input" type="search" id="adminOrderSearch" placeholder="Tìm theo mã đơn hoặc khách..."></div>
+                <select class="select" id="adminOrderStatus">
+                    <option value="">Mọi trạng thái</option>
+                    <option value="pending_confirm">Chờ xác nhận</option>
+                    <option value="confirmed">Đã xác nhận</option>
+                    <option value="delivering">Đang giao</option>
+                    <option value="delivered">Đã giao</option>
+                    <option value="completed">Hoàn tất</option>
+                    <option value="cancelled">Đã hủy</option>
+                </select>
+                <span class="spacer"></span>
+                <span class="muted small" id="adminOrderCount"></span>
+            </div>
+
+            <div class="card">
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                        <tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày đặt</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr>
+                        </thead>
+                        <tbody id="adminOrderTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="pagination" id="adminOrderPagination"></div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<div class="modal-backdrop" id="adminOrderModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="adminOrderTitle">
+        <div class="modal-header">
+            <h3 id="adminOrderTitle">Chi tiết đơn hàng</h3>
+            <button class="btn btn-ghost btn-icon" type="button" data-modal-close aria-label="Đóng">✕</button>
+        </div>
+        <div class="modal-body" id="adminOrderBody"></div>
+        <div class="modal-footer" id="adminOrderActions"></div>
+    </div>
+</div>
+</body>
+</html>
+<th:block th:replace="~{layout/admin :: scripts}"></th:block>

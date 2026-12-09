@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/admin :: head('Danh mục')}"></head>
+<body data-page="admin-categories" style="margin:0">
+<div class="admin-shell">
+    <aside th:replace="~{layout/admin :: sidebar('categories')}"></aside>
+    <div class="admin-main">
+        <header th:replace="~{layout/admin :: header('Quản lý danh mục')}"></header>
+
+        <main class="admin-content">
+            <div class="page-head">
+                <div>   
+                    <h1>Danh mục</h1>
+                    <p>Nhóm sản phẩm theo loại hoa quả.</p>
+                </div>
+                <button class="btn btn-primary" type="button" data-category-create>+ Thêm danh mục</button>
+            </div>
+
+            <div class="card">
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead><tr><th>Tên danh mục</th><th>Slug</th><th>Số sản phẩm</th><th>Mô tả</th><th>Thao tác</th></tr></thead>
+                        <tbody id="categoryTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<div class="modal-backdrop" id="categoryModal">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="categoryModalTitle">
+        <form id="categoryForm" novalidate>
+            <div class="modal-header">
+                <h3 id="categoryModalTitle">Thêm danh mục</h3>
+                <button class="btn btn-ghost btn-icon" type="button" data-modal-close aria-label="Đóng">✕</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="categoryId">
+                <div class="field">
+                    <label for="categoryName">Tên danh mục</label>
+                    <input class="input" id="categoryName" required placeholder="Ví dụ: Trái cây tươi">
+                </div>
+                <div class="field mt-16">
+                    <label for="categoryDesc">Mô tả</label>
+                    <textarea class="textarea" id="categoryDesc"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" type="button" data-modal-close>Hủy</button>
+                <button class="btn btn-primary" type="submit">Lưu</button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>
+<th:block th:replace="~{layout/admin :: scripts}"></th:block>

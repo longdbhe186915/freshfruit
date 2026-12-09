@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/admin :: head('Khuyến mãi')}"></head>
+<body data-page="admin-promotions" style="margin:0">
+<div class="admin-shell">
+    <aside th:replace="~{layout/admin :: sidebar('promotions')}"></aside>
+    <div class="admin-main">
+        <header th:replace="~{layout/admin :: header('Khuyến mãi & Voucher')}"></header>
+
+        <main class="admin-content">
+            <div class="page-head">
+                <div>
+                    <h1>Khuyến mãi</h1>
+                    <p>Quản lý mã giảm giá và chương trình ưu đãi.</p>
+                </div>
+                <button class="btn btn-primary" type="button" data-voucher-create>+ Tạo voucher</button>
+            </div>
+
+            <div class="toolbar">
+                <div class="search"><input class="input" type="search" id="voucherSearch" placeholder="Tìm mã voucher..."></div>
+                <select class="select" id="voucherStatus">
+                    <option value="">Mọi trạng thái</option>
+                    <option value="active">Đang chạy</option>
+                    <option value="scheduled">Sắp tới</option>
+                    <option value="expired">Hết hạn</option>
+                </select>
+            </div>
+
+            <div class="card">
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead><tr><th>Mã</th><th>Mô tả</th><th>Giảm giá</th><th>Đơn tối thiểu</th><th>Hạn dùng</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                        <tbody id="voucherTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<div class="modal-backdrop" id="voucherModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="voucherModalTitle">
+        <form id="voucherForm" novalidate>
+            <div class="modal-header">
+                <h3 id="voucherModalTitle">Tạo voucher</h3>
+                <button class="btn btn-ghost btn-icon" type="button" data-modal-close aria-label="Đóng">✕</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="voucherId">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="voucherCode">Mã voucher</label>
+                        <input class="input" id="voucherCode" required placeholder="FRESH10" style="text-transform:uppercase">
+                    </div>
+                    <div class="field">
+                        <label for="voucherPercent">Giảm giá (%)</label>
+                        <input class="input" id="voucherPercent" type="number" min="1" max="100" required value="10">
+                    </div>
+                    <div class="field">
+                        <label for="voucherMin">Đơn tối thiểu (đ)</label>
+                        <input class="input" id="voucherMin" type="number" min="0" step="1000" value="100000">
+                    </div>
+                    <div class="field">
+                        <label for="voucherExpiry">Hạn dùng</label>
+                        <input class="input" id="voucherExpiry" type="date" required>
+                    </div>
+                    <div class="field full">
+                        <label for="voucherDesc">Mô tả</label>
+                        <input class="input" id="voucherDesc" placeholder="Giảm 10% cho đơn từ 100k">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" type="button" data-modal-close>Hủy</button>
+                <button class="btn btn-primary" type="submit">Lưu voucher</button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>
+<th:block th:replace="~{layout/admin :: scripts}"></th:block>

@@ -16,7 +16,10 @@ public class SecurityConfig {
         http
             .authorizeHttpRequests(auth -> auth
                 // PUBLIC ENDPOINT: trang chủ và tài nguyên tĩnh cho guest xem.
+                // Các trang giao diện demo (UI mock, không có dữ liệu thật) mở tạm để xem trước khi có đăng nhập.
                 .requestMatchers("/", "/css/**", "/js/**", "/images/**", "/error").permitAll()
+                .requestMatchers("/san-pham", "/san-pham/**", "/gio-hang", "/thanh-toan",
+                                 "/don-hang-cua-toi", "/admin/**").permitAll()
                 .anyRequest().authenticated())
             // shortcut: form đăng nhập mặc định, thay khi Hiếu làm trang đăng nhập.
             .formLogin(Customizer.withDefaults());

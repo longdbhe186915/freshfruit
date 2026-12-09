@@ -23,7 +23,7 @@ Java 25 · Spring Boot 4.2.0 · Thymeleaf (theo Spring Boot) · HTML, CSS, JS ·
 Một project Spring Boot, không tách thư mục frontend/backend:
 
 - Backend: `src/main/java/com/group6/freshfruit/<feature>/` gồm `*Controller`, `*Service`, `*Repository`, entity, DTO.
-- Frontend: `src/main/resources/templates/<feature>/*.html` (Thymeleaf), `static/css`, `static/js`.
+- Frontend: `src/main/resources/templates/<feature>/*.html` (Thymeleaf), `static/css`, `static/js`. Mọi trang theo `docs/ui/STYLE-GUIDE.md` (dùng layout, class trong `main.css`, không tự thiết kế lại).
 - Test: `src/test/java`, cùng package với class được test.
 
 Package theo người: `cart`, `checkout`, `order`, `payment`, `admin` (Long) · `auth`, `account`, `address`, `notification` (Hiếu) · `inventory` (Tấn) · `voucher`, `loyalty` (Khánh) · `delivery`, `complaint` (Ngọc). Chỉ tạo package khi có code.

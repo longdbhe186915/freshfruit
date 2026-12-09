@@ -13,26 +13,25 @@
 <!-- ===== Sidebar Admin ===== -->
 <aside th:fragment="sidebar(active)" class="sidebar">
     <a th:href="@{/admin}" class="brand">
-        <span class="logo-mark">🍃</span>
         <strong style="color:var(--color-primary);font-size:18px">FreshFruit</strong>
     </a>
     <nav aria-label="Menu quản trị">
         <div class="nav-label">Tổng quan</div>
-        <a th:href="@{/admin}" class="nav-item" th:classappend="${active == 'dashboard'} ? 'active' : ''"><span class="ico">▦</span> Dashboard</a>
-        <a th:href="@{/admin/bao-cao}" class="nav-item" th:classappend="${active == 'reports'} ? 'active' : ''"><span class="ico">📈</span> Báo cáo doanh thu</a>
+        <a th:href="@{/admin}" class="nav-item" th:classappend="${active == 'dashboard'} ? 'active' : ''">Dashboard</a>
+        <a th:href="@{/admin/bao-cao}" class="nav-item" th:classappend="${active == 'reports'} ? 'active' : ''">Báo cáo doanh thu</a>
 
         <div class="nav-label">Bán hàng</div>
-        <a th:href="@{/admin/don-hang}" class="nav-item" th:classappend="${active == 'orders'} ? 'active' : ''"><span class="ico">📦</span> Đơn hàng</a>
-        <a th:href="@{/admin/khach-hang}" class="nav-item" th:classappend="${active == 'customers'} ? 'active' : ''"><span class="ico">👥</span> Khách hàng</a>
-        <a th:href="@{/admin/khuyen-mai}" class="nav-item" th:classappend="${active == 'promotions'} ? 'active' : ''"><span class="ico">🎁</span> Khuyến mãi</a>
+        <a th:href="@{/admin/don-hang}" class="nav-item" th:classappend="${active == 'orders'} ? 'active' : ''">Đơn hàng</a>
+        <a th:href="@{/admin/khach-hang}" class="nav-item" th:classappend="${active == 'customers'} ? 'active' : ''">Khách hàng</a>
+        <a th:href="@{/admin/khuyen-mai}" class="nav-item" th:classappend="${active == 'promotions'} ? 'active' : ''">Khuyến mãi</a>
 
         <div class="nav-label">Hàng hoá</div>
-        <a th:href="@{/admin/san-pham}" class="nav-item" th:classappend="${active == 'products'} ? 'active' : ''"><span class="ico">🍎</span> Sản phẩm</a>
-        <a th:href="@{/admin/danh-muc}" class="nav-item" th:classappend="${active == 'categories'} ? 'active' : ''"><span class="ico">🗂️</span> Danh mục</a>
-        <a th:href="@{/admin/kho}" class="nav-item" th:classappend="${active == 'inventory'} ? 'active' : ''"><span class="ico">🏬</span> Tồn kho</a>
+        <a th:href="@{/admin/san-pham}" class="nav-item" th:classappend="${active == 'products'} ? 'active' : ''">Sản phẩm</a>
+        <a th:href="@{/admin/danh-muc}" class="nav-item" th:classappend="${active == 'categories'} ? 'active' : ''">Danh mục</a>
+        <a th:href="@{/admin/kho}" class="nav-item" th:classappend="${active == 'inventory'} ? 'active' : ''">Tồn kho</a>
 
         <div class="nav-label">Khác</div>
-        <a th:href="@{/}" class="nav-item"><span class="ico">🛍️</span> Xem cửa hàng</a>
+        <a th:href="@{/}" class="nav-item">Xem cửa hàng</a>
     </nav>
     <div class="sidebar-foot">Giao diện demo · dữ liệu mock</div>
     <div class="sidebar-backdrop" onclick="document.body.classList.remove('sidebar-open')"></div>
@@ -40,22 +39,20 @@
 
 <!-- ===== Header Admin ===== -->
 <header th:fragment="header(title)" class="admin-header">
-    <button class="icon-btn sidebar-toggle" type="button" aria-label="Mở menu"
-            onclick="document.body.classList.toggle('sidebar-open')">☰</button>
+    <button class="header-btn sidebar-toggle" type="button"
+            onclick="document.body.classList.toggle('sidebar-open')">Menu</button>
     <span class="page-title" th:text="${title}">Dashboard</span>
     <div class="right">
         <div class="admin-search">
-            <span aria-hidden="true">⌕</span>
             <input type="search" placeholder="Tìm nhanh..." aria-label="Tìm nhanh"
                    onkeydown="if(event.key==='Enter'){toast('Tìm kiếm demo: ' + this.value, 'warning')}">
         </div>
-        <button class="icon-btn" type="button" aria-label="Thông báo"
-                onclick="toast('3 thông báo mới: 2 đơn chờ duyệt, 1 sản phẩm sắp hết hàng', 'warning')">🔔</button>
+        <button class="header-btn" type="button"
+                onclick="toast('3 thông báo mới: 2 đơn chờ duyệt, 1 sản phẩm sắp hết hàng', 'warning')">Thông báo</button>
         <div class="dropdown" data-dropdown>
             <button class="user-chip" type="button" data-dropdown-toggle>
                 <span class="avatar">KA</span>
                 <span class="name">Khánh Admin<small>Quản trị viên</small></span>
-                <span aria-hidden="true">▾</span>
             </button>
             <div class="dropdown-menu">
                 <a th:href="@{/}">Về trang cửa hàng</a>
@@ -70,6 +67,7 @@
 <!-- ===== Script + toast dùng chung ===== -->
 <th:block th:fragment="scripts">
     <div class="toast-stack" id="toastStack"></div>
+    <script th:src="@{/js/main.js}"></script>
     <script th:src="@{/js/app.js}"></script>
 </th:block>
 </body>

@@ -1,3 +1,4 @@
+
 # Quy ước giao diện FreshFruit
 
 Mọi trang mới phải nhìn và hoạt động giống các trang đã có trong `templates/shop/` và `templates/admin/`. Không tự thiết kế lại.

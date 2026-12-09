@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/admin :: head('Nhà cung cấp')}"></head>
+<body data-page="bo-nha-cung-cap" data-roles="owner" style="margin:0">
+<div class="admin-shell">
+    <aside th:replace="~{layout/admin :: sidebar('bo-nha-cung-cap')}"></aside>
+    <div class="admin-main">
+        <header th:replace="~{layout/admin :: header('Nhà cung cấp')}"></header>
+        <main class="admin-content">
+            <div class="page-head">
+                <div>
+                    <h1>Nhà cung cấp</h1>
+                    <p>Nhà cung cấp bên ngoài cho phiếu mua.</p>
+                </div>
+                <div id="boActions"></div>
+            </div>
+            <div id="boApp"></div>
+        </main>
+    </div>
+</div>
+<th:block th:replace="~{layout/admin :: scripts}"></th:block>
+<script th:src="@{/js/bo-data.js}"></script>
+<script th:src="@{/js/bo-catalog.js}"></script>
+</body>
+</html>

@@ -20,6 +20,8 @@ public class SecurityConfig {
                 .requestMatchers("/", "/css/**", "/js/**", "/images/**", "/error").permitAll()
                 .requestMatchers("/san-pham", "/san-pham/**", "/gio-hang", "/thanh-toan",
                                  "/don-hang-cua-toi", "/admin/**").permitAll()
+                // PUBLIC ENDPOINT: giao diện mô phỏng cục bộ, không có API dữ liệu thật.
+                .requestMatchers("/giao-hang", "/khieu-nai", "/danh-gia").permitAll()
                 .anyRequest().authenticated())
             // shortcut: form đăng nhập mặc định, thay khi Hiếu làm trang đăng nhập.
             .formLogin(Customizer.withDefaults());

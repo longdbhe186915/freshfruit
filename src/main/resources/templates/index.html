@@ -1,21 +1,60 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="_csrf" th:content="${_csrf?.token}">
-    <meta name="_csrf_header" th:content="${_csrf?.headerName}">
-    <title>FreshFruit</title>
-    <link rel="stylesheet" th:href="@{/css/main.css}">
-</head>
-<body>
-<header class="site-header">
-    <a th:href="@{/}" class="logo">FreshFruit</a>
-</header>
+<head th:replace="~{layout/customer :: head('Trang chủ')}"></head>
+<body data-page="home">
+<header th:replace="~{layout/customer :: header('home')}"></header>
+
 <main class="container">
-    <h1>Trái cây tươi giao trong Hà Nội</h1>
-    <p>Trang chủ tạm thời. Các trang chức năng nằm trong <code>templates/&lt;feature&gt;/</code>.</p>
+    <section class="hero">
+        <div>
+            <h1>Hoa quả tươi mỗi ngày, giao trong Hà Nội</h1>
+            <p>Chọn hoa quả theo mùa từ các nhà vườn uy tín. Tươi, sạch, giá rõ ràng, giao trong ngày.</p>
+            <div class="hero-actions">
+                <a th:href="@{/san-pham}" class="btn btn-primary" style="background:#fff;color:var(--color-primary)">Mua sắm ngay</a>
+                <a th:href="@{/don-hang-cua-toi}" class="btn btn-outline">Đơn hàng của tôi</a>
+            </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+            <img th:src="@{/images/dau.jpg}" alt="">
+            <img th:src="@{/images/xoai.jpg}" alt="">
+            <img th:src="@{/images/tao.jpg}" alt="">
+            <img th:src="@{/images/kiwi.jpg}" alt="">
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section-head">
+            <h2>Danh mục</h2>
+            <a th:href="@{/san-pham}">Xem tất cả →</a>
+        </div>
+        <div class="category-chips">
+            <a class="chip" th:href="@{/san-pham(cat='trai-cay-tuoi')}">🍎 Trái cây tươi</a>
+            <a class="chip" th:href="@{/san-pham(cat='trai-cay-nhap-khau')}">🥝 Trái cây nhập khẩu</a>
+            <a class="chip" th:href="@{/san-pham(cat='gio-qua')}">🎁 Giỏ quà</a>
+            <a class="chip" th:href="@{/san-pham(cat='nuoc-ep')}">🥤 Nước ép</a>
+            <a class="chip" th:href="@{/san-pham(cat='kho-hoa-qua')}">🌰 Khô & hạt</a>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section-head">
+            <h2>Sản phẩm nổi bật</h2>
+            <a th:href="@{/san-pham}">Xem tất cả →</a>
+        </div>
+        <div class="product-grid" data-featured-products></div>
+    </section>
+
+    <section class="section">
+        <div class="product-grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+            <div class="card card-body"><h3>🚚 Giao trong ngày</h3><p class="muted">Nội thành Hà Nội, đặt trước 20h.</p></div>
+            <div class="card card-body"><h3>🌱 Tươi từ nhà vườn</h3><p class="muted">Chọn lọc từng lô, không chất bảo quản.</p></div>
+            <div class="card card-body"><h3>💰 Giá rõ ràng</h3><p class="muted">Giá theo kg, miễn phí ship đơn từ 300.000đ.</p></div>
+            <div class="card card-body"><h3>🔄 Đổi trả dễ dàng</h3><p class="muted">Hoa quả hư hỏng được đổi hoặc hoàn.</p></div>
+        </div>
+    </section>
 </main>
-<script th:src="@{/js/main.js}"></script>
+
+<footer th:replace="~{layout/customer :: footer}"></footer>
 </body>
 </html>
+<th:block th:replace="~{layout/customer :: scripts}"></th:block>

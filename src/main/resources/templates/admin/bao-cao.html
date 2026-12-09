@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/admin :: head('Báo cáo doanh thu')}"></head>
+<body data-page="admin-reports" style="margin:0">
+<div class="admin-shell">
+    <aside th:replace="~{layout/admin :: sidebar('reports')}"></aside>
+    <div class="admin-main">
+        <header th:replace="~{layout/admin :: header('Báo cáo doanh thu')}"></header>
+
+        <main class="admin-content">
+            <div class="page-head">
+                <div>
+                    <h1>Báo cáo doanh thu</h1>
+                    <p>Doanh thu theo ngày, danh mục và phương thức thanh toán.</p>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <select class="select" id="reportRange" style="width:auto">
+                        <option value="7">7 ngày gần nhất</option>
+                        <option value="14">14 ngày gần nhất</option>
+                        <option value="30">30 ngày gần nhất</option>
+                    </select>
+                    <button class="btn btn-outline" type="button" onclick="toast('Demo: đã xuất báo cáo (không tạo file thật)', 'warning')">Xuất báo cáo</button>
+                </div>
+            </div>
+
+            <div class="stat-grid">
+                <div class="card stat-card"><div class="ico">💰</div><div><div class="value" id="reportRevenue">0đ</div><div class="label">Tổng doanh thu</div></div></div>
+                <div class="card stat-card"><div class="ico">📦</div><div><div class="value" id="reportOrders">0</div><div class="label">Tổng đơn</div></div></div>
+                <div class="card stat-card"><div class="ico">🧾</div><div><div class="value" id="reportAvg">0đ</div><div class="label">Giá trị đơn TB</div></div></div>
+                <div class="card stat-card"><div class="ico">✅</div><div><div class="value" id="reportRate">0%</div><div class="label">Tỷ lệ hoàn tất</div></div></div>
+            </div>
+
+            <div class="dash-grid">
+                <section class="card">
+                    <div class="card-header"><h3>Doanh thu theo ngày</h3></div>
+                    <div class="card-body"><div class="bar-chart" id="reportChart"></div></div>
+                </section>
+                <section class="card">
+                    <div class="card-header"><h3>Doanh thu theo danh mục</h3></div>
+                    <div class="card-body" id="reportByCategory"></div>
+                </section>
+            </div>
+
+            <section class="card mt-24">
+                <div class="card-header"><h3>Chi tiết theo ngày</h3></div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead><tr><th>Ngày</th><th>Số đơn</th><th>Doanh thu</th><th>Hoàn tất</th><th>Đã hủy</th></tr></thead>
+                        <tbody id="reportTableBody"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+</body>
+</html>
+<th:block th:replace="~{layout/admin :: scripts}"></th:block>

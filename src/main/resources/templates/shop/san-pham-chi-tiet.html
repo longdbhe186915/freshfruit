@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/customer :: head('Chi tiết sản phẩm')}"></head>
+<body data-page="product-detail" th:attr="data-product-id=${productId}">
+<header th:replace="~{layout/customer :: header('shop')}"></header>
+
+<main class="container">
+    <p class="mt-24 small muted"><a th:href="@{/san-pham}" style="text-decoration:none">← Quay lại danh sách</a></p>
+
+    <section class="detail-grid mt-16" id="detailRoot">
+        <div class="detail-gallery">
+            <img id="detailImage" alt="Ảnh sản phẩm" th:src="@{/images/tao.jpg}">
+        </div>
+        <div class="detail-info">
+            <span class="badge badge-success" id="detailCategory">Danh mục</span>
+            <h1 class="mt-16" id="detailName">Sản phẩm</h1>
+            <div class="muted" id="detailMeta"></div>
+            <div class="price" id="detailPrice">0 đ <small>/kg</small></div>
+            <p class="muted" id="detailDesc"></p>
+
+            <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:18px 0">
+                <div class="qty-input">
+                    <button type="button" data-qty="-1" aria-label="Giảm">−</button>
+                    <input id="detailQty" type="number" value="1" min="1" max="50" aria-label="Số lượng">
+                    <button type="button" data-qty="1" aria-label="Tăng">+</button>
+                </div>
+                <button class="btn btn-primary" id="detailAdd" type="button">Thêm vào giỏ</button>
+                <a th:href="@{/gio-hang}" class="btn btn-outline">Xem giỏ hàng</a>
+            </div>
+
+            <div class="card card-body small muted">
+                <div>🚚 Giao trong ngày nội thành Hà Nội</div>
+                <div class="mt-16">🌱 Bảo quản nơi khô ráo, dùng trong 3–5 ngày</div>
+                <div class="mt-16">🔄 Đổi trả nếu hoa quả hư hỏng khi nhận</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section-head"><h2>Sản phẩm liên quan</h2></div>
+        <div class="product-grid" id="relatedGrid"></div>
+    </section>
+</main>
+
+<footer th:replace="~{layout/customer :: footer}"></footer>
+</body>
+</html>
+<th:block th:replace="~{layout/customer :: scripts}"></th:block>

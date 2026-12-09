@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/admin :: head('Khách hàng')}"></head>
+<body data-page="admin-customers" style="margin:0">
+<div class="admin-shell">
+    <aside th:replace="~{layout/admin :: sidebar('customers')}"></aside>
+    <div class="admin-main">
+        <header th:replace="~{layout/admin :: header('Khách hàng')}"></header>
+
+        <main class="admin-content">
+            <div class="page-head">
+                <div>
+                    <h1>Khách hàng</h1>
+                    <p>Danh sách tài khoản khách mua hàng.</p>
+                </div>
+            </div>
+
+            <div class="toolbar">
+                <div class="search"><input class="input" type="search" id="customerSearch" placeholder="Tìm theo tên, email, SĐT..."></div>
+                <select class="select" id="customerRank">
+                    <option value="">Mọi hạng</option>
+                    <option value="Bạc">Bạc</option>
+                    <option value="Vàng">Vàng</option>
+                    <option value="Kim cương">Kim cương</option>
+                </select>
+                <span class="spacer"></span>
+                <span class="muted small" id="customerCount"></span>
+            </div>
+
+            <div class="card">
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead><tr><th>Khách hàng</th><th>Liên hệ</th><th>Số đơn</th><th>Đã chi</th><th>Hạng</th><th>Thao tác</th></tr></thead>
+                        <tbody id="customerTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="pagination" id="customerPagination"></div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<div class="modal-backdrop" id="customerModal">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="customerModalTitle">
+        <div class="modal-header">
+            <h3 id="customerModalTitle">Thông tin khách hàng</h3>
+            <button class="btn btn-ghost btn-icon" type="button" data-modal-close aria-label="Đóng">✕</button>
+        </div>
+        <div class="modal-body" id="customerModalBody"></div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" type="button" data-modal-close>Đóng</button>
+        </div>
+    </div>
+</div>
+</body>
+</html>
+<th:block th:replace="~{layout/admin :: scripts}"></th:block>

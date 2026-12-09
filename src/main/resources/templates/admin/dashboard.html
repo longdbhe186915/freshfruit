@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/admin :: head('Dashboard')}"></head>
+<body data-page="admin-dashboard" style="margin:0">
+<div class="admin-shell">
+    <aside th:replace="~{layout/admin :: sidebar('dashboard')}"></aside>
+    <div class="admin-main">
+        <header th:replace="~{layout/admin :: header('Dashboard')}"></header>
+
+        <main class="admin-content">
+            <div class="page-head">
+                <div>
+                    <h1>Xin chào, Khánh 👋</h1>
+                    <p>Đây là tình hình cửa hàng hôm nay (số liệu mô phỏng).</p>
+                </div>
+                <a th:href="@{/admin/bao-cao}" class="btn btn-outline">Xem báo cáo</a>
+            </div>
+
+            <div class="stat-grid">
+                <div class="card stat-card">
+                    <div class="ico">💰</div>
+                    <div><div class="value">24.680.000đ</div><div class="label">Doanh thu hôm nay</div></div>
+                </div>
+                <div class="card stat-card">
+                    <div class="ico">📦</div>
+                    <div><div class="value">38</div><div class="label">Đơn hàng hôm nay</div></div>
+                </div>
+                <div class="card stat-card">
+                    <div class="ico">🍎</div>
+                    <div><div class="value">56</div><div class="label">Sản phẩm đang bán</div></div>
+                </div>
+                <div class="card stat-card">
+                    <div class="ico">👥</div>
+                    <div><div class="value">1.284</div><div class="label">Khách hàng</div></div>
+                </div>
+            </div>
+
+            <div class="dash-grid">
+                <section class="card">
+                    <div class="card-header">
+                        <h3>Doanh thu 7 ngày gần nhất</h3>
+                        <span class="badge badge-success">+12,4%</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="bar-chart" data-bar-chart></div>
+                    </div>
+                </section>
+
+                <section class="card">
+                    <div class="card-header">
+                        <h3>Sản phẩm bán chạy</h3>
+                        <a th:href="@{/admin/san-pham}" class="small" style="color:var(--color-primary);text-decoration:none">Xem tất cả</a>
+                    </div>
+                    <div class="card-body">
+                        <div class="mini-list" data-best-sellers></div>
+                    </div>
+                </section>
+            </div>
+
+            <div class="dash-grid mt-24">
+                <section class="card">
+                    <div class="card-header">
+                        <h3>Đơn hàng mới nhất</h3>
+                        <a th:href="@{/admin/don-hang}" class="small" style="color:var(--color-primary);text-decoration:none">Quản lý đơn</a>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead><tr><th>Mã đơn</th><th>Khách</th><th>Tổng tiền</th><th>Trạng thái</th></tr></thead>
+                            <tbody data-recent-orders></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section class="card">
+                    <div class="card-header"><h3>Cảnh báo tồn kho</h3></div>
+                    <div class="card-body">
+                        <div class="mini-list" data-low-stock></div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+</div>
+</body>
+</html>
+<th:block th:replace="~{layout/admin :: scripts}"></th:block>

@@ -27,7 +27,6 @@
 
     <div id="myOrdersList" style="display:flex;flex-direction:column;gap:16px"></div>
     <div class="empty-state" id="myOrdersEmpty" hidden>
-        <div class="big">📦</div>
         Chưa có đơn hàng nào.
         <div class="mt-16"><a th:href="@{/san-pham}" class="btn btn-primary">Mua sắm ngay</a></div>
     </div>
@@ -37,7 +36,7 @@
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="orderDetailTitle">
             <div class="modal-header">
                 <h3 id="orderDetailTitle">Chi tiết đơn hàng</h3>
-                <button class="btn btn-ghost btn-icon" type="button" data-modal-close aria-label="Đóng">✕</button>
+                <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
             </div>
             <div class="modal-body" id="orderDetailBody"></div>
             <div class="modal-footer">

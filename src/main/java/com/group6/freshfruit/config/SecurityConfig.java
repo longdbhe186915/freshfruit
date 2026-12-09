@@ -7,6 +7,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.http.HttpMethod;
 
 @Configuration
 public class SecurityConfig {
@@ -20,6 +21,9 @@ public class SecurityConfig {
                 .requestMatchers("/", "/css/**", "/js/**", "/images/**", "/error").permitAll()
                 .requestMatchers("/san-pham", "/san-pham/**", "/gio-hang", "/thanh-toan",
                                  "/don-hang-cua-toi", "/admin/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/dang-nhap", "/dang-ky", "/quen-mat-khau",
+                                 "/tai-khoan/ho-so",
+                                 "/thong-bao", "/thong-bao/**").permitAll()
                 .anyRequest().authenticated())
             // shortcut: form đăng nhập mặc định, thay khi Hiếu làm trang đăng nhập.
             .formLogin(Customizer.withDefaults());

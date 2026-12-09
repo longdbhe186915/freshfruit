@@ -22,8 +22,25 @@ Java 25 · Spring Boot 4.2.0 · Thymeleaf (theo Spring Boot) · HTML, CSS, JS ·
 
 Một project Spring Boot, không tách thư mục frontend/backend:
 
-- Backend: `src/main/java/com/group6/freshfruit/<feature>/` gồm `*Controller`, `*Service`, `*Repository`, entity, DTO.
-- Frontend: `src/main/resources/templates/<feature>/*.html` (Thymeleaf), `static/css`, `static/js`.
+- Backend: `src/main/java<feature>/` gồm `*Controller`, `*Service`, `*Repository`, entity, DTO.
+- Frontend: chia theo actor (người dùng màn hình), bên trong mỗi actor chia theo feature. Backend vẫn chia theo feature như trên.
+  - `templates/<actor>/<feature>/*.html` (Thymeleaf).
+  - `static/css/<actor>/`, `static/js/<actor>/`.
+  - Dùng chung nhiều actor: `templates/shared/` (layout, fragment header/footer), `static/css/shared/`, `static/js/shared/` (gồm `main.js`).
+- Actor:
+
+  | Actor | Thư mục | Ai dùng | URL gốc |
+  |---|---|---|---|
+  | guest | `guest/` | Chưa đăng nhập: trang chủ, xem sản phẩm, đăng nhập, đăng ký | `/` |
+  | customer | `customer/` | Khách đã đăng nhập: giỏ hàng, thanh toán, đơn hàng, tài khoản, khiếu nại | `/` |
+  | admin | `admin/` | Quản trị hệ thống: tài khoản, phân quyền, cấu hình | `/admin/**` |
+  | shop-owner | `shop-owner/` | Chủ shop: doanh thu, báo cáo, voucher, giá, duyệt khiếu nại | `/shop-owner/**` |
+  | staff | `staff/` | Nhân viên cửa hàng: xử lý đơn, kho, hỗ trợ khiếu nại | `/staff/**` |
+  | field-staff | `field-staff/` | Nhân viên hiện trường (giao hàng): đơn cần giao, cập nhật giao hàng | `/field-staff/**` |
+
+  Ví dụ: `templates/customer/cart/gio-hang.html`, `templates/staff/inventory/ton-kho.html`, `static/js/customer/cart.js`.
+- Một màn thuộc một actor. Cùng feature mà nhiều actor dùng (vd. `complaint`) thì tách màn riêng cho mỗi actor, không dùng chung một file template. Phần giống nhau đưa vào fragment trong `shared/`.
+- Controller trả view có tiền tố actor: `return "customer/cart/gio-hang";`. Không import CSS/JS của actor này vào actor kia.
 - Test: `src/test/java`, cùng package với class được test.
 
 Package theo người: `cart`, `checkout`, `order`, `payment`, `admin` (Long) · `auth`, `account`, `address`, `notification` (Hiếu) · `inventory` (Tấn) · `voucher`, `loyalty` (Khánh) · `delivery`, `complaint` (Ngọc). Chỉ tạo package khi có code.
@@ -31,7 +48,7 @@ Package theo người: `cart`, `checkout`, `order`, `payment`, `admin` (Long) ·
 ## 3. Đặt tên
 
 - Class PascalCase, method và biến camelCase, bảng và cột snake_case (theo DB có sẵn).
-- URL tiếng Việt không dấu, kebab-case: `/api/gio-hang/san-pham`.
+- URL tiếng Việt không dấu, kebab-case: `/api/gio-hang/san-pham`. Màn của actor có đăng nhập riêng (admin, shop-owner, staff, field-staff) có tiền tố actor: `/admin/tai-khoan`, `/staff/ton-kho`, `/field-staff/don-can-giao`.
 - Tiền dùng `long` (đồng) hoặc `BigDecimal`, không dùng `double`. Giờ theo `Asia/Ho_Chi_Minh`.
 - `fetch` thay đổi dữ liệu gọi qua `postJson()` trong `static/js/main.js` (có CSRF).
 

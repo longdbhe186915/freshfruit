@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/customer :: head('Chi tiết thông báo')}"></head>
+<body data-page="notification-detail">
+<header th:replace="~{layout/customer :: header('')}"></header>
+<main class="container">
+    <p class="mt-24 small muted"><a th:href="@{/thong-bao}">Quay lại thông báo</a></p>
+    <article class="card auth-panel"><div class="card-body">
+        <span class="badge badge-success">Đơn hàng</span>
+        <h1 class="mt-16">Đơn hàng FF-2026-1048 đã được xác nhận</h1>
+        <p class="muted small">10 tháng 12, 2026 · 09:20</p>
+        <hr>
+        <p>Đơn hàng của bạn đã được cửa hàng xác nhận. Nhân viên đang chuẩn bị sản phẩm để giao theo khung giờ đã chọn.</p>
+        <section class="card card-body mt-24"><h2>Thông tin đơn hàng</h2><p class="muted mt-16">Mã đơn: FF-2026-1048</p><p class="muted">Dự kiến giao: Hôm nay, 14:00–16:00</p><p class="muted">Tổng thanh toán: 325.000 đ</p></section>
+        <p class="mt-24"><a class="btn btn-primary" th:href="@{/don-hang-cua-toi}">Xem đơn hàng</a></p>
+    </div></article>
+</main>
+<footer th:replace="~{layout/customer :: footer}"></footer>
+<th:block th:replace="~{layout/customer :: scripts}"></th:block>
+</body>
+</html>

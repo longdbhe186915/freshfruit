@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/customer :: head('Quên mật khẩu')}"></head>
+<body data-page="forgot-password">
+<header th:replace="~{layout/customer :: header('')}"></header>
+<main class="container">
+    <section class="card auth-panel"><div class="card-body">
+        <div class="page-head"><div><h1>Khôi phục mật khẩu</h1><p>Thực hiện các bước xác minh và đặt mật khẩu mới.</p></div></div>
+        <form class="form-grid">
+            <div class="field full"><label for="recoveryEmail">Email</label><input class="input" id="recoveryEmail" type="email" placeholder="ban@email.com"></div>
+            <div class="full"><button class="btn btn-outline btn-block" type="button">Gửi mã xác thực</button></div>
+            <div class="field full"><label for="recoveryOtp">Mã OTP</label><input class="input" id="recoveryOtp" inputmode="numeric" maxlength="6" placeholder="Nhập mã 6 chữ số"></div>
+            <div class="field"><label for="newPassword">Mật khẩu mới</label><input class="input" id="newPassword" type="password" placeholder="Tối thiểu 8 ký tự"></div>
+            <div class="field"><label for="confirmNewPassword">Nhập lại mật khẩu</label><input class="input" id="confirmNewPassword" type="password" placeholder="Nhập lại mật khẩu"></div>
+            <div class="full"><button class="btn btn-primary btn-block" type="button">Xác nhận và lưu mật khẩu</button></div>
+        </form>
+        <p class="muted small mt-24">Mã OTP có hiệu lực trong 5 phút. <a href="#recoveryOtp">Gửi lại mã</a></p>
+        <p class="muted"><a th:href="@{/dang-nhap}">Quay lại đăng nhập</a></p>
+    </div></section>
+</main>
+<footer th:replace="~{layout/customer :: footer}"></footer>
+<th:block th:replace="~{layout/customer :: scripts}"></th:block>
+</body>
+</html>

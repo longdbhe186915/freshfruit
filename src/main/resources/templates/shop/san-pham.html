@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/customer :: head('Sản phẩm')}"></head>
+<body data-page="shop">
+<header th:replace="~{layout/customer :: header('shop')}"></header>
+
+<main class="container">
+    <div class="page-head mt-24">
+        <div>
+            <h1>Hoa quả tươi</h1>
+            <p class="muted">Toàn bộ sản phẩm đang bán · dữ liệu mô phỏng</p>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <div class="search">
+            <input class="input" type="search" id="shopSearch" placeholder="Tìm theo tên sản phẩm...">
+        </div>
+        <select class="select" id="shopCategory">
+            <option value="">Tất cả danh mục</option>
+            <option value="trai-cay-tuoi">Trái cây tươi</option>
+            <option value="trai-cay-nhap-khau">Trái cây nhập khẩu</option>
+            <option value="gio-qua">Giỏ quà</option>
+            <option value="nuoc-ep">Nước ép</option>
+            <option value="kho-hoa-qua">Khô & hạt</option>
+        </select>
+        <select class="select" id="shopSort">
+            <option value="default">Sắp xếp: mặc định</option>
+            <option value="price-asc">Giá tăng dần</option>
+            <option value="price-desc">Giá giảm dần</option>
+            <option value="name">Tên A → Z</option>
+        </select>
+        <select class="select" id="shopStock">
+            <option value="">Mọi tình trạng</option>
+            <option value="in">Còn hàng</option>
+            <option value="out">Hết hàng</option>
+        </select>
+        <span class="spacer"></span>
+        <span class="muted small" id="shopCount"></span>
+    </div>
+
+    <div class="product-grid" id="shopGrid"></div>
+    <div class="empty-state" id="shopEmpty" hidden>
+        <div class="big">🔍</div>
+        Không tìm thấy sản phẩm phù hợp.
+    </div>
+    <div class="pagination" id="shopPagination"></div>
+</main>
+
+<footer th:replace="~{layout/customer :: footer}"></footer>
+</body>
+</html>
+<th:block th:replace="~{layout/customer :: scripts}"></th:block>

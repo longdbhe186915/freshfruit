@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:content="${_csrf?.token}">
+    <meta name="_csrf_header" th:content="${_csrf?.headerName}">
+    <title>FreshFruit</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+</head>
+<body>
+<header class="site-header">
+    <a th:href="@{/}" class="logo">FreshFruit</a>
+</header>
+<main class="container">
+    <h1>Trái cây tươi giao trong Hà Nội</h1>
+    <p>Trang chủ tạm thời. Các trang chức năng nằm trong <code>templates/&lt;feature&gt;/</code>.</p>
+</main>
+<script th:src="@{/js/main.js}"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+# Build
+target/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# Bí mật và cấu hình máy cá nhân
+application-local.yml
+.env
+.env.*
+.claude/settings.local.json
+
+# Hệ điều hành, log
+.DS_Store
+Thumbs.db
+*.log
+logs/

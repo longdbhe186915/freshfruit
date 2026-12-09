@@ -1,0 +1,16 @@
+# Chép file này thành application-local.yml (đã có trong .gitignore) rồi điền giá trị thật.
+# Spring Boot tự đọc application-local.yml ở thư mục chạy khi profile là "local".
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/crms?connectionTimeZone=UTC
+    username: root
+    password: doi-mat-khau-cua-ban
+
+payment:
+  gateway:
+    # Khóa sandbox của cổng thanh toán, KHÔNG commit giá trị thật.
+    merchant-id: ""
+    secret-key: ""
+    return-url: http://localhost:8080/api/thanh-toan/ket-qua
+    # IPN cần địa chỉ public khi chạy local (ví dụ dùng ngrok).
+    ipn-url: ""

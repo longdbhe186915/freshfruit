@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: freshfruit
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/crms?connectionTimeZone=UTC}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+  jpa:
+    # Schema do nhóm thiết kế sẵn; Hibernate chỉ kiểm tra, không được sửa (DATA-01).
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      # DB lưu giờ UTC; đổi sang Asia/Ho_Chi_Minh khi so giờ mở cửa.
+      hibernate.jdbc.time_zone: UTC
+  jackson:
+    time-zone: Asia/Ho_Chi_Minh
+
+server:
+  error:
+    # Không lộ stack trace cho client (ARCH-03).
+    include-stacktrace: never

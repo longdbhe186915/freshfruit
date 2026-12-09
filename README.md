@@ -1,0 +1,47 @@
+# FreshFruit — SWP BL5 Group 6
+
+Cửa hàng trái cây trực tuyến, giao trong Hà Nội. Làm theo quy trình Spec-Driven + Agent-Driven Development; AI agent bắt buộc dùng skill ponytail.
+
+Stack: Java 25 · Spring Boot 4.2.0 · Thymeleaf · HTML/CSS/JS · MySQL 9.7 · Maven.
+
+## Chạy trên máy
+
+1. Cài JDK 25, Maven, MySQL 9.7.
+2. Tạo database `crms` bằng script SQL của nhóm: `mysql -uroot -p < crms-full-clean.sql`.
+3. Chép `application-local.example.yml` thành `application-local.yml`, điền mật khẩu DB.
+4. Chạy `mvn spring-boot:run`, mở http://localhost:8080.
+
+Chạy test: `mvn verify`.
+
+## Dùng AI agent
+
+Đọc `AGENTS.md`. Claude Code: mở repo, đồng ý cài plugin ponytail khi được hỏi. Trước khi mở PR chạy `/ponytail-review branch`.
+
+Người mới: sau khi clone, gõ cho agent "onboard tôi". Agent kiểm tra máy, chạy build và tóm tắt phần việc của bạn (mục 7 của `AGENTS.md`).
+
+## Cấu trúc
+
+```text
+freshfruit/
+├── .sdd/
+│   ├── constitution.md        # Luật cố định
+│   ├── shared_context.md      # Ai làm gì, hàm gọi chéo, trạng thái đơn
+│   ├── constraints/business.md# Quy tắc nghiệp vụ
+│   ├── specs/                 # _template.md, feat-<ten>/SPEC.md ...
+│   └── rfcs/                  # Quyết định kiến trúc
+├── docs/api/                  # Danh sách API
+├── src/main/java/...          # Backend, chia package theo feature
+├── src/main/resources/
+│   ├── templates/             # Frontend: trang Thymeleaf
+│   └── static/                # Frontend: css, js, ảnh
+├── src/test/java/             # Test
+├── AGENTS.md, CLAUDE.md       # Luật cho AI agent
+├── plan.md                    # Việc đang làm
+└── pom.xml
+```
+
+## Làm một feature (chi tiết: mục 8 của `AGENTS.md`)
+
+1. Nhánh `spec/<feature>`: viết `.sdd/specs/feat-<feature>/SPEC.md` từ `_template.md`, thêm API vào `docs/api/`, nhờ một người duyệt, merge.
+2. Nhánh `agent/<feature>` từ `develop`: code theo spec, `mvn verify`, `/ponytail-review branch`.
+3. Mở PR vào `develop`, điền checklist, người review xem demo rồi merge.

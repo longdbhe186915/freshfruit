@@ -1,7 +1,7 @@
 package com.group6.freshfruit;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -26,6 +26,6 @@ class HomeControllerTest {
 
     @Test
     void guestIsSentToLoginForProtectedPage() throws Exception {
-        mvc.perform(get("/don-hang")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrlPattern("**/login"));
+        mvc.perform(get("/don-hang")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login"));
     }
 }

@@ -1,16 +1,16 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout/admin :: head('Phiếu kho')}"></head>
-<body data-page="bo-phieu-kho" data-roles="staff" style="margin:0">
+<head th:replace="~{layout/admin :: head(${p.title})}"></head>
+<body th:attr="data-page=${key},data-roles=${p.roles}" style="margin:0">
 <div class="admin-shell">
-    <aside th:replace="~{layout/admin :: sidebar('bo-phieu-kho')}"></aside>
+    <aside th:replace="~{layout/admin :: sidebar(${key})}"></aside>
     <div class="admin-main">
-        <header th:replace="~{layout/admin :: header('Phiếu kho')}"></header>
+        <header th:replace="~{layout/admin :: header(${p.title})}"></header>
         <main class="admin-content">
             <div class="page-head">
                 <div>
-                    <h1>Phiếu kho</h1>
-                    <p>Tra cứu chứng từ kho, chỉ đọc.</p>
+                    <h1 th:text="${p.title}"></h1>
+                    <p th:text="${p.description}"></p>
                 </div>
                 <div id="boActions"></div>
             </div>
@@ -20,6 +20,6 @@
 </div>
 <th:block th:replace="~{layout/admin :: scripts}"></th:block>
 <script th:src="@{/js/bo-data.js}"></script>
-<script th:src="@{/js/bo-warehouse.js}"></script>
+<script th:src="@{|/js/bo-${p.group}.js|}"></script>
 </body>
 </html>

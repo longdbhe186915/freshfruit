@@ -9,7 +9,8 @@ Agent cập nhật sau mỗi bước.
 - [ ] Mỗi thành viên chạy được `mvn spring-boot:run`, mở được trang chủ.
 - [ ] Cả nhóm duyệt `.sdd/constitution.md`, `.sdd/shared_context.md`.
 - [ ] Viết spec đầu tiên cho từng feature.
-- [x] Giao diện mock back-office vận hành kho (16 luồng) tại `/admin/van-hanh/**`: `templates/admin/van-hanh`, `static/js/bo-*.js`. Chưa có spec duyệt, chưa có API thật.
+- [x] Viết lại giao diện back-office thành 12 trang tại `/shop-owner/**`, `/staff/**` (nhánh `rewrite-frontend`). Chỉ FE; hợp đồng API đề xuất ở `docs/api/product-inventory.md`.
+- [ ] Backend cho các API trên, phân quyền Shop Owner / Staff.
 
 ## Vướng mắc
 

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/customer :: head('Đăng nhập')}"></head>
+<body data-page="login">
+<header th:replace="~{layout/customer :: header('')}"></header>
+<main class="container">
+    <section class="card auth-panel">
+        <div class="card-body">
+            <div class="page-head"><div><h1>Chào mừng bạn trở lại</h1><p>Đăng nhập để tiếp tục mua sắm tại FreshFruit.</p></div></div>
+            <form class="form-grid">
+                <div class="field full"><label for="phone">Số điện thoại</label><input class="input" id="phone" type="tel" placeholder="09xx xxx xxx"></div>
+                <div class="field full"><label for="password">Mật khẩu</label><input class="input" id="password" type="password" placeholder="Nhập mật khẩu"></div>
+                <div class="full"><a th:href="@{/quen-mat-khau}">Quên mật khẩu?</a></div>
+                <div class="full"><button class="btn btn-primary btn-block" type="button">Đăng nhập</button></div>
+            </form>
+            <p class="muted mt-24">Chưa có tài khoản? <a th:href="@{/dang-ky}">Đăng ký ngay</a></p>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{layout/customer :: footer}"></footer>
+<th:block th:replace="~{layout/customer :: scripts}"></th:block>
+</body>
+</html>

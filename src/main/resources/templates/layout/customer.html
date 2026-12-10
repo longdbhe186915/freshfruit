@@ -18,7 +18,9 @@
             <a th:href="@{/}" th:classappend="${active == 'home'} ? 'active' : ''">Trang chủ</a>
             <a th:href="@{/san-pham}" th:classappend="${active == 'shop'} ? 'active' : ''">Sản phẩm</a>
             <a th:href="@{/don-hang-cua-toi}" th:classappend="${active == 'orders'} ? 'active' : ''">Đơn hàng</a>
-            <a th:href="@{/admin}" th:classappend="${active == 'admin'} ? 'active' : ''">Quản trị</a>
+            <a th:href="@{/tai-khoan/ho-so}">Tài khoản</a>
+            <a th:href="@{/thong-bao}">Thông báo</a>
+            <a th:href="@{/dang-nhap}">Đăng nhập</a>
         </nav>
         <form class="header-search" th:action="@{/san-pham}" method="get" role="search">
             <input type="search" name="q" placeholder="Tìm hoa quả..." aria-label="Tìm sản phẩm">
@@ -49,6 +51,8 @@
             </div>
             <div>
                 <h4>Hỗ trợ</h4>
+                <a th:href="@{/khieu-nai}">Khiếu nại của tôi</a>
+                <a th:href="@{/danh-gia}">Đánh giá của tôi</a>
                 <a href="#">Câu hỏi thường gặp</a>
                 <a href="#">Chính sách đổi trả</a>
                 <a href="#">Liên hệ</a>

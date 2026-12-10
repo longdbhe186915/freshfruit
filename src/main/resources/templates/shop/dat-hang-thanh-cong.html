@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/customer :: head('Đặt hàng thành công')}"></head>
+<body data-page="ord-placed">
+<header th:replace="~{layout/customer :: header('orders')}"></header>
+
+<main class="container">
+    <div class="page-head mt-24">
+        <div>
+            <h1>Đơn hàng đã được tạo</h1>
+            <p class="muted">Tóm tắt đơn vừa đặt và bước tiếp theo.</p>
+        </div>
+    </div>
+    <div id="placedRoot"></div>
+</main>
+
+<!-- Cổng thanh toán giả lập: thay bằng chuyển hướng sang VNPay sandbox khi có API. -->
+<div class="modal-backdrop" id="gatewayModal">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="gatewayTitle">
+        <div class="modal-header">
+            <h3 id="gatewayTitle">Cổng VNPay (giả lập)</h3>
+            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
+        </div>
+        <div class="modal-body">
+            <div class="summary-list">
+                <div class="summary-row"><span class="muted">Mã đơn</span><strong id="gwCode"></strong></div>
+                <div class="summary-row"><span class="muted">Số tiền</span><strong id="gwAmount"></strong></div>
+            </div>
+            <p class="small muted mt-16">Màn hình này chỉ dùng để thử giao diện. Bản thật chuyển sang trang VNPay sandbox.</p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" type="button" id="gwCancel">Hủy thanh toán</button>
+            <button class="btn btn-primary" type="button" id="gwSuccess">Thanh toán thành công</button>
+        </div>
+    </div>
+</div>
+
+<footer th:replace="~{layout/customer :: footer}"></footer>
+<th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/order.js}"></script>
+</body>
+</html>

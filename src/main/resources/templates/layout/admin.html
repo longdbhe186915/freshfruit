@@ -23,7 +23,9 @@
         <div class="nav-label">Bán hàng</div>
         <a th:href="@{/admin/don-hang}" class="nav-item" th:classappend="${active == 'orders'} ? 'active' : ''">Đơn hàng</a>
         <a th:href="@{/admin/khach-hang}" class="nav-item" th:classappend="${active == 'customers'} ? 'active' : ''">Khách hàng</a>
+        <a th:href="@{/admin/tai-khoan}" class="nav-item" th:classappend="${active == 'accounts'} ? 'active' : ''">Tài khoản và phân quyền</a>
         <a th:href="@{/admin/khuyen-mai}" class="nav-item" th:classappend="${active == 'promotions'} ? 'active' : ''">Khuyến mãi</a>
+        <a th:href="@{/admin/ngoai-le-thanh-toan}" class="nav-item" th:classappend="${active == 'pay-exceptions'} ? 'active' : ''">Ngoại lệ thanh toán</a>
 
         <div class="nav-label">Hàng hoá</div>
         <a th:href="@{/admin/san-pham}" class="nav-item" th:classappend="${active == 'products'} ? 'active' : ''">Sản phẩm</a>
@@ -31,7 +33,14 @@
         <a th:href="@{/admin/kho}" class="nav-item" th:classappend="${active == 'inventory'} ? 'active' : ''">Tồn kho</a>
 
         <div class="nav-label">Khác</div>
+        <a th:href="@{/admin/cau-hinh-ban-hang}" class="nav-item" th:classappend="${active == 'sales-settings'} ? 'active' : ''">Cấu hình bán hàng</a>
+        <a th:href="@{/admin/giao-hang}" class="nav-item" th:classappend="${active == 'delivery'} ? 'active' : ''">Giao hàng</a>
+        <a th:href="@{/admin/khieu-nai}" class="nav-item" th:classappend="${active == 'complaint'} ? 'active' : ''">Khiếu nại</a>
+        <a th:href="@{/admin/danh-gia}" class="nav-item" th:classappend="${active == 'review'} ? 'active' : ''">Đánh giá</a>
+        <a th:href="@{/giao-hang}" class="nav-item">Góc nhân viên giao hàng</a>
+        <a th:href="@{/thong-bao}" class="nav-item">Thông báo</a>
         <a th:href="@{/}" class="nav-item">Xem cửa hàng</a>
+
     </nav>
     <div class="sidebar-foot">Giao diện demo · dữ liệu mock</div>
     <div class="sidebar-backdrop" onclick="document.body.classList.remove('sidebar-open')"></div>
@@ -47,8 +56,7 @@
             <input type="search" placeholder="Tìm nhanh..." aria-label="Tìm nhanh"
                    onkeydown="if(event.key==='Enter'){toast('Tìm kiếm demo: ' + this.value, 'warning')}">
         </div>
-        <button class="header-btn" type="button"
-                onclick="toast('3 thông báo mới: 2 đơn chờ duyệt, 1 sản phẩm sắp hết hàng', 'warning')">Thông báo</button>
+        <a class="header-btn" th:href="@{/thong-bao}">Thông báo</a>
         <div class="dropdown" data-dropdown>
             <button class="user-chip" type="button" data-dropdown-toggle>
                 <span class="avatar">KA</span>

@@ -4,11 +4,11 @@ Agent cập nhật sau mỗi bước.
 
 ## Kế hoạch
 
+- [x] Demo frontend phần Ngọc theo workbook CRMS dòng 157–173: giao hàng, khiếu nại, đánh giá; tái sử dụng layout và main.css. Dữ liệu localStorage riêng, không API nghiệp vụ hay DB.
+- [x] Kiểm tra trình duyệt các trang mới ở 375px/1280px; luồng phân công, bàn giao, bắt đầu giao; cảnh báo COD sai, thiếu ảnh khiếu nại và đánh giá trùng.
+
 - [x] Dựng codebase theo SDD-ADD, cấu hình ponytail.
-- [x] Giao diện Admin + Customer (UI mock, không backend nghiệp vụ):
-  - Customer: trang chủ, danh sách, chi tiết sản phẩm, giỏ hàng, thanh toán, đơn hàng của tôi.
-  - Admin: dashboard, sản phẩm, danh mục, đơn hàng, khách hàng, tồn kho, khuyến mãi, báo cáo.
-  - Layout chung `templates/layout/`, CSS `static/css/main.css`, JS `static/js/app.js`, ảnh `static/images/`.
+- [x] Viết quy ước giao diện `docs/ui/STYLE-GUIDE.md`, nạp `main.js` (postJson) trong layout.
 - [ ] Mỗi thành viên chạy được `mvn spring-boot:run`, mở được trang chủ.
 - [ ] Cả nhóm duyệt `.sdd/constitution.md`, `.sdd/shared_context.md`.
 - [ ] Viết spec đầu tiên cho từng feature.

@@ -5,7 +5,7 @@
 <header th:replace="~{layout/customer :: header('shop')}"></header>
 
 <main class="container">
-    <p class="mt-24 small muted"><a th:href="@{/san-pham}" style="text-decoration:none">← Quay lại danh sách</a></p>
+    <p class="mt-24 small muted"><a th:href="@{/san-pham}" style="text-decoration:none">Quay lại danh sách</a></p>
 
     <section class="detail-grid mt-16" id="detailRoot">
         <div class="detail-gallery">
@@ -29,9 +29,9 @@
             </div>
 
             <div class="card card-body small muted">
-                <div>🚚 Giao trong ngày nội thành Hà Nội</div>
-                <div class="mt-16">🌱 Bảo quản nơi khô ráo, dùng trong 3–5 ngày</div>
-                <div class="mt-16">🔄 Đổi trả nếu hoa quả hư hỏng khi nhận</div>
+                <div>Giao trong ngày nội thành Hà Nội</div>
+                <div class="mt-16">Bảo quản nơi khô ráo, dùng trong 3–5 ngày</div>
+                <div class="mt-16">Đổi trả nếu hoa quả hư hỏng khi nhận</div>
             </div>
         </div>
     </section>
@@ -40,9 +40,12 @@
         <div class="section-head"><h2>Sản phẩm liên quan</h2></div>
         <div class="product-grid" id="relatedGrid"></div>
     </section>
+<section class="section" id="ngocPublicReviews"><div class="section-head"><h2>Đánh giá sản phẩm</h2><a href="/danh-gia">Viết đánh giá</a></div><div class="toolbar" id="ngocToolbar"></div><div id="ngocContent" aria-live="polite"></div></section>
 </main>
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
 </body>
 </html>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
+
+<script th:src="@{/js/ngoc.js}"></script>

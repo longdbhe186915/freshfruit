@@ -6,7 +6,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/crms?connectionTimeZone=UTC}
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:}
+    password: ${DB_PASSWORD:1234}
   jpa:
     # Schema do nhóm thiết kế sẵn; Hibernate chỉ kiểm tra, không được sửa (DATA-01).
     hibernate:

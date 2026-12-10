@@ -44,6 +44,7 @@
         <div class="nav-label">Bán hàng</div>
         <a th:href="@{/admin/don-hang}" class="nav-item" th:classappend="${active == 'orders'} ? 'active' : ''">Đơn hàng</a>
         <a th:href="@{/admin/khach-hang}" class="nav-item" th:classappend="${active == 'customers'} ? 'active' : ''">Khách hàng</a>
+        <a th:href="@{/admin/tai-khoan}" class="nav-item" th:classappend="${active == 'accounts'} ? 'active' : ''">Tài khoản và phân quyền</a>
         <a th:href="@{/admin/khuyen-mai}" class="nav-item" th:classappend="${active == 'promotions'} ? 'active' : ''">Khuyến mãi</a>
         <a th:href="@{/admin/ngoai-le-thanh-toan}" class="nav-item" th:classappend="${active == 'pay-exceptions'} ? 'active' : ''">Ngoại lệ thanh toán</a>
 
@@ -59,7 +60,9 @@
         <a th:href="@{/admin/khieu-nai}" class="nav-item" th:classappend="${active == 'complaint'} ? 'active' : ''">Khiếu nại</a>
         <a th:href="@{/admin/danh-gia}" class="nav-item" th:classappend="${active == 'review'} ? 'active' : ''">Đánh giá</a>
         <a th:href="@{/giao-hang}" class="nav-item">Góc nhân viên giao hàng</a>
+        <a th:href="@{/thong-bao}" class="nav-item">Thông báo</a>
         <a th:href="@{/}" class="nav-item">Xem cửa hàng</a>
+
     </nav>
     <div class="sidebar-foot" th:if="${!#strings.startsWith(active, 'owner-') and !#strings.startsWith(active, 'staff-')}">Giao diện demo · dữ liệu mock</div>
     <div class="sidebar-backdrop" onclick="document.body.classList.remove('sidebar-open')"></div>
@@ -75,8 +78,7 @@
             <input type="search" placeholder="Tìm nhanh..." aria-label="Tìm nhanh"
                    onkeydown="if(event.key==='Enter'){toast('Tìm kiếm demo: ' + this.value, 'warning')}">
         </div>
-        <button class="header-btn" type="button"
-                onclick="toast('3 thông báo mới: 2 đơn chờ duyệt, 1 sản phẩm sắp hết hàng', 'warning')">Thông báo</button>
+        <a class="header-btn" th:href="@{/thong-bao}">Thông báo</a>
         <div class="dropdown" data-dropdown>
             <button class="user-chip" type="button" data-dropdown-toggle>
                 <span class="avatar">KA</span>

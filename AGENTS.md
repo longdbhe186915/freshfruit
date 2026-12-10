@@ -22,7 +22,7 @@ Java 25 · Spring Boot 4.2.0 · Thymeleaf (theo Spring Boot) · HTML, CSS, JS ·
 
 Một project Spring Boot, không tách thư mục frontend/backend:
 
-- Backend: `src/main/java<feature>/` gồm `*Controller`, `*Service`, `*Repository`, entity, DTO.
+- Backend: `src/main/java/com/group6/freshfruit/<feature>/` gồm `*Controller`, `*Service`, `*Repository`, entity, DTO.
 - Frontend: chia theo actor (người dùng màn hình), bên trong mỗi actor chia theo feature. Backend vẫn chia theo feature như trên.
   - `templates/<actor>/<feature>/*.html` (Thymeleaf).
   - `static/css/<actor>/`, `static/js/<actor>/`.

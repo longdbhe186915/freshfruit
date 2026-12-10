@@ -13,6 +13,8 @@ Agent cập nhật sau mỗi bước.
 - [ ] Cả nhóm duyệt `.sdd/constitution.md`, `.sdd/shared_context.md`.
 - [ ] Viết spec đầu tiên cho từng feature.
 - [x] Viết lại giao diện back-office thành 12 trang tại `/shop-owner/**`, `/staff/**` (nhánh `rewrite-frontend`). Chỉ FE; hợp đồng API đề xuất ở `docs/api/product-inventory.md`.
+- [x] Chuyển template về thư mục theo actor, giữ nguyên URL.
+- [x] Tách JS demo vào `static/js/demo/` (xóa khi backend xong).
 - [ ] Backend cho các API trên, phân quyền Shop Owner / Staff.
 
 ## Vướng mắc

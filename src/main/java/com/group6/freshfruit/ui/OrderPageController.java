@@ -15,18 +15,18 @@ public class OrderPageController {
 
     @GetMapping("/dat-hang/thanh-cong")
     String orderPlaced() {
-        return "shop/dat-hang-thanh-cong";
+        return "customer/checkout/dat-hang-thanh-cong";
     }
 
     @GetMapping("/thanh-toan/ket-qua")
     String paymentResult() {
-        return "shop/ket-qua-thanh-toan";
+        return "customer/payment/ket-qua-thanh-toan";
     }
 
     @GetMapping("/don-hang-cua-toi/{code}")
     String orderDetail(@PathVariable String code, Model model) {
         model.addAttribute("orderCode", code);
-        return "shop/don-hang-chi-tiet";
+        return "customer/order/don-hang-chi-tiet";
     }
 
     @GetMapping("/admin/ngoai-le-thanh-toan")

@@ -1,7 +1,7 @@
 
 # Quy ước giao diện FreshFruit
 
-Mọi trang mới phải nhìn và hoạt động giống các trang đã có trong `templates/shop/` và `templates/admin/`. Không tự thiết kế lại.
+Mọi trang mới phải nhìn và hoạt động giống các trang đã có trong `templates/customer/` và `templates/admin/`. Không tự thiết kế lại.
 
 Nguồn chuẩn (đọc trước khi làm trang):
 
@@ -10,10 +10,11 @@ Nguồn chuẩn (đọc trước khi làm trang):
 | `static/css/main.css` | Toàn bộ màu, khoảng cách, component. File CSS duy nhất. |
 | `templates/layout/customer.html` | Fragment `head`, `header`, `footer`, `scripts` cho trang khách. |
 | `templates/layout/admin.html` | Fragment `head`, `sidebar`, `header`, `scripts` cho trang quản trị. |
-| `static/js/app.js` | Tiện ích dùng chung (`toast`, `openModal`, `money`...) và JS mock của các trang hiện có. |
+| `static/js/shared/ui.js` | Tiện ích dùng chung (`toast`, `openModal`, `money`...). |
+| `static/js/demo/` | JS mock của các trang demo. Xóa khi backend xong. |
 | `static/js/main.js` | `postJson()` gửi dữ liệu kèm CSRF. |
 
-Trang mẫu nên copy: khách → `shop/gio-hang.html`; quản trị có bảng + modal → `admin/kho.html`.
+Trang mẫu nên copy: khách → `customer/cart/gio-hang.html`; quản trị có bảng + modal → `admin/kho.html`.
 
 ## 1. Luật bắt buộc
 
@@ -142,7 +143,7 @@ Ví dụ bảng có thao tác:
 ## 5. JavaScript
 
 - JavaScript thuần, không jQuery, không framework.
-- Mỗi trang có `<body data-page="...">`. JS của feature mới viết trong file riêng `static/js/<feature>.js` (ví dụ `voucher.js`), không thêm vào `app.js` để tránh xung đột khi merge. Nạp sau fragment `scripts`:
+- Mỗi trang có `<body data-page="...">`. JS của feature mới viết trong file riêng `static/js/<feature>.js` (ví dụ `voucher.js`), không thêm vào `js/demo/` để tránh xung đột khi merge. Nạp sau fragment `scripts`:
 
   ```html
   <th:block th:replace="~{layout/admin :: scripts}"></th:block>
@@ -155,7 +156,7 @@ Ví dụ bảng có thao tác:
       // ...
   });
   ```
-- Dùng lại tiện ích của `app.js`: `$`, `$$`, `money`, `fmtDate`, `esc`, `toast(msg, 'success'|'warning'|'error')`, `openModal(id)`, `closeModalFrom(el)`, `openConfirm(msg, onOk)`, `renderPagination(el, trang, tongTrang, onChange)`, `statusBadge(s)`.
+- Dùng lại tiện ích của `shared/ui.js`: `$`, `$$`, `money`, `fmtDate`, `esc`, `toast(msg, 'success'|'warning'|'error')`, `openModal(id)`, `closeModalFrom(el)`, `openConfirm(msg, onOk)`, `renderPagination(el, trang, tongTrang, onChange)`.
 - Chèn dữ liệu vào HTML luôn qua `esc()` để tránh XSS.
 - Gửi dữ liệu lên server bằng `postJson(url, body)` (có CSRF), không gọi `fetch` POST trực tiếp.
 - Kết quả thao tác báo bằng `toast`, xóa phải qua `openConfirm`.

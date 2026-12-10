@@ -1,0 +1,95 @@
+'use strict';
+(() => {
+    const base = BO.owner ? '/shop-owner/lo' : '/staff/lo';
+    const id = BO.params().get('id');
+    const source = (l) => l.nguon === 'thu_hoach' ? 'Thu hoạch' : 'Mua ngoài';
+    const status = (l) => [
+        l.dat ? BO.badge('Đạt', 'success') : BO.badge('Chưa đạt', 'info'),
+        l.sap_het_han && BO.badge('Sắp hết hạn', 'warning'),
+        l.can_huy && BO.badge('Cần hủy', 'danger'),
+        l.bi_khoa && BO.badge('Đã khóa', 'danger')
+    ].filter(Boolean).join(' ');
+
+    function listPage() {
+        const table = BO.list(BO.app, {
+            heads: ['Mã lô', 'Sản phẩm', 'Nguồn', 'Hạn dùng', 'Kg đạt', 'Đã đóng', 'Trạng thái', 'Thao tác'],
+            load: () => BO.get('/api/lo'),
+            empty: 'Không có lô phù hợp.',
+            filters: [
+                { name: 'nguon', html: BO.filter('nguon', 'Mọi nguồn', [['thu_hoach', 'Thu hoạch'], ['mua_ngoai', 'Mua ngoài']]), test: (l, v) => l.nguon === v },
+                { name: 'loc', html: BO.filter('loc', 'Mọi trạng thái', [['dat', 'Đã đạt'], ['sap_het_han', 'Sắp hết hạn'], ['can_huy', 'Cần hủy'], ['bi_khoa', 'Đã khóa']]), test: (l, v) => !!l[v] }
+            ],
+            row: (l) => `<tr><td>${esc(l.ma_lo)}</td><td>${esc(l.ten_san_pham)}</td><td>${source(l)}</td><td>${BO.date(l.han_dung)}</td>
+                <td>${l.kg_dat == null ? '' : BO.kg(l.kg_dat)}</td><td>${BO.kg(l.kg_da_dong)}</td><td>${status(l)}</td>
+                <td class="cell-actions"><a class="btn btn-outline btn-sm" href="${base}?id=${esc(l.id)}">Chi tiết</a></td></tr>`
+        });
+        if (!BO.owner) return;
+        BO.actions.innerHTML = '<button class="btn btn-danger" type="button">Khóa lô hết hạn ngay</button>';
+        BO.actions.onclick = (e) => {
+            if (!e.target.closest('button')) return;
+            BO.confirm('Khóa lô hết hạn', 'Khóa mọi lô đã quá hạn ngay bây giờ? Tồn khả dụng của các lô này sẽ về 0.', 'Chạy khóa lô', async () => {
+                const result = await BO.send('/api/quan-tri/tac-vu/khoa-lo-het-han', {});
+                toast(`Đã khóa ${BO.num(result.so_lo_khoa)} lô.`);
+                table.reload();
+            });
+        };
+    }
+
+    function detailPage() {
+        BO.actions.innerHTML = `<a class="btn btn-outline" href="${base}">Về danh sách</a>`;
+        const url = `/api/lo/${encodeURIComponent(id)}`;
+        const row = (label, value) => `<div class="summary-row"><span class="muted">${label}</span><span>${value}</span></div>`;
+        const load = () => BO.view(BO.app, () => BO.get(url), draw);
+
+        function draw(l) {
+            const canPrice = BO.owner && l.nguon === 'thu_hoach';
+            const price = canPrice
+                ? `<form class="mt-16" novalidate>${BO.input('gia_nhap_kg', 'Giá nhập mỗi kg (đ)', { type: 'number', value: l.gia_nhap_kg ?? '', attrs: 'required min="1" step="1"' })}
+                   <button class="btn btn-primary mt-16" type="submit">Lưu giá nhập</button></form>`
+                : BO.owner ? row('Giá nhập mỗi kg (theo phiếu mua)', l.gia_nhap_kg == null ? '' : money(l.gia_nhap_kg)) : '';
+            BO.app.innerHTML = `<div class="stack">
+                <div class="card"><div class="card-header"><h3>${esc(l.ma_lo)}</h3><span>${status(l)}</span></div><div class="card-body"><div class="summary-list">
+                    ${row('Sản phẩm', esc(l.ten_san_pham))}${row('Nguồn', `${source(l)}: ${esc(l.ten_nguon)}`)}
+                    ${row('Ngày thu hoạch', BO.date(l.ngay_thu_hoach))}${row('Kg đạt', l.kg_dat == null ? 'Chưa kiểm' : BO.kg(l.kg_dat))}
+                    ${row('Kg đã đóng', BO.kg(l.kg_da_dong))}${row('Hạn dùng', BO.date(l.han_dung))}</div>${price}</div></div>
+                <div class="card"><div class="card-header"><h3>Tem QR</h3></div><div class="card-body">
+                    ${l.sku?.length ? `<div class="toolbar"><select class="select" id="temSku" aria-label="SKU">${BO.options(l.sku.map((s) => [s.id, s.sku]), '', 'Chọn SKU')}</select></div><div id="tem"></div>`
+                        : '<div class="empty-state">Chưa có SKU để in tem.</div>'}</div></div>
+                <div class="card"><div class="card-header"><h3>Lịch sử khóa</h3></div>
+                    ${l.lich_su_khoa?.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Thời điểm</th><th>Lý do</th></tr></thead><tbody>
+                        ${l.lich_su_khoa.map((h) => `<tr><td>${BO.date(h.thoi_diem)}</td><td>${esc(h.ly_do)}</td></tr>`).join('')}</tbody></table></div>`
+                        : '<div class="empty-state">Lô chưa từng bị khóa.</div>'}</div></div>`;
+
+            const form = $('form', BO.app);
+            if (form) form.onsubmit = async (e) => {
+                e.preventDefault();
+                const save = $('[type="submit"]', form);
+                BO.clearErrors(form);
+                if (save.disabled || !BO.validate(form)) return;
+                save.disabled = true;
+                try {
+                    await BO.send(url, { gia_nhap_kg: Number(form.elements.gia_nhap_kg.value) }, 'PATCH');
+                    toast('Đã lưu giá nhập.');
+                    load();
+                } catch (err) {
+                    BO.serverError(form, err, save);
+                    save.disabled = false;
+                }
+            };
+            const sku = $('#temSku');
+            if (sku) sku.onchange = () => {
+                const host = $('#tem');
+                if (!sku.value) { BO.clear(host, ''); return; }
+                BO.view(host, () => BO.get(`${url}/tem?sku_id=${encodeURIComponent(sku.value)}`), (t) => {
+                    host.innerHTML = `<div class="sticker">${t.qr_url ? `<img src="${esc(t.qr_url)}" width="176" height="176" alt="QR lô ${esc(t.ma_lo)}, SKU ${esc(t.sku)}">` : '<p class="text-danger">Máy chủ chưa trả ảnh QR.</p>'}
+                        <div><strong>${esc(t.ten_san_pham)}</strong><div>SKU: ${esc(t.sku)}</div><div>Lô: ${esc(t.ma_lo)}</div><div>Hạn dùng: ${BO.date(t.han_dung)}</div></div></div>
+                        ${t.qr_url ? '<button class="btn btn-primary mt-16" type="button" id="print">In tem</button>' : ''}`;
+                    if ($('#print')) $('#print').onclick = () => window.print();
+                });
+            };
+        }
+        load();
+    }
+
+    if (id) detailPage(); else listPage();
+})();

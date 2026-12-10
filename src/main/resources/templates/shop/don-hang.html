@@ -1,52 +1,41 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Đơn hàng của tôi')}"></head>
-<body data-page="my-orders">
+<body data-page="ord-my-orders">
 <header th:replace="~{layout/customer :: header('orders')}"></header>
 
 <main class="container">
     <div class="page-head mt-24">
         <div>
             <h1>Đơn hàng của tôi</h1>
-            <p class="muted">Theo dõi trạng thái đơn · dữ liệu mô phỏng</p>
+            <p class="muted">Theo dõi trạng thái, thanh toán và hủy đơn.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a th:href="@{/khieu-nai}" class="btn btn-outline btn-sm">Khiếu nại của tôi</a>
+            <a th:href="@{/danh-gia}" class="btn btn-outline btn-sm">Đánh giá của tôi</a>
         </div>
     </div>
 
     <div class="toolbar">
-        <div class="search"><input class="input" id="orderSearch" type="search" placeholder="Tìm theo mã đơn..."></div>
-        <select class="select" id="orderStatusFilter">
-            <option value="">Mọi trạng thái</option>
-            <option value="pending_confirm">Chờ xác nhận</option>
-            <option value="confirmed">Đã xác nhận</option>
-            <option value="delivering">Đang giao</option>
-            <option value="delivered">Đã giao</option>
-            <option value="completed">Hoàn tất</option>
-            <option value="cancelled">Đã hủy</option>
-        </select>
-    </div>
-
-    <div id="myOrdersList" style="display:flex;flex-direction:column;gap:16px"></div>
-    <div class="empty-state" id="myOrdersEmpty" hidden>
-        Chưa có đơn hàng nào.
-        <div class="mt-16"><a th:href="@{/san-pham}" class="btn btn-primary">Mua sắm ngay</a></div>
-    </div>
-
-    <!-- Modal chi tiết -->
-    <div class="modal-backdrop" id="orderDetailModal">
-        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="orderDetailTitle">
-            <div class="modal-header">
-                <h3 id="orderDetailTitle">Chi tiết đơn hàng</h3>
-                <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
-            </div>
-            <div class="modal-body" id="orderDetailBody"></div>
-            <div class="modal-footer">
-                <button class="btn btn-outline" type="button" data-modal-close>Đóng</button>
-            </div>
+        <div class="search">
+            <label class="sr-only" for="orderSearch">Tìm đơn</label>
+            <input class="input" id="orderSearch" type="search" placeholder="Nhập mã đơn...">
         </div>
+        <div>
+            <label class="sr-only" for="orderStatusFilter">Trạng thái</label>
+            <select class="select" id="orderStatusFilter"></select>
+        </div>
+    </div>
+
+    <div id="myOrdersList" class="stack"></div>
+    <div class="card empty-state" id="myOrdersEmpty" hidden>
+        Chưa có đơn hàng phù hợp.
+        <div class="mt-16"><a th:href="@{/san-pham}" class="btn btn-primary">Mua sắm ngay</a></div>
     </div>
 </main>
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
+<th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/order.js}"></script>
 </body>
 </html>
-<th:block th:replace="~{layout/customer :: scripts}"></th:block>

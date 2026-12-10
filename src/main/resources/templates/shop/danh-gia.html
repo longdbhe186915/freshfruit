@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/customer :: head('Đánh giá của tôi')}"></head>
+<body data-page="ngoc-review" data-admin="false">
+<header th:replace="~{layout/customer :: header('orders')}"></header><main class="container section"><div class="page-head"><div><h1>Đánh giá của tôi</h1><p class="muted">Giao diện demo · dữ liệu mô phỏng lưu trong trình duyệt</p></div><div id="ngocActions"></div></div>
+<div id="ngocStats" class="stat-grid"></div>
+<div id="ngocToolbar" class="toolbar"></div>
+<div id="ngocContent" aria-live="polite"></div></main><footer th:replace="~{layout/customer :: footer}"></footer>
+<div class="modal-backdrop" id="ngocModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ngocTitle"><div class="modal-header"><h3 id="ngocTitle"></h3><button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button></div><div class="modal-body" id="ngocBody"></div></div></div>
+<th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/ngoc.js}"></script>
+</body></html>

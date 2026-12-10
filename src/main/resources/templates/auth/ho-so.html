@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/customer :: head('Hồ sơ cá nhân')}"></head>
+<body data-page="profile">
+<header th:replace="~{layout/customer :: header('')}"></header>
+<main class="container">
+    <div class="page-head mt-24"><div><h1>Tài khoản của tôi</h1><p class="muted">Quản lý hồ sơ và thông tin nhận hàng.</p></div></div>
+    <div class="account-layout">
+        <nav class="card card-body" aria-label="Menu tài khoản">
+            <p><strong>Minh Anh</strong></p><p class="muted small">Khách hàng thân thiết</p>
+            <p class="mt-16"><a th:href="@{/tai-khoan/ho-so}">Hồ sơ cá nhân</a></p>
+            <p class="mt-16"><a href="#dia-chi">Sổ địa chỉ</a></p>
+            <p class="mt-16"><a th:href="@{/don-hang-cua-toi}">Lịch sử mua hàng</a></p>
+            <p class="mt-16"><a href="#doi-mat-khau">Đổi mật khẩu</a></p>
+        </nav>
+        <section class="card"><div class="card-header"><h2>Thông tin cá nhân</h2><span class="badge badge-info">Email không thể thay đổi</span></div>
+            <div class="card-body"><form class="form-grid">
+                <div class="field"><label for="profileName">Họ và tên</label><input class="input" id="profileName" value="Nguyễn Minh Anh"></div>
+                <div class="field"><label for="profilePhone">Số điện thoại</label><input class="input" id="profilePhone" value="0912 345 678"></div>
+                <div class="field full"><label for="profileEmail">Email</label><input class="input" id="profileEmail" value="minhanh@email.com" readonly></div>
+                <div class="full"><button class="btn btn-primary" type="button">Lưu thay đổi</button></div>
+            </form></div>
+        </section>
+        <section class="card" id="dia-chi">
+            <div class="card-header"><h2>Địa chỉ nhận hàng</h2><button class="btn btn-outline btn-sm" type="button">Thêm địa chỉ</button></div>
+            <div class="card-body"><strong>Nhà riêng <span class="badge badge-success">Mặc định</span></strong><p class="muted mt-16">25 ngõ 18 phố Nguyễn Khánh Toàn, phường Quan Hoa, quận Cầu Giấy, Hà Nội</p><p class="muted small">Nguyễn Minh Anh · 0912 345 678</p><button class="btn btn-ghost btn-sm" type="button">Sửa địa chỉ</button></div>
+        </section>
+        <section class="card" id="doi-mat-khau">
+            <div class="card-header"><h2>Đổi mật khẩu</h2></div>
+            <div class="card-body"><form class="form-grid">
+                <div class="field"><label for="currentPassword">Mật khẩu hiện tại</label><input class="input" id="currentPassword" type="password"></div>
+                <div class="field"><label for="profileNewPassword">Mật khẩu mới</label><input class="input" id="profileNewPassword" type="password"></div>
+                <div class="field full"><label for="profileConfirmPassword">Nhập lại mật khẩu mới</label><input class="input" id="profileConfirmPassword" type="password"></div>
+                <div class="full"><button class="btn btn-outline" type="button">Cập nhật mật khẩu</button></div>
+            </form></div>
+        </section>
+    </div>
+</main>
+<footer th:replace="~{layout/customer :: footer}"></footer>
+<th:block th:replace="~{layout/customer :: scripts}"></th:block>
+</body>
+</html>

@@ -28,7 +28,7 @@ public class AdminPageController {
 
     @GetMapping("/admin/don-hang")
     String orders() {
-        return "admin/don-hang";
+        return "staff/order/don-hang";
     }
 
     @GetMapping("/admin/khach-hang")
@@ -43,11 +43,11 @@ public class AdminPageController {
 
     @GetMapping("/admin/khuyen-mai")
     String promotions() {
-        return "admin/khuyen-mai";
+        return "shop-owner/voucher/khuyen-mai";
     }
 
     @GetMapping("/admin/bao-cao")
     String reports() {
-        return "admin/bao-cao";
+        return "shop-owner/report/doanh-thu";
     }
 }

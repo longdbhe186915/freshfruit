@@ -29,9 +29,13 @@
     async function move(id, step) {
         const rows = byOrder(), i = rows.findIndex((x) => String(x.id) === id), other = rows[i + step];
         if (!other) throw new Error(step < 0 ? 'Danh mục đang ở đầu danh sách.' : 'Danh mục đang ở cuối danh sách.');
-        await BO.send(`/api/danh-muc/${rows[i].id}`, { thu_tu: other.thu_tu }, 'PATCH');
-        await BO.send(`/api/danh-muc/${other.id}`, { thu_tu: rows[i].thu_tu }, 'PATCH');
-        table.reload();
+        // shortcut: hai PATCH không nguyên tử, thay bằng một endpoint đổi thứ tự khi làm backend.
+        try {
+            await BO.send(`/api/danh-muc/${rows[i].id}`, { thu_tu: other.thu_tu }, 'PATCH');
+            await BO.send(`/api/danh-muc/${other.id}`, { thu_tu: rows[i].thu_tu }, 'PATCH');
+        } finally {
+            table.reload();
+        }
     }
 
     BO.actions.innerHTML = '<button class="btn btn-primary" type="button">Thêm danh mục</button>';

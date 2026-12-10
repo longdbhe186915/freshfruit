@@ -14,32 +14,32 @@ class HomeController {
 
     @GetMapping("/")
     String home() {
-        return "index";
+        return "guest/home/index";
     }
 
     @GetMapping("/san-pham")
     String productList() {
-        return "shop/san-pham";
+        return "guest/product/san-pham";
     }
 
     @GetMapping("/san-pham/{id}")
     String productDetail(@PathVariable long id, Model model) {
         model.addAttribute("productId", id);
-        return "shop/san-pham-chi-tiet";
+        return "guest/product/san-pham-chi-tiet";
     }
 
     @GetMapping("/gio-hang")
     String cart() {
-        return "shop/gio-hang";
+        return "customer/cart/gio-hang";
     }
 
     @GetMapping("/thanh-toan")
     String checkout() {
-        return "shop/thanh-toan";
+        return "customer/checkout/thanh-toan";
     }
 
     @GetMapping("/don-hang-cua-toi")
     String myOrders() {
-        return "shop/don-hang";
+        return "customer/order/don-hang";
     }
 }

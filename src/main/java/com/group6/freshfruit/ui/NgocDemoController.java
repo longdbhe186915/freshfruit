@@ -7,20 +7,20 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class NgocDemoController {
     @GetMapping("/admin/giao-hang")
-    String deliveries() { return "admin/giao-hang"; }
+    String deliveries() { return "staff/delivery/giao-hang"; }
 
     @GetMapping("/giao-hang")
-    String assignedDeliveries() { return "shop/giao-hang"; }
+    String assignedDeliveries() { return "field-staff/delivery/giao-hang"; }
 
     @GetMapping("/khieu-nai")
-    String complaints() { return "shop/khieu-nai"; }
+    String complaints() { return "customer/complaint/khieu-nai"; }
 
     @GetMapping("/admin/khieu-nai")
-    String manageComplaints() { return "admin/khieu-nai"; }
+    String manageComplaints() { return "shop-owner/complaint/khieu-nai"; }
 
     @GetMapping("/danh-gia")
-    String reviews() { return "shop/danh-gia"; }
+    String reviews() { return "customer/review/danh-gia"; }
 
     @GetMapping("/admin/danh-gia")
-    String manageReviews() { return "admin/danh-gia"; }
+    String manageReviews() { return "shop-owner/review/danh-gia"; }
 }

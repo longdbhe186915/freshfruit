@@ -1,0 +1,106 @@
+'use strict';
+
+/* Tiện ích giao diện dùng chung cho mọi trang. Không chứa dữ liệu mock. */
+
+/* ---------------- Tiện ích chung ---------------- */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const money = (n) => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0)) + ' đ';
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDate = (d) => new Date(d).toLocaleDateString('vi-VN');
+const todayISO = () => new Date().toISOString().slice(0, 10);
+
+function toast(message, type = 'success') {
+    let stack = $('#toastStack');
+    if (!stack) {
+        stack = document.createElement('div');
+        stack.id = 'toastStack';
+        stack.className = 'toast-stack';
+        document.body.appendChild(stack);
+    }
+    const el = document.createElement('div');
+    el.className = 'toast ' + type;
+    el.textContent = message;
+    stack.appendChild(el);
+    setTimeout(() => {
+        el.style.transition = 'opacity .2s';
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 220);
+    }, 2800);
+}
+
+/* ---------------- Modal / dropdown dùng chung ---------------- */
+function openModal(id) {
+    const m = document.getElementById(id);
+    if (m) m.classList.add('open');
+}
+function closeModalFrom(el) {
+    el.closest('.modal-backdrop')?.classList.remove('open');
+}
+
+let confirmCallback = null;
+function openConfirm(message, onOk) {
+    if (!$('#confirmModal')) {
+        const div = document.createElement('div');
+        div.className = 'modal-backdrop';
+        div.id = 'confirmModal';
+        div.innerHTML = `
+            <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+                <div class="modal-header"><h3 id="confirmTitle">Xác nhận xóa</h3></div>
+                <div class="modal-body"><p id="confirmMessage"></p></div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline" type="button" data-modal-close>Hủy</button>
+                    <button class="btn btn-danger" type="button" id="confirmOk">Xóa</button>
+                </div>
+            </div>`;
+        document.body.appendChild(div);
+    }
+    confirmCallback = onOk;
+    $('#confirmMessage').textContent = message;
+    openModal('confirmModal');
+}
+
+document.addEventListener('click', (e) => {
+    const closer = e.target.closest('[data-modal-close]');
+    if (closer) { closeModalFrom(closer); return; }
+
+    if (e.target.classList.contains('modal-backdrop')) { e.target.classList.remove('open'); return; }
+
+    if (e.target.id === 'confirmOk' && confirmCallback) {
+        const cb = confirmCallback;
+        confirmCallback = null;
+        $('#confirmModal')?.classList.remove('open');
+        cb();
+        return;
+    }
+
+    const toggle = e.target.closest('[data-dropdown-toggle]');
+    $$('.dropdown.open').forEach((d) => { if (!toggle || !d.contains(toggle)) d.classList.remove('open'); });
+    if (toggle) toggle.closest('.dropdown').classList.toggle('open');
+});
+
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    $$('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
+    $$('.dropdown.open').forEach((d) => d.classList.remove('open'));
+    document.body.classList.remove('nav-open', 'sidebar-open');
+});
+
+/* ---------------- Phân trang ---------------- */
+function renderPagination(container, current, totalPages, onChange) {
+    if (!container) return;
+    if (totalPages <= 1) { container.innerHTML = ''; return; }
+    const btn = (label, page, opts = {}) =>
+        `<button type="button" data-page-btn="${page}" ${opts.disabled ? 'disabled' : ''} class="${opts.active ? 'active' : ''}">${label}</button>`;
+    let html = btn('‹', current - 1, { disabled: current === 1 });
+    for (let p = 1; p <= totalPages; p++) html += btn(p, p, { active: p === current });
+    html += btn('›', current + 1, { disabled: current === totalPages });
+    container.innerHTML = html;
+    $$('[data-page-btn]', container).forEach((b) =>
+        b.addEventListener('click', () => {
+            const p = Number(b.dataset.pageBtn);
+            if (p >= 1 && p <= totalPages && p !== current) onChange(p);
+        })
+    );
+}
+

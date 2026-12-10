@@ -21,7 +21,7 @@ class HomeControllerTest {
 
     @Test
     void guestSeesHomePage() throws Exception {
-        mvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("index"));
+        mvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("guest/home/index"));
     }
 
     @Test

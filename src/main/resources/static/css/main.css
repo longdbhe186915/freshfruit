@@ -110,6 +110,9 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 
 /* ---------- Form ---------- */
 .form-grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ngoc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ngoc-evidence { width: 120px; height: 90px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--color-border); }
+.ngoc-note { white-space: pre-wrap; overflow-wrap: anywhere; }
 .form-grid .full { grid-column: 1 / -1; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label { font-size: 14px; font-weight: 600; }

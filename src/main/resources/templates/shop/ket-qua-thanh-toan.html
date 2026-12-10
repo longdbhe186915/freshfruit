@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/customer :: head('Kết quả thanh toán')}"></head>
+<body data-page="ord-pay-result">
+<header th:replace="~{layout/customer :: header('orders')}"></header>
+
+<main class="container">
+    <div class="page-head mt-24">
+        <div>
+            <h1>Kết quả thanh toán</h1>
+            <p class="muted">Trạng thái thanh toán của đơn hàng.</p>
+        </div>
+    </div>
+    <div id="resultRoot" style="max-width:640px"></div>
+</main>
+
+<footer th:replace="~{layout/customer :: footer}"></footer>
+<th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/order.js}"></script>
+</body>
+</html>

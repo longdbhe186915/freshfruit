@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/admin :: head('Ngoại lệ thanh toán')}"></head>
+<body data-page="ord-admin-pay-exceptions" style="margin:0">
+<div class="admin-shell">
+    <aside th:replace="~{layout/admin :: sidebar('pay-exceptions')}"></aside>
+    <div class="admin-main">
+        <header th:replace="~{layout/admin :: header('Ngoại lệ thanh toán')}"></header>
+
+        <main class="admin-content">
+            <div class="page-head">
+                <div>
+                    <h1>Ngoại lệ thanh toán</h1>
+                    <p>Giao dịch VNPay cần cửa hàng kiểm tra: trả trễ, sai số tiền, trả sau khi đơn đã hủy.</p>
+                </div>
+            </div>
+
+            <div class="stat-grid">
+                <div class="card stat-card"><div><div class="value" id="excOpenCount">0</div><div class="label">Chưa xử lý</div></div></div>
+                <div class="card stat-card"><div><div class="value" id="excDoneCount">0</div><div class="label">Đã xử lý</div></div></div>
+            </div>
+
+            <div class="toolbar">
+                <div>
+                    <label class="sr-only" for="excType">Loại ngoại lệ</label>
+                    <select class="select" id="excType"></select>
+                </div>
+                <div>
+                    <label class="sr-only" for="excState">Tình trạng</label>
+                    <select class="select" id="excState">
+                        <option value="open" selected>Chưa xử lý</option>
+                        <option value="done">Đã xử lý</option>
+                        <option value="">Tất cả</option>
+                    </select>
+                </div>
+                <span class="spacer"></span>
+                <span class="muted small" id="excCount"></span>
+            </div>
+
+            <div class="card">
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                        <tr><th>Mã giao dịch</th><th>Mã đơn</th><th>Loại</th><th>Số tiền nhận</th><th>Tổng đơn</th><th>Tình trạng</th><th>Thao tác</th></tr>
+                        </thead>
+                        <tbody id="excTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<div class="modal-backdrop" id="excModal">
+    <form class="modal" id="excForm" role="dialog" aria-modal="true" aria-labelledby="excModalTitle" novalidate>
+        <div class="modal-header">
+            <h3 id="excModalTitle">Giao dịch</h3>
+            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
+        </div>
+        <div class="modal-body">
+            <div id="excInfo"></div>
+            <div class="field mt-16">
+                <label for="excNote">Cách đã xử lý</label>
+                <textarea class="textarea" id="excNote" maxlength="500" placeholder="Ví dụ: đã gọi khách, hoàn tiền qua chuyển khoản ngày 10/12."></textarea>
+                <small>Bắt buộc khi đánh dấu đã xử lý.</small>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" type="button" data-modal-close>Đóng</button>
+            <button class="btn btn-primary" type="submit" id="excSave">Đánh dấu đã xử lý</button>
+        </div>
+    </form>
+</div>
+
+<th:block th:replace="~{layout/admin :: scripts}"></th:block>
+<script th:src="@{/js/order.js}"></script>
+</body>
+</html>

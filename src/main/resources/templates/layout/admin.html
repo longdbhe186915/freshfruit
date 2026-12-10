@@ -25,6 +25,7 @@
         <a th:href="@{/admin/khach-hang}" class="nav-item" th:classappend="${active == 'customers'} ? 'active' : ''">Khách hàng</a>
         <a th:href="@{/admin/tai-khoan}" class="nav-item" th:classappend="${active == 'accounts'} ? 'active' : ''">Tài khoản và phân quyền</a>
         <a th:href="@{/admin/khuyen-mai}" class="nav-item" th:classappend="${active == 'promotions'} ? 'active' : ''">Khuyến mãi</a>
+        <a th:href="@{/admin/ngoai-le-thanh-toan}" class="nav-item" th:classappend="${active == 'pay-exceptions'} ? 'active' : ''">Ngoại lệ thanh toán</a>
 
         <div class="nav-label">Hàng hoá</div>
         <a th:href="@{/admin/san-pham}" class="nav-item" th:classappend="${active == 'products'} ? 'active' : ''">Sản phẩm</a>
@@ -32,6 +33,11 @@
         <a th:href="@{/admin/kho}" class="nav-item" th:classappend="${active == 'inventory'} ? 'active' : ''">Tồn kho</a>
 
         <div class="nav-label">Khác</div>
+        <a th:href="@{/admin/cau-hinh-ban-hang}" class="nav-item" th:classappend="${active == 'sales-settings'} ? 'active' : ''">Cấu hình bán hàng</a>
+        <a th:href="@{/admin/giao-hang}" class="nav-item" th:classappend="${active == 'delivery'} ? 'active' : ''">Giao hàng</a>
+        <a th:href="@{/admin/khieu-nai}" class="nav-item" th:classappend="${active == 'complaint'} ? 'active' : ''">Khiếu nại</a>
+        <a th:href="@{/admin/danh-gia}" class="nav-item" th:classappend="${active == 'review'} ? 'active' : ''">Đánh giá</a>
+        <a th:href="@{/giao-hang}" class="nav-item">Góc nhân viên giao hàng</a>
         <a th:href="@{/thong-bao}" class="nav-item">Thông báo</a>
         <a th:href="@{/}" class="nav-item">Xem cửa hàng</a>
 

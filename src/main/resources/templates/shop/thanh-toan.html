@@ -1,80 +1,74 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Thanh toán')}"></head>
-<body data-page="checkout">
+<body data-page="ord-checkout">
 <header th:replace="~{layout/customer :: header('shop')}"></header>
 
 <main class="container">
     <div class="page-head mt-24">
         <div>
             <h1>Thanh toán</h1>
-            <p class="muted">Điền thông tin giao hàng · dữ liệu mô phỏng, không gửi lên server.</p>
+            <p class="muted">Chọn địa chỉ, thời gian giao và cách thanh toán. Chỉ giao trong Hà Nội.</p>
         </div>
+        <a th:href="@{/gio-hang}" class="btn btn-ghost">Quay lại giỏ hàng</a>
     </div>
 
+    <div id="ckStoreNotice"></div>
+    <div id="ckWarnings"></div>
+
     <form class="checkout-grid" id="checkoutForm" novalidate>
-        <div style="display:flex;flex-direction:column;gap:20px">
+        <div class="stack">
             <section class="card">
-                <div class="card-header"><h3>1. Thông tin người nhận</h3></div>
+                <div class="card-header">
+                    <h3>1. Địa chỉ giao hàng</h3>
+                    <button class="btn btn-outline btn-sm" type="button" id="addAddress">Thêm địa chỉ</button>
+                </div>
+                <div class="card-body" id="addrList"></div>
+            </section>
+
+            <section class="card">
+                <div class="card-header"><h3>2. Thời gian giao hàng</h3></div>
                 <div class="card-body">
-                    <div class="form-grid">
-                        <div class="field">
-                            <label for="ckName">Họ tên</label>
-                            <input class="input" id="ckName" required placeholder="Nguyễn Văn A">
-                        </div>
-                        <div class="field">
-                            <label for="ckPhone">Số điện thoại</label>
-                            <input class="input" id="ckPhone" required inputmode="tel" placeholder="09xx xxx xxx">
-                        </div>
-                        <div class="field full">
-                            <label for="ckAddress">Địa chỉ giao hàng</label>
-                            <input class="input" id="ckAddress" required placeholder="Số nhà, đường, phường, quận">
-                        </div>
-                        <div class="field">
-                            <label for="ckDistrict">Quận / Huyện</label>
-                            <select class="select" id="ckDistrict">
-                                <option>Cầu Giấy</option>
-                                <option>Đống Đa</option>
-                                <option>Ba Đình</option>
-                                <option>Hoàn Kiếm</option>
-                                <option>Hai Bà Trưng</option>
-                                <option>Thanh Xuân</option>
-                                <option>Hà Đông</option>
-                            </select>
-                        </div>
-                        <div class="field">
-                            <label for="ckNote">Ghi chú</label>
-                            <input class="input" id="ckNote" placeholder="Ví dụ: giao buổi sáng">
-                        </div>
+                    <div class="field">
+                        <label for="ckDate">Ngày giao</label>
+                        <select class="select" id="ckDate"></select>
                     </div>
+                    <p class="small muted mt-16">Khung giờ</p>
+                    <div id="slotList"></div>
                 </div>
             </section>
 
             <section class="card">
-                <div class="card-header"><h3>2. Phương thức thanh toán</h3></div>
+                <div class="card-header"><h3>3. Phương thức thanh toán</h3></div>
                 <div class="card-body">
                     <label class="pay-option">
                         <input type="radio" name="pay" value="cod" checked>
-                        <span><strong>Thanh toán khi nhận hàng (COD)</strong><br><small class="muted">Trả tiền mặt khi shipper giao.</small></span>
+                        <span><strong>Thanh toán khi nhận hàng (COD)</strong><br><small class="muted">Trả tiền mặt cho nhân viên giao hàng.</small></span>
                     </label>
                     <label class="pay-option">
-                        <input type="radio" name="pay" value="bank">
-                        <span><strong>Chuyển khoản ngân hàng</strong><br><small class="muted">Mô phỏng thanh toán online (VNPay demo).</small></span>
+                        <input type="radio" name="pay" value="online">
+                        <span><strong>Thanh toán online qua VNPay</strong><br><small class="muted">Đơn được giữ trong thời gian chờ thanh toán, quá hạn sẽ tự hủy.</small></span>
                     </label>
                 </div>
             </section>
 
             <section class="card">
-                <div class="card-header"><h3>3. Phương thức giao hàng</h3></div>
+                <div class="card-header"><h3>4. Ưu đãi</h3></div>
                 <div class="card-body">
-                    <label class="pay-option">
-                        <input type="radio" name="ship" value="standard" checked>
-                        <span><strong>Giao tiêu chuẩn trong ngày</strong><br><small class="muted">Nội thành Hà Nội · 25.000đ</small></span>
-                    </label>
-                    <label class="pay-option">
-                        <input type="radio" name="ship" value="express">
-                        <span><strong>Giao nhanh 2 giờ</strong><br><small class="muted">Phụ thu 45.000đ · nội thành</small></span>
-                    </label>
+                    <div class="field">
+                        <label for="voucherInput">Mã giảm giá</label>
+                        <div style="display:flex;gap:8px">
+                            <input class="input" id="voucherInput" placeholder="Ví dụ: FRESH10">
+                            <button class="btn btn-outline" id="voucherApply" type="button">Áp dụng</button>
+                            <button class="btn btn-ghost" id="voucherRemove" type="button" hidden>Bỏ mã</button>
+                        </div>
+                        <small class="text-success" id="voucherMsg" hidden></small>
+                    </div>
+                    <div class="field mt-16">
+                        <label for="ckPoints">Dùng điểm thưởng</label>
+                        <input class="input" id="ckPoints" type="number" min="0" step="1" value="0" inputmode="numeric">
+                        <small id="ckPointsHint"></small>
+                    </div>
                 </div>
             </section>
         </div>
@@ -82,36 +76,61 @@
         <aside class="card" style="position:sticky;top:84px">
             <div class="card-header"><h3>Đơn hàng của bạn</h3></div>
             <div class="card-body">
-                <div id="checkoutItems" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px"></div>
-                <div class="summary-list">
+                <div class="summary-list" id="ckItems"></div>
+                <div class="summary-list mt-16">
                     <div class="summary-row"><span>Tạm tính</span><strong id="ckSubtotal">0 đ</strong></div>
                     <div class="summary-row"><span>Phí giao hàng</span><strong id="ckShipping">0 đ</strong></div>
-                    <div class="summary-row"><span>Giảm giá</span><strong class="text-success" id="ckDiscount">0 đ</strong></div>
-                    <div class="summary-row total"><span>Tổng</span><span id="ckTotal">0 đ</span></div>
+                    <div class="summary-row"><span>Voucher</span><strong class="text-success" id="ckVoucher">0 đ</strong></div>
+                    <div class="summary-row"><span>Điểm thưởng</span><strong class="text-success" id="ckPointsValue">0 đ</strong></div>
+                    <div class="summary-row total"><span>Tổng thanh toán</span><span id="ckTotal">0 đ</span></div>
                 </div>
-                <button type="submit" class="btn btn-primary btn-block mt-16">Đặt hàng</button>
-                <p class="small muted mt-16">Bằng việc đặt hàng, bạn đồng ý điều khoản mua bán (demo).</p>
+                <button type="submit" class="btn btn-primary btn-block mt-16" id="placeOrder">Đặt hàng</button>
+                <p class="small muted mt-16">Giá, tồn kho và khung giờ được kiểm tra lại khi bấm Đặt hàng.</p>
             </div>
         </aside>
     </form>
-
-    <!-- Modal xác nhận -->
-    <div class="modal-backdrop" id="orderSuccessModal">
-        <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="orderSuccessTitle">
-            <div class="modal-header"><h3 id="orderSuccessTitle">Đặt hàng thành công</h3></div>
-            <div class="modal-body" style="text-align:center">
-                <p>Mã đơn của bạn: <strong id="successOrderCode"></strong></p>
-                <p class="muted small">Đây là giao diện demo, đơn hàng chỉ được mô phỏng trên trình duyệt.</p>
-            </div>
-            <div class="modal-footer">
-                <a th:href="@{/don-hang-cua-toi}" class="btn btn-outline">Xem đơn hàng</a>
-                <a th:href="@{/san-pham}" class="btn btn-primary">Tiếp tục mua</a>
-            </div>
-        </div>
-    </div>
 </main>
 
+<div class="modal-backdrop" id="addrModal">
+    <form class="modal" id="addrForm" role="dialog" aria-modal="true" aria-labelledby="addrModalTitle" novalidate>
+        <div class="modal-header">
+            <h3 id="addrModalTitle">Thêm địa chỉ giao hàng</h3>
+            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-grid">
+                <div class="field">
+                    <label for="addrName">Họ tên người nhận</label>
+                    <input class="input" id="addrName" required>
+                </div>
+                <div class="field">
+                    <label for="addrPhone">Số điện thoại</label>
+                    <input class="input" id="addrPhone" required inputmode="tel" placeholder="09xxxxxxxx">
+                </div>
+                <div class="field full">
+                    <label for="addrLine">Số nhà, đường, phường</label>
+                    <input class="input" id="addrLine" required placeholder="12 Phố Huế, phường Ngô Thì Nhậm">
+                </div>
+                <div class="field">
+                    <label for="addrZone">Quận / huyện (Hà Nội)</label>
+                    <select class="select" id="addrZone"></select>
+                    <small>Cửa hàng chỉ giao trong Hà Nội.</small>
+                </div>
+                <div class="field">
+                    <label for="addrDefault">Đặt làm mặc định</label>
+                    <input type="checkbox" id="addrDefault">
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" type="button" data-modal-close>Hủy</button>
+            <button class="btn btn-primary" type="submit">Lưu địa chỉ</button>
+        </div>
+    </form>
+</div>
+
 <footer th:replace="~{layout/customer :: footer}"></footer>
+<th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/order.js}"></script>
 </body>
 </html>
-<th:block th:replace="~{layout/customer :: scripts}"></th:block>

@@ -40,9 +40,12 @@
         <div class="section-head"><h2>Sản phẩm liên quan</h2></div>
         <div class="product-grid" id="relatedGrid"></div>
     </section>
+<section class="section" id="ngocPublicReviews"><div class="section-head"><h2>Đánh giá sản phẩm</h2><a href="/danh-gia">Viết đánh giá</a></div><div class="toolbar" id="ngocToolbar"></div><div id="ngocContent" aria-live="polite"></div></section>
 </main>
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
 </body>
 </html>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
+
+<script th:src="@{/js/ngoc.js}"></script>

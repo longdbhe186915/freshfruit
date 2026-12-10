@@ -20,19 +20,19 @@ class NgocDemoControllerTest {
     @Test
     void demoPagesRenderWithSharedStyleAndFeatureScript() throws Exception {
         String[][] routes = {
-            {"/giao-hang", "shop/giao-hang"},
-            {"/khieu-nai", "shop/khieu-nai"},
-            {"/danh-gia", "shop/danh-gia"},
-            {"/admin/giao-hang", "admin/giao-hang"},
-            {"/admin/khieu-nai", "admin/khieu-nai"},
-            {"/admin/danh-gia", "admin/danh-gia"}
+            {"/giao-hang", "field-staff/delivery/giao-hang"},
+            {"/khieu-nai", "customer/complaint/khieu-nai"},
+            {"/danh-gia", "customer/review/danh-gia"},
+            {"/admin/giao-hang", "staff/delivery/giao-hang"},
+            {"/admin/khieu-nai", "shop-owner/complaint/khieu-nai"},
+            {"/admin/danh-gia", "shop-owner/review/danh-gia"}
         };
         for (String[] route : routes) {
             mvc.perform(get(route[0]))
                 .andExpect(status().isOk())
                 .andExpect(view().name(route[1]))
                 .andExpect(content().string(containsString("/css/main.css")))
-                .andExpect(content().string(containsString("/js/ngoc.js")))
+                .andExpect(content().string(containsString("/js/demo/ngoc.js")))
                 .andExpect(content().string(containsString("id=\"ngocContent\"")));
         }
     }

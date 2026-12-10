@@ -1,6 +1,6 @@
 'use strict';
 /* Dùng chung cho các trang back-office: gọi API, danh sách, form trong modal, lỗi tại chỗ.
-   Dùng $, $$, esc, money, toast của app.js và postJson của main.js. */
+   Dùng $, $$, esc, money, toast của ui.js và postJson của main.js. */
 
 const BO = (() => {
     const MESSAGES = {

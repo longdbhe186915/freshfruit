@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/customer :: head('Chi tiết đơn hàng')}"></head>
+<body data-page="ord-detail" th:attr="data-order-code=${orderCode}">
+<header th:replace="~{layout/customer :: header('orders')}"></header>
+
+<main class="container">
+    <div class="page-head mt-24">
+        <div>
+            <h1 id="detailTitle">Chi tiết đơn hàng</h1>
+            <p class="muted" id="detailSub"></p>
+        </div>
+        <a th:href="@{/don-hang-cua-toi}" class="btn btn-ghost">Về danh sách đơn</a>
+    </div>
+    <div id="detailRoot"></div>
+</main>
+
+<div class="modal-backdrop" id="cancelModal">
+    <form class="modal modal-sm" id="cancelForm" role="dialog" aria-modal="true" aria-labelledby="cancelTitle" novalidate>
+        <div class="modal-header">
+            <h3 id="cancelTitle">Hủy đơn hàng</h3>
+            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
+        </div>
+        <div class="modal-body">
+            <div class="field">
+                <label for="cancelReason">Lý do hủy</label>
+                <select class="select" id="cancelReason"></select>
+            </div>
+            <div class="field mt-16">
+                <label for="cancelNote">Ghi chú thêm</label>
+                <textarea class="textarea" id="cancelNote" maxlength="400" placeholder="Không bắt buộc"></textarea>
+            </div>
+            <p class="small muted mt-16">Đơn đã thanh toán online sẽ được cửa hàng liên hệ hoàn tiền.</p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" type="button" data-modal-close>Giữ đơn</button>
+            <button class="btn btn-danger" type="submit">Hủy đơn</button>
+        </div>
+    </form>
+</div>
+
+<footer th:replace="~{layout/customer :: footer}"></footer>
+<th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/order.js}"></script>
+</body>
+</html>

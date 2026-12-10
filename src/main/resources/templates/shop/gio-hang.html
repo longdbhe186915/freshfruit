@@ -1,23 +1,26 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Giỏ hàng')}"></head>
-<body data-page="cart">
+<body data-page="ord-cart">
 <header th:replace="~{layout/customer :: header('shop')}"></header>
 
 <main class="container">
     <div class="page-head mt-24">
         <div>
             <h1>Giỏ hàng</h1>
-            <p class="muted">Giỏ hàng được lưu trên trình duyệt của bạn.</p>
+            <p class="muted">Kiểm tra sản phẩm trước khi thanh toán. Giá chốt ở bước đặt hàng.</p>
         </div>
     </div>
 
-    <div class="checkout-grid" id="cartRoot">
-        <div class="card">
-            <div class="table-wrap">
-                <table class="data-table" id="cartTable">
+    <div id="storeNotice"></div>
+    <div id="cartWarnings"></div>
+
+    <div class="checkout-grid">
+        <section class="card">
+            <div class="table-wrap" id="cartTableWrap">
+                <table class="data-table">
                     <thead>
-                    <tr><th>Sản phẩm</th><th>Đơn giá</th><th>Số lượng</th><th>Tạm tính</th><th></th></tr>
+                    <tr><th>Sản phẩm</th><th>Đơn giá</th><th>Số lượng</th><th>Tạm tính</th><th>Thao tác</th></tr>
                     </thead>
                     <tbody id="cartBody"></tbody>
                 </table>
@@ -26,36 +29,30 @@
                 Giỏ hàng đang trống.
                 <div class="mt-16"><a th:href="@{/san-pham}" class="btn btn-primary">Mua sắm ngay</a></div>
             </div>
-        </div>
+        </section>
 
         <aside class="card">
-            <div class="card-header"><h3>Tóm tắt đơn</h3></div>
+            <div class="card-header"><h3>Tóm tắt giỏ hàng</h3></div>
             <div class="card-body">
                 <div class="summary-list">
                     <div class="summary-row"><span>Tạm tính</span><strong id="sumSubtotal">0 đ</strong></div>
-                    <div class="summary-row"><span>Phí giao hàng</span><strong id="sumShipping">0 đ</strong></div>
-                    <div class="summary-row"><span>Giảm giá</span><strong id="sumDiscount" class="text-success">0 đ</strong></div>
-                    <div class="summary-row total"><span>Tổng</span><span id="sumTotal">0 đ</span></div>
+                    <div class="summary-row"><span>Phí giao hàng dự kiến</span><strong id="sumShipping">0 đ</strong></div>
+                    <div class="summary-row total"><span>Tổng tạm tính</span><span id="sumTotal">0 đ</span></div>
                 </div>
+                <p class="small muted mt-16" id="freeShipHint"></p>
+                <p class="small muted">Voucher và điểm thưởng áp dụng ở bước thanh toán.</p>
 
-                <div class="mt-16">
-                    <label class="small muted" for="voucherInput">Mã giảm giá (thử <code>FRESH10</code>)</label>
-                    <div style="display:flex;gap:8px;margin-top:6px">
-                        <input class="input" id="voucherInput" placeholder="Nhập mã...">
-                        <button class="btn btn-outline" id="voucherApply" type="button">Áp dụng</button>
-                    </div>
-                    <div class="small text-success mt-16" id="voucherMsg" hidden></div>
-                </div>
-
-                <a th:href="@{/thanh-toan}" class="btn btn-primary btn-block mt-16" id="goCheckout">Tiến hành thanh toán</a>
-                <a th:href="@{/san-pham}" class="btn btn-ghost btn-block mt-16">Tiếp tục mua sắm</a>
-                <p class="small muted mt-16">Miễn phí giao hàng cho đơn từ 300.000đ.</p>
+                <button class="btn btn-outline btn-block mt-16" type="button" id="acceptPrices" hidden>Cập nhật giá mới</button>
+                <button class="btn btn-primary btn-block mt-16" type="button" id="goCheckout">Tiến hành thanh toán</button>
+                <p class="small text-danger mt-16" id="checkoutHint"></p>
+                <a th:href="@{/san-pham}" class="btn btn-ghost btn-block">Tiếp tục mua sắm</a>
             </div>
         </aside>
     </div>
 </main>
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
+<th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/order.js}"></script>
 </body>
 </html>
-<th:block th:replace="~{layout/customer :: scripts}"></th:block>

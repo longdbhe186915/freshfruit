@@ -21,6 +21,7 @@ public class SecurityConfig {
                 .requestMatchers("/", "/css/**", "/js/**", "/images/**", "/error").permitAll()
                 .requestMatchers("/san-pham", "/san-pham/**", "/gio-hang", "/thanh-toan",
                                  "/don-hang-cua-toi", "/admin/**").permitAll()
+
                 .requestMatchers(HttpMethod.GET, "/dang-nhap", "/dang-ky", "/quen-mat-khau",
                                  "/tai-khoan/ho-so",
                                  "/thong-bao", "/thong-bao/**").permitAll()

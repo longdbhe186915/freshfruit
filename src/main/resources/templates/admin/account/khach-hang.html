@@ -1,7 +1,14 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /admin/khach-hang
+    -> AdminPageController (chỉ trả view, chưa có service / repository)
+    -> templates/admin/account/khach-hang.html
+    -> JS: demo/app.js (nạp từ layout), chạy theo data-page="admin-customers"
+  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/admin :: head('Khách hàng')}"></head>
-<body data-page="admin-customers" style="margin:0">
+<body data-page="admin-customers">
 <div class="admin-shell">
     <aside th:replace="~{layout/admin :: sidebar('customers')}"></aside>
     <div class="admin-main">

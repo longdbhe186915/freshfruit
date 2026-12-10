@@ -1,4 +1,8 @@
 'use strict';
+/*
+ * Màn xuất kho: hàng đợi (GET /hang-doi-xuat) -> mở đơn (?phieu=) -> quét QR từng dòng -> hoàn tất xuất.
+ * Mỗi lần quét / đổi lô / hoàn tất là một PATCH vào /phieu-nhat; lỗi server hiện tại ô quét.
+ */
 (() => {
     const base = '/staff/xuat-kho';
     const slipId = BO.params().get('phieu');
@@ -6,7 +10,7 @@
     function queue() {
         const table = BO.list(BO.app, {
             heads: ['Mã đơn', 'Khách hàng', 'Ngày giao', 'Số dòng', 'Thao tác'],
-            load: () => BO.get('/api/hang-doi-xuat').then((rows) => rows
+            load: () => BO.get('/api/quan-tri/hang-doi-xuat').then((rows) => rows
                 .map((r) => ({ ...r, id: r.don_id }))
                 .sort((a, b) => a.ngay_giao.localeCompare(b.ngay_giao))),
             empty: 'Không có đơn nào chờ xuất.',
@@ -17,7 +21,7 @@
             // Phiếu nhặt là chi tiết của backend: chưa có thì tạo ngầm khi mở đơn.
             open: async (id) => {
                 const order = table.find(id);
-                const pick = order.phieu_nhat_id ?? (await BO.send('/api/phieu-nhat', { don_id: order.don_id })).id;
+                const pick = order.phieu_nhat_id ?? (await BO.send('/api/quan-tri/phieu-nhat', { don_id: order.don_id })).id;
                 location.href = `${base}?phieu=${encodeURIComponent(pick)}`;
             }
         });
@@ -25,7 +29,7 @@
 
     function slipPage() {
         BO.actions.innerHTML = `<a class="btn btn-outline" href="${base}">Về hàng đợi</a>`;
-        const url = `/api/phieu-nhat/${encodeURIComponent(slipId)}`;
+        const url = `/api/quan-tri/phieu-nhat/${encodeURIComponent(slipId)}`;
         let slip;
         const load = () => BO.view(BO.app, () => BO.get(url), (data) => { slip = data; draw(); });
 
@@ -50,7 +54,7 @@
             if (!input.value.trim()) return BO.fieldError(form, 'ma_qr', 'Hãy quét mã QR.');
             input.readOnly = true;
             try {
-                await BO.send(`/api/phieu-nhat/dong/${form.dataset.line}`, { ma_qr: input.value.trim() }, 'PATCH');
+                await BO.send(`/api/quan-tri/phieu-nhat/dong/${form.dataset.line}`, { ma_qr: input.value.trim() }, 'PATCH');
                 slip.dong.find((d) => String(d.id) === form.dataset.line).da_doi_chieu = true;
                 draw();
             } catch (err) {
@@ -68,7 +72,7 @@
                 `<div class="form-grid">${BO.select('lo_id', 'Lô mới', lots.map((l) => [l.lo_id, `${l.ma_lo}, hạn ${BO.date(l.han_dung)}, khả dụng ${BO.num(l.ton_kha_dung)}`]), '', { attrs: 'required', cls: 'full' })}
                  ${BO.input('ly_do', 'Lý do đổi lô', { attrs: 'required maxlength="255"', cls: 'full' })}</div>`,
                 async (v) => {
-                    await BO.send(`/api/phieu-nhat/dong/${line.id}`, { lo_id: Number(v.lo_id), ly_do: v.ly_do }, 'PATCH');
+                    await BO.send(`/api/quan-tri/phieu-nhat/dong/${line.id}`, { lo_id: Number(v.lo_id), ly_do: v.ly_do }, 'PATCH');
                     toast('Đã đổi lô, hãy quét lại.');
                     load();
                 }, { ok: 'Đổi lô' });

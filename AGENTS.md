@@ -17,6 +17,7 @@ Mọi agent phải cài và dùng skill ponytail (https://github.com/DietrichGeb
 ## 1. Stack (không tự đổi)
 
 Java 25 · Spring Boot 4.2.0 · Thymeleaf (theo Spring Boot) · HTML, CSS, JS · MySQL 9.7 · Maven · JUnit 5 + MockMvc.
+Đọc docs/database.md trước khi code. Không được sửa database hoặc file .sql.
 
 ## 2. Cấu trúc
 

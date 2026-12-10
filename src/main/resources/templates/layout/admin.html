@@ -12,19 +12,27 @@
 
 <!-- ===== Sidebar Admin ===== -->
 <aside th:fragment="sidebar(active)" class="sidebar">
-    <a th:href="@{/admin}" class="brand">
-        <strong style="color:var(--color-primary);font-size:18px">FreshFruit</strong>
+    <a th:href="${#strings.startsWith(active, 'owner-')} ? @{/shop-owner/tong-quan} : (${#strings.startsWith(active, 'staff-')} ? @{/staff/tong-quan} : @{/admin})" class="brand">
+        <strong class="brand-name">FreshFruit</strong>
     </a>
     <nav aria-label="Menu quản trị">
+<!-- Mỗi khu vực chỉ hiện menu của actor đó, chọn theo tiền tố khóa active: owner-, staff-, còn lại là admin. -->
         <th:block th:if="${#strings.startsWith(active, 'owner-')}">
             <div class="nav-label">Shop Owner</div>
+            <a th:href="@{/shop-owner/tong-quan}" class="nav-item" th:classappend="${active == 'owner-tong-quan'} ? 'active' : ''">Tổng quan</a>
+            <a th:href="@{/shop-owner/don-hang}" class="nav-item" th:classappend="${active == 'owner-don-hang'} ? 'active' : ''">Duyệt đơn</a>
+            <a th:href="@{/shop-owner/ngoai-le-thanh-toan}" class="nav-item" th:classappend="${active == 'owner-ngoai-le'} ? 'active' : ''">Ngoại lệ thanh toán</a>
+            <a th:href="@{/shop-owner/khieu-nai}" class="nav-item" th:classappend="${active == 'owner-khieu-nai'} ? 'active' : ''">Khiếu nại</a>
+            <a th:href="@{/shop-owner/danh-gia}" class="nav-item" th:classappend="${active == 'owner-danh-gia'} ? 'active' : ''">Đánh giá</a>
+            <a th:href="@{/shop-owner/khuyen-mai}" class="nav-item" th:classappend="${active == 'owner-khuyen-mai'} ? 'active' : ''">Khuyến mãi</a>
             <a th:href="@{/shop-owner/danh-muc}" class="nav-item" th:classappend="${active == 'owner-danh-muc'} ? 'active' : ''">Danh mục</a>
             <a th:href="@{/shop-owner/san-pham}" class="nav-item" th:classappend="${active == 'owner-san-pham'} ? 'active' : ''">Sản phẩm</a>
             <a th:href="@{/shop-owner/bien-the}" class="nav-item" th:classappend="${active == 'owner-bien-the'} ? 'active' : ''">Biến thể và giá</a>
             <a th:href="@{/shop-owner/nha-cung-cap}" class="nav-item" th:classappend="${active == 'owner-nha-cung-cap'} ? 'active' : ''">Nhà cung cấp</a>
             <a th:href="@{/shop-owner/lo}" class="nav-item" th:classappend="${active == 'owner-lo'} ? 'active' : ''">Lô hàng</a>
             <a th:href="@{/shop-owner/ton-kho}" class="nav-item" th:classappend="${active == 'owner-ton-kho'} ? 'active' : ''">Tồn kho</a>
-            <a th:href="@{/shop-owner/bao-cao}" class="nav-item" th:classappend="${active == 'owner-bao-cao'} ? 'active' : ''">Báo cáo</a>
+            <a th:href="@{/shop-owner/doanh-thu}" class="nav-item" th:classappend="${active == 'owner-doanh-thu'} ? 'active' : ''">Doanh thu</a>
+            <a th:href="@{/shop-owner/bao-cao}" class="nav-item" th:classappend="${active == 'owner-bao-cao'} ? 'active' : ''">Báo cáo lợi nhuận</a>
         </th:block>
         <th:block th:if="${#strings.startsWith(active, 'staff-')}">
             <div class="nav-label">Staff</div>
@@ -35,60 +43,43 @@
             <a th:href="@{/staff/xuat-kho}" class="nav-item" th:classappend="${active == 'staff-xuat-kho'} ? 'active' : ''">Xuất kho</a>
             <a th:href="@{/staff/phieu-kho}" class="nav-item" th:classappend="${active == 'staff-phieu-kho'} ? 'active' : ''">Phiếu kho</a>
             <a th:href="@{/staff/hoan-hang}" class="nav-item" th:classappend="${active == 'staff-hoan-hang'} ? 'active' : ''">Hoàn hàng</a>
+            <a th:href="@{/staff/giao-hang}" class="nav-item" th:classappend="${active == 'staff-giao-hang'} ? 'active' : ''">Giao hàng</a>
         </th:block>
         <th:block th:if="${!#strings.startsWith(active, 'owner-') and !#strings.startsWith(active, 'staff-')}">
-        <div class="nav-label">Tổng quan</div>
-        <a th:href="@{/admin}" class="nav-item" th:classappend="${active == 'dashboard'} ? 'active' : ''">Dashboard</a>
-        <a th:href="@{/admin/bao-cao}" class="nav-item" th:classappend="${active == 'reports'} ? 'active' : ''">Báo cáo doanh thu</a>
-
-        <div class="nav-label">Bán hàng</div>
-        <a th:href="@{/admin/don-hang}" class="nav-item" th:classappend="${active == 'orders'} ? 'active' : ''">Đơn hàng</a>
-        <a th:href="@{/admin/khach-hang}" class="nav-item" th:classappend="${active == 'customers'} ? 'active' : ''">Khách hàng</a>
-        <a th:href="@{/admin/tai-khoan}" class="nav-item" th:classappend="${active == 'accounts'} ? 'active' : ''">Tài khoản và phân quyền</a>
-        <a th:href="@{/admin/khuyen-mai}" class="nav-item" th:classappend="${active == 'promotions'} ? 'active' : ''">Khuyến mãi</a>
-        <a th:href="@{/admin/ngoai-le-thanh-toan}" class="nav-item" th:classappend="${active == 'pay-exceptions'} ? 'active' : ''">Ngoại lệ thanh toán</a>
-
-        <div class="nav-label">Hàng hoá</div>
-        <a th:href="@{/admin/san-pham}" class="nav-item" th:classappend="${active == 'products'} ? 'active' : ''">Sản phẩm</a>
-        <a th:href="@{/admin/danh-muc}" class="nav-item" th:classappend="${active == 'categories'} ? 'active' : ''">Danh mục</a>
-        <a th:href="@{/admin/kho}" class="nav-item" th:classappend="${active == 'inventory'} ? 'active' : ''">Tồn kho</a>
+            <div class="nav-label">Quản trị hệ thống</div>
+            <a th:href="@{/admin/tai-khoan}" class="nav-item" th:classappend="${active == 'accounts'} ? 'active' : ''">Tài khoản và phân quyền</a>
+            <a th:href="@{/admin/khach-hang}" class="nav-item" th:classappend="${active == 'customers'} ? 'active' : ''">Khách hàng</a>
+            <a th:href="@{/admin/cau-hinh-ban-hang}" class="nav-item" th:classappend="${active == 'sales-settings'} ? 'active' : ''">Cấu hình bán hàng</a>
         </th:block>
 
         <div class="nav-label">Khác</div>
-        <a th:href="@{/admin/cau-hinh-ban-hang}" class="nav-item" th:classappend="${active == 'sales-settings'} ? 'active' : ''">Cấu hình bán hàng</a>
-        <a th:href="@{/admin/giao-hang}" class="nav-item" th:classappend="${active == 'delivery'} ? 'active' : ''">Giao hàng</a>
-        <a th:href="@{/admin/khieu-nai}" class="nav-item" th:classappend="${active == 'complaint'} ? 'active' : ''">Khiếu nại</a>
-        <a th:href="@{/admin/danh-gia}" class="nav-item" th:classappend="${active == 'review'} ? 'active' : ''">Đánh giá</a>
-        <a th:href="@{/giao-hang}" class="nav-item">Góc nhân viên giao hàng</a>
         <a th:href="@{/thong-bao}" class="nav-item">Thông báo</a>
         <a th:href="@{/}" class="nav-item">Xem cửa hàng</a>
 
     </nav>
     <div class="sidebar-foot" th:if="${!#strings.startsWith(active, 'owner-') and !#strings.startsWith(active, 'staff-')}">Giao diện demo · dữ liệu mock</div>
-    <div class="sidebar-backdrop" onclick="document.body.classList.remove('sidebar-open')"></div>
+    <div class="sidebar-backdrop" data-body-remove="sidebar-open"></div>
 </aside>
 
 <!-- ===== Header Admin ===== -->
 <header th:fragment="header(title)" class="admin-header">
-    <button class="header-btn sidebar-toggle" type="button"
-            onclick="document.body.classList.toggle('sidebar-open')">Menu</button>
+    <button class="header-btn sidebar-toggle" type="button" data-body-toggle="sidebar-open">Menu</button>
     <span class="page-title" th:text="${title}">Dashboard</span>
     <div class="right">
         <div class="admin-search">
-            <input type="search" placeholder="Tìm nhanh..." aria-label="Tìm nhanh"
-                   onkeydown="if(event.key==='Enter'){toast('Tìm kiếm demo: ' + this.value, 'warning')}">
+            <input type="search" placeholder="Tìm nhanh..." aria-label="Tìm nhanh" data-demo-search>
         </div>
         <a class="header-btn" th:href="@{/thong-bao}">Thông báo</a>
         <div class="dropdown" data-dropdown>
             <button class="user-chip" type="button" data-dropdown-toggle>
                 <span class="avatar">KA</span>
-                <span class="name">Khánh Admin<small>Quản trị viên</small></span>
+                <span class="name">Tài khoản<small>Demo</small></span>
             </button>
             <div class="dropdown-menu">
                 <a th:href="@{/}">Về trang cửa hàng</a>
                 <a href="#">Hồ sơ cá nhân</a>
                 <a href="#">Cài đặt</a>
-                <button type="button" onclick="toast('Demo: chức năng đăng xuất', 'warning')">Đăng xuất</button>
+                <form class="contents" th:action="@{/dang-xuat}" method="post"><button type="submit">Đăng xuất</button></form>
             </div>
         </div>
     </div>

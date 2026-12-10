@@ -1,3 +1,11 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /staff/hoan-hang
+    -> BackOfficePageController (chỉ trả view, chưa có service / repository)
+    -> templates/staff/inventory/hoan-hang.html
+    -> shared/back-office.html (khung) -> shared/bo.js + staff/hoan-hang.js
+  JS gọi: /api/quan-tri/phieu-kho/{id}, /api/quan-tri/phieu-kho/hoan-ve, /api/quan-tri/phieu-kho
+  JS nhận JSON rồi vẽ vào #boApp; backend chưa có nên hiện đang báo lỗi tại chỗ.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{shared/back-office :: page('Hoàn hàng', 'Nhận lại hàng đã xuất.', 'staff-hoan-hang', '/js/staff/hoan-hang.js')}"></html>

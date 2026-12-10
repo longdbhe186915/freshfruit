@@ -1,9 +1,13 @@
 'use strict';
+/*
+ * Màn danh mục: GET /api/quan-tri/danh-muc -> bảng.
+ * Thêm / sửa / ẩn hiện / đổi thứ tự: POST hoặc PATCH -> tải lại bảng.
+ */
 (() => {
     const byOrder = () => table.all().slice().sort((a, b) => a.thu_tu - b.thu_tu);
     const table = BO.list(BO.app, {
         heads: ['Tên', 'Số sản phẩm', 'Hiển thị', 'Thứ tự', 'Thao tác'],
-        load: () => BO.get('/api/danh-muc').then((d) => d.sort((a, b) => a.thu_tu - b.thu_tu)),
+        load: () => BO.get('/api/quan-tri/danh-muc').then((d) => d.sort((a, b) => a.thu_tu - b.thu_tu)),
         empty: 'Chưa có danh mục.',
         row: (c) => `<tr><td>${esc(c.ten)}</td><td>${BO.num(c.so_san_pham)}</td>
             <td>${c.hien_thi ? BO.badge('Đang hiện', 'success') : BO.badge('Đang ẩn', 'warning')}</td>
@@ -20,7 +24,7 @@
             async (v, form) => {
                 const same = table.all().some((x) => x.id !== c?.id && x.ten.trim().toLowerCase() === v.ten.toLowerCase());
                 if (same) throw Object.assign(new Error('Tên danh mục đã tồn tại.'), { status: 409, data: { field: 'ten' } });
-                await BO.send(c ? `/api/danh-muc/${c.id}` : '/api/danh-muc', v, c ? 'PATCH' : 'POST');
+                await BO.send(c ? `/api/quan-tri/danh-muc/${c.id}` : '/api/quan-tri/danh-muc', v, c ? 'PATCH' : 'POST');
                 toast('Đã lưu danh mục.');
                 table.reload();
             });
@@ -31,8 +35,8 @@
         if (!other) throw new Error(step < 0 ? 'Danh mục đang ở đầu danh sách.' : 'Danh mục đang ở cuối danh sách.');
         // shortcut: hai PATCH không nguyên tử, thay bằng một endpoint đổi thứ tự khi làm backend.
         try {
-            await BO.send(`/api/danh-muc/${rows[i].id}`, { thu_tu: other.thu_tu }, 'PATCH');
-            await BO.send(`/api/danh-muc/${other.id}`, { thu_tu: rows[i].thu_tu }, 'PATCH');
+            await BO.send(`/api/quan-tri/danh-muc/${rows[i].id}`, { thu_tu: other.thu_tu }, 'PATCH');
+            await BO.send(`/api/quan-tri/danh-muc/${other.id}`, { thu_tu: rows[i].thu_tu }, 'PATCH');
         } finally {
             table.reload();
         }
@@ -43,7 +47,7 @@
     BO.on(BO.app, {
         edit: (id) => edit(table.find(id)),
         toggle: async (id) => {
-            await BO.send(`/api/danh-muc/${id}`, { hien_thi: !table.find(id).hien_thi }, 'PATCH');
+            await BO.send(`/api/quan-tri/danh-muc/${id}`, { hien_thi: !table.find(id).hien_thi }, 'PATCH');
             table.reload();
         },
         up: (id) => move(id, -1),

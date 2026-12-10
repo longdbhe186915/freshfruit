@@ -7,12 +7,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class MockUiController {
 
-    @GetMapping("/dang-nhap")
-    String login() { return "guest/auth/dang-nhap"; }
-
-    @GetMapping("/dang-ky")
-    String register() { return "guest/auth/dang-ky"; }
-
     @GetMapping("/quen-mat-khau")
     String forgotPassword() { return "guest/auth/quen-mat-khau"; }
 
@@ -26,6 +20,6 @@ public class MockUiController {
     String notificationDetail() { return "customer/notification/chi-tiet"; }
 
     @GetMapping("/admin/tai-khoan")
-    String accounts() { return "admin/tai-khoan"; }
+    String accounts() { return "admin/account/tai-khoan"; }
 
 }

@@ -1,4 +1,11 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /thanh-toan
+    -> HomeController (chỉ trả view, chưa có service / repository)
+    -> templates/customer/checkout/thanh-toan.html
+    -> JS: demo/order.js (kèm demo/app.js từ layout), chạy theo data-page="ord-checkout"
+  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Thanh toán')}"></head>
 <body data-page="ord-checkout">
@@ -57,7 +64,7 @@
                 <div class="card-body">
                     <div class="field">
                         <label for="voucherInput">Mã giảm giá</label>
-                        <div style="display:flex;gap:8px">
+                        <div class="row">
                             <input class="input" id="voucherInput" placeholder="Ví dụ: FRESH10">
                             <button class="btn btn-outline" id="voucherApply" type="button">Áp dụng</button>
                             <button class="btn btn-ghost" id="voucherRemove" type="button" hidden>Bỏ mã</button>
@@ -73,7 +80,7 @@
             </section>
         </div>
 
-        <aside class="card" style="position:sticky;top:84px">
+        <aside class="card card-sticky">
             <div class="card-header"><h3>Đơn hàng của bạn</h3></div>
             <div class="card-body">
                 <div class="summary-list" id="ckItems"></div>

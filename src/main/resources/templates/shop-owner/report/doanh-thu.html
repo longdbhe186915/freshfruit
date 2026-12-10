@@ -1,9 +1,16 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /shop-owner/doanh-thu
+    -> AdminPageController (chỉ trả view, chưa có service / repository)
+    -> templates/shop-owner/report/doanh-thu.html
+    -> JS: demo/app.js (nạp từ layout), chạy theo data-page="admin-reports"
+  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/admin :: head('Báo cáo doanh thu')}"></head>
-<body data-page="admin-reports" style="margin:0">
+<body data-page="admin-reports">
 <div class="admin-shell">
-    <aside th:replace="~{layout/admin :: sidebar('reports')}"></aside>
+    <aside th:replace="~{layout/admin :: sidebar('owner-doanh-thu')}"></aside>
     <div class="admin-main">
         <header th:replace="~{layout/admin :: header('Báo cáo doanh thu')}"></header>
 
@@ -13,13 +20,13 @@
                     <h1>Báo cáo doanh thu</h1>
                     <p>Doanh thu theo ngày, danh mục và phương thức thanh toán.</p>
                 </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap">
-                    <select class="select" id="reportRange" style="width:auto">
+                <div class="row row-wrap">
+                    <select class="select w-auto" id="reportRange">
                         <option value="7">7 ngày gần nhất</option>
                         <option value="14">14 ngày gần nhất</option>
                         <option value="30">30 ngày gần nhất</option>
                     </select>
-                    <button class="btn btn-outline" type="button" onclick="toast('Demo: đã xuất báo cáo (không tạo file thật)', 'warning')">Xuất báo cáo</button>
+                    <button class="btn btn-outline" type="button" data-demo-toast="Demo: đã xuất báo cáo (không tạo file thật)">Xuất báo cáo</button>
                 </div>
             </div>
 

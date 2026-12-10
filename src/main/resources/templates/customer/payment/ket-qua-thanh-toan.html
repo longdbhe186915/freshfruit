@@ -1,4 +1,11 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /thanh-toan/ket-qua
+    -> OrderPageController (chỉ trả view, chưa có service / repository)
+    -> templates/customer/payment/ket-qua-thanh-toan.html
+    -> JS: demo/order.js (kèm demo/app.js từ layout), chạy theo data-page="ord-pay-result"
+  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Kết quả thanh toán')}"></head>
 <body data-page="ord-pay-result">
@@ -11,7 +18,7 @@
             <p class="muted">Trạng thái thanh toán của đơn hàng.</p>
         </div>
     </div>
-    <div id="resultRoot" style="max-width:640px"></div>
+    <div id="resultRoot" class="narrow"></div>
 </main>
 
 <footer th:replace="~{layout/customer :: footer}"></footer>

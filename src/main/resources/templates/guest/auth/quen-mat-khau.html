@@ -1,9 +1,16 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /quen-mat-khau
+    -> MockUiController (chỉ trả view, chưa có service / repository)
+    -> templates/guest/auth/quen-mat-khau.html
+    -> JS: demo/app.js (nạp từ layout), chạy theo data-page="forgot-password"
+  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Quên mật khẩu')}"></head>
 <body data-page="forgot-password">
-<header th:replace="~{layout/customer :: header('')}"></header>
-<main class="container">
+<main class="container auth-page">
+    <a class="logo" th:href="@{/}">FreshFruit</a>
     <section class="card auth-panel"><div class="card-body">
         <div class="page-head"><div><h1>Khôi phục mật khẩu</h1><p>Thực hiện các bước xác minh và đặt mật khẩu mới.</p></div></div>
         <form class="form-grid">
@@ -18,7 +25,6 @@
         <p class="muted"><a th:href="@{/dang-nhap}">Quay lại đăng nhập</a></p>
     </div></section>
 </main>
-<footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
 </body>
 </html>

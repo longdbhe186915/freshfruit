@@ -1,9 +1,16 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /shop-owner/don-hang
+    -> AdminPageController (chỉ trả view, chưa có service / repository)
+    -> templates/shop-owner/order/don-hang.html
+    -> JS: demo/order.js (kèm demo/app.js từ layout), chạy theo data-page="ord-admin-orders"
+  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/admin :: head('Duyệt đơn hàng')}"></head>
-<body data-page="ord-admin-orders" style="margin:0">
+<body data-page="ord-admin-orders">
 <div class="admin-shell">
-    <aside th:replace="~{layout/admin :: sidebar('orders')}"></aside>
+    <aside th:replace="~{layout/admin :: sidebar('owner-don-hang')}"></aside>
     <div class="admin-main">
         <header th:replace="~{layout/admin :: header('Quản lý đơn hàng')}"></header>
 
@@ -15,6 +22,8 @@
                 </div>
             </div>
 
+            <!-- Màn danh sách. Ẩn đi khi URL có ?ma=<mã đơn>. -->
+            <div id="adminOrderList">
             <div class="stat-grid">
                 <div class="card stat-card"><div><div class="value" id="statPendingConfirm">0</div><div class="label">Chờ xác nhận</div></div></div>
                 <div class="card stat-card"><div><div class="value" id="statPendingPayment">0</div><div class="label">Chờ thanh toán online</div></div></div>
@@ -54,18 +63,15 @@
                 </div>
                 <div class="pagination" id="adminOrderPagination"></div>
             </div>
-        </main>
-    </div>
-</div>
+            </div>
 
-<div class="modal-backdrop" id="adminOrderModal">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="adminOrderTitle">
-        <div class="modal-header">
-            <h3 id="adminOrderTitle">Chi tiết đơn hàng</h3>
-            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
-        </div>
-        <div class="modal-body" id="adminOrderBody"></div>
-        <div class="modal-footer" id="adminOrderActions"></div>
+            <!-- Màn chi tiết một đơn: Duyệt tại chỗ, Từ chối mở hộp thoại nhập lý do. -->
+            <div id="adminOrderDetail" class="card" hidden>
+                <div class="card-header"><h3 id="adminOrderTitle">Chi tiết đơn hàng</h3></div>
+                <div class="card-body" id="adminOrderBody"></div>
+                <div class="card-body row row-wrap" id="adminOrderActions"></div>
+            </div>
+        </main>
     </div>
 </div>
 

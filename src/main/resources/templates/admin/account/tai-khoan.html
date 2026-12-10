@@ -1,7 +1,14 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /admin/tai-khoan
+    -> MockUiController (chỉ trả view, chưa có service / repository)
+    -> templates/admin/account/tai-khoan.html
+    -> JS: demo/app.js (nạp từ layout), chạy theo data-page="admin-accounts"
+  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/admin :: head('Quản lý tài khoản')}"></head>
-<body data-page="admin-accounts" style="margin:0">
+<body data-page="admin-accounts">
 <div class="admin-shell">
     <aside th:replace="~{layout/admin :: sidebar('accounts')}"></aside>
     <div class="admin-main">

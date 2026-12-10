@@ -1,4 +1,11 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /khieu-nai
+    -> NgocDemoController (chỉ trả view, chưa có service / repository)
+    -> templates/customer/complaint/khieu-nai.html
+    -> JS: demo/ngoc.js (kèm demo/app.js từ layout), chạy theo data-page="ngoc-complaint"
+  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Khiếu nại của tôi')}"></head>
 <body data-page="ngoc-complaint" data-admin="false">

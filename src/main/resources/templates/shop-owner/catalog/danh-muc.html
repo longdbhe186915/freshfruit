@@ -1,3 +1,11 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /shop-owner/danh-muc
+    -> BackOfficePageController (chỉ trả view, chưa có service / repository)
+    -> templates/shop-owner/catalog/danh-muc.html
+    -> shared/back-office.html (khung) -> shared/bo.js + shop-owner/danh-muc.js
+  JS gọi: /api/quan-tri/danh-muc, /api/quan-tri/danh-muc/{id}
+  JS nhận JSON rồi vẽ vào #boApp; backend chưa có nên hiện đang báo lỗi tại chỗ.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{shared/back-office :: page('Danh mục', 'Ẩn hiện và thứ tự danh mục trên web.', 'owner-danh-muc', '/js/shop-owner/danh-muc.js')}"></html>

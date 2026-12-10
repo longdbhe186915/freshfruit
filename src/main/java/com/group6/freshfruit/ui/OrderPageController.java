@@ -29,13 +29,13 @@ public class OrderPageController {
         return "customer/order/don-hang-chi-tiet";
     }
 
-    @GetMapping("/admin/ngoai-le-thanh-toan")
+    @GetMapping("/shop-owner/ngoai-le-thanh-toan")
     String paymentExceptions() {
-        return "admin/ngoai-le-thanh-toan";
+        return "shop-owner/payment/ngoai-le-thanh-toan";
     }
 
     @GetMapping("/admin/cau-hinh-ban-hang")
     String salesSettings() {
-        return "admin/cau-hinh-ban-hang";
+        return "admin/config/cau-hinh-ban-hang";
     }
 }

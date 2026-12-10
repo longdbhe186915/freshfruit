@@ -1,4 +1,11 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /gio-hang
+    -> HomeController (chỉ trả view, chưa có service / repository)
+    -> templates/customer/cart/gio-hang.html
+    -> JS: demo/order.js (kèm demo/app.js từ layout), chạy theo data-page="ord-cart"
+  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Giỏ hàng')}"></head>
 <body data-page="ord-cart">

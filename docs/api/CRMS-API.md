@@ -312,3 +312,16 @@ Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết m�
 1. "Loại cây" của sản phẩm và "giống cây" khi trồng có phải là một không?
 2. Đăng nhập bằng số điện thoại nhưng OTP gửi về email: đăng ký có bắt buộc email không?
 3. Dashboard chưa có chức năng nào, nên chưa có API.
+
+
+## Ghi chú triển khai: đăng nhập web (form, không phải JSON)
+
+Giao diện Thymeleaf dùng phiên và form có CSRF, chưa làm `/api/dang-nhap` trả token.
+
+| Method và đường dẫn | Gửi | Kết quả |
+|---|---|---|
+| POST `/dang-nhap` | `username` (SĐT hoặc email), `password` | chuyển trang theo vai trò; sai thì `/dang-nhap?error` |
+| POST `/dang-ky` | `fullName`, `phone`, `email`, `password`, `confirmPassword` | `/dang-nhap?registered` hoặc hiện lỗi tại ô |
+| POST `/dang-xuat` | | `/dang-nhap?logout` |
+
+Kích hoạt bằng OTP (xem `.sdd/specs/feat-auth-otp/SPEC.md`): GET và POST `/xac-nhan-otp`, POST `/xac-nhan-otp/gui-lai`.

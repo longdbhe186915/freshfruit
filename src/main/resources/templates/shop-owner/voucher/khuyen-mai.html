@@ -1,9 +1,16 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /shop-owner/khuyen-mai
+    -> AdminPageController (chỉ trả view, chưa có service / repository)
+    -> templates/shop-owner/voucher/khuyen-mai.html
+    -> JS: demo/app.js (nạp từ layout), chạy theo data-page="admin-promotions"
+  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/admin :: head('Khuyến mãi')}"></head>
-<body data-page="admin-promotions" style="margin:0">
+<body data-page="admin-promotions">
 <div class="admin-shell">
-    <aside th:replace="~{layout/admin :: sidebar('promotions')}"></aside>
+    <aside th:replace="~{layout/admin :: sidebar('owner-khuyen-mai')}"></aside>
     <div class="admin-main">
         <header th:replace="~{layout/admin :: header('Khuyến mãi & Voucher')}"></header>
 
@@ -50,7 +57,7 @@
                 <div class="form-grid">
                     <div class="field">
                         <label for="voucherCode">Mã voucher</label>
-                        <input class="input" id="voucherCode" required placeholder="FRESH10" style="text-transform:uppercase">
+                        <input class="input uppercase" id="voucherCode" required placeholder="FRESH10">
                     </div>
                     <div class="field">
                         <label for="voucherPercent">Giảm giá (%)</label>

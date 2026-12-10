@@ -13,7 +13,7 @@ Nguồn chuẩn (đọc trước khi làm trang):
 | `static/js/demo/` | JS mock của các trang demo. Xóa khi backend xong. |
 | `static/js/main.js` | `postJson()` gửi dữ liệu kèm CSRF. |
 
-Trang mẫu nên copy: khách → `customer/cart/gio-hang.html`; quản trị có bảng + modal → `admin/kho.html`. Trang cũ có thể còn viết JS hoặc `style` trong HTML, không copy phần đó.
+Trang mẫu nên copy: khách → `customer/cart/gio-hang.html`; quản trị có bảng + modal → `shop-owner/voucher/khuyen-mai.html`. Trang cũ có thể còn viết JS hoặc `style` trong HTML, không copy phần đó.
 
 ## 1. Luật bắt buộc
 

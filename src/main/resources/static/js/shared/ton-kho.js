@@ -1,11 +1,16 @@
 'use strict';
+/*
+ * Màn tồn kho (shop-owner và staff dùng chung).
+ * GET /api/quan-tri/ton-kho -> bảng; bấm nút -> form một phiếu -> POST /api/quan-tri/phieu-kho -> tải lại bảng.
+ * Staff có thêm đóng gói, hao hụt (lấy lô từ GET /api/quan-tri/lo); chủ shop có hủy hàng.
+ */
 (() => {
     const available = (s) => s.thuc_te - s.dang_giu;
     const has = (text, v) => String(text).toLowerCase().includes(v.trim().toLowerCase());
 
     const table = BO.list(BO.app, {
         heads: ['SKU', 'Sản phẩm', 'Lô', 'Thực tế', 'Đang giữ', 'Khả dụng', 'Thao tác'],
-        load: () => BO.get('/api/ton-kho').then((rows) => rows.map((r) => ({ ...r, id: `${r.sku_id}-${r.lo_id}` }))),
+        load: () => BO.get('/api/quan-tri/ton-kho').then((rows) => rows.map((r) => ({ ...r, id: `${r.sku_id}-${r.lo_id}` }))),
         empty: 'Không có dòng tồn phù hợp.',
         filters: [
             { name: 'sku', html: BO.search('sku', 'Lọc theo SKU'), test: (s, v) => has(s.sku, v) },
@@ -20,14 +25,14 @@
     const reason = BO.input('ly_do', 'Lý do', { attrs: 'required maxlength="255"', cls: 'full' });
     const reject = (field, message) => { throw Object.assign(new Error(message), { status: 422, data: { field } }); };
     async function create(body, done) {
-        await BO.send('/api/phieu-kho', body);
+        await BO.send('/api/quan-tri/phieu-kho', body);
         toast(done);
         table.reload();
     }
 
     // Đóng gói và hao hụt đều lấy nguyên liệu từ một lô đã đạt, chưa khóa.
     async function lotForm(title, extra, submit) {
-        const lots = (await BO.get('/api/lo')).filter((l) => l.dat && !l.bi_khoa);
+        const lots = (await BO.get('/api/quan-tri/lo')).filter((l) => l.dat && !l.bi_khoa);
         if (!lots.length) throw new Error('Không có lô đạt nào để lập phiếu.');
         const remaining = (l) => l.kg_dat - l.kg_da_dong;
         const form = BO.form(title,

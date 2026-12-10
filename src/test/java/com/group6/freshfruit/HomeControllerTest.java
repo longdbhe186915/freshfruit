@@ -1,6 +1,9 @@
 package com.group6.freshfruit;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -10,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(HomeController.class)
@@ -20,12 +24,33 @@ class HomeControllerTest {
     MockMvc mvc;
 
     @Test
-    void guestSeesHomePage() throws Exception {
+    @WithMockUser(roles = "CUSTOMER")
+    void signedInUserSeesHomePage() throws Exception {
         mvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("guest/home/index"));
     }
 
     @Test
-    void guestIsSentToLoginForProtectedPage() throws Exception {
-        mvc.perform(get("/don-hang")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login"));
+    void guestSeesProductsWithLoginLink() throws Exception {
+        for (String url : new String[] {"/", "/san-pham", "/san-pham/1"}) {
+            mvc.perform(get(url)).andExpect(status().isOk())
+                    .andExpect(content().string(containsString("href=\"/dang-nhap\"")))
+                    .andExpect(content().string(containsString("id=\"loginModal\"")))
+                    .andExpect(content().string(not(containsString("/dang-xuat"))));
+        }
+    }
+
+    @Test
+    void anonymousMustLogInFirst() throws Exception {
+        for (String url : new String[] {"/gio-hang", "/admin/tai-khoan", "/field-staff/giao-hang"}) {
+            mvc.perform(get(url)).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/?required"));
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotOpenStaffAreas() throws Exception {
+        for (String url : new String[] {"/admin/tai-khoan", "/shop-owner/don-hang", "/staff/ton-kho", "/field-staff/giao-hang"}) {
+            mvc.perform(get(url)).andExpect(status().isForbidden());
+        }
     }
 }

@@ -1,8 +1,15 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /staff/giao-hang
+    -> NgocDemoController (chỉ trả view, chưa có service / repository)
+    -> templates/staff/delivery/giao-hang.html
+    -> JS: demo/ngoc.js (kèm demo/app.js từ layout), chạy theo data-page="ngoc-delivery"
+  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/admin :: head('Quản lý giao hàng')}"></head>
 <body data-page="ngoc-delivery" data-admin="true">
-<div class="admin-shell"><aside th:replace="~{layout/admin :: sidebar('delivery')}"></aside><div class="admin-main"><header th:replace="~{layout/admin :: header('Quản lý giao hàng')}"></header><main class="admin-content"><div class="page-head"><div><h1>Quản lý giao hàng</h1><p class="muted">Giao diện demo · dữ liệu mô phỏng lưu trong trình duyệt</p></div><div id="ngocActions"></div></div>
+<div class="admin-shell"><aside th:replace="~{layout/admin :: sidebar('staff-giao-hang')}"></aside><div class="admin-main"><header th:replace="~{layout/admin :: header('Quản lý giao hàng')}"></header><main class="admin-content"><div class="page-head"><div><h1>Quản lý giao hàng</h1><p class="muted">Giao diện demo · dữ liệu mô phỏng lưu trong trình duyệt</p></div><div id="ngocActions"></div></div>
 <div id="ngocStats" class="stat-grid"></div>
 <div id="ngocToolbar" class="toolbar"></div>
 <div id="ngocContent" aria-live="polite"></div></main></div></div>

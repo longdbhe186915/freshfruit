@@ -1,4 +1,11 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /tai-khoan/ho-so
+    -> MockUiController (chỉ trả view, chưa có service / repository)
+    -> templates/customer/account/ho-so.html
+    -> JS: demo/app.js (nạp từ layout), chạy theo data-page="profile"
+  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Hồ sơ cá nhân')}"></head>
 <body data-page="profile">

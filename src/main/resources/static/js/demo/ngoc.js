@@ -1,4 +1,9 @@
 'use strict';
+/*
+ * Demo giao hàng, khiếu nại, đánh giá. Dữ liệu trong localStorage, không gọi API.
+ * Luồng: data-page chọn loại màn -> render() dựng thanh lọc -> content() vẽ bảng hoặc màn chi tiết
+ * -> bấm nút data-ngoc -> form một giao dịch -> lưu localStorage -> render() lại.
+ */
 
 // shortcut: mô phỏng trên một trình duyệt, thay bằng API có phân quyền khi tích hợp backend.
 (() => {
@@ -30,6 +35,8 @@
     try { db = JSON.parse(localStorage.getItem(key)) || seed(); }
     catch { db = seed(); toast('Không đọc được dữ liệu demo. Đang dùng dữ liệu mẫu.', 'warning'); }
     let query = '', filter = '', zone = '', slot = '', imagesOnly = false;
+    // Khác rỗng: đang ở màn chi tiết vận đơn / khiếu nại có mã này (thay cho popup nhiều thao tác).
+    let detailId = '';
     const badge = s => `<span class="badge badge-${['delivered','resolved'].includes(s)?'success':['failed','rejected','withdrawn'].includes(s)?'danger':'info'}">${esc(labels[s] || s)}</span>`;
     const button = (action,id,text,primary=false) => `<button type="button" class="btn btn-${primary?'primary':'outline'} btn-sm" data-ngoc="${action}" data-id="${esc(id)}">${text}</button>`;
     const select = (id,options,label) => `<label class="small" for="${id}">${label}</label><select class="select" id="${id}">${options.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select>`;
@@ -106,6 +113,12 @@
     }
     function content() {
         let rows;
+        ['ngocStats','ngocToolbar','ngocActions'].forEach(id=>{ const el=document.getElementById(id); if(el) el.hidden=!!detailId; });
+        if(detailId) {
+            if(kind==='delivery') deliveryDetail(db.deliveries.find(x=>x.id===detailId));
+            else complaintDetail(db.complaints.find(x=>x.id===detailId));
+            return;
+        }
         if(kind==='delivery') {
             rows=db.deliveries.filter(d=>(admin||d.staff==='Ngọc Vũ')&&(!filter||d.status===filter)&&(!zone||d.zone===zone)&&(!slot||d.slot===slot)&&matches(d));
             stats([[rows.length,'Vận đơn'],[rows.filter(d=>d.status==='delivering').length,'Đang giao'],[rows.filter(d=>d.status==='delivered').length,'Giao thành công'],[rows.filter(d=>d.status==='failed').length,'Giao thất bại']]);
@@ -126,6 +139,10 @@
             $('#ngocContent').innerHTML=`<p class="muted">${publicReviews?`${avg}/5 · ${published.length} đánh giá công khai`:rows.length+' đánh giá theo bộ lọc'}</p>`+ (rows.map(r=>`<article class="card card-body mt-16"><div class="section-head"><div><strong>${esc(r.author)}</strong><div class="muted small">${fmtDate(r.created)} · ${esc(productName(r.product))}</div></div><span class="badge badge-success">${r.rating}/5 sao</span></div><p class="ngoc-note">${esc(r.note)}</p>${imageHtml(r.photo)}${r.reply?`<div class="card card-body mt-16"><strong>FreshFruit phản hồi</strong><p class="ngoc-note">${esc(r.reply)}</p></div>`:''}${r.hidden?`<p class="text-danger">Đã ẩn: ${esc(r.hideReason)}</p>`:''}<div class="ngoc-actions mt-16">${admin?(!r.reply?button('reply',r.id,'Phản hồi'):'')+(!r.hidden?button('hide',r.id,'Ẩn đánh giá'):''):(!publicReviews&&Date.now()-Date.parse(r.created)<=7*86400000?button('editReview',r.id,'Chỉnh sửa')+button('deleteReview',r.id,'Xóa đánh giá'):'')}</div></article>`).join('')||'<div class="card empty-state">Chưa có đánh giá phù hợp.</div>');
         }
     }
+    // Màn chi tiết vẽ thẳng vào vùng nội dung. Mỗi nút trong đó mở form một giao dịch, lưu xong render() vẽ lại.
+    function detailView(title,body) {
+        $('#ngocContent').innerHTML=`<div class="card"><div class="card-header"><h3>${esc(title)}</h3>${button('back','','Về danh sách')}</div><div class="card-body">${body}</div></div>`;
+    }
     function deliveryDetail(d) {
         let actions='';
         if(admin) {
@@ -136,7 +153,7 @@
             if(d.status==='handed') actions+=button('start',d.id,'Bắt đầu giao',true);
             if(d.status==='delivering') actions+=button('success',d.id,'Giao thành công',true)+button('fail',d.id,'Giao thất bại');
         }
-        modal('Vận đơn '+d.id,`<p>${badge(d.status)}</p><div class="summary-list mt-16"><div class="summary-row"><span>Người nhận</span><strong>${esc(d.name)} · ${esc(d.phone)}</strong></div><p>${esc(d.address)}</p><p>${fmtDate(d.date)} · ${esc(d.slot)}</p><div class="summary-row"><span>COD cần thu</span><strong>${money(d.cod)}</strong></div><p>Nhân viên: ${esc(d.staff||'Chưa phân công')} · Số lần giao: ${d.attempts||0}</p></div><div class="ngoc-actions mt-16">${actions}</div>${d.status==='returning'?'<p class="muted mt-16">Chờ bộ phận kho kiểm tra thực nhận và chất lượng. Demo không tự nhập lại tồn kho.</p>':''}${eventList(d.history)}`);
+        detailView('Vận đơn '+d.id,`<p>${badge(d.status)}</p><div class="summary-list mt-16"><div class="summary-row"><span>Người nhận</span><strong>${esc(d.name)} · ${esc(d.phone)}</strong></div><p>${esc(d.address)}</p><p>${fmtDate(d.date)} · ${esc(d.slot)}</p><div class="summary-row"><span>COD cần thu</span><strong>${money(d.cod)}</strong></div><p>Nhân viên: ${esc(d.staff||'Chưa phân công')} · Số lần giao: ${d.attempts||0}</p></div><div class="ngoc-actions mt-16">${actions}</div>${d.status==='returning'?'<p class="muted mt-16">Chờ bộ phận kho kiểm tra thực nhận và chất lượng. Demo không tự nhập lại tồn kho.</p>':''}${eventList(d.history)}`);
     }
     const log=(obj,text,photo='')=>(obj.history||obj.events).push({at:new Date().toISOString(),text,photo});
     function complaintDetail(c) {
@@ -149,7 +166,7 @@
             if(c.status==='awaiting_customer') actions+=button('supplement',c.id,'Bổ sung thông tin',true);
             if(['submitted','reviewing','awaiting_customer'].includes(c.status)) actions+=button('withdraw',c.id,'Rút khiếu nại');
         }
-        modal('Khiếu nại '+c.id,`<p>${badge(c.status)}</p><p class="mt-16">Đơn ${esc(c.order)} · ${esc(productName(c.product))} · Số lượng ${c.qty}</p><p><strong>${esc(c.reason)}</strong></p><p class="ngoc-note">${esc(c.note)}</p>${imageHtml(c.photo)}${c.amount?`<p class="mt-16">Phương án: ${c.method==='refund'?'Hoàn tiền ngoài hệ thống':'Voucher riêng'} · ${money(c.amount)}</p>`:''}<div class="ngoc-actions mt-16">${actions}</div>${eventList(c.events)}`);
+        detailView('Khiếu nại '+c.id,`<p>${badge(c.status)}</p><p class="mt-16">Đơn ${esc(c.order)} · ${esc(productName(c.product))} · Số lượng ${c.qty}</p><p><strong>${esc(c.reason)}</strong></p><p class="ngoc-note">${esc(c.note)}</p>${imageHtml(c.photo)}${c.amount?`<p class="mt-16">Phương án: ${c.method==='refund'?'Hoàn tiền ngoài hệ thống':'Voucher riêng'} · ${money(c.amount)}</p>`:''}<div class="ngoc-actions mt-16">${actions}</div>${eventList(c.events)}`);
     }
     function complaintForm() {
         const eligible=db.orders.filter(o=>o.customer===CURRENT_CUSTOMER&&['delivered','completed'].includes(o.status)&&Date.now()-Date.parse(o.deliveredAt)<=86400000);
@@ -180,8 +197,8 @@
         const b=e.target.closest('[data-ngoc]'); if(!b) return;
         const action=b.dataset.ngoc,id=b.dataset.id;
         const d=db.deliveries.find(x=>x.id===id),c=db.complaints.find(x=>x.id===id),r=db.reviews.find(x=>x.id===id);
-        if(action==='deliveryDetail') return deliveryDetail(d);
-        if(action==='complaintDetail') return complaintDetail(c);
+        if(action==='deliveryDetail'||action==='complaintDetail') { detailId=id; return content(); }
+        if(action==='back') { detailId=''; return content(); }
         if(action==='newComplaint') return complaintForm();
         if(action==='newReview'||action==='editReview') return reviewForm(r);
         if(action==='receive') {
@@ -196,13 +213,13 @@
         if(action==='assign') return form('Phân công nhân viên',choices('staff','Nhân viên giao hàng',staff.map(x=>[x,x])),data=>{d.staff=data.staff;d.status='assigned';log(d,'Phân công cho '+data.staff);});
         if(['handover','start','return'].includes(action)) {
             const next={handover:'handed',start:'delivering',return:'returning'}[action];
-            if(mutate(()=>{d.status=next;if(action==='start') d.attempts=(d.attempts||0)+1;log(d,{handover:'Đã bàn giao cho nhân viên.',start:'Bắt đầu lần giao '+d.attempts,return:'Chuyển chờ hoàn kho; chờ kho xác nhận thực nhận.'}[action]);})) deliveryDetail(d);
+            mutate(()=>{d.status=next;if(action==='start') d.attempts=(d.attempts||0)+1;log(d,{handover:'Đã bàn giao cho nhân viên.',start:'Bắt đầu lần giao '+d.attempts,return:'Chuyển chờ hoàn kho; chờ kho xác nhận thực nhận.'}[action]);});
             return;
         }
         if(action==='retry') return form('Hẹn giao lại',field('date','Ngày giao lại','date',todayISO(),'required')+choices('slot','Khung giờ',[['09:00–12:00','09:00–12:00'],['14:00–17:00','14:00–17:00']])+choices('staff','Nhân viên',staff.map(x=>[x,x]))+noteField('Ghi chú hẹn lại'),data=>{if(data.date<todayISO())return 'Ngày giao lại không được trong quá khứ.';Object.assign(d,{date:data.date,slot:data.slot,staff:data.staff,status:'assigned'});log(d,'Hẹn giao lại '+data.date+' · '+data.slot+'. Cần bàn giao mới. '+data.note);});
         if(action==='success') return form('Xác nhận giao thành công',`<p class="full">COD cần thu: <strong>${money(d.cod)}</strong></p>`+field('amount','COD thực thu','number',d.cod,'min="0" step="1" required')+photoField(),data=>{if(Number(data.amount)!==d.cod)return 'COD thực thu phải đúng số tiền cần thu.';if(!data.photo)return 'Vui lòng chọn ảnh minh chứng giao thành công.';d.status='delivered';log(d,'Giao thành công. COD thực thu '+money(d.cod),data.photo);});
         if(action==='fail') return form('Ghi nhận giao thất bại',choices('reason','Nguyên nhân',[['Khách vắng mặt','Khách vắng mặt'],['Sai địa chỉ','Sai địa chỉ'],['Khách từ chối','Khách từ chối'],['Khác','Khác']])+noteField('Mô tả lần giao')+photoField(),data=>{if(!data.note.trim())return 'Vui lòng ghi rõ tình huống giao thất bại.';d.status='failed';log(d,'Giao thất bại: '+data.reason+'. '+data.note,data.photo);});
-        if(action==='accept') {if(mutate(()=>{c.status='reviewing';log(c,'Cửa hàng tiếp nhận xử lý.');}))complaintDetail(c);return;}
+        if(action==='accept') {mutate(()=>{c.status='reviewing';log(c,'Cửa hàng tiếp nhận xử lý.');});return;}
         if(['request','supplement','reject','resolve','settle'].includes(action)) {
             let fields=noteField({request:'Thông tin cần bổ sung',supplement:'Nội dung bổ sung',reject:'Lý do từ chối',resolve:'Lý do và phương án',settle:'Chứng từ hoàn tiền hoặc mã voucher riêng'}[action]);
             if(['supplement','settle'].includes(action))fields+=photoField();

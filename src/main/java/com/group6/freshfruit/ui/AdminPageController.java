@@ -4,7 +4,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 
 /**
- * Controller mỏng cho khu vực Admin: chỉ render template.
+ * Controller mỏng cho màn của Admin và Shop Owner: chỉ render template.
  * Không có nghiệp vụ, dữ liệu do JavaScript mock ở phía trình duyệt.
  * Đặt trong package con để không đụng package của các thành viên khác.
  */
@@ -12,41 +12,31 @@ import org.springframework.web.bind.annotation.GetMapping;
 public class AdminPageController {
 
     @GetMapping("/admin")
+    String adminHome() {
+        return "redirect:/admin/tai-khoan";
+    }
+
+    @GetMapping("/shop-owner/tong-quan")
     String dashboard() {
-        return "admin/dashboard";
+        return "shop-owner/report/tong-quan";
     }
 
-    @GetMapping("/admin/san-pham")
-    String products() {
-        return "admin/san-pham";
-    }
-
-    @GetMapping("/admin/danh-muc")
-    String categories() {
-        return "admin/danh-muc";
-    }
-
-    @GetMapping("/admin/don-hang")
+    @GetMapping("/shop-owner/don-hang")
     String orders() {
-        return "staff/order/don-hang";
+        return "shop-owner/order/don-hang";
     }
 
     @GetMapping("/admin/khach-hang")
     String customers() {
-        return "admin/khach-hang";
+        return "admin/account/khach-hang";
     }
 
-    @GetMapping("/admin/kho")
-    String inventory() {
-        return "admin/kho";
-    }
-
-    @GetMapping("/admin/khuyen-mai")
+    @GetMapping("/shop-owner/khuyen-mai")
     String promotions() {
         return "shop-owner/voucher/khuyen-mai";
     }
 
-    @GetMapping("/admin/bao-cao")
+    @GetMapping("/shop-owner/doanh-thu")
     String reports() {
         return "shop-owner/report/doanh-thu";
     }

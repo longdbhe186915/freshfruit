@@ -1,6 +1,6 @@
 # AGENTS.md — Hướng dẫn cho AI agent
 
-Dự án: FreshFruit (SWP BL5 Group 6) | Cập nhật: 2026-12-09
+Dự án: FreshFruit (SWP BL5 Group 6) | Cập nhật: 2026-12-10
 
 Trước mỗi phiên, đọc: file này → `.sdd/constitution.md` → `.sdd/shared_context.md` → `.sdd/constraints/business.md` → spec đang làm (`.sdd/specs/feat-*/SPEC.md`) → `plan.md`.
 
@@ -17,6 +17,7 @@ Mọi agent phải cài và dùng skill ponytail (https://github.com/DietrichGeb
 ## 1. Stack (không tự đổi)
 
 Java 25 · Spring Boot 4.2.0 · Thymeleaf (theo Spring Boot) · HTML, CSS, JS · MySQL 9.7 · Maven · JUnit 5 + MockMvc.
+Đọc docs/database.md trước khi code. Không được sửa database hoặc file .sql.
 
 ## 2. Cấu trúc
 
@@ -26,7 +27,8 @@ Một project Spring Boot, không tách thư mục frontend/backend:
 - Frontend: chia theo actor (người dùng màn hình), bên trong mỗi actor chia theo feature. Backend vẫn chia theo feature như trên.
   - `templates/<actor>/<feature>/*.html` (Thymeleaf).
   - `static/css/<actor>/`, `static/js/<actor>/`.
-  - Dùng chung nhiều actor: `templates/shared/` (layout, fragment header/footer), `static/css/shared/`, `static/js/shared/` (gồm `main.js`).
+  - Dùng chung nhiều actor: `templates/layout/` (khung trang), `templates/shared/` (fragment), `static/css/main.css`, `static/js/shared/`, `static/js/main.js`.
+  - Làm giao diện thì đọc `docs/ui/STYLE-GUIDE.md` trước.
 - Actor:
 
   | Actor | Thư mục | Ai dùng | URL gốc |
@@ -34,7 +36,7 @@ Một project Spring Boot, không tách thư mục frontend/backend:
   | guest | `guest/` | Chưa đăng nhập: trang chủ, xem sản phẩm, đăng nhập, đăng ký | `/` |
   | customer | `customer/` | Khách đã đăng nhập: giỏ hàng, thanh toán, đơn hàng, tài khoản, khiếu nại | `/` |
   | admin | `admin/` | Quản trị hệ thống: tài khoản, phân quyền, cấu hình | `/admin/**` |
-  | shop-owner | `shop-owner/` | Chủ shop: doanh thu, báo cáo, voucher, giá, duyệt khiếu nại | `/shop-owner/**` |
+  | shop-owner | `shop-owner/` | Chủ shop: quản lý shop (sản phẩm, danh mục, tồn kho, giá, voucher), doanh thu, báo cáo, duyệt khiếu nại, đánh giá | `/shop-owner/**` |
   | staff | `staff/` | Nhân viên cửa hàng: xử lý đơn, kho, hỗ trợ khiếu nại | `/staff/**` |
   | field-staff | `field-staff/` | Nhân viên hiện trường (giao hàng): đơn cần giao, cập nhật giao hàng | `/field-staff/**` |
 

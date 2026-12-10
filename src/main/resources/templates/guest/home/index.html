@@ -1,4 +1,11 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /
+    -> HomeController (chỉ trả view, chưa có service / repository)
+    -> templates/guest/home/index.html
+    -> JS: demo/app.js (nạp từ layout), chạy theo data-page="home"
+  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Trang chủ')}"></head>
 <body data-page="home">
@@ -10,7 +17,7 @@
             <h1>Hoa quả tươi mỗi ngày, giao trong Hà Nội</h1>
             <p>Chọn hoa quả theo mùa từ các nhà vườn uy tín. Tươi, sạch, giá rõ ràng, giao trong ngày.</p>
             <div class="hero-actions">
-                <a th:href="@{/san-pham}" class="btn btn-primary" style="background:#fff;color:var(--color-primary)">Mua sắm ngay</a>
+                <a th:href="@{/san-pham}" class="btn btn-light">Mua sắm ngay</a>
                 <a th:href="@{/don-hang-cua-toi}" class="btn btn-outline">Đơn hàng của tôi</a>
             </div>
         </div>
@@ -22,21 +29,21 @@
         </div>
     </section>
 
-    <section class="section">
+    <section class="section section-box">
         <div class="section-head">
             <h2>Danh mục</h2>
             <a th:href="@{/san-pham}">Xem tất cả</a>
         </div>
-        <div class="category-chips">
-            <a class="chip" th:href="@{/san-pham(cat='trai-cay-tuoi')}">Trái cây tươi</a>
-            <a class="chip" th:href="@{/san-pham(cat='trai-cay-nhap-khau')}">Trái cây nhập khẩu</a>
-            <a class="chip" th:href="@{/san-pham(cat='gio-qua')}">Giỏ quà</a>
-            <a class="chip" th:href="@{/san-pham(cat='nuoc-ep')}">Nước ép</a>
-            <a class="chip" th:href="@{/san-pham(cat='kho-hoa-qua')}">Khô & hạt</a>
+        <div class="category-grid">
+            <a class="category-tile" th:href="@{/san-pham(cat='trai-cay-tuoi')}"><img th:src="@{/images/tao.jpg}" alt=""><span>Trái cây tươi</span></a>
+            <a class="category-tile" th:href="@{/san-pham(cat='trai-cay-nhap-khau')}"><img th:src="@{/images/nho.jpg}" alt=""><span>Trái cây nhập khẩu</span></a>
+            <a class="category-tile" th:href="@{/san-pham(cat='gio-qua')}"><img th:src="@{/images/dao.jpg}" alt=""><span>Giỏ quà</span></a>
+            <a class="category-tile" th:href="@{/san-pham(cat='nuoc-ep')}"><img th:src="@{/images/cam.jpg}" alt=""><span>Nước ép</span></a>
+            <a class="category-tile" th:href="@{/san-pham(cat='kho-hoa-qua')}"><img th:src="@{/images/viet-quat.jpg}" alt=""><span>Khô & hạt</span></a>
         </div>
     </section>
 
-    <section class="section">
+    <section class="section section-box">
         <div class="section-head">
             <h2>Sản phẩm nổi bật</h2>
             <a th:href="@{/san-pham}">Xem tất cả</a>
@@ -45,7 +52,7 @@
     </section>
 
     <section class="section">
-        <div class="product-grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+        <div class="product-grid product-grid-wide">
             <div class="card card-body"><h3>Giao trong ngày</h3><p class="muted">Nội thành Hà Nội, đặt trước 20h.</p></div>
             <div class="card card-body"><h3>Tươi từ nhà vườn</h3><p class="muted">Chọn lọc từng lô, không chất bảo quản.</p></div>
             <div class="card card-body"><h3>Giá rõ ràng</h3><p class="muted">Giá theo kg, miễn phí ship đơn từ 300.000đ.</p></div>

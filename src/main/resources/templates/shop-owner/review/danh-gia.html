@@ -1,8 +1,15 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /shop-owner/danh-gia
+    -> NgocDemoController (chỉ trả view, chưa có service / repository)
+    -> templates/shop-owner/review/danh-gia.html
+    -> JS: demo/ngoc.js (kèm demo/app.js từ layout), chạy theo data-page="ngoc-review"
+  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/admin :: head('Quản lý đánh giá')}"></head>
 <body data-page="ngoc-review" data-admin="true">
-<div class="admin-shell"><aside th:replace="~{layout/admin :: sidebar('review')}"></aside><div class="admin-main"><header th:replace="~{layout/admin :: header('Quản lý đánh giá')}"></header><main class="admin-content"><div class="page-head"><div><h1>Quản lý đánh giá</h1><p class="muted">Giao diện demo · dữ liệu mô phỏng lưu trong trình duyệt</p></div><div id="ngocActions"></div></div>
+<div class="admin-shell"><aside th:replace="~{layout/admin :: sidebar('owner-danh-gia')}"></aside><div class="admin-main"><header th:replace="~{layout/admin :: header('Quản lý đánh giá')}"></header><main class="admin-content"><div class="page-head"><div><h1>Quản lý đánh giá</h1><p class="muted">Giao diện demo · dữ liệu mô phỏng lưu trong trình duyệt</p></div><div id="ngocActions"></div></div>
 <div id="ngocStats" class="stat-grid"></div>
 <div id="ngocToolbar" class="toolbar"></div>
 <div id="ngocContent" aria-live="polite"></div></main></div></div>

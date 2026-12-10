@@ -1,9 +1,16 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /shop-owner/ngoai-le-thanh-toan
+    -> OrderPageController (chỉ trả view, chưa có service / repository)
+    -> templates/shop-owner/payment/ngoai-le-thanh-toan.html
+    -> JS: demo/order.js (kèm demo/app.js từ layout), chạy theo data-page="ord-admin-pay-exceptions"
+  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/admin :: head('Ngoại lệ thanh toán')}"></head>
-<body data-page="ord-admin-pay-exceptions" style="margin:0">
+<body data-page="ord-admin-pay-exceptions">
 <div class="admin-shell">
-    <aside th:replace="~{layout/admin :: sidebar('pay-exceptions')}"></aside>
+    <aside th:replace="~{layout/admin :: sidebar('owner-ngoai-le')}"></aside>
     <div class="admin-main">
         <header th:replace="~{layout/admin :: header('Ngoại lệ thanh toán')}"></header>
 

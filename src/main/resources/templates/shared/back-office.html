@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org" th:fragment="page(title, description, key, script)">
 <head th:replace="~{layout/admin :: head(${title})}"></head>
-<body th:attr="data-page=${key}" style="margin:0">
+<body th:attr="data-page=${key}">
 <div class="admin-shell">
     <aside th:replace="~{layout/admin :: sidebar(${key})}"></aside>
     <div class="admin-main">
         <header class="admin-header">
             <button class="header-btn sidebar-toggle" type="button"
-                    onclick="document.body.classList.toggle('sidebar-open')">Menu</button>
+                    data-body-toggle="sidebar-open">Menu</button>
             <span class="page-title" th:text="${title}"></span>
-            <div class="right"><span class="muted small" th:text="${#strings.startsWith(key, 'owner-') ? 'Shop Owner' : 'Staff'}"></span></div>
+            <div class="right"><span class="muted small" th:text="${#strings.startsWith(key, 'owner-') ? 'Shop Owner' : 'Staff'}"></span><form class="contents" th:action="@{/dang-xuat}" method="post"><button class="header-btn" type="submit">Đăng xuất</button></form></div>
         </header>
         <main class="admin-content">
             <div class="page-head">

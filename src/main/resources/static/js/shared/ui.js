@@ -104,3 +104,40 @@ function renderPagination(container, current, totalPages, onChange) {
     );
 }
 
+
+/* ---------------- Hành vi khai báo bằng data-* trong HTML ---------------- */
+// Luồng: HTML đặt data-body-toggle / data-body-remove / data-demo-toast, click nổi lên document và xử lý tại đây.
+document.addEventListener('click', (e) => {
+    const toggle = e.target.closest('[data-body-toggle]');
+    if (toggle) document.body.classList.toggle(toggle.dataset.bodyToggle);
+    const remove = e.target.closest('[data-body-remove]');
+    if (remove) document.body.classList.remove(remove.dataset.bodyRemove);
+    const demo = e.target.closest('[data-demo-toast]');
+    if (demo) toast(demo.dataset.demoToast, 'warning');
+});
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.matches('[data-demo-search]')) toast('Tìm kiếm demo: ' + e.target.value, 'warning');
+});
+
+// Độ rộng/cao theo dữ liệu (biểu đồ, thanh tiến độ): JS ghi data-width / data-height, ở đây đổi thành kích thước thật
+// mỗi khi nội dung được chèn vào trang, nên HTML không cần style="...".
+function applySizes() {
+    $$('[data-width]').forEach((el) => { el.style.width = el.dataset.width + '%'; });
+    $$('[data-height]').forEach((el) => { el.style.height = el.dataset.height + '%'; });
+}
+new MutationObserver(applySizes).observe(document.documentElement, { childList: true, subtree: true });
+applySizes();
+
+/* ---------------- Khách chưa đăng nhập ---------------- */
+// Luồng: layout/customer chỉ in #loginModal cho khách. Khách bấm link cần đăng nhập thì mở hộp thoại, ở lại trang.
+// Danh sách trang công khai phải khớp SecurityConfig (server vẫn là nơi chặn thật).
+const PUBLIC_PATHS = new RegExp('^/($|san-pham(/[^/]*)?$|dang-nhap$|dang-ky$|quen-mat-khau$|xac-nhan-otp$)');
+if (document.getElementById('loginModal')) {
+    document.addEventListener('click', (e) => {
+        const link = e.target.closest('a[href]');
+        if (!link || link.origin !== location.origin || PUBLIC_PATHS.test(link.pathname)) return;
+        e.preventDefault();
+        openModal('loginModal');
+    });
+    if (new URLSearchParams(location.search).has('required')) openModal('loginModal');
+}

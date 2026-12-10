@@ -105,11 +105,13 @@ function updateCartBadge() {
     const n = cartCount();
     $$('[data-cart-count]').forEach((el) => {
         el.textContent = n;
-        el.style.display = n ? 'grid' : 'none';
+        el.hidden = !n;
     });
 }
 
 function addToCart(id, qty = 1) {
+    // #loginModal chỉ có khi chưa đăng nhập: mời đăng nhập, không thêm vào giỏ.
+    if (document.getElementById('loginModal')) return openModal('loginModal');
     const p = productById(id);
     if (!p) return;
     if (p.stock <= 0) { toast(`${p.name} đã hết hàng`, 'error'); return; }
@@ -144,7 +146,7 @@ function productCard(p) {
         <a href="/san-pham/${p.id}" class="thumb"><img src="${productImg(p)}" alt="${esc(p.name)}" loading="lazy"></a>
         <div class="body">
             <div class="small muted">${catName(p.cat)}</div>
-            <h3><a href="/san-pham/${p.id}" style="text-decoration:none">${esc(p.name)}</a></h3>
+            <h3><a href="/san-pham/${p.id}" class="link-plain">${esc(p.name)}</a></h3>
             <div class="foot">
                 <span class="price">${money(p.price)} <small>/${p.unit}</small></span>
                 <button class="btn btn-primary btn-sm" type="button" data-add="${p.id}" ${p.stock <= 0 ? 'disabled' : ''} aria-label="Thêm ${esc(p.name)} vào giỏ">+</button>
@@ -161,7 +163,7 @@ function bindAddButtons(root = document) {
 
 function initHome() {
     const grid = $('[data-featured-products]');
-    if (grid) grid.innerHTML = PRODUCTS.filter((p) => p.status === 'active').slice(0, 8).map(productCard).join('');
+    if (grid) grid.innerHTML = PRODUCTS.filter((p) => p.status === 'active').slice(0, 12).map(productCard).join('');
     bindAddButtons();
 }
 
@@ -261,7 +263,7 @@ function initCart() {
             return `
             <tr>
                 <td>
-                    <div style="display:flex;gap:12px;align-items:center">
+                    <div class="row row-lg">
                         <img class="thumb-sm" src="${productImg(p)}" alt="">
                         <div><strong>${esc(p.name)}</strong><div class="small muted">${money(p.price)} / ${p.unit}</div></div>
                     </div>
@@ -409,9 +411,9 @@ function initMyOrders() {
                     ${statusBadge(o.status)}
                 </div>
                 <div class="items">${o.items.map((i) => `${esc(i.name)} × ${i.qty}`).join(' · ')}</div>
-                <div class="top" style="align-items:center">
+                <div class="top row-middle">
                     <strong class="price">${money(o.total)}</strong>
-                    <div style="display:flex;gap:8px">
+                    <div class="row">
                         <button class="btn btn-outline btn-sm" type="button" data-order-view="${o.code}">Xem chi tiết</button>
                         ${['pending_payment', 'pending_confirm'].includes(o.status) ? `<button class="btn btn-ghost btn-sm text-danger" type="button" data-order-cancel="${o.code}">Hủy đơn</button>` : ''}
                     </div>
@@ -443,7 +445,7 @@ function initMyOrders() {
                 <div class="summary-row"><span>Ngày đặt</span><span>${fmtDate(o.date)}</span></div>
                 <div class="summary-row"><span>Trạng thái</span>${statusBadge(o.status)}</div>
                 <div class="summary-row"><span>Thanh toán</span><span>${o.pay}</span></div>
-                <div class="summary-row"><span>Địa chỉ</span><span style="text-align:right">${esc(o.address)}</span></div>
+                <div class="summary-row"><span>Địa chỉ</span><span class="ta-right">${esc(o.address)}</span></div>
             </div>
             <table class="data-table mt-16">
                 <thead><tr><th>Sản phẩm</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
@@ -484,7 +486,7 @@ function renderBarChart(el, data, valueKey, labelFn) {
     const max = Math.max(...data.map((d) => d[valueKey]), 1);
     el.innerHTML = data.map((d) => `
         <div class="bar" title="${labelFn(d)}: ${money(d[valueKey])}">
-            <div class="fill" style="height:${Math.max(6, (d[valueKey] / max) * 100)}%"></div>
+            <div class="fill" data-height="${Math.max(6, (d[valueKey] / max) * 100)}"></div>
             <div class="cap">${labelFn(d)}</div>
         </div>`).join('');
 }
@@ -512,200 +514,6 @@ function initAdminDashboard() {
             <div class="grow"><strong>${esc(p.name)}</strong><span class="small muted">${catName(p.cat)}</span></div>
             <span class="badge ${p.stock === 0 ? 'badge-danger' : 'badge-warning'}">${p.stock === 0 ? 'Hết hàng' : p.stock + ' ' + p.unit}</span>
         </div>`).join('') || '<p class="muted">Không có cảnh báo.</p>';
-}
-
-/* =====================================================================
-   ADMIN - SẢN PHẨM (CRUD mock)
-   ===================================================================== */
-function initAdminProducts() {
-    const tbody = $('#productTableBody');
-    if (!tbody) return;
-    let items = PRODUCTS.map((p) => ({ ...p }));
-    const state = { q: '', cat: '', status: '', page: 1 };
-    const pageSize = 6;
-
-    function filtered() {
-        let list = items;
-        if (state.q) list = list.filter((p) => p.name.toLowerCase().includes(state.q.toLowerCase()));
-        if (state.cat) list = list.filter((p) => p.cat === state.cat);
-        if (state.status) list = list.filter((p) => p.status === state.status);
-        return list;
-    }
-
-    function render() {
-        const list = filtered();
-        const pages = Math.max(1, Math.ceil(list.length / pageSize));
-        state.page = Math.min(state.page, pages);
-        const slice = list.slice((state.page - 1) * pageSize, state.page * pageSize);
-        tbody.innerHTML = slice.map((p) => `
-            <tr>
-                <td>
-                    <div style="display:flex;gap:10px;align-items:center">
-                        <img class="thumb-sm" src="${productImg(p)}" alt="">
-                        <div><strong>${esc(p.name)}</strong><div class="small muted">SP${String(p.id).padStart(3, '0')}</div></div>
-                    </div>
-                </td>
-                <td>${catName(p.cat)}</td>
-                <td>${money(p.price)}</td>
-                <td>${p.stock} ${p.unit}</td>
-                <td>${p.status === 'active' ? '<span class="badge badge-success">Đang bán</span>' : '<span class="badge">Tạm ẩn</span>'}</td>
-                <td>
-                    <div class="cell-actions">
-                        <button class="btn btn-ghost btn-sm" type="button" data-act="view" data-id="${p.id}">Xem</button>
-                        <button class="btn btn-outline btn-sm" type="button" data-act="edit" data-id="${p.id}">Sửa</button>
-                        <button class="btn btn-ghost btn-sm text-danger" type="button" data-act="delete" data-id="${p.id}">Xóa</button>
-                    </div>
-                </td>
-            </tr>`).join('') || '<tr><td colspan="6" class="muted" style="text-align:center;padding:32px">Không có sản phẩm phù hợp.</td></tr>';
-
-        $('#productCount').textContent = `${list.length} sản phẩm`;
-        renderPagination($('#productPagination'), state.page, pages, (p) => { state.page = p; render(); });
-
-        $$('[data-act]', tbody).forEach((b) => b.addEventListener('click', () => {
-            const p = items.find((x) => x.id === Number(b.dataset.id));
-            if (!p) return;
-            if (b.dataset.act === 'view') viewProduct(p);
-            if (b.dataset.act === 'edit') openProductForm(p);
-            if (b.dataset.act === 'delete') openConfirm(`Xóa sản phẩm "${p.name}"?`, () => {
-                items = items.filter((x) => x.id !== p.id);
-                toast('Đã xóa ' + p.name, 'success');
-                render();
-            });
-        }));
-    }
-
-    function viewProduct(p) {
-        $('#productDetailBody').innerHTML = `
-            <div style="display:flex;gap:16px;align-items:flex-start">
-                <img src="${productImg(p)}" alt="" style="width:120px;height:120px;object-fit:cover;border-radius:12px">
-                <div>
-                    <h3 style="margin:0 0 6px">${esc(p.name)}</h3>
-                    <div class="small muted">${catName(p.cat)}</div>
-                    <div class="price mt-16">${money(p.price)} / ${p.unit}</div>
-                    <div class="mt-16">${p.status === 'active' ? '<span class="badge badge-success">Đang bán</span>' : '<span class="badge">Tạm ẩn</span>'}</div>
-                </div>
-            </div>
-            <p class="mt-24">${esc(p.desc)}</p>
-            <div class="summary-list mt-16">
-                <div class="summary-row"><span>Tồn kho</span><strong>${p.stock} ${p.unit}</strong></div>
-                <div class="summary-row"><span>Giá trị tồn</span><strong>${money(p.stock * p.price)}</strong></div>
-            </div>`;
-        openModal('productDetailModal');
-    }
-
-    function openProductForm(p) {
-        $('#productModalTitle').textContent = p ? 'Sửa sản phẩm' : 'Thêm sản phẩm';
-        $('#productId').value = p ? p.id : '';
-        $('#productName').value = p ? p.name : '';
-        $('#productCatSelect').value = p ? p.cat : 'trai-cay-tuoi';
-        $('#productPrice').value = p ? p.price : '';
-        $('#productStock').value = p ? p.stock : '';
-        $('#productStatusSelect').value = p ? p.status : 'active';
-        $('#productDesc').value = p ? p.desc : '';
-        openModal('productModal');
-    }
-
-    $('#productForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const name = $('#productName').value.trim();
-        const price = Number($('#productPrice').value);
-        const stock = Number($('#productStock').value);
-        if (!name || !price || stock < 0) { toast('Nhập tên, giá và tồn kho hợp lệ', 'error'); return; }
-
-        const id = Number($('#productId').value);
-        const data = {
-            name, price, stock,
-            cat: $('#productCatSelect').value,
-            status: $('#productStatusSelect').value,
-            desc: $('#productDesc').value.trim()
-        };
-        if (id) {
-            const p = items.find((x) => x.id === id);
-            Object.assign(p, data);
-            toast('Đã cập nhật ' + name, 'success');
-        } else {
-            const p = { id: Math.max(...items.map((x) => x.id)) + 1, unit: 'kg', image: 'tao.jpg', ...data };
-            items.unshift(p);
-            toast('Đã thêm ' + name, 'success');
-        }
-        $('#productModal').classList.remove('open');
-        render();
-    });
-
-    $$('[data-product-create]').forEach((b) => b.addEventListener('click', () => openProductForm(null)));
-    $('#productSearch').addEventListener('input', (e) => { state.q = e.target.value; state.page = 1; render(); });
-    $('#productCategory').addEventListener('change', (e) => { state.cat = e.target.value; state.page = 1; render(); });
-    $('#productStatus').addEventListener('change', (e) => { state.status = e.target.value; state.page = 1; render(); });
-    render();
-}
-
-/* =====================================================================
-   ADMIN - DANH MỤC
-   ===================================================================== */
-function initAdminCategories() {
-    const tbody = $('#categoryTableBody');
-    if (!tbody) return;
-    let items = CATEGORIES.map((c) => ({ ...c }));
-
-    function render() {
-        tbody.innerHTML = items.map((c) => {
-            const count = PRODUCTS.filter((p) => p.cat === c.id).length;
-            return `
-            <tr>
-                <td><strong>${esc(c.name)}</strong></td>
-                <td><code>${c.id}</code></td>
-                <td><span class="badge badge-info">${count}</span></td>
-                <td class="muted">${esc(c.desc)}</td>
-                <td>
-                    <div class="cell-actions">
-                        <button class="btn btn-outline btn-sm" type="button" data-edit="${c.id}">Sửa</button>
-                        <button class="btn btn-ghost btn-sm text-danger" type="button" data-delete="${c.id}">Xóa</button>
-                    </div>
-                </td>
-            </tr>`;
-        }).join('') || '<tr><td colspan="5" class="muted" style="text-align:center;padding:32px">Chưa có danh mục.</td></tr>';
-
-        $$('[data-edit]', tbody).forEach((b) => b.addEventListener('click', () => openForm(items.find((c) => c.id === b.dataset.edit))));
-        $$('[data-delete]', tbody).forEach((b) => b.addEventListener('click', () => {
-            const c = items.find((x) => x.id === b.dataset.delete);
-            const count = PRODUCTS.filter((p) => p.cat === c.id).length;
-            if (count > 0) { toast(`Không xóa được: còn ${count} sản phẩm trong "${c.name}"`, 'error'); return; }
-            openConfirm(`Xóa danh mục "${c.name}"?`, () => {
-                items = items.filter((x) => x.id !== c.id);
-                toast('Đã xóa danh mục', 'success');
-                render();
-            });
-        }));
-    }
-
-    function openForm(c) {
-        $('#categoryModalTitle').textContent = c ? 'Sửa danh mục' : 'Thêm danh mục';
-        $('#categoryId').value = c ? c.id : '';
-        $('#categoryName').value = c ? c.name : '';
-        $('#categoryDesc').value = c ? c.desc : '';
-        openModal('categoryModal');
-    }
-
-    $('#categoryForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const name = $('#categoryName').value.trim();
-        if (!name) { toast('Nhập tên danh mục', 'error'); return; }
-        const id = $('#categoryId').value;
-        if (id) {
-            const c = items.find((x) => x.id === id);
-            c.name = name;
-            c.desc = $('#categoryDesc').value.trim();
-            toast('Đã cập nhật danh mục', 'success');
-        } else {
-            items.push({ id: name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), name, desc: $('#categoryDesc').value.trim() });
-            toast('Đã thêm danh mục', 'success');
-        }
-        $('#categoryModal').classList.remove('open');
-        render();
-    });
-
-    $$('[data-category-create]').forEach((b) => b.addEventListener('click', () => openForm(null)));
-    render();
 }
 
 /* =====================================================================
@@ -743,7 +551,7 @@ function initAdminOrders() {
                         ${o.status === 'pending_confirm' ? `<button class="btn btn-primary btn-sm" type="button" data-approve="${o.code}">Duyệt</button>` : ''}
                     </div>
                 </td>
-            </tr>`).join('') || '<tr><td colspan="6" class="muted" style="text-align:center;padding:32px">Không có đơn hàng.</td></tr>';
+            </tr>`).join('') || '<tr><td colspan="6" class="muted table-empty">Không có đơn hàng.</td></tr>';
 
         $('#adminOrderCount').textContent = `${list.length} đơn`;
         renderPagination($('#adminOrderPagination'), state.page, pages, (p) => { state.page = p; render(); });
@@ -767,7 +575,7 @@ function initAdminOrders() {
                 <div class="summary-row"><span>Ngày đặt</span><span>${fmtDate(o.date)}</span></div>
                 <div class="summary-row"><span>Thanh toán</span><span>${o.pay}</span></div>
                 <div class="summary-row"><span>Trạng thái</span><span id="adminOrderStatusBadge">${statusBadge(o.status)}</span></div>
-                <div class="summary-row"><span>Địa chỉ</span><span style="text-align:right">${esc(o.address)}</span></div>
+                <div class="summary-row"><span>Địa chỉ</span><span class="ta-right">${esc(o.address)}</span></div>
             </div>
             <table class="data-table mt-16">
                 <thead><tr><th>Sản phẩm</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
@@ -776,7 +584,7 @@ function initAdminOrders() {
             <div class="summary-row total mt-16"><span>Tổng cộng</span><span>${money(o.total)}</span></div>`;
 
         $('#adminOrderActions').innerHTML = `
-            <select class="select" id="orderStatusSelect" style="width:auto;margin-right:auto">
+            <select class="select w-auto mr-auto" id="orderStatusSelect">
                 ${Object.keys(STATUS).map((s) => `<option value="${s}" ${s === o.status ? 'selected' : ''}>${STATUS[s].label}</option>`).join('')}
             </select>
             <button class="btn btn-outline" type="button" data-modal-close>Đóng</button>
@@ -831,13 +639,13 @@ function initAdminCustomers() {
         const slice = list.slice((state.page - 1) * pageSize, state.page * pageSize);
         tbody.innerHTML = slice.map((c) => `
             <tr>
-                <td><div style="display:flex;gap:10px;align-items:center"><span class="avatar" style="width:34px;height:34px;font-size:13px">${initials(c.name)}</span><strong>${esc(c.name)}</strong></div></td>
+                <td><div class="row"><span class="avatar avatar-sm">${initials(c.name)}</span><strong>${esc(c.name)}</strong></div></td>
                 <td><div>${esc(c.email)}</div><div class="small muted">${c.phone}</div></td>
                 <td>${c.orders}</td>
                 <td>${money(c.spent)}</td>
                 <td><span class="badge ${c.rank === 'Kim cương' ? 'badge-success' : c.rank === 'Vàng' ? 'badge-warning' : 'badge-info'}">${c.rank}</span></td>
                 <td><button class="btn btn-outline btn-sm" type="button" data-customer="${c.id}">Chi tiết</button></td>
-            </tr>`).join('') || '<tr><td colspan="6" class="muted" style="text-align:center;padding:32px">Không có khách hàng.</td></tr>';
+            </tr>`).join('') || '<tr><td colspan="6" class="muted table-empty">Không có khách hàng.</td></tr>';
 
         $('#customerCount').textContent = `${list.length} khách hàng`;
         renderPagination($('#customerPagination'), state.page, pages, (p) => { state.page = p; render(); });
@@ -845,9 +653,9 @@ function initAdminCustomers() {
         $$('[data-customer]', tbody).forEach((b) => b.addEventListener('click', () => {
             const c = CUSTOMERS.find((x) => x.id === Number(b.dataset.customer));
             $('#customerModalBody').innerHTML = `
-                <div style="display:flex;gap:12px;align-items:center;margin-bottom:16px">
+                <div class="row row-lg mb-16">
                     <span class="avatar">${initials(c.name)}</span>
-                    <div><h3 style="margin:0">${esc(c.name)}</h3><div class="small muted">Thành viên từ ${fmtDate(c.joined)}</div></div>
+                    <div><h3 class="m-0">${esc(c.name)}</h3><div class="small muted">Thành viên từ ${fmtDate(c.joined)}</div></div>
                 </div>
                 <div class="summary-list">
                     <div class="summary-row"><span>Email</span><span>${esc(c.email)}</span></div>
@@ -867,77 +675,6 @@ function initAdminCustomers() {
 
 function initials(name) {
     return name.split(' ').filter(Boolean).slice(-2).map((w) => w[0]).join('').toUpperCase();
-}
-
-/* =====================================================================
-   ADMIN - TỒN KHO
-   ===================================================================== */
-function initAdminInventory() {
-    const tbody = $('#inventoryTableBody');
-    if (!tbody) return;
-    let items = PRODUCTS.map((p) => ({ ...p, updatedAt: todayISO() }));
-    const state = { q: '', filter: '', page: 1 };
-    const pageSize = 6;
-
-    const level = (s) => (s <= 0 ? 'out' : s < 20 ? 'low' : 'ok');
-    const levelBadge = (s) => ({
-        out: '<span class="badge badge-danger">Hết hàng</span>',
-        low: '<span class="badge badge-warning">Sắp hết</span>',
-        ok: '<span class="badge badge-success">Đủ hàng</span>'
-    }[level(s)]);
-
-    function filtered() {
-        let list = items;
-        if (state.q) list = list.filter((p) => p.name.toLowerCase().includes(state.q.toLowerCase()));
-        if (state.filter) list = list.filter((p) => level(p.stock) === state.filter);
-        return list;
-    }
-
-    function render() {
-        const list = filtered();
-        const pages = Math.max(1, Math.ceil(list.length / pageSize));
-        state.page = Math.min(state.page, pages);
-        const slice = list.slice((state.page - 1) * pageSize, state.page * pageSize);
-        tbody.innerHTML = slice.map((p) => `
-            <tr>
-                <td><div style="display:flex;gap:10px;align-items:center"><img class="thumb-sm" src="${productImg(p)}" alt=""><strong>${esc(p.name)}</strong></div></td>
-                <td>${catName(p.cat)}</td>
-                <td><strong>${p.stock}</strong> ${p.unit}</td>
-                <td>${levelBadge(p.stock)}</td>
-                <td class="muted">${fmtDate(p.updatedAt)}</td>
-                <td><button class="btn btn-outline btn-sm" type="button" data-stock="${p.id}">Nhập/xuất</button></td>
-            </tr>`).join('') || '<tr><td colspan="6" class="muted" style="text-align:center;padding:32px">Không có dòng tồn kho.</td></tr>';
-
-        $('#inventoryCount').textContent = `${list.length} sản phẩm`;
-        renderPagination($('#inventoryPagination'), state.page, pages, (p) => { state.page = p; render(); });
-
-        $$('[data-stock]', tbody).forEach((b) => b.addEventListener('click', () => {
-            $('#stockProduct').value = b.dataset.stock;
-            $('#stockType').value = 'in';
-            $('#stockQty').value = 10;
-            openModal('stockModal');
-        }));
-    }
-
-    $('#stockProduct').innerHTML = items.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
-
-    $('#stockForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const p = items.find((x) => x.id === Number($('#stockProduct').value));
-        const qty = Number($('#stockQty').value);
-        const type = $('#stockType').value;
-        if (!qty || qty <= 0) { toast('Số lượng phải lớn hơn 0', 'error'); return; }
-        if (type === 'out' && qty > p.stock) { toast(`Không đủ tồn kho (còn ${p.stock} ${p.unit})`, 'error'); return; }
-        p.stock += type === 'in' ? qty : -qty;
-        p.updatedAt = todayISO();
-        toast(`${type === 'in' ? 'Nhập' : 'Xuất'} ${qty} ${p.unit} ${p.name} thành công`, 'success');
-        $('#stockModal').classList.remove('open');
-        render();
-    });
-
-    $('#inventorySearch').addEventListener('input', (e) => { state.q = e.target.value; state.page = 1; render(); });
-    $('#inventoryFilter').addEventListener('change', (e) => { state.filter = e.target.value; state.page = 1; render(); });
-    render();
 }
 
 /* =====================================================================
@@ -974,7 +711,7 @@ function initAdminPromotions() {
                         <button class="btn btn-ghost btn-sm text-danger" type="button" data-v-delete="${v.id}">Xóa</button>
                     </div>
                 </td>
-            </tr>`).join('') || '<tr><td colspan="7" class="muted" style="text-align:center;padding:32px">Không có voucher.</td></tr>';
+            </tr>`).join('') || '<tr><td colspan="7" class="muted table-empty">Không có voucher.</td></tr>';
 
         $$('[data-v-edit]', tbody).forEach((b) => b.addEventListener('click', () => openForm(items.find((v) => v.id === Number(b.dataset.vEdit)))));
         $$('[data-v-delete]', tbody).forEach((b) => b.addEventListener('click', () => {
@@ -1054,9 +791,9 @@ function initAdminReports() {
             { name: 'Khô & hạt', pct: 4 }
         ];
         $('#reportByCategory').innerHTML = byCat.map((c) => `
-            <div style="margin-bottom:14px">
+            <div class="mb-16">
                 <div class="summary-row small"><span>${c.name}</span><strong>${c.pct}%</strong></div>
-                <div class="progress mt-16" style="margin-top:6px"><span style="width:${c.pct}%"></span></div>
+                <div class="progress mt-8"><span data-width="${c.pct}"></span></div>
             </div>`).join('');
 
         $('#reportTableBody').innerHTML = data.slice().reverse().map((d) => `
@@ -1086,12 +823,10 @@ document.addEventListener('DOMContentLoaded', () => {
         cart: initCart,
         checkout: initCheckout,
         'my-orders': initMyOrders,
+        // Luồng chung: trang tải xong -> đọc <body data-page> -> gọi đúng hàm init -> init đọc mock, render, gắn sự kiện.
         'admin-dashboard': initAdminDashboard,
-        'admin-products': initAdminProducts,
-        'admin-categories': initAdminCategories,
         'admin-orders': initAdminOrders,
         'admin-customers': initAdminCustomers,
-        'admin-inventory': initAdminInventory,
         'admin-promotions': initAdminPromotions,
         'admin-reports': initAdminReports
     };

@@ -1,7 +1,14 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /admin/cau-hinh-ban-hang
+    -> OrderPageController (chỉ trả view, chưa có service / repository)
+    -> templates/admin/config/cau-hinh-ban-hang.html
+    -> JS: demo/order.js (kèm demo/app.js từ layout), chạy theo data-page="ord-admin-settings"
+  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/admin :: head('Cấu hình bán hàng')}"></head>
-<body data-page="ord-admin-settings" style="margin:0">
+<body data-page="ord-admin-settings">
 <div class="admin-shell">
     <aside th:replace="~{layout/admin :: sidebar('sales-settings')}"></aside>
     <div class="admin-main">

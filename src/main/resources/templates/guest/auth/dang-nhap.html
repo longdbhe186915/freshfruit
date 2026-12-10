@@ -1,23 +1,30 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /dang-nhap, POST /dang-nhap
+  -> AuthController (GET); Spring Security + auth/AuthService -> auth/UserRepository (POST)
+  Gửi: username (SĐT hoặc email), password, CSRF. Đúng thì chuyển trang theo vai trò, sai thì ?error.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Đăng nhập')}"></head>
-<body data-page="login">
-<header th:replace="~{layout/customer :: header('')}"></header>
-<main class="container">
+<body>
+<main class="container auth-page">
+    <a class="logo" th:href="@{/}">FreshFruit</a>
     <section class="card auth-panel">
         <div class="card-body">
             <div class="page-head"><div><h1>Chào mừng bạn trở lại</h1><p>Đăng nhập để tiếp tục mua sắm tại FreshFruit.</p></div></div>
-            <form class="form-grid">
-                <div class="field full"><label for="phone">Số điện thoại</label><input class="input" id="phone" type="tel" placeholder="09xx xxx xxx"></div>
-                <div class="field full"><label for="password">Mật khẩu</label><input class="input" id="password" type="password" placeholder="Nhập mật khẩu"></div>
+            <div class="notice notice-danger" th:if="${param.error}" role="alert">Sai số điện thoại, email hoặc mật khẩu.</div>
+            <div class="notice notice-info" th:if="${param.registered}">Đã tạo tài khoản. Mời bạn đăng nhập.</div>
+            <div class="notice notice-info" th:if="${param.logout}">Bạn đã đăng xuất.</div>
+            <form class="form-grid" th:action="@{/dang-nhap}" method="post">
+                <div class="field full"><label for="username">Số điện thoại hoặc email</label><input class="input" id="username" name="username" type="text" autocomplete="username" required></div>
+                <div class="field full"><label for="password">Mật khẩu</label><input class="input" id="password" name="password" type="password" autocomplete="current-password" required></div>
                 <div class="full"><a th:href="@{/quen-mat-khau}">Quên mật khẩu?</a></div>
-                <div class="full"><button class="btn btn-primary btn-block" type="button">Đăng nhập</button></div>
+                <div class="full"><button class="btn btn-primary btn-block" type="submit">Đăng nhập</button></div>
             </form>
             <p class="muted mt-24">Chưa có tài khoản? <a th:href="@{/dang-ky}">Đăng ký ngay</a></p>
         </div>
     </section>
 </main>
-<footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
 </body>
 </html>

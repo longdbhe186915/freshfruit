@@ -1,3 +1,11 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /shop-owner/san-pham
+    -> BackOfficePageController (chỉ trả view, chưa có service / repository)
+    -> templates/shop-owner/catalog/san-pham.html
+    -> shared/back-office.html (khung) -> shared/bo.js + shop-owner/san-pham.js
+  JS gọi: /api/quan-tri/san-pham, /api/quan-tri/san-pham/{id}, /api/quan-tri/danh-muc, /api/quan-tri/loai-cay, /api/mua
+  JS nhận JSON rồi vẽ vào #boApp; backend chưa có nên hiện đang báo lỗi tại chỗ.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{shared/back-office :: page('Sản phẩm', 'Thông tin, ảnh và trạng thái bán.', 'owner-san-pham', '/js/shop-owner/san-pham.js')}"></html>

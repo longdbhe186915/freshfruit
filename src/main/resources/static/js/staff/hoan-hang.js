@@ -1,4 +1,7 @@
 'use strict';
+/*
+ * Màn hoàn hàng: chọn phiếu xuất -> GET phiếu -> nhập số thực nhận / đạt -> POST /phieu-kho/hoan-ve.
+ */
 (() => {
     let slipId = BO.params().get('phieu') || '';
 
@@ -12,7 +15,7 @@
     function show() {
         const host = $('#returnArea');
         if (!slipId) { BO.clear(host, '<div class="card"><div class="empty-state">Chọn phiếu xuất để nhập hàng hoàn.</div></div>'); return; }
-        BO.view(host, () => BO.get(`/api/phieu-kho/${encodeURIComponent(slipId)}`), (slip) => draw(host, slip));
+        BO.view(host, () => BO.get(`/api/quan-tri/phieu-kho/${encodeURIComponent(slipId)}`), (slip) => draw(host, slip));
     }
 
     function draw(host, slip) {
@@ -42,7 +45,7 @@
             if (!lines.some((l) => l.so_luong_nhan > 0)) return BO.showError(save, 'Nhập số thực nhận cho ít nhất một dòng.');
             BO.confirm('Xác nhận hoàn hàng', 'Lập phiếu hoàn cho hàng đạt? Phiếu đã lập không sửa, không xóa được.', 'Lập phiếu hoàn', async () => {
                 try {
-                    await BO.send('/api/phieu-kho/hoan-ve', { phieu_xuat_id: slip.id, dong: lines, ghi_chu: form.elements.ghi_chu.value.trim() });
+                    await BO.send('/api/quan-tri/phieu-kho/hoan-ve', { phieu_xuat_id: slip.id, dong: lines, ghi_chu: form.elements.ghi_chu.value.trim() });
                 } catch (err) {
                     // Lỗi theo dòng phải hiện ở bảng phía sau hộp thoại.
                     if (!err.data?.field || !BO.fieldError(form, err.data.field, err.message)) throw err;
@@ -54,5 +57,5 @@
         };
     }
 
-    BO.view(BO.app, () => BO.get('/api/phieu-kho?loai=xuat'), start);
+    BO.view(BO.app, () => BO.get('/api/quan-tri/phieu-kho?loai=xuat'), start);
 })();

@@ -1,3 +1,11 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /staff/lo
+    -> BackOfficePageController (chỉ trả view, chưa có service / repository)
+    -> templates/staff/inventory/lo.html
+    -> shared/back-office.html (khung) -> shared/bo.js + shared/lo.js
+  JS gọi: /api/quan-tri/lo, /api/quan-tri/tac-vu/khoa-lo-het-han, /api/quan-tri/lo/{id}
+  JS nhận JSON rồi vẽ vào #boApp; backend chưa có nên hiện đang báo lỗi tại chỗ.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{shared/back-office :: page('Lô hàng', 'Nguồn, hạn dùng và tem QR.', 'staff-lo', '/js/shared/lo.js')}"></html>

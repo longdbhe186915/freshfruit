@@ -15,6 +15,19 @@ spring:
     properties:
       # DB lưu giờ UTC; đổi sang Asia/Ho_Chi_Minh khi so giờ mở cửa.
       hibernate.jdbc.time_zone: UTC
+  mail:
+    # Tài khoản gửi OTP: đặt biến môi trường MAIL_USERNAME và MAIL_PASSWORD (App Password của Gmail).
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
   jackson:
     time-zone: Asia/Ho_Chi_Minh
 
@@ -22,3 +35,7 @@ server:
   error:
     # Không lộ stack trace cho client (ARCH-03).
     include-stacktrace: never
+
+freshfruit:
+  # Tạo tài khoản mẫu cho từng actor lúc khởi động (auth/DemoAccounts). Đặt DEMO_ACCOUNTS=false khi triển khai.
+  demo-accounts: ${DEMO_ACCOUNTS:true}

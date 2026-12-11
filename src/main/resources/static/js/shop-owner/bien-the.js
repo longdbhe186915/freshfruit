@@ -1,4 +1,8 @@
 'use strict';
+/*
+ * Màn biến thể và giá: chọn sản phẩm -> GET biến thể + lịch sử giá.
+ * Thêm / sửa: POST hoặc PUT /bien-the; đặt giá: POST /gia; ngừng bán: PATCH /bien-the/{id}/trang-thai -> tải lại bảng.
+ */
 (() => {
     let units = [], variants, history, productId = BO.params().get('sp') || '';
 
@@ -13,7 +17,7 @@
             heads: ['SKU', 'Quy cách', 'Giá bán', 'Tồn', 'Trạng thái', 'Thao tác'],
             load: async () => {
                 const asked = productId;
-                const rows = await BO.get(`/api/bien-the?san_pham_id=${encodeURIComponent(asked)}`);
+                const rows = await BO.get(`/api/quan-tri/bien-the?san_pham_id=${encodeURIComponent(asked)}`);
                 if (asked === productId) fillSkuFilter(rows);
                 return rows;
             },
@@ -26,7 +30,7 @@
         });
         history = BO.list($('[data-history]', host), {
             heads: ['Thời điểm', 'SKU', 'Giá cũ', 'Giá mới', 'Người đổi'],
-            load: () => BO.get(`/api/gia?san_pham_id=${encodeURIComponent(productId)}`),
+            load: () => BO.get(`/api/quan-tri/gia?san_pham_id=${encodeURIComponent(productId)}`),
             empty: 'Chưa có lần đổi giá nào.',
             pageKey: 'trang_gia',
             filters: [{ name: 'sku', html: BO.filter('sku', 'Mọi SKU', []), test: (h, v) => h.sku === v }],
@@ -51,7 +55,7 @@
                 const body = { so_luong: Number(values.so_luong), don_vi: values.don_vi };
                 if (variants.all().some((x) => x.id !== v?.id && x.so_luong === body.so_luong && x.don_vi === body.don_vi))
                     throw Object.assign(new Error('Sản phẩm đã có biến thể cùng quy cách.'), { status: 409, data: { field: 'so_luong' } });
-                await BO.send(v ? `/api/bien-the/${v.id}` : '/api/bien-the', v ? body : { ...body, san_pham_id: Number(productId) }, v ? 'PUT' : 'POST');
+                await BO.send(v ? `/api/quan-tri/bien-the/${v.id}` : '/api/quan-tri/bien-the', v ? body : { ...body, san_pham_id: Number(productId) }, v ? 'PUT' : 'POST');
                 toast('Đã lưu biến thể.');
                 variants.reload();
             });
@@ -62,7 +66,7 @@
             `${BO.input('gia', 'Giá bán mới (đ)', { type: 'number', value: v.gia ?? '', attrs: 'required min="1" step="1"', hint: 'Chỉ áp dụng cho giỏ hàng và đơn mới.' })}`,
             async (values) => {
                 try {
-                    await BO.send('/api/gia', { sku_id: v.id, gia: Number(values.gia) });
+                    await BO.send('/api/quan-tri/gia', { sku_id: v.id, gia: Number(values.gia) });
                 } catch (e) {
                     const min = e.data?.gia_toi_thieu;
                     if (min == null) throw e;
@@ -89,12 +93,12 @@
             edit: (id) => edit(variants.find(id)),
             price: (id) => price(variants.find(id)),
             toggle: async (id) => {
-                await BO.send(`/api/bien-the/${id}/trang-thai`, { dang_ban: !variants.find(id).dang_ban }, 'PATCH');
+                await BO.send(`/api/quan-tri/bien-the/${id}/trang-thai`, { dang_ban: !variants.find(id).dang_ban }, 'PATCH');
                 variants.reload();
             }
         });
     }
 
-    BO.view(BO.app, () => Promise.all([BO.get('/api/san-pham'), BO.get('/api/don-vi-can')]),
+    BO.view(BO.app, () => Promise.all([BO.get('/api/quan-tri/san-pham'), BO.get('/api/quan-tri/don-vi-can')]),
         ([products, u]) => { units = u; start(products); });
 })();

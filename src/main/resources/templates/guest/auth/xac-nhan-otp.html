@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /xac-nhan-otp, POST /xac-nhan-otp, POST /xac-nhan-otp/gui-lai
+  -> AuthController -> auth/OtpService -> auth/UserRepository (auth_tokens, users)
+  Gửi: code, CSRF. Email lấy từ session. Đúng mã thì sang /dang-nhap?registered.
+*/-->
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/customer :: head('Xác nhận email')}"></head>
+<body>
+<main class="container auth-page">
+    <a class="logo" th:href="@{/}">FreshFruit</a>
+    <section class="card auth-panel">
+        <div class="card-body">
+            <div class="page-head"><div><h1>Xác nhận email</h1><p>Nhập mã 6 chữ số đã gửi tới <b th:text="${session.pendingEmail}"></b>.</p></div></div>
+            <div class="notice notice-danger" th:if="${error}" th:text="${error}" role="alert"></div>
+            <div class="notice notice-info" th:if="${param.sent}">Đã gửi mã. Mã có hiệu lực trong 5 phút.</div>
+            <div class="notice notice-warning" th:if="${param.wait}" role="alert">Vui lòng đợi đủ 60 giây rồi bấm gửi lại mã.</div>
+            <div class="notice notice-danger" th:if="${param.sendFailed}" role="alert">Chưa gửi được email. Vui lòng thử gửi lại sau 60 giây.</div>
+            <form class="form-grid" th:action="@{/xac-nhan-otp}" method="post">
+                <div class="field full"><label for="code">Mã OTP</label><input class="input" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+                <div class="full"><button class="btn btn-primary btn-block" type="submit">Xác nhận</button></div>
+            </form>
+            <form class="mt-24" th:action="@{/xac-nhan-otp/gui-lai}" method="post"><button class="btn btn-outline btn-block" type="submit">Gửi lại mã</button></form>
+        </div>
+    </section>
+</main>
+<th:block th:replace="~{layout/customer :: scripts}"></th:block>
+</body>
+</html>

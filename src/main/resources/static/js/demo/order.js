@@ -236,7 +236,7 @@ function itemsTableHtml(o) {
     const rows = o.items.map((i) => {
         const p = productById(i.productId);
         return `<tr>
-            <td><div style="display:flex;gap:12px;align-items:center">
+            <td><div class="row row-lg">
                 ${p ? `<img class="thumb-sm" src="${productImg(p)}" alt="">` : ''}
                 <strong>${esc(itemName(i))}</strong></div></td>
             <td>${money(i.price)}</td><td>${i.qty}</td><td><strong>${money(i.price * i.qty)}</strong></td>
@@ -259,9 +259,9 @@ function deliveryInfoHtml(o) {
     return `
     <div class="summary-list">
         <div class="summary-row"><span class="muted">Người nhận</span><strong>${esc(o.customer)} · ${esc(o.phone)}</strong></div>
-        <div class="summary-row"><span class="muted">Địa chỉ</span><span style="text-align:right">${esc(o.address)}</span></div>
+        <div class="summary-row"><span class="muted">Địa chỉ</span><span class="ta-right">${esc(o.address)}</span></div>
         <div class="summary-row"><span class="muted">Ngày giao</span><span>${fmtDate(o.deliveryDate)} · ${slotLabel(o.slotId)}</span></div>
-        <div class="summary-row"><span class="muted">Thanh toán</span><span style="text-align:right">${PAY_METHOD[o.payMethod]}<br>${payBadge(o.payStatus)}</span></div>
+        <div class="summary-row"><span class="muted">Thanh toán</span><span class="ta-right">${PAY_METHOD[o.payMethod]}<br>${payBadge(o.payStatus)}</span></div>
     </div>`;
 }
 
@@ -305,7 +305,7 @@ function initOrdCart() {
                 : changed ? `<div class="small text-danger">Giá đã đổi từ ${money(l.addedPrice)} thành ${money(p.price)}.</div>` : '';
             return `
             <tr>
-                <td><div style="display:flex;gap:12px;align-items:center">
+                <td><div class="row row-lg">
                     <img class="thumb-sm" src="${productImg(p)}" alt="">
                     <div><strong>${esc(p.name)}</strong><div class="small muted">${money(p.price)} / ${esc(p.unit)}</div>${note}</div>
                 </div></td>
@@ -684,7 +684,7 @@ function initOrdPayResult() {
                     <div class="summary-row"><span class="muted">Trạng thái đơn</span>${statusBadge(o.status)}</div>
                 </div>
                 <p class="small muted mt-16">Trang này chỉ hiển thị trạng thái. Kết quả chính thức do cổng thanh toán báo về cửa hàng.</p>
-                <div class="mt-16" style="display:flex;gap:8px;flex-wrap:wrap">
+                <div class="mt-16 row row-wrap">
                     ${actions}
                     <a href="/don-hang-cua-toi/${encodeURIComponent(o.code)}" class="btn btn-outline">Xem chi tiết đơn</a>
                     <a href="/san-pham" class="btn btn-ghost">Tiếp tục mua sắm</a>
@@ -731,11 +731,11 @@ function initOrdMyOrders() {
                     <span>Giao ${fmtDate(o.deliveryDate)}, ${slotLabel(o.slotId)}</span>
                     <span>${payText(o)}</span>
                 </div>
-                ${canPayNow(o) ? `<div class="notice notice-warning" style="margin:0">Thanh toán trước ${fmtTime(o.dueAt)} để giữ đơn.</div>` : ''}
+                ${canPayNow(o) ? `<div class="notice notice-warning m-0">Thanh toán trước ${fmtTime(o.dueAt)} để giữ đơn.</div>` : ''}
                 <div class="divider"></div>
-                <div class="top" style="align-items:center">
+                <div class="top row-middle">
                     <span>Tổng thanh toán <strong class="price">${money(orderTotals(o).total)}</strong></span>
-                    <div style="display:flex;gap:8px">
+                    <div class="row">
                         ${canPayNow(o) ? `<a class="btn btn-primary btn-sm" href="/dat-hang/thanh-cong?ma=${link}">Thanh toán</a>` : ''}
                         <a class="btn btn-outline btn-sm" href="/don-hang-cua-toi/${link}">Xem chi tiết</a>
                     </div>
@@ -837,6 +837,8 @@ function initOrdAdminOrders() {
     const PAGE_SIZE = 8;
     let page = 1;
     let current = null;
+    // Có ?ma= thì trang là màn chi tiết của đơn đó, không có thì là màn danh sách.
+    const viewing = queryParam('ma');
 
     $('#adminOrderStatus').innerHTML = '<option value="">Mọi trạng thái</option>' +
         Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === 'pending_confirm' ? 'selected' : ''}>${v.label}</option>`).join('');
@@ -870,13 +872,15 @@ function initOrdAdminOrders() {
                 <td><strong>${money(orderTotals(o).total)}</strong></td>
                 <td>${statusBadge(o.status)}</td>
                 <td class="cell-actions">
-                    <button class="btn btn-outline btn-sm" type="button" data-view="${esc(o.code)}">Xem</button>
+                    <a class="btn btn-outline btn-sm" href="?ma=${encodeURIComponent(o.code)}">Xem</a>
                     ${o.status === 'pending_confirm' ? `
                         <button class="btn btn-primary btn-sm" type="button" data-approve="${esc(o.code)}">Duyệt</button>
                         <button class="btn btn-danger btn-sm" type="button" data-reject="${esc(o.code)}">Từ chối</button>` : ''}
                 </td>
             </tr>`).join('') : '<tr><td colspan="7" class="empty-state">Không có đơn phù hợp.</td></tr>';
         renderPagination($('#adminOrderPagination'), page, totalPages, (p) => { page = p; render(); });
+        // Sau khi duyệt / từ chối, render() vẽ lại cả màn chi tiết để thấy trạng thái mới.
+        if (viewing) openView(viewing);
     }
 
     function approve(code) {
@@ -895,7 +899,9 @@ function initOrdAdminOrders() {
 
     function openView(code) {
         const o = findOrder(code);
-        if (!o) return;
+        $('#adminOrderList').hidden = true;
+        $('#adminOrderDetail').hidden = false;
+        if (!o) { $('#adminOrderBody').innerHTML = notFoundHtml('Không tìm thấy đơn này.', '?', 'Về danh sách'); return; }
         $('#adminOrderTitle').textContent = `Đơn ${o.code}`;
         $('#adminOrderBody').innerHTML = `
             ${o.status === 'rejected' ? `<div class="notice notice-danger">Lý do từ chối: ${esc(o.statusReason)}</div>` : ''}
@@ -904,21 +910,16 @@ function initOrdAdminOrders() {
             <div class="mt-16">${summaryHtml(o)}</div>
             <h3 class="mt-24">Lịch sử trạng thái</h3>
             <div class="mt-16">${timelineHtml(o)}</div>`;
-        $('#adminOrderActions').innerHTML = o.status === 'pending_confirm' ? `
-            <button class="btn btn-outline" type="button" data-modal-close>Đóng</button>
+        $('#adminOrderActions').innerHTML = '<a class="btn btn-outline" href="?">Về danh sách</a>' + (o.status === 'pending_confirm' ? `
             <button class="btn btn-danger" type="button" data-reject="${esc(o.code)}">Từ chối</button>
-            <button class="btn btn-primary" type="button" data-approve="${esc(o.code)}">Duyệt đơn</button>`
-            : '<button class="btn btn-outline" type="button" data-modal-close>Đóng</button>';
-        openModal('adminOrderModal');
+            <button class="btn btn-primary" type="button" data-approve="${esc(o.code)}">Duyệt đơn</button>` : '');
     }
 
     document.addEventListener('click', (e) => {
-        const v = e.target.closest('[data-view]');
         const a = e.target.closest('[data-approve]');
         const r = e.target.closest('[data-reject]');
-        if (v) openView(v.dataset.view);
-        if (a) { $('#adminOrderModal').classList.remove('open'); approve(a.dataset.approve); }
-        if (r) { $('#adminOrderModal').classList.remove('open'); openReject(r.dataset.reject); }
+        if (a) approve(a.dataset.approve);
+        if (r) openReject(r.dataset.reject);
     });
 
     $('#rejectForm').addEventListener('submit', (e) => {
@@ -1084,6 +1085,7 @@ function initOrdAdminSettings() {
 /* ---------------- Khởi chạy theo trang ---------------- */
 document.addEventListener('DOMContentLoaded', () => {
     const routes = {
+        // Luồng chung: <body data-page="ord-..."> -> init tương ứng -> đọc localStorage -> render -> thao tác thì lưu rồi render lại.
         'ord-cart': initOrdCart,
         'ord-checkout': initOrdCheckout,
         'ord-placed': initOrdPlaced,

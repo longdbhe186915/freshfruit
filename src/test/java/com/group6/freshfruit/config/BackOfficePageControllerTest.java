@@ -24,7 +24,7 @@ class BackOfficePageControllerTest {
     MockMvc mvc;
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = {"SHOP_OWNER", "STAFF"})
     void everyPageRendersWithItsScript() throws Exception {
         var all = new ArrayList<Map.Entry<String, String>>();
         BackOfficePageController.SHOP_OWNER.forEach((p, v) -> all.add(Map.entry("/shop-owner/" + p, v)));
@@ -38,7 +38,7 @@ class BackOfficePageControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = {"SHOP_OWNER", "STAFF"})
     void menuShowsOnlyTheRoleOfTheArea() throws Exception {
         mvc.perform(get("/staff/ton-kho"))
                 .andExpect(content().string(containsString("/staff/xuat-kho")))
@@ -46,7 +46,7 @@ class BackOfficePageControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = {"SHOP_OWNER", "STAFF"})
     void unknownPageIs404() throws Exception {
         mvc.perform(get("/staff/khong-co")).andExpect(status().isNotFound());
     }

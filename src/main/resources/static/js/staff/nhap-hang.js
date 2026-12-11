@@ -1,14 +1,18 @@
 'use strict';
+/*
+ * Màn nhập hàng: ?moi=1 lập phiếu, ?id= chi tiết, không tham số là danh sách.
+ * Lập phiếu: POST /phieu-mua -> chuyển sang chi tiết; kiểm chất lượng từng dòng: PATCH /phieu-mua/dong/{id}.
+ */
 (() => {
     const base = '/staff/nhap-hang';
     const id = BO.params().get('id');
 
     function listPage() {
         BO.actions.innerHTML = `<a class="btn btn-primary" href="${base}?moi=1">Lập phiếu mua</a>`;
-        BO.view(BO.app, () => BO.get('/api/nha-cung-cap'), (suppliers) => {
+        BO.view(BO.app, () => BO.get('/api/quan-tri/nha-cung-cap'), (suppliers) => {
             BO.list(BO.app, {
                 heads: ['Mã phiếu', 'Nhà cung cấp', 'Ngày nhập', 'Tổng tiền', 'Thao tác'],
-                load: () => BO.get('/api/phieu-mua'),
+                load: () => BO.get('/api/quan-tri/phieu-mua'),
                 empty: 'Không có phiếu mua phù hợp.',
                 filters: [
                     { name: 'ncc', html: BO.filter('ncc', 'Mọi nhà cung cấp', suppliers.map((s) => [s.id, s.ten])), test: (p, v) => String(p.ncc_id) === v },
@@ -23,7 +27,7 @@
 
     function createPage() {
         BO.actions.innerHTML = `<a class="btn btn-outline" href="${base}">Về danh sách</a>`;
-        BO.view(BO.app, () => Promise.all([BO.get('/api/nha-cung-cap'), BO.get('/api/san-pham')]), ([suppliers, products]) => {
+        BO.view(BO.app, () => Promise.all([BO.get('/api/quan-tri/nha-cung-cap'), BO.get('/api/quan-tri/san-pham')]), ([suppliers, products]) => {
             BO.app.innerHTML = `<form class="stack" novalidate>
                 <div class="card"><div class="card-body"><div class="form-grid">
                     ${BO.select('ncc_id', 'Nhà cung cấp', suppliers.filter((s) => s.hoat_dong).map((s) => [s.id, s.ten]), '', { attrs: 'required' })}</div></div></div>
@@ -73,7 +77,7 @@
                 if (!ok) return;
                 save.disabled = true;
                 try {
-                    const created = await BO.send('/api/phieu-mua', body);
+                    const created = await BO.send('/api/quan-tri/phieu-mua', body);
                     location.href = `${base}?id=${encodeURIComponent(created.id)}&vua_tao=1`;
                 } catch (err) {
                     BO.serverError(form, err, save);
@@ -86,7 +90,7 @@
     function detailPage() {
         BO.actions.innerHTML = `<a class="btn btn-outline" href="${base}">Về danh sách</a>`;
         let slip;
-        const load = () => BO.view(BO.app, () => BO.get(`/api/phieu-mua/${encodeURIComponent(id)}`), (p) => {
+        const load = () => BO.view(BO.app, () => BO.get(`/api/quan-tri/phieu-mua/${encodeURIComponent(id)}`), (p) => {
             slip = p;
             BO.app.innerHTML = `${BO.params().get('vua_tao') ? '<div class="callout">Đã lập phiếu. Các lô bên dưới vừa được sinh, hãy kiểm chất lượng từng dòng.</div>' : ''}
                 <div class="card"><div class="card-header"><h3>${esc(p.ma)}</h3><span class="muted">${esc(p.ten_ncc)}, ${BO.date(p.ngay)}</span></div>
@@ -115,7 +119,7 @@
                         if (Math.round(body.kg_dat * 1000) + Math.round(body.kg_khong_dat * 1000) > Math.round(d.khoi_luong_kg * 1000))
                             reject('kg_khong_dat', 'Đạt cộng không đạt vượt khối lượng nhập.');
                         if (body.kg_khong_dat > 0 && !body.ly_do) reject('ly_do', 'Cần ghi lý do cho phần không đạt.');
-                        await BO.send(`/api/phieu-mua/dong/${d.id}`, body, 'PATCH');
+                        await BO.send(`/api/quan-tri/phieu-mua/dong/${d.id}`, body, 'PATCH');
                         toast('Đã ghi kết quả kiểm.');
                         load();
                     });

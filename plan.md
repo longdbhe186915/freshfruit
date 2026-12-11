@@ -19,5 +19,37 @@ Agent cập nhật sau mỗi bước.
 
 ## Vướng mắc
 
+<<<<<<< HEAD
 - Các trang UI demo đã được mở tạm trong `SecurityConfig` (chưa có đăng nhập thật); siết lại khi Hiếu làm xong auth.
 - Máy hiện tại chỉ có JDK 21/17/11 (chưa có JDK 25). Đã chạy `mvn verify` tạm bằng `-Djava.version=21` (qua) và smoke test tất cả route bằng trình duyệt. Cần JDK 25 để chạy đúng chuẩn dự án.
+=======
+- (ghi điều cần người quyết)
+
+
+## Sửa FE theo luật mới (TanPTH)
+
+- [x] Template: bỏ `style`, `<style>`, `<script>` nội tuyến, `on...`; icon; popup nhiều giao dịch.
+- [x] JS: không sinh `style=`/`onclick=`; comment giải thích luồng.
+- [x] Đổi đường dẫn API back-office theo `docs/api/CRMS-API.md`.
+- Giữ nguyên URL trang và màn `admin/`; không đổi backend, database.
+- [ ] Chốt API chưa có trong CRMS-API.md: gia, phieu-nhat, phieu-mua/dong, lo/{id}/tem; xem trong trình duyệt các màn /staff, /shop-owner (cần đăng nhập) và bề rộng 375px.
+
+## Chia màn theo actor (TanPTH)
+
+- [x] admin: tài khoản, khách hàng, cấu hình. shop-owner: tổng quan, duyệt đơn, ngoại lệ, khiếu nại, đánh giá, voucher, doanh thu. staff: giao hàng. field-staff: /field-staff/giao-hang.
+- [x] Đã xóa admin/san-pham.html, danh-muc.html, kho.html, route và JS demo tương ứng.
+
+## Đăng nhập, đăng ký (làm theo yêu cầu trực tiếp, chưa có SPEC; package `auth` của Hiếu)
+
+- [x] Form đăng nhập / đăng ký / đăng xuất nối DB (`users`, `roles`, `user_roles`), không đổi schema.
+- [x] Cả web phải đăng nhập; phân quyền URL theo vai trò.
+- [x] Tài khoản mẫu do app tạo khi khởi động (`freshfruit.demo-accounts`).
+
+## OTP đăng ký Customer (TanPTH)
+
+- [x] Viết SPEC nháp .sdd/specs/feat-auth-otp/SPEC.md.
+- [x] Trả lời câu hỏi mở, Hiếu duyệt SPEC.
+- [x] PLAN, TASKS.
+- [x] Duyệt PLAN, code (mvn verify qua).
+- [ ] Cấu hình SMTP, thử gửi mail thật; /ponytail-review branch.
+>>>>>>> 13f721308f4f20afed599c0dc1ce7bbd075edab9

@@ -1,20 +1,24 @@
 'use strict';
+/*
+ * Màn báo cáo: chọn tab và khoảng ngày -> GET /api/quan-tri/bao-cao/*?tu=&den= -> vẽ biểu đồ và bảng.
+ * Tab, ngày giữ trên URL để tải lại không mất.
+ */
 (() => {
     const sum = (rows, key) => rows.reduce((total, r) => total + r[key], 0);
     // series: [[khóa, tên, class]], cùng một đơn vị tiền nên chung một trục.
     const REPORTS = {
         san_pham: {
-            label: 'Lợi nhuận theo sản phẩm', url: '/api/bao-cao/loi-nhuan-san-pham', name: (r) => r.ten_san_pham,
+            label: 'Lợi nhuận theo sản phẩm', url: '/api/quan-tri/bao-cao/loi-nhuan-san-pham', name: (r) => r.ten_san_pham,
             heads: ['Sản phẩm', 'Doanh thu', 'Giá vốn', 'Lợi nhuận gộp'], cells: ['doanh_thu', 'gia_von', 'loi_nhuan'], totals: true,
             series: [['loi_nhuan', 'Lợi nhuận gộp', '']]
         },
         ngay: {
-            label: 'Doanh thu theo ngày', url: '/api/bao-cao/doanh-thu-ngay', name: (r) => BO.date(r.ngay),
+            label: 'Doanh thu theo ngày', url: '/api/quan-tri/bao-cao/doanh-thu-ngay', name: (r) => BO.date(r.ngay),
             heads: ['Ngày', 'Doanh thu', 'Lợi nhuận gộp'], cells: ['doanh_thu', 'loi_nhuan'], totals: true,
             series: [['doanh_thu', 'Doanh thu', ''], ['loi_nhuan', 'Lợi nhuận gộp', 'alt']]
         },
         gia: {
-            label: 'Giá nhập và giá bán', url: '/api/bao-cao/gia-san-pham', name: (r) => `${r.ten_san_pham}, ${r.sku}`,
+            label: 'Giá nhập và giá bán', url: '/api/quan-tri/bao-cao/gia-san-pham', name: (r) => `${r.ten_san_pham}, ${r.sku}`,
             heads: ['Sản phẩm, SKU', 'Giá nhập TB mỗi kg', 'Giá bán', 'Giá bán quy ra mỗi kg'], cells: ['gia_nhap_kg_tb', 'gia_ban', 'gia_ban_kg'], totals: false,
             series: [['gia_nhap_kg_tb', 'Giá nhập mỗi kg', 'alt'], ['gia_ban_kg', 'Giá bán mỗi kg', '']]
         }
@@ -37,7 +41,7 @@
         const legend = report.series.length < 2 ? '' : `<div class="legend">${report.series.map(([, label, cls]) => `<span><i class="${cls}"></i>${label}</span>`).join('')}</div>`;
         return `<div class="card"><div class="card-body">${legend}${rows.map((r) => `<div class="hbar"><div>${esc(report.name(r))}</div><div>
             ${report.series.map(([key, label, cls]) => `<div class="hbar-line" title="${label}: ${money(r[key])}">
-                <div class="hbar-track"><span class="${cls}" style="width:${Math.abs(r[key] || 0) / max * 100}%"></span></div>
+                <div class="hbar-track"><span class="${cls}" data-width="${Math.abs(r[key] || 0) / max * 100}"></span></div>
                 <span class="small ${r[key] < 0 ? 'text-danger' : ''}">${money(r[key])}</span></div>`).join('')}</div></div>`).join('')}</div></div>`;
     }
 

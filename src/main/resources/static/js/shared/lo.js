@@ -1,4 +1,9 @@
 'use strict';
+/*
+ * Màn lô hàng (shop-owner và staff dùng chung). Có ?id= thì là chi tiết, không thì là danh sách.
+ * Danh sách: GET /api/quan-tri/lo -> mảng lô -> lọc, phân trang bằng BO.list.
+ * Chi tiết: GET /lo/{id}; chủ shop PATCH giá nhập; GET /lo/{id}/tem?sku_id= để in tem QR.
+ */
 (() => {
     const base = BO.owner ? '/shop-owner/lo' : '/staff/lo';
     const id = BO.params().get('id');
@@ -13,7 +18,7 @@
     function listPage() {
         const table = BO.list(BO.app, {
             heads: ['Mã lô', 'Sản phẩm', 'Nguồn', 'Hạn dùng', 'Kg đạt', 'Đã đóng', 'Trạng thái', 'Thao tác'],
-            load: () => BO.get('/api/lo'),
+            load: () => BO.get('/api/quan-tri/lo'),
             empty: 'Không có lô phù hợp.',
             filters: [
                 { name: 'nguon', html: BO.filter('nguon', 'Mọi nguồn', [['thu_hoach', 'Thu hoạch'], ['mua_ngoai', 'Mua ngoài']]), test: (l, v) => l.nguon === v },
@@ -37,7 +42,7 @@
 
     function detailPage() {
         BO.actions.innerHTML = `<a class="btn btn-outline" href="${base}">Về danh sách</a>`;
-        const url = `/api/lo/${encodeURIComponent(id)}`;
+        const url = `/api/quan-tri/lo/${encodeURIComponent(id)}`;
         const row = (label, value) => `<div class="summary-row"><span class="muted">${label}</span><span>${value}</span></div>`;
         const load = () => BO.view(BO.app, () => BO.get(url), draw);
 

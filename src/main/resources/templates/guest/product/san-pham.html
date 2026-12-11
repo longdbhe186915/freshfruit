@@ -1,4 +1,11 @@
 <!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /san-pham
+    -> HomeController (chỉ trả view, chưa có service / repository)
+    -> templates/guest/product/san-pham.html
+    -> JS: demo/app.js (nạp từ layout), chạy theo data-page="shop"
+  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Sản phẩm')}"></head>
 <body data-page="shop">

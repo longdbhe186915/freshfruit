@@ -105,6 +105,8 @@ Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết m�
 
 ## Kho, đóng gói, xuất kho
 
+Đã làm (khác bảng bên dưới): `POST /phieu-mua` không sinh lô; lô mua ngoài sinh khi `PATCH /phieu-mua/dong/{id}` ghi kg đạt (DB chỉ cho tạo lô sau khi có kg đạt), giá nhập lấy từ phiếu. `PATCH /lo/{id}` nhập giá nhập lô thu hoạch; `GET /lo/{id}/tem?sku_id=` trả dữ liệu tem, chưa có ảnh QR. Một endpoint `POST /phieu-kho` thay cho `/dong-goi`, `/hao-hut`, `/huy`, `/dieu-chinh`, phân loại bằng `loai` (`dong_goi`, `hao_hut`, `huy`, `dieu_chinh`). Nhân viên kho được POST `/phieu-mua`, `/phieu-kho` và PATCH `/phieu-mua/dong/{id}`. Chưa làm: `hang-doi-xuat`, `phieu-kho/hoan-ve`, `lo/lich-su-khoa`, `lo/{id}/kiem-tra` (cần đơn hàng thật hoặc chưa có màn).
+
 | Method và đường dẫn                                     | Làm gì                                        |
 |---------------------------------------------------------|-----------------------------------------------|
 | GET `/api/quan-tri/ton-kho/tong-quan`                   | SKU tồn thấp, số đơn chờ xuất, lô sắp hết hạn |
@@ -136,6 +138,8 @@ Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết m�
 | GET `/api/combo`                  | Combo đang bán                                  |
 | GET `/api/combo/{id}`             | Chi tiết combo, so giá mua lẻ                   |
 | GET `/api/cua-hang/trang-thai` ★  | Cửa hàng đang mở/đóng                           |
+
+Hiện có: `GET /api/san-pham` công khai, trả mảng `{id, ten, mo_ta, danh_muc_id, ten_danh_muc, anh, gia, quy_cach}` của mọi sản phẩm đang bán (`gia`, `quy_cach` theo biến thể rẻ nhất). Chưa có tìm, lọc, phân trang, tồn khả dụng, `/api/san-pham/{id}`.
 
 ## Giỏ hàng, đặt hàng, thanh toán
 
@@ -325,3 +329,41 @@ Giao diện Thymeleaf dùng phiên và form có CSRF, chưa làm `/api/dang-nhap
 | POST `/dang-xuat` | | `/dang-nhap?logout` |
 
 Kích hoạt bằng OTP (xem `.sdd/specs/feat-auth-otp/SPEC.md`): GET và POST `/xac-nhan-otp`, POST `/xac-nhan-otp/gui-lai`.
+
+## Ghi chú triển khai: danh mục, sản phẩm, giá, nhà cung cấp
+
+Đã code theo đúng lời gọi của `static/js/shop-owner/*.js`; trả thẳng mảng hoặc đối tượng (không bọc `data`/`meta`, chưa phân trang ở server). Khác bảng trên:
+
+| Đã code | Gửi |
+|---|---|
+| PATCH `/api/quan-tri/danh-muc/{id}` | `ten`, `mo_ta`, `thu_tu`, `hien_thi` (trường nào bỏ trống giữ nguyên) |
+| PATCH `/api/quan-tri/nha-cung-cap/{id}` | `ten`, `sdt`, `dia_chi`, `hoat_dong` |
+| GET, POST `/api/quan-tri/bien-the` | `san_pham_id`, `so_luong`, `don_vi` |
+| GET `/api/quan-tri/gia?san_pham_id=`, POST `/api/quan-tri/gia` | `sku_id`, `gia` |
+| PATCH `/api/quan-tri/san-pham/{id}/anh/{anhId}` | đặt ảnh đại diện |
+
+Quyền: GET `/api/quan-tri/**` cho Shop Owner và Staff; ghi chỉ Shop Owner.
+
+## Đã làm: giỏ hàng, đơn hàng, xuất kho, giao hàng
+
+Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng Việt; chưa có voucher, điểm thưởng, thanh toán online (cần khóa VNPay), đơn Guest.
+
+| Endpoint | Ai dùng | Nội dung |
+|---|---|---|
+| GET `/api/ho-so/tuy-chon-giao-hang` | khách | `{vung[{id,ten,phi_ship,mien_phi_tu,dung_khung_gio,so_ngay_chuan_bi}], khung_gio[{id,tu,den}]}` |
+| GET/POST `/api/ho-so/dia-chi`, PATCH/DELETE `/{id}`, PATCH `/{id}/mac-dinh` | khách | Body thêm/sửa: `{ten_nguoi_nhan, sdt, dia_chi, vung_id}` |
+| GET `/api/gio-hang` | khách | Dòng: `{id, sku_id, ten, so_luong, gia_luc_them, gia_hien_tai, con_ban, ton_kha_dung}` |
+| POST `/api/gio-hang/dong` | khách | `{sku_id, so_luong}` cộng dồn; lỗi 409 nếu ngừng bán hoặc vượt tồn |
+| PATCH/DELETE `/api/gio-hang/dong/{id}`, DELETE `/api/gio-hang`, POST `/api/gio-hang/chap-nhan-gia-moi` | khách | Đổi số lượng `{so_luong}`, xóa, xóa hết, nhận giá mới |
+| POST `/api/don-hang` | khách | `{dia_chi_id, khung_gio_id?, ngay_giao, phuong_thuc: cod|online, khoa_chong_trung}` -> `{id}`. Giữ tồn theo lô hạn gần nhất |
+| GET `/api/don-hang`, `/{id}` | khách | Danh sách; chi tiết kèm `dong[]`, `lich_su[]` |
+| POST `/api/don-hang/{id}/huy` `{ly_do}`, `/xac-nhan-da-nhan` | khách | Hủy khi chưa duyệt (nhả hàng); xác nhận khi đã giao |
+| GET `/api/quan-tri/don-hang?trangThai=`, `/{id}` | shop, kho | Danh sách, chi tiết |
+| POST `/api/quan-tri/don-hang/{id}/duyet`, `/tu-choi` `{ly_do}` | chủ shop | Từ chối nhả hàng đang giữ |
+| GET `/api/quan-tri/hang-doi-xuat`, `/don-hang/{id}/phieu-nhat` | kho | Đơn chờ xuất; dòng cần nhặt theo lô |
+| POST `/api/quan-tri/don-hang/{id}/xuat-kho` | kho | `{quet:[{lo_id, ma_qr}]}` mã QR phải khớp từng lô; ghi phiếu xuất, đơn sang đã xuất kho, tạo vận đơn |
+| GET `/api/quan-tri/van-don?trangThai=`, `/nhan-vien-giao-hang` | kho | Vận đơn; nhân viên giao đang hoạt động |
+| POST `/api/quan-tri/van-don/{id}/phan-cong` | kho | `{nhan_vien_id}` |
+| GET `/api/giao-hang` | nhân viên giao | Vận đơn của tôi |
+| POST `/api/giao-hang/{id}/bat-dau`, `/hoan-tat` | nhân viên giao | Kết quả `{ket_qua: success|failed, ly_do_that_bai?, anh[], ghi_chu}`; thành công cần ảnh, thất bại cần lý do; COD thành công thì ghi đã thu |
+| POST `/api/giao-hang/anh` | nhân viên giao | multipart `file` -> `{url}` |

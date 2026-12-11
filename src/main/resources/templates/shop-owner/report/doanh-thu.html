@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /shop-owner/doanh-thu
-    -> AdminPageController (chỉ trả view, chưa có service / repository)
+    -> TrangAdminController (chỉ trả view, chưa có service / repository)
     -> templates/shop-owner/report/doanh-thu.html
-    -> JS: demo/app.js (nạp từ layout), chạy theo data-page="admin-reports"
+    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="admin-reports"
   Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -26,7 +26,6 @@
                         <option value="14">14 ngày gần nhất</option>
                         <option value="30">30 ngày gần nhất</option>
                     </select>
-                    <button class="btn btn-outline" type="button" data-demo-toast="Demo: đã xuất báo cáo (không tạo file thật)">Xuất báo cáo</button>
                 </div>
             </div>
 

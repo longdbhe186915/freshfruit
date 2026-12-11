@@ -16,4 +16,5 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - run: mvn -B verify
+      # Test gắn @Tag("db") cần MySQL crms thật nên chỉ chạy ở máy dev.
+      - run: mvn -B verify -DexcludedGroups=db

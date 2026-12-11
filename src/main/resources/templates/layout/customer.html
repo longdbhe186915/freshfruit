@@ -19,7 +19,7 @@
             <a th:href="@{/san-pham}" th:classappend="${active == 'shop'} ? 'active' : ''">Sản phẩm</a>
             <a th:href="@{/don-hang-cua-toi}" th:classappend="${active == 'orders'} ? 'active' : ''">Đơn hàng</a>
             <a th:href="@{/tai-khoan/ho-so}">Tài khoản</a>
-            <a th:href="@{/thong-bao}">Thông báo</a>
+            <a th:href="@{${notificationUrl}}">Thông báo</a>
             <a th:unless="${signedIn}" th:href="@{/dang-nhap}">Đăng nhập</a>
             <form class="contents" th:if="${signedIn}" th:action="@{/dang-xuat}" method="post"><button type="submit">Đăng xuất</button></form>
         </nav>
@@ -64,11 +64,9 @@
             <div>
                 <h4>Liên hệ</h4>
                 <a href="#">Hà Nội</a>
-                <a href="#">1900 0000</a>
-                <a href="#">hello@freshfruit.vn</a>
             </div>
         </div>
-        <div class="copyright">© 2026 FreshFruit · SWP BL5 Group 6 · Giao diện demo, dữ liệu mô phỏng</div>
+        <div class="copyright">© 2026 FreshFruit · SWP BL5 Group 6</div>
     </div>
     <div class="modal-backdrop" id="loginModal" th:unless="${signedIn}">
         <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
@@ -87,7 +85,7 @@
     <div class="toast-stack" id="toastStack"></div>
     <script th:src="@{/js/main.js}"></script>
     <script th:src="@{/js/shared/ui.js}"></script>
-    <script th:src="@{/js/demo/app.js}"></script>
+    <script th:src="@{/js/demo/cua-hang.js}"></script>
 </th:block>
 </body>
 </html>

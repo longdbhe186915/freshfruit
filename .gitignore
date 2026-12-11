@@ -20,3 +20,6 @@ application-local.yml
 Thumbs.db
 *.log
 logs/
+
+# Ảnh người dùng tải lên khi chạy
+uploads/

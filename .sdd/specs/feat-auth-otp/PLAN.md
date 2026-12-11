@@ -6,11 +6,11 @@
 |---|---|
 | `pom.xml` | thêm `spring-boot-starter-mail` |
 | `auth/OtpService` (mới) | sinh mã (`SecureRandom`), HMAC, lưu, gửi mail, kiểm mã, chờ 60 giây |
-| `auth/AuthService` | `register`: tạo `inactive`, hoặc ghi đè tài khoản chưa xác nhận. `create` (tài khoản mẫu) vẫn `active` |
-| `auth/UserRepository` | thêm trạng thái khi insert; tìm/ghi đè tài khoản chưa xác nhận; kích hoạt; đọc/ghi `auth_tokens` |
-| `auth/AuthController` | chuyển tới `/xac-nhan-otp`; GET, POST `/xac-nhan-otp`; POST `/xac-nhan-otp/gui-lai`; email chờ xác nhận để trong session |
+| `auth/XacThucService` | `register`: tạo `inactive`, hoặc ghi đè tài khoản chưa xác nhận. `create` (tài khoản mẫu) vẫn `active` |
+| `auth/NguoiDungRepository` | thêm trạng thái khi insert; tìm/ghi đè tài khoản chưa xác nhận; kích hoạt; đọc/ghi `auth_tokens` |
+| `auth/XacThucController` | chuyển tới `/xac-nhan-otp`; GET, POST `/xac-nhan-otp`; POST `/xac-nhan-otp/gui-lai`; email chờ xác nhận để trong session |
 | `templates/guest/auth/xac-nhan-otp.html` (mới) | ô mã, nút Xác nhận, nút Gửi lại, thông báo lỗi |
-| `config/SecurityConfig` | `permitAll` hai đường dẫn mới, giữ CSRF |
+| `config/BaoMatConfig` | `permitAll` hai đường dẫn mới, giữ CSRF |
 
 ## Quyết định
 

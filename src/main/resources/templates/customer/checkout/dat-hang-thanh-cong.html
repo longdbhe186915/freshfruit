@@ -1,10 +1,9 @@
 <!DOCTYPE html>
 <!--/*
-  LUỒNG: GET /dat-hang/thanh-cong
-    -> OrderPageController (chỉ trả view, chưa có service / repository)
-    -> templates/customer/checkout/dat-hang-thanh-cong.html
-    -> JS: demo/order.js (kèm demo/app.js từ layout), chạy theo data-page="ord-placed"
-  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+  LUỒNG: GET /dat-hang/thanh-cong?id=
+    -> controller trả view (chỉ render khung trang)
+    -> JS: customer/don-hang.js gọi /api/don-hang/{id}
+  Dữ liệu: thật, đọc và ghi qua API vào DB.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Đặt hàng thành công')}"></head>
@@ -21,29 +20,10 @@
     <div id="placedRoot"></div>
 </main>
 
-<!-- Cổng thanh toán giả lập: thay bằng chuyển hướng sang VNPay sandbox khi có API. -->
-<div class="modal-backdrop" id="gatewayModal">
-    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="gatewayTitle">
-        <div class="modal-header">
-            <h3 id="gatewayTitle">Cổng VNPay (giả lập)</h3>
-            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
-        </div>
-        <div class="modal-body">
-            <div class="summary-list">
-                <div class="summary-row"><span class="muted">Mã đơn</span><strong id="gwCode"></strong></div>
-                <div class="summary-row"><span class="muted">Số tiền</span><strong id="gwAmount"></strong></div>
-            </div>
-            <p class="small muted mt-16">Màn hình này chỉ dùng để thử giao diện. Bản thật chuyển sang trang VNPay sandbox.</p>
-        </div>
-        <div class="modal-footer">
-            <button class="btn btn-outline" type="button" id="gwCancel">Hủy thanh toán</button>
-            <button class="btn btn-primary" type="button" id="gwSuccess">Thanh toán thành công</button>
-        </div>
-    </div>
-</div>
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
-<script th:src="@{/js/demo/order.js}"></script>
+<script th:src="@{/js/shared/don-hang-ui.js}"></script>
+<script th:src="@{/js/customer/don-hang.js}"></script>
 </body>
 </html>

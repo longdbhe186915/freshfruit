@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /admin/tai-khoan
-    -> MockUiController (chỉ trả view, chưa có service / repository)
+    -> GiaoDienMauController (chỉ trả view, chưa có service / repository)
     -> templates/admin/account/tai-khoan.html
-    -> JS: demo/app.js (nạp từ layout), chạy theo data-page="admin-accounts"
+    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="admin-accounts"
   Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -16,24 +16,20 @@
         <main class="admin-content">
             <div class="page-head"><div><h1>Tài khoản người dùng</h1><p>Tra cứu, cập nhật vai trò, khóa tài khoản và khởi tạo Shop Owner.</p></div><a class="btn btn-primary" href="#tao-shop">Tạo tài khoản Shop</a></div>
             <div class="stat-grid">
-                <article class="card stat-card"><div><div class="value">1.248</div><div class="label">Tổng tài khoản</div></div></article>
-                <article class="card stat-card"><div><div class="value">1.206</div><div class="label">Đang hoạt động</div></div></article>
-                <article class="card stat-card"><div><div class="value">42</div><div class="label">Đang khóa</div></div></article>
-                <article class="card stat-card"><div><div class="value">18</div><div class="label">Nhân viên</div></div></article>
+                <article class="card stat-card"><div><div class="value">0</div><div class="label">Tổng tài khoản</div></div></article>
+                <article class="card stat-card"><div><div class="value">0</div><div class="label">Đang hoạt động</div></div></article>
+                <article class="card stat-card"><div><div class="value">0</div><div class="label">Đang khóa</div></div></article>
+                <article class="card stat-card"><div><div class="value">0</div><div class="label">Nhân viên</div></div></article>
             </div>
             <div class="toolbar"><div class="search"><input class="input" type="search" aria-label="Tìm người dùng" placeholder="Tên, email hoặc số điện thoại..."></div><select class="select" aria-label="Lọc vai trò"><option>Tất cả vai trò</option><option>Khách hàng</option><option>Nhân viên</option><option>Shop Owner</option><option>Admin</option></select><select class="select" aria-label="Lọc trạng thái"><option>Mọi trạng thái</option><option>Đang hoạt động</option><option>Đang khóa</option></select></div>
             <section class="card"><div class="table-wrap"><table class="data-table">
                 <thead><tr><th>Người dùng</th><th>Vai trò</th><th>Ngày tạo</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
-                <tbody>
-                <tr><td><strong>Nguyễn Minh Anh</strong><div class="muted small">minhanh@email.com · 0912 345 678</div></td><td><select class="select" aria-label="Vai trò Nguyễn Minh Anh"><option selected>Khách hàng</option><option>Nhân viên</option><option>Shop Owner</option><option>Admin</option></select></td><td>08/12/2026</td><td><span class="badge badge-success">Hoạt động</span></td><td class="cell-actions"><button class="btn btn-outline btn-sm" type="button">Lưu vai trò</button><button class="btn btn-ghost btn-sm" type="button">Khóa</button></td></tr>
-                <tr><td><strong>Trần Quang Huy</strong><div class="muted small">huy.tran@email.com · 0988 123 456</div></td><td><select class="select" aria-label="Vai trò Trần Quang Huy"><option>Khách hàng</option><option selected>Nhân viên</option><option>Shop Owner</option><option>Admin</option></select></td><td>21/11/2026</td><td><span class="badge badge-danger">Đang khóa</span></td><td class="cell-actions"><button class="btn btn-outline btn-sm" type="button">Lưu vai trò</button><button class="btn btn-ghost btn-sm" type="button">Mở khóa</button></td></tr>
-                <tr><td><strong>Lê Thu Hà</strong><div class="muted small">ha.le@email.com · 0977 456 123</div></td><td><select class="select" aria-label="Vai trò Lê Thu Hà"><option>Khách hàng</option><option>Nhân viên</option><option selected>Shop Owner</option><option>Admin</option></select></td><td>14/10/2026</td><td><span class="badge badge-success">Hoạt động</span></td><td class="cell-actions"><button class="btn btn-outline btn-sm" type="button">Lưu vai trò</button><button class="btn btn-ghost btn-sm" type="button">Khóa</button></td></tr>
-                </tbody>
-            </table></div><div class="pagination"><button type="button" disabled>Trước</button><button class="active" type="button">1</button><button type="button">2</button><button type="button">Sau</button></div></section>
+                <tbody><tr><td colspan="5" class="muted table-empty">Chưa có dữ liệu.</td></tr></tbody>
+            </table></div></section>
             <section class="card mt-24" id="tao-shop"><div class="card-header"><h2>Tạo tài khoản Shop Owner</h2></div><div class="card-body">
                 <form class="form-grid">
                     <div class="field"><label for="shopOwnerName">Họ tên chủ cửa hàng</label><input class="input" id="shopOwnerName" placeholder="Nhập họ tên"></div>
-                    <div class="field"><label for="shopName">Cửa hàng</label><select class="select" id="shopName"><option>FreshFruit Cầu Giấy</option><option>FreshFruit Ba Đình</option></select></div>
+                    <div class="field"><label for="shopName">Cửa hàng</label><select class="select" id="shopName"></select></div>
                     <div class="field"><label for="shopPhone">Số điện thoại</label><input class="input" id="shopPhone" type="tel" placeholder="09xx xxx xxx"></div>
                     <div class="field"><label for="shopEmail">Email</label><input class="input" id="shopEmail" type="email" placeholder="shop@email.com"></div>
                     <div class="field"><label for="shopPassword">Mật khẩu khởi tạo</label><input class="input" id="shopPassword" type="password" placeholder="Tối thiểu 8 ký tự"></div>

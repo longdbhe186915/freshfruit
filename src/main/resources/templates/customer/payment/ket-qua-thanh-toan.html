@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /thanh-toan/ket-qua
-    -> OrderPageController (chỉ trả view, chưa có service / repository)
+    -> TrangDonHangController (chỉ trả view, chưa có service / repository)
     -> templates/customer/payment/ket-qua-thanh-toan.html
-    -> JS: demo/order.js (kèm demo/app.js từ layout), chạy theo data-page="ord-pay-result"
+    -> JS: demo/thanh-toan-cau-hinh.js (kèm demo/cua-hang.js từ layout), chạy theo data-page="ord-pay-result"
   Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -23,6 +23,6 @@
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
-<script th:src="@{/js/demo/order.js}"></script>
+<script th:src="@{/js/demo/thanh-toan-cau-hinh.js}"></script>
 </body>
 </html>

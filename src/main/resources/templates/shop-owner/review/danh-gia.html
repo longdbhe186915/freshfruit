@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /shop-owner/danh-gia
-    -> NgocDemoController (chỉ trả view, chưa có service / repository)
+    -> GiaoHangDemoController (chỉ trả view, chưa có service / repository)
     -> templates/shop-owner/review/danh-gia.html
-    -> JS: demo/ngoc.js (kèm demo/app.js từ layout), chạy theo data-page="ngoc-review"
+    -> JS: demo/khieu-nai-danh-gia.js (kèm demo/cua-hang.js từ layout), chạy theo data-page="ngoc-review"
   Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -15,5 +15,5 @@
 <div id="ngocContent" aria-live="polite"></div></main></div></div>
 <div class="modal-backdrop" id="ngocModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ngocTitle"><div class="modal-header"><h3 id="ngocTitle"></h3><button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button></div><div class="modal-body" id="ngocBody"></div></div></div>
 <th:block th:replace="~{layout/admin :: scripts}"></th:block>
-<script th:src="@{/js/demo/ngoc.js}"></script>
+<script th:src="@{/js/demo/khieu-nai-danh-gia.js}"></script>
 </body></html>

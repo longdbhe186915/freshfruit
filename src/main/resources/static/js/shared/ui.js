@@ -130,7 +130,7 @@ applySizes();
 
 /* ---------------- Khách chưa đăng nhập ---------------- */
 // Luồng: layout/customer chỉ in #loginModal cho khách. Khách bấm link cần đăng nhập thì mở hộp thoại, ở lại trang.
-// Danh sách trang công khai phải khớp SecurityConfig (server vẫn là nơi chặn thật).
+// Danh sách trang công khai phải khớp BaoMatConfig (server vẫn là nơi chặn thật).
 const PUBLIC_PATHS = new RegExp('^/($|san-pham(/[^/]*)?$|dang-nhap$|dang-ky$|quen-mat-khau$|xac-nhan-otp$)');
 if (document.getElementById('loginModal')) {
     document.addEventListener('click', (e) => {

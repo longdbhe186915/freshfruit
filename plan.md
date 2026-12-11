@@ -19,10 +19,6 @@ Agent cập nhật sau mỗi bước.
 
 ## Vướng mắc
 
-<<<<<<< HEAD
-- Các trang UI demo đã được mở tạm trong `SecurityConfig` (chưa có đăng nhập thật); siết lại khi Hiếu làm xong auth.
-- Máy hiện tại chỉ có JDK 21/17/11 (chưa có JDK 25). Đã chạy `mvn verify` tạm bằng `-Djava.version=21` (qua) và smoke test tất cả route bằng trình duyệt. Cần JDK 25 để chạy đúng chuẩn dự án.
-=======
 - (ghi điều cần người quyết)
 
 
@@ -52,4 +48,3 @@ Agent cập nhật sau mỗi bước.
 - [x] PLAN, TASKS.
 - [x] Duyệt PLAN, code (mvn verify qua).
 - [ ] Cấu hình SMTP, thử gửi mail thật; /ponytail-review branch.
->>>>>>> 13f721308f4f20afed599c0dc1ce7bbd075edab9

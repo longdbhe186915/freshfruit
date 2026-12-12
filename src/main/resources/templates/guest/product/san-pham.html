@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /san-pham
-    -> HomeController (chỉ trả view, chưa có service / repository)
+    -> TrangChuController (chỉ trả view, chưa có service / repository)
     -> templates/guest/product/san-pham.html
-    -> JS: demo/app.js (nạp từ layout), chạy theo data-page="shop"
+    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="shop"
   Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -15,7 +15,7 @@
     <div class="page-head mt-24">
         <div>
             <h1>Hoa quả tươi</h1>
-            <p class="muted">Toàn bộ sản phẩm đang bán · dữ liệu mô phỏng</p>
+            <p class="muted">Toàn bộ sản phẩm đang bán</p>
         </div>
     </div>
 
@@ -25,22 +25,12 @@
         </div>
         <select class="select" id="shopCategory">
             <option value="">Tất cả danh mục</option>
-            <option value="trai-cay-tuoi">Trái cây tươi</option>
-            <option value="trai-cay-nhap-khau">Trái cây nhập khẩu</option>
-            <option value="gio-qua">Giỏ quà</option>
-            <option value="nuoc-ep">Nước ép</option>
-            <option value="kho-hoa-qua">Khô & hạt</option>
         </select>
         <select class="select" id="shopSort">
             <option value="default">Sắp xếp: mặc định</option>
             <option value="price-asc">Giá tăng dần</option>
             <option value="price-desc">Giá giảm dần</option>
             <option value="name">Tên A-Z</option>
-        </select>
-        <select class="select" id="shopStock">
-            <option value="">Mọi tình trạng</option>
-            <option value="in">Còn hàng</option>
-            <option value="out">Hết hàng</option>
         </select>
         <span class="spacer"></span>
         <span class="muted small" id="shopCount"></span>

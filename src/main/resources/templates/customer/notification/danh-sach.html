@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /thong-bao
-    -> MockUiController (chỉ trả view, chưa có service / repository)
+    -> GiaoDienMauController (chỉ trả view, chưa có service / repository)
     -> templates/customer/notification/danh-sach.html
-    -> JS: demo/app.js (nạp từ layout), chạy theo data-page="notifications"
+    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="notifications"
   Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -12,13 +12,7 @@
 <header th:replace="~{layout/customer :: header('')}"></header>
 <main class="container">
     <div class="page-head mt-24"><div><h1>Thông báo</h1><p class="muted">Cập nhật về đơn hàng và ưu đãi của bạn.</p></div><button class="btn btn-outline" type="button">Đánh dấu tất cả đã đọc</button></div>
-    <div class="toolbar"><button class="chip active" type="button">Tất cả <span class="badge badge-info">3</span></button><button class="chip" type="button">Chưa đọc</button><span class="spacer"></span><span class="muted small">3 thông báo mới</span></div>
-    <section class="notification-list" aria-label="Danh sách thông báo">
-        <a class="card notification-item unread" th:href="@{/thong-bao/chi-tiet}"><span class="badge badge-success">Đơn hàng</span><span class="grow"><strong>Đơn hàng FF-2026-1048 đã được xác nhận</strong><span class="muted small">Cửa hàng đã xác nhận đơn và đang chuẩn bị hàng.</span></span><time class="muted small">10 phút trước</time></a>
-        <a class="card notification-item unread" th:href="@{/thong-bao/chi-tiet}"><span class="badge badge-warning">Ưu đãi</span><span class="grow"><strong>Ưu đãi mùa hè đã bắt đầu</strong><span class="muted small">Khám phá các loại trái cây đang vào mùa.</span></span><time class="muted small">Hôm nay</time></a>
-        <a class="card notification-item" th:href="@{/thong-bao/chi-tiet}"><span class="badge badge-info">Tài khoản</span><span class="grow"><strong>Chào mừng bạn đến với FreshFruit</strong><span class="muted small">Thêm địa chỉ nhận hàng để đặt đơn nhanh hơn.</span></span><time class="muted small">Hôm qua</time></a>
-    </section>
-    <div class="pagination"><button type="button" disabled>Trước</button><button class="active" type="button">1</button><button type="button">Sau</button></div>
+    <section class="notification-list" aria-label="Danh sách thông báo"><p class="card empty-state">Chưa có thông báo.</p></section>
 </main>
 <footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>

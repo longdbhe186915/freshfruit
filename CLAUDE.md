@@ -8,6 +8,8 @@ Nếu không có lệnh `/ponytail`, dừng lại và nhắc người dùng cài
 
 - Quyết định stack và cấu trúc: `.sdd/rfcs/ADR-001-stack-va-cau-truc-thu-muc.md`.
 - Bài học (thêm khi gặp lỗi thật):
+  - Khi sửa luồng kho, đặt đơn, giao hàng: đọc mục "LƯU Ý KHI SỬA" ở đầu các lớp service trong `service/` và spec trong `.sdd/specs/feat-kho`, `feat-dat-hang`, `feat-giao-hang`. Tồn kho và trạng thái đơn do trigger DB giữ; app chỉ gọi, không tự tính lại.
+  - Chạy `mvn verify` trước khi mở PR: `DonHangLuongTest` và `KhoLuongTest` chạy luồng thật trên DB (tự hoàn tác).
 
 ## Khi hoàn thành một thay đổi
 

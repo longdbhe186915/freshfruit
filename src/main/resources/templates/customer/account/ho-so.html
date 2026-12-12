@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /tai-khoan/ho-so
-    -> MockUiController (chỉ trả view, chưa có service / repository)
+    -> GiaoDienMauController (chỉ trả view, chưa có service / repository)
     -> templates/customer/account/ho-so.html
-    -> JS: demo/app.js (nạp từ layout), chạy theo data-page="profile"
+    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="profile"
   Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -14,7 +14,6 @@
     <div class="page-head mt-24"><div><h1>Tài khoản của tôi</h1><p class="muted">Quản lý hồ sơ và thông tin nhận hàng.</p></div></div>
     <div class="account-layout">
         <nav class="card card-body" aria-label="Menu tài khoản">
-            <p><strong>Minh Anh</strong></p><p class="muted small">Khách hàng thân thiết</p>
             <p class="mt-16"><a th:href="@{/tai-khoan/ho-so}">Hồ sơ cá nhân</a></p>
             <p class="mt-16"><a href="#dia-chi">Sổ địa chỉ</a></p>
             <p class="mt-16"><a th:href="@{/don-hang-cua-toi}">Lịch sử mua hàng</a></p>
@@ -22,15 +21,15 @@
         </nav>
         <section class="card"><div class="card-header"><h2>Thông tin cá nhân</h2><span class="badge badge-info">Email không thể thay đổi</span></div>
             <div class="card-body"><form class="form-grid">
-                <div class="field"><label for="profileName">Họ và tên</label><input class="input" id="profileName" value="Nguyễn Minh Anh"></div>
-                <div class="field"><label for="profilePhone">Số điện thoại</label><input class="input" id="profilePhone" value="0912 345 678"></div>
-                <div class="field full"><label for="profileEmail">Email</label><input class="input" id="profileEmail" value="minhanh@email.com" readonly></div>
+                <div class="field"><label for="profileName">Họ và tên</label><input class="input" id="profileName"></div>
+                <div class="field"><label for="profilePhone">Số điện thoại</label><input class="input" id="profilePhone"></div>
+                <div class="field full"><label for="profileEmail">Email</label><input class="input" id="profileEmail" readonly></div>
                 <div class="full"><button class="btn btn-primary" type="button">Lưu thay đổi</button></div>
             </form></div>
         </section>
         <section class="card" id="dia-chi">
             <div class="card-header"><h2>Địa chỉ nhận hàng</h2><button class="btn btn-outline btn-sm" type="button">Thêm địa chỉ</button></div>
-            <div class="card-body"><strong>Nhà riêng <span class="badge badge-success">Mặc định</span></strong><p class="muted mt-16">25 ngõ 18 phố Nguyễn Khánh Toàn, phường Quan Hoa, quận Cầu Giấy, Hà Nội</p><p class="muted small">Nguyễn Minh Anh · 0912 345 678</p><button class="btn btn-ghost btn-sm" type="button">Sửa địa chỉ</button></div>
+            <div class="card-body"><p class="muted">Chưa có địa chỉ.</p></div>
         </section>
         <section class="card" id="doi-mat-khau">
             <div class="card-header"><h2>Đổi mật khẩu</h2></div>

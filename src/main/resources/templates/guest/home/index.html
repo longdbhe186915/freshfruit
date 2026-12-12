@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /
-    -> HomeController (chỉ trả view, chưa có service / repository)
+    -> TrangChuController (chỉ trả view, chưa có service / repository)
     -> templates/guest/home/index.html
-    -> JS: demo/app.js (nạp từ layout), chạy theo data-page="home"
+    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="home"
   Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -34,13 +34,7 @@
             <h2>Danh mục</h2>
             <a th:href="@{/san-pham}">Xem tất cả</a>
         </div>
-        <div class="category-grid">
-            <a class="category-tile" th:href="@{/san-pham(cat='trai-cay-tuoi')}"><img th:src="@{/images/tao.jpg}" alt=""><span>Trái cây tươi</span></a>
-            <a class="category-tile" th:href="@{/san-pham(cat='trai-cay-nhap-khau')}"><img th:src="@{/images/nho.jpg}" alt=""><span>Trái cây nhập khẩu</span></a>
-            <a class="category-tile" th:href="@{/san-pham(cat='gio-qua')}"><img th:src="@{/images/dao.jpg}" alt=""><span>Giỏ quà</span></a>
-            <a class="category-tile" th:href="@{/san-pham(cat='nuoc-ep')}"><img th:src="@{/images/cam.jpg}" alt=""><span>Nước ép</span></a>
-            <a class="category-tile" th:href="@{/san-pham(cat='kho-hoa-qua')}"><img th:src="@{/images/viet-quat.jpg}" alt=""><span>Khô & hạt</span></a>
-        </div>
+        <div class="category-grid" data-category-tiles></div>
     </section>
 
     <section class="section section-box">

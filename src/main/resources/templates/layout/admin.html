@@ -53,11 +53,9 @@
         </th:block>
 
         <div class="nav-label">Khác</div>
-        <a th:href="@{/thong-bao}" class="nav-item">Thông báo</a>
-        <a th:href="@{/}" class="nav-item">Xem cửa hàng</a>
+        <a th:href="@{${notificationUrl}}" class="nav-item">Thông báo</a>
 
     </nav>
-    <div class="sidebar-foot" th:if="${!#strings.startsWith(active, 'owner-') and !#strings.startsWith(active, 'staff-')}">Giao diện demo · dữ liệu mock</div>
     <div class="sidebar-backdrop" data-body-remove="sidebar-open"></div>
 </aside>
 
@@ -67,16 +65,15 @@
     <span class="page-title" th:text="${title}">Dashboard</span>
     <div class="right">
         <div class="admin-search">
-            <input type="search" placeholder="Tìm nhanh..." aria-label="Tìm nhanh" data-demo-search>
+            <input type="search" placeholder="Tìm nhanh..." aria-label="Tìm nhanh">
         </div>
-        <a class="header-btn" th:href="@{/thong-bao}">Thông báo</a>
+        <a class="header-btn" th:href="@{${notificationUrl}}">Thông báo</a>
         <div class="dropdown" data-dropdown>
             <button class="user-chip" type="button" data-dropdown-toggle>
                 <span class="avatar">KA</span>
-                <span class="name">Tài khoản<small>Demo</small></span>
+                <span class="name">Tài khoản</span>
             </button>
             <div class="dropdown-menu">
-                <a th:href="@{/}">Về trang cửa hàng</a>
                 <a href="#">Hồ sơ cá nhân</a>
                 <a href="#">Cài đặt</a>
                 <form class="contents" th:action="@{/dang-xuat}" method="post"><button type="submit">Đăng xuất</button></form>
@@ -90,7 +87,7 @@
     <div class="toast-stack" id="toastStack"></div>
     <script th:src="@{/js/main.js}"></script>
     <script th:src="@{/js/shared/ui.js}"></script>
-    <script th:src="@{/js/demo/app.js}"></script>
+    <script th:src="@{/js/demo/cua-hang.js}"></script>
 </th:block>
 </body>
 </html>

@@ -1,10 +1,9 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /thanh-toan
-    -> HomeController (chỉ trả view, chưa có service / repository)
-    -> templates/customer/checkout/thanh-toan.html
-    -> JS: demo/order.js (kèm demo/app.js từ layout), chạy theo data-page="ord-checkout"
-  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+    -> controller trả view (chỉ render khung trang)
+    -> JS: customer/thanh-toan.js gọi /api/gio-hang, /api/ho-so/dia-chi, /api/don-hang
+  Dữ liệu: thật, đọc và ghi qua API vào DB.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Thanh toán')}"></head>
@@ -15,7 +14,7 @@
     <div class="page-head mt-24">
         <div>
             <h1>Thanh toán</h1>
-            <p class="muted">Chọn địa chỉ, thời gian giao và cách thanh toán. Chỉ giao trong Hà Nội.</p>
+            <p class="muted">Chọn địa chỉ, thời gian giao và cách thanh toán. </p>
         </div>
         <a th:href="@{/gio-hang}" class="btn btn-ghost">Quay lại giỏ hàng</a>
     </div>
@@ -53,31 +52,12 @@
                         <span><strong>Thanh toán khi nhận hàng (COD)</strong><br><small class="muted">Trả tiền mặt cho nhân viên giao hàng.</small></span>
                     </label>
                     <label class="pay-option">
-                        <input type="radio" name="pay" value="online">
-                        <span><strong>Thanh toán online qua VNPay</strong><br><small class="muted">Đơn được giữ trong thời gian chờ thanh toán, quá hạn sẽ tự hủy.</small></span>
+                        <input type="radio" name="pay" value="online" disabled>
+                        <span><strong>Thanh toán online qua VNPay</strong><br><small class="muted">Chưa mở: chờ cấu hình cổng thanh toán.</small></span>
                     </label>
                 </div>
             </section>
 
-            <section class="card">
-                <div class="card-header"><h3>4. Ưu đãi</h3></div>
-                <div class="card-body">
-                    <div class="field">
-                        <label for="voucherInput">Mã giảm giá</label>
-                        <div class="row">
-                            <input class="input" id="voucherInput" placeholder="Ví dụ: FRESH10">
-                            <button class="btn btn-outline" id="voucherApply" type="button">Áp dụng</button>
-                            <button class="btn btn-ghost" id="voucherRemove" type="button" hidden>Bỏ mã</button>
-                        </div>
-                        <small class="text-success" id="voucherMsg" hidden></small>
-                    </div>
-                    <div class="field mt-16">
-                        <label for="ckPoints">Dùng điểm thưởng</label>
-                        <input class="input" id="ckPoints" type="number" min="0" step="1" value="0" inputmode="numeric">
-                        <small id="ckPointsHint"></small>
-                    </div>
-                </div>
-            </section>
         </div>
 
         <aside class="card card-sticky">
@@ -87,8 +67,6 @@
                 <div class="summary-list mt-16">
                     <div class="summary-row"><span>Tạm tính</span><strong id="ckSubtotal">0 đ</strong></div>
                     <div class="summary-row"><span>Phí giao hàng</span><strong id="ckShipping">0 đ</strong></div>
-                    <div class="summary-row"><span>Voucher</span><strong class="text-success" id="ckVoucher">0 đ</strong></div>
-                    <div class="summary-row"><span>Điểm thưởng</span><strong class="text-success" id="ckPointsValue">0 đ</strong></div>
                     <div class="summary-row total"><span>Tổng thanh toán</span><span id="ckTotal">0 đ</span></div>
                 </div>
                 <button type="submit" class="btn btn-primary btn-block mt-16" id="placeOrder">Đặt hàng</button>
@@ -119,9 +97,9 @@
                     <input class="input" id="addrLine" required placeholder="12 Phố Huế, phường Ngô Thì Nhậm">
                 </div>
                 <div class="field">
-                    <label for="addrZone">Quận / huyện (Hà Nội)</label>
+                    <label for="addrZone">Vùng giao</label>
                     <select class="select" id="addrZone"></select>
-                    <small>Cửa hàng chỉ giao trong Hà Nội.</small>
+                    <small>Cửa hàng chỉ giao trong các vùng đã mở.</small>
                 </div>
                 <div class="field">
                     <label for="addrDefault">Đặt làm mặc định</label>
@@ -138,6 +116,6 @@
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
-<script th:src="@{/js/demo/order.js}"></script>
+<script th:src="@{/js/customer/thanh-toan.js}"></script>
 </body>
 </html>

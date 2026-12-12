@@ -37,5 +37,5 @@ server:
     include-stacktrace: never
 
 freshfruit:
-  # Tạo tài khoản mẫu cho từng actor lúc khởi động (auth/DemoAccounts). Đặt DEMO_ACCOUNTS=false khi triển khai.
+  # Tạo tài khoản mẫu cho từng actor lúc khởi động (util/TaiKhoanDemo). Đặt DEMO_ACCOUNTS=false khi triển khai.
   demo-accounts: ${DEMO_ACCOUNTS:true}

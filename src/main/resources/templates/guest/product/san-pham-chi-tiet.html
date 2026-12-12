@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /san-pham/{id}
-    -> HomeController (chỉ trả view, chưa có service / repository)
+    -> TrangChuController (chỉ trả view, chưa có service / repository)
     -> templates/guest/product/san-pham-chi-tiet.html
-    -> JS: demo/ngoc.js (kèm demo/app.js từ layout), chạy theo data-page="product-detail"
+    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="product-detail"
   Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -47,7 +47,6 @@
         <div class="section-head"><h2>Sản phẩm liên quan</h2></div>
         <div class="product-grid" id="relatedGrid"></div>
     </section>
-<section class="section" id="ngocPublicReviews"><div class="section-head"><h2>Đánh giá sản phẩm</h2><a href="/danh-gia">Viết đánh giá</a></div><div class="toolbar" id="ngocToolbar"></div><div id="ngocContent" aria-live="polite"></div></section>
 </main>
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
@@ -55,4 +54,3 @@
 </html>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
 
-<script th:src="@{/js/demo/ngoc.js}"></script>

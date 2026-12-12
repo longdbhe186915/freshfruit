@@ -1,7 +1,7 @@
 'use strict';
 /*
  * Màn nhập hàng: ?moi=1 lập phiếu, ?id= chi tiết, không tham số là danh sách.
- * Lập phiếu: POST /phieu-mua -> chuyển sang chi tiết; kiểm chất lượng từng dòng: PATCH /phieu-mua/dong/{id}.
+ * Lập phiếu: POST /phieu-mua -> chuyển sang chi tiết; kiểm chất lượng từng dòng: PATCH /phieu-mua/dong/{id}, kèm kg đạt thì server sinh lô.
  */
 (() => {
     const base = '/staff/nhap-hang';
@@ -92,13 +92,13 @@
         let slip;
         const load = () => BO.view(BO.app, () => BO.get(`/api/quan-tri/phieu-mua/${encodeURIComponent(id)}`), (p) => {
             slip = p;
-            BO.app.innerHTML = `${BO.params().get('vua_tao') ? '<div class="callout">Đã lập phiếu. Các lô bên dưới vừa được sinh, hãy kiểm chất lượng từng dòng.</div>' : ''}
+            BO.app.innerHTML = `${BO.params().get('vua_tao') ? '<div class="callout">Đã lập phiếu. Hãy kiểm chất lượng từng dòng; lô được sinh khi dòng có hàng đạt.</div>' : ''}
                 <div class="card"><div class="card-header"><h3>${esc(p.ma)}</h3><span class="muted">${esc(p.ten_ncc)}, ${BO.date(p.ngay)}</span></div>
                 <div class="table-wrap"><table class="data-table"><thead><tr>
                     <th>Sản phẩm</th><th>Khối lượng</th><th>Đơn giá</th><th>Thu hoạch</th><th>Hạn dùng</th><th>Mã lô NCC</th><th>Lô sinh ra</th><th>QR</th><th>Kiểm chất lượng</th></tr></thead>
                 <tbody>${p.dong.map((d) => `<tr><td>${esc(d.ten_san_pham)}</td><td>${BO.kg(d.khoi_luong_kg)}</td><td>${money(d.don_gia)}</td>
                     <td>${BO.date(d.ngay_thu_hoach)}</td><td>${BO.date(d.han_dung)}</td><td>${esc(d.ma_lo_ncc)}</td>
-                    <td><a href="/staff/lo?id=${esc(d.lo_id)}">${esc(d.ma_lo)}</a></td>
+                    <td>${d.lo_id ? `<a href="/staff/lo?id=${esc(d.lo_id)}">${esc(d.ma_lo)}</a>` : '<span class="muted small">Chờ kiểm</span>'}</td>
                     <td>${d.qr_url ? `<img class="thumb-sm" src="${esc(d.qr_url)}" alt="QR của lô ${esc(d.ma_lo)}">` : '<span class="muted small">Chưa có</span>'}</td>
                     <td>${d.kg_dat == null ? BO.button('check', 'Kiểm', d.id)
                         : `Đạt ${BO.kg(d.kg_dat)}, không đạt ${BO.kg(d.kg_khong_dat)}${d.ly_do ? `<div class="muted small">${esc(d.ly_do)}</div>` : ''}`}</td></tr>`).join('')}
@@ -107,7 +107,7 @@
         BO.on(BO.app, {
             check: (lineId) => {
                 const d = slip.dong.find((x) => String(x.id) === lineId);
-                BO.form(`Kiểm chất lượng lô ${d.ma_lo}`,
+                BO.form(`Kiểm chất lượng ${d.ten_san_pham}`,
                     `<p class="muted">Khối lượng nhập: ${BO.kg(d.khoi_luong_kg)}. Chỉ lô đạt mới được đóng gói.</p><div class="form-grid">
                      ${BO.input('kg_dat', 'Kg đạt', { type: 'number', attrs: `required min="0" max="${d.khoi_luong_kg}" step="any"` })}
                      ${BO.input('kg_khong_dat', 'Kg không đạt', { type: 'number', value: 0, attrs: `required min="0" max="${d.khoi_luong_kg}" step="any"` })}

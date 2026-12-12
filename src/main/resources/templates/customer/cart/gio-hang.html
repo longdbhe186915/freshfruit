@@ -1,10 +1,9 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /gio-hang
-    -> HomeController (chỉ trả view, chưa có service / repository)
-    -> templates/customer/cart/gio-hang.html
-    -> JS: demo/order.js (kèm demo/app.js từ layout), chạy theo data-page="ord-cart"
-  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+    -> controller trả view (chỉ render khung trang)
+    -> JS: customer/gio-hang.js gọi /api/gio-hang (GioHangController -> GioHangService -> GioHangRepository)
+  Dữ liệu: thật, đọc và ghi qua API vào DB.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Giỏ hàng')}"></head>
@@ -60,6 +59,6 @@
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
-<script th:src="@{/js/demo/order.js}"></script>
+<script th:src="@{/js/customer/gio-hang.js}"></script>
 </body>
 </html>

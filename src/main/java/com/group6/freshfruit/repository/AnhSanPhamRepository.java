@@ -1,0 +1,19 @@
+package com.group6.freshfruit.repository;
+
+import com.group6.freshfruit.entity.AnhSanPham;
+import java.util.List;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+/** Đọc/ghi ảnh sản phẩm. */
+public interface AnhSanPhamRepository extends JpaRepository<AnhSanPham, Long> {
+
+    List<AnhSanPham> findByProductIdOrderById(Long productId);
+
+    /** Bỏ ảnh đại diện cũ trước khi đặt ảnh mới (DB chỉ cho một ảnh đại diện mỗi sản phẩm). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE AnhSanPham i SET i.primaryImage = false WHERE i.productId = :productId")
+    void clearPrimary(@Param("productId") Long productId);
+}

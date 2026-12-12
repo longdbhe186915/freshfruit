@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /admin/cau-hinh-ban-hang
-    -> OrderPageController (chỉ trả view, chưa có service / repository)
+    -> TrangDonHangController (chỉ trả view, chưa có service / repository)
     -> templates/admin/config/cau-hinh-ban-hang.html
-    -> JS: demo/order.js (kèm demo/app.js từ layout), chạy theo data-page="ord-admin-settings"
+    -> JS: demo/thanh-toan-cau-hinh.js (kèm demo/cua-hang.js từ layout), chạy theo data-page="ord-admin-settings"
   Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -71,6 +71,6 @@
 </div>
 
 <th:block th:replace="~{layout/admin :: scripts}"></th:block>
-<script th:src="@{/js/demo/order.js}"></script>
+<script th:src="@{/js/demo/thanh-toan-cau-hinh.js}"></script>
 </body>
 </html>

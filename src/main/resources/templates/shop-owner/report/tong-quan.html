@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /shop-owner/tong-quan
-    -> AdminPageController (chỉ trả view, chưa có service / repository)
+    -> TrangAdminController (chỉ trả view, chưa có service / repository)
     -> templates/shop-owner/report/tong-quan.html
-    -> JS: demo/app.js (nạp từ layout), chạy theo data-page="admin-dashboard"
+    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="admin-dashboard"
   Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -18,23 +18,23 @@
             <div class="page-head">
                 <div>
                     <h1>Xin chào, Khánh</h1>
-                    <p>Đây là tình hình cửa hàng hôm nay (số liệu mô phỏng).</p>
+                    <p>Đây là tình hình cửa hàng hôm nay.</p>
                 </div>
                 <a th:href="@{/shop-owner/doanh-thu}" class="btn btn-outline">Xem báo cáo</a>
             </div>
 
             <div class="stat-grid">
                 <div class="card stat-card">
-                    <div><div class="value">24.680.000đ</div><div class="label">Doanh thu hôm nay</div></div>
+                    <div><div class="value">0đ</div><div class="label">Doanh thu hôm nay</div></div>
                 </div>
                 <div class="card stat-card">
-                    <div><div class="value">38</div><div class="label">Đơn hàng hôm nay</div></div>
+                    <div><div class="value">0</div><div class="label">Đơn hàng hôm nay</div></div>
                 </div>
                 <div class="card stat-card">
-                    <div><div class="value">56</div><div class="label">Sản phẩm đang bán</div></div>
+                    <div><div class="value">0</div><div class="label">Sản phẩm đang bán</div></div>
                 </div>
                 <div class="card stat-card">
-                    <div><div class="value">1.284</div><div class="label">Khách hàng</div></div>
+                    <div><div class="value">0</div><div class="label">Khách hàng</div></div>
                 </div>
             </div>
 
@@ -42,7 +42,6 @@
                 <section class="card">
                     <div class="card-header">
                         <h3>Doanh thu 7 ngày gần nhất</h3>
-                        <span class="badge badge-success">+12,4%</span>
                     </div>
                     <div class="card-body">
                         <div class="bar-chart" data-bar-chart></div>

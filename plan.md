@@ -19,10 +19,6 @@ Agent cập nhật sau mỗi bước.
 
 ## Vướng mắc
 
-<<<<<<< HEAD
-- Các trang UI demo đã được mở tạm trong `SecurityConfig` (chưa có đăng nhập thật); siết lại khi Hiếu làm xong auth.
-- Máy hiện tại chỉ có JDK 21/17/11 (chưa có JDK 25). Đã chạy `mvn verify` tạm bằng `-Djava.version=21` (qua) và smoke test tất cả route bằng trình duyệt. Cần JDK 25 để chạy đúng chuẩn dự án.
-=======
 - (ghi điều cần người quyết)
 
 
@@ -52,4 +48,48 @@ Agent cập nhật sau mỗi bước.
 - [x] PLAN, TASKS.
 - [x] Duyệt PLAN, code (mvn verify qua).
 - [ ] Cấu hình SMTP, thử gửi mail thật; /ponytail-review branch.
->>>>>>> 13f721308f4f20afed599c0dc1ce7bbd075edab9
+
+## Tách thông báo theo actor (TanPTH, package `notification` của Hiếu)
+
+- [x] Trang riêng `/admin|/shop-owner|/staff|/field-staff/thong-bao`, dữ liệu mẫu; link menu theo khu vực đang xem.
+
+## Backend nghiệp vụ, trừ khuyến mãi / voucher / combo (TanPTH, làm theo yêu cầu trực tiếp, chưa có SPEC)
+
+- [x] 1. Danh mục, sản phẩm, ảnh, biến thể, giá, nhà cung cấp (package `catalog`) + dữ liệu mẫu.
+- [ ] 2. Phiếu mua, lô, kho, phiếu kho (`inventory`) + màn staff, shop-owner.
+- [ ] 3. Cửa hàng công khai, giỏ, checkout, đơn hàng; nối màn khách (đang chạy localStorage).
+- [ ] 4. Duyệt đơn, xuất kho, vận đơn, giao hàng.
+- [ ] 5. Khiếu nại, đánh giá, thông báo.
+- [ ] 6. Tài khoản, địa chỉ, cấu hình, báo cáo.
+- [ ] 7. Thanh toán VNPay (cần khóa sandbox).
+- [ ] 8. Mùa vụ, canh tác, thu hoạch, truy xuất (chưa có màn hình).
+
+## Bỏ dữ liệu demo sản phẩm, cửa hàng đọc DB (TanPTH, theo yêu cầu trực tiếp)
+
+- [x] `GET /api/san-pham` công khai; trang chủ, danh sách, chi tiết, giỏ đọc từ DB.
+- [x] Xóa `util/DemoCatalog`; giữ lại việc tạo loại cây mặc định.
+- [x] Bỏ `PRODUCTS`, `CATEGORIES` viết cứng trong `demo/cua-hang.js`.
+- [x] Ghi SQL dọn dữ liệu mẫu vào `plans/reports/`, người dùng tự chạy.
+- Chưa làm: tồn kho khả dụng, chọn biến thể ở trang chi tiết (làm cùng bước kho).
+
+## Làm sạch dữ liệu giả để test luồng (TanPTH, theo yêu cầu trực tiếp)
+
+- [x] Bỏ dữ liệu mẫu trong JS và template; ngừng bán sản phẩm mẫu, ẩn danh mục (không xóa DB).
+- [ ] Người dùng chạy SQL trong `plans/reports/cleanup-261212-0012-sample-catalog-report.md` nếu muốn xóa hẳn.
+
+## Kho: phiếu mua, lô, tồn, phiếu kho (TanPTH, bước 2, theo yêu cầu trực tiếp, chưa có SPEC)
+
+- [x] Phiếu mua: danh sách, chi tiết, lập phiếu, kiểm chất lượng từng dòng (lô sinh khi kiểm).
+- [x] Lô: danh sách, chi tiết, giá nhập.
+- [x] Tồn kho, tổng quan; phiếu kho: đóng gói, hao hụt, hủy, điều chỉnh; danh sách, chi tiết.
+- Để bước 4: xuất kho, hoàn hàng (cần đơn hàng thật). Không làm: ảnh QR (cần thêm thư viện), khóa lô hết hạn tự động.
+
+## Luồng khách -> kho -> giao hàng (TanPTH, bước 3 và 4)
+
+- [x] Địa chỉ, vùng giao, khung giờ: DiaChiController/Service/Repository.
+- [x] Giỏ hàng lưu DB: GioHangController/Service/Repository, customer/gio-hang.js.
+- [x] Đặt đơn từ giỏ, giữ tồn theo lô, hủy, duyệt, từ chối, xác nhận đã nhận: DonHangController/Service/Repository, customer/thanh-toan.js, customer/don-hang.js, shop-owner/don-hang.js.
+- [x] Xuất kho quét QR, vận đơn, phân công, giao, giao lại: XuatKhoService, GiaoHangService, staff/xuat-kho.js, staff/giao-hang.js, field-staff/giao-hang.js.
+- [x] Test luồng DB thật: DonHangLuongTest.
+- [ ] Thanh toán online VNPay (cần khóa sandbox), hoàn hàng nhập kho, hết hạn giữ hàng tự hủy, tự hoàn tất sau giao.
+- [ ] Khiếu nại, đánh giá, thông báo, tài khoản, cấu hình bán hàng, báo cáo: còn dùng JS mẫu.

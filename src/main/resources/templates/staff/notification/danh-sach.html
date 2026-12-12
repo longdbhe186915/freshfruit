@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /staff/thong-bao
+    -> GiaoDienMauController (chỉ trả view, chưa có service / repository)
+    -> templates/staff/notification/danh-sach.html
+  Dữ liệu: MẪU viết sẵn trong HTML, không gọi API.
+*/-->
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/admin :: head('Thông báo')}"></head>
+<body>
+<div class="admin-shell"><aside th:replace="~{layout/admin :: sidebar('staff-thong-bao')}"></aside><div class="admin-main"><header th:replace="~{layout/admin :: header('Thông báo')}"></header><main class="admin-content">
+    <div class="page-head"><div><h1>Thông báo</h1></div></div>
+    <section class="notification-list" aria-label="Danh sách thông báo"><p class="card empty-state">Chưa có thông báo.</p></section>
+</main></div></div>
+<th:block th:replace="~{layout/admin :: scripts}"></th:block>
+</body></html>

@@ -5,7 +5,10 @@
  *   tải trang     -> GET /api/gio-hang, /api/ho-so/dia-chi, /api/ho-so/tuy-chon-giao-hang,
  *                    GET /api/ho-so/voucher, GET /api/ho-so/diem
  *   đổi lựa chọn  -> POST /api/dat-hang/tinh-tam  (server kiểm voucher/điểm rồi trả đủ con số)
- *   đặt hàng      -> POST /api/don-hang           (server tính lại lần cuối, giữ tồn, trừ điểm)
+ *   đặt hàng      -> POST /api/don-hang           (server tính lại lần cuối, giữ tồn, trừ điểm), nhận {id}
+ *     COD         -> /dat-hang/thanh-cong?id=
+ *     online      -> POST /api/thanh-toan/tao-link {don_hang_id} nhận {url} -> cổng giả lập;
+ *                    tạo link lỗi thì về chi tiết đơn (đơn đã tạo, đang chờ thanh toán).
  * Khóa chống trùng sinh một lần mỗi lần mở trang: bấm đúp hay gửi lại không tạo thêm đơn.
  * Ngoài giờ mở cửa: tinh-tam / don-hang trả 409 errorCode STORE_CLOSED (message có giờ mở lại)
  *   -> hiện #ckClosed, tắt nút Đặt hàng; tính tạm thành công lại thì bật lại. Giỏ hàng không bị chặn.
@@ -178,12 +181,19 @@
         button.disabled = true;
         try {
             const slot = $('input[name="slot"]:checked');
+            const online = $('input[name="pay"]:checked').value === 'online';
             const order = await postJson('/api/don-hang', {
                 dia_chi_id: selectedAddress, khung_gio_id: slot ? Number(slot.value) : null, ngay_giao: $('#ckDate').value,
                 phuong_thuc: $('input[name="pay"]:checked').value, khoa_chong_trung: idempotencyKey,
                 voucher_id: selectedVoucher(), diem_su_dung: selectedPoints()
             });
-            location.href = `/dat-hang/thanh-cong?id=${order.id}`;
+            if (!online) { location.href = `/dat-hang/thanh-cong?id=${order.id}`; return; }
+            try {
+                location.href = (await postJson('/api/thanh-toan/tao-link', { don_hang_id: order.id })).url;
+            } catch (linkErr) {
+                toast(linkErr.message, 'error');
+                location.href = `/don-hang-cua-toi/${order.id}`;
+            }
         } catch (err) {
             if (err.data?.errorCode === 'STORE_CLOSED') return setClosed(err.message);
             toast(err.message, 'error');

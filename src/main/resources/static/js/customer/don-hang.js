@@ -3,7 +3,8 @@
  * Các màn đơn hàng của khách, chạy theo <body data-page>:
  *  ord-placed    /dat-hang/thanh-cong?id=   GET /api/don-hang/{id}
  *  ord-my-orders /don-hang-cua-toi           GET /api/don-hang
- *  ord-detail    /don-hang-cua-toi/{id}      GET /api/don-hang/{id}, POST /api/don-hang/{id}/huy, POST /api/don-hang/{id}/xac-nhan-da-nhan
+ *  ord-detail    /don-hang-cua-toi/{id}      GET /api/don-hang/{id}, POST /api/don-hang/{id}/huy, POST /api/don-hang/{id}/xac-nhan-da-nhan,
+ *                                            đơn online chờ trả: POST /api/thanh-toan/tao-link {don_hang_id} -> {url} cổng giả lập
  * Phần vẽ dùng chung nằm ở shared/don-hang-ui.js.
  * LUỒNG: JS -> DonHangController -> DonHangService -> DonHangRepository. Số liệu luôn đọc từ DB, không lưu ở trình duyệt.
  */
@@ -66,9 +67,15 @@
                         <section class="card"><div class="card-header"><h3>Giao hàng</h3></div><div class="card-body">${delivery(o)}</div></section>
                         <section class="card"><div class="card-header"><h3>Sản phẩm</h3></div>${itemsTable(o)}<div class="card-body">${summary(o)}</div></section>
                         <section class="card"><div class="card-header"><h3>Tiến trình</h3></div><div class="card-body">${timeline(o)}</div></section>
-                        <div class="row">${canCancel(o) ? '<button class="btn btn-danger" type="button" id="cancelOrder">Hủy đơn</button>' : ''}
+                        <div class="row">${o.phuong_thuc === 'online' && o.trang_thai === 'pending_payment' ? '<button class="btn btn-primary" type="button" id="payOrder">Thanh toán</button>' : ''}
+                        ${canCancel(o) ? '<button class="btn btn-danger" type="button" id="cancelOrder">Hủy đơn</button>' : ''}
                         ${o.trang_thai === 'delivered' ? '<button class="btn btn-primary" type="button" id="receiveOrder">Đã nhận hàng</button>' : ''}</div></div>`;
                     $('#cancelOrder')?.addEventListener('click', () => openModal('cancelModal'));
+                    // Server kiểm hạn; quá hạn thì báo lỗi, không tạo link.
+                    $('#payOrder')?.addEventListener('click', async (e) => {
+                        e.target.disabled = true;
+                        try { location.href = (await postJson('/api/thanh-toan/tao-link', { don_hang_id: Number(id) })).url; } catch (err) { toast(err.message, 'error'); e.target.disabled = false; }
+                    });
                     $('#receiveOrder')?.addEventListener('click', async () => {
                         try { await postJson(`/api/don-hang/${id}/xac-nhan-da-nhan`); } catch (err) { toast(err.message, 'error'); }
                         draw();

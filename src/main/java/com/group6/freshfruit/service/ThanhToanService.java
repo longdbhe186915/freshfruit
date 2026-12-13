@@ -12,7 +12,6 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,12 +38,7 @@ public class ThanhToanService {
     private final NguoiDungRepository people;
     private final Clock clock;
 
-    @Autowired
-    ThanhToanService(ThanhToanRepository giaoDich, DonHangRepository orders, NguoiDungRepository people) {
-        this(giaoDich, orders, people, Clock.systemUTC());
-    }
-
-    /** Cho test: cố định đồng hồ (UTC, cùng gốc với cột datetime). */
+    /** `clock`: bean ở config/DongHoConfig; so với cột datetime qua ThoiGian.utc(clock). Test truyền Clock.fixed. */
     ThanhToanService(ThanhToanRepository giaoDich, DonHangRepository orders, NguoiDungRepository people, Clock clock) {
         this.giaoDich = giaoDich;
         this.orders = orders;
@@ -63,7 +57,7 @@ public class ThanhToanService {
         if (!"online".equals(don.get("phuong_thuc"))) throw LoiApiException.conflict(null, "Đơn này trả khi nhận hàng (COD).");
         if (!"pending_payment".equals(don.get("trang_thai"))) throw LoiApiException.conflict(null, "Đơn không còn chờ thanh toán.");
         LocalDateTime han = ngay(don.get("han"));
-        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime now = ThoiGian.utc(clock);
         if (han == null || !now.isBefore(han)) throw LoiApiException.conflict(null, "Đơn đã quá hạn thanh toán.");
 
         String ma = giaoDich.giaoDichConHan(orderId, now).orElseGet(() -> {
@@ -89,7 +83,7 @@ public class ThanhToanService {
 
     private KetQuaThanhToan.HanhDong xuLy(GiaoDich gd, boolean thanhCong, String payload) {
         var hanhDong = KetQuaThanhToan.quyetDinh(gd.trangThaiDon(), gd.hanThanhToan(), gd.trangThaiGd(), thanhCong,
-                LocalDateTime.now(clock));
+                ThoiGian.utc(clock));
         switch (hanhDong) {
             case XAC_NHAN_DON -> {
                 ghi(gd, "success", null, payload);
@@ -124,7 +118,7 @@ public class ThanhToanService {
         out.remove("user_id");
         out.put("han", ThoiGian.sangVn(han));
         out.put("co_the_tra_lai", "pending_payment".equals(r.get("trang_thai_don")) && han != null
-                && LocalDateTime.now(clock).isBefore(han));
+                && ThoiGian.utc(clock).isBefore(han));
         return out;
     }
 

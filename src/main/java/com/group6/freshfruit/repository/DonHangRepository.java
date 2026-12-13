@@ -2,6 +2,7 @@ package com.group6.freshfruit.repository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -96,7 +97,7 @@ public class DonHangRepository {
      * thêm voucher/điểm sau khi insert là không thể.
      */
     public long insertOrder(long shopId, String orderNo, long userId, Map<String, Object> address, long zoneId, Long slotId, LocalDate date,
-            BigDecimal shipFee, String method, String status, boolean holdPayment, String key,
+            BigDecimal shipFee, String method, String status, LocalDateTime paymentDueAt, String key,
             Long voucherId, BigDecimal voucherDiscount, int pointsUsed, BigDecimal pointsDiscount) {
         var keys = new GeneratedKeyHolder();
         jdbc.sql("""
@@ -104,11 +105,10 @@ public class DonHangRepository {
                                     ship_fee_snapshot, voucher_id, voucher_discount, points_used, points_discount,
                                     status_code, status_changed_by, payment_method_code, payment_status_code,
                                     payment_due_at, idempotency_key)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid',
-                        IF(?, DATE_ADD(NOW(3), INTERVAL fn_setting_int(?, 'order_hold_minutes') MINUTE), NULL), ?)""")
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid', ?, ?)""")
                 .params(shopId, orderNo, userId, address.get("ten_nguoi_nhan"), address.get("sdt"), address.get("dia_chi"), zoneId, slotId, date,
                         shipFee, voucherId, voucherDiscount, pointsUsed, pointsDiscount, status, userId, method,
-                        holdPayment, shopId, key).update(keys);
+                        paymentDueAt, key).update(keys);
         return keys.getKey().longValue();
     }
 
@@ -209,6 +209,30 @@ public class DonHangRepository {
                 UPDATE orders SET status_code = 'pending_confirm', payment_status_code = 'paid',
                        status_reason = 'Đã thanh toán online', status_changed_by = NULL
                 WHERE id = ? AND status_code = 'pending_payment'""").param(orderId).update();
+    }
+
+    /** Số phút giữ đơn chờ thanh toán online (`app_settings.order_hold_minutes`). */
+    public int holdMinutes(long shopId) {
+        return jdbc.sql("SELECT fn_setting_int(?, 'order_hold_minutes')").param(shopId).query(Integer.class).single();
+    }
+
+    /** Đơn online quá hạn còn chờ trả, hạn cũ nhất trước. `now` (UTC) lấy từ bean Clock, không dùng NOW() của DB. */
+    public List<Long> overdueOnline(LocalDateTime now, int limit) {
+        return jdbc.sql("""
+                SELECT id FROM orders
+                WHERE status_code = 'pending_payment' AND payment_method_code = 'online' AND payment_due_at < ?
+                ORDER BY payment_due_at LIMIT ?""").params(now, limit).query(Long.class).list();
+    }
+
+    /**
+     * Hủy đơn quá hạn: một UPDATE có điều kiện còn `pending_payment` và đã quá hạn, nên đơn vừa được thanh toán
+     * (ThanhToanService khóa đơn trước) không bị hủy. `status_changed_by` = NULL (hệ thống). Trả 0 nếu không hủy.
+     */
+    public int cancelOverdue(long orderId, LocalDateTime now) {
+        return jdbc.sql("""
+                UPDATE orders SET status_code = 'cancelled', payment_status_code = 'expired',
+                       status_reason = 'Quá hạn thanh toán', status_changed_by = NULL
+                WHERE id = ? AND status_code = 'pending_payment' AND payment_due_at < ?""").params(orderId, now).update();
     }
 
     public void setPaymentStatus(long orderId, String status) {

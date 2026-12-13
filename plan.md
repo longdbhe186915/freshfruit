@@ -183,3 +183,16 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [x] Bỏ `amount_mismatch`: SPEC 2.5, business.md, demo ngoại lệ thanh toán.
 - [x] Verify: `mvn -o clean verify`, chỉ 4 test DB lỗi do `packaging_code`. `KetQuaThanhToanTest` 6, `ThanhToanServiceTest` qua. SQL mới (FOR UPDATE trên JOIN, đọc `payment_due_at`) chưa chạy trên DB thật.
 - [x] Sau review mục 2: thêm test `late_payment` và `KHONG_HOP_LE` (409, không ghi) vào `ThanhToanServiceTest` (10 test); bỏ `xuLyKetQua` chưa ai gọi và trường `het_han` không dùng; ghi ca "đơn đã qua bước chờ thanh toán" vào SPEC §6. `mvn -o clean verify` 147 test, chỉ 4 test DB lỗi do `packaging_code`.
+
+### 3. Mở đặt đơn online (SPEC 2.4)
+- [x] `DonHangService.place`: bỏ chặn `phuong_thuc = online`; đơn online ghi `pending_payment`, `payment_due_at` = NOW + `order_hold_minutes` (đã có sẵn trong `DonHangRepository.insertOrder`).
+- [x] `customer/checkout/thanh-toan.html` + `thanh-toan.js`: bật lựa chọn online; đặt xong gọi `tao-link` rồi chuyển sang cổng giả lập; tạo link lỗi thì về chi tiết đơn.
+- [x] `customer/don-hang.js` (chi tiết đơn): nút "Thanh toán" cho đơn online `pending_payment`, gọi `tao-link`.
+- [x] Rủi ro hàng bị giữ khi chưa có job: đã xử lý ở mục 4 (commit chung mục 3 + 4).
+
+### 4. Job hủy đơn quá hạn (SPEC 2.6)
+- [x] `FreshFruitApplication`: `@EnableScheduling`.
+- [x] `service/HuyDonQuaHanJob`: `@Scheduled` mỗi phút (chờ 1 phút sau khi khởi động), lấy tối đa 100 đơn, hủy từng đơn; đơn lỗi ghi log, không chặn đơn sau.
+- [x] `DonHangService.donQuaHan`, `huyQuaHan` (mỗi đơn một transaction): `DonHangRepository.cancelOverdue` một UPDATE có điều kiện (`pending_payment`, quá hạn theo NOW(3)) → `cancelled`, `expired`, lý do "Quá hạn thanh toán", người đổi NULL; rồi phiếu `release` (`created_by` = khách của đơn) và `hoanDiemKhiHuy`.
+- [x] Test Mockito: `HuyDonQuaHanJobTest` (1), `HuyQuaHanTest` (2). `mvn -o clean verify` 150 test, chỉ 4 test DB lỗi do `packaging_code`.
+- [x] Một đồng hồ cho mọi mốc hạn: `config/DongHoConfig` (bean `Clock`, múi Asia/Ho_Chi_Minh), `ThoiGian.utc(clock)` để ghi/so cột datetime (UTC). `place()` tự tính `payment_due_at` = bây giờ + `holdMinutes`; `overdueOnline`/`cancelOverdue` nhận `now` làm tham số (`payment_due_at < ?`), không còn NOW() trong SQL so hạn. `GioMoCuaService`, `ThanhToanService` dùng bean thay cho đồng hồ tự tạo. Test: đúng hạn vẫn nhận thanh toán, job truyền đúng mốc. `mvn -o clean verify` 154 test, chỉ 4 test DB lỗi do `packaging_code`.

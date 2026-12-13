@@ -81,6 +81,8 @@ Ghi ở `docs/api/CRMS-API.md`, mục "Giỏ hàng, đặt hàng, thanh toán". 
 - Hai người cùng duyệt một đơn: người sau nhận 409.
 - Khách trả tiền đúng lúc job hủy đơn: bên nào khóa đơn trước thắng; bên sau thấy trạng thái đã đổi (thanh toán sau thì ghi `paid_after_cancel`).
 - Cổng báo thành công khi đơn đã qua bước chờ thanh toán bằng đường khác (vd `pending_confirm`, `confirmed`): AC 2.5 không nói. Tạm thời trả 409, không ghi giao dịch, không đổi đơn (`KetQuaThanhToan.HanhDong.KHONG_HOP_LE`). Gần như không xảy ra vì mỗi đơn chỉ có một link `created` còn hạn. Cần chốt trước khi nối VNPay thật (khi đó tiền đã bị trừ, có thể cần ghi giao dịch `success` kèm ngoại lệ).
+- Job hủy đơn quá hạn không có người dùng, mà `stock_documents.created_by` bắt buộc: phiếu `release` ghi `created_by` = khách của đơn (giống phiếu `reserve` lúc đặt); `orders.status_changed_by` = NULL (hệ thống).
+- Job hủy đơn không chuyển giao dịch `created` của đơn sang `expired`. Tiền về sau khi hủy vẫn đi qua hàm xử lý kết quả và được ghi `success` + `paid_after_cancel`.
 
 ## 7. Ngoài phạm vi
 

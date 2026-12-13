@@ -3,10 +3,8 @@ package com.group6.freshfruit.service;
 import com.group6.freshfruit.config.LoiApiException;
 import com.group6.freshfruit.repository.CauHinhBanHangRepository;
 import com.group6.freshfruit.repository.NguoiDungRepository;
-import com.group6.freshfruit.util.ThoiGian;
 import java.time.Clock;
 import java.time.format.DateTimeFormatter;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,12 +25,7 @@ public class GioMoCuaService {
     private final NguoiDungRepository people;
     private final Clock clock;
 
-    @Autowired
-    GioMoCuaService(CauHinhBanHangRepository settings, NguoiDungRepository people) {
-        this(settings, people, Clock.system(ThoiGian.VN));
-    }
-
-    /** Cho test: cố định đồng hồ. */
+    /** `clock`: bean ở config/DongHoConfig; test truyền Clock.fixed. */
     GioMoCuaService(CauHinhBanHangRepository settings, NguoiDungRepository people, Clock clock) {
         this.settings = settings;
         this.people = people;

@@ -10,8 +10,11 @@ import com.group6.freshfruit.repository.GioHangRepository;
 import com.group6.freshfruit.repository.ComboRepository;
 import com.group6.freshfruit.repository.NguoiDungRepository;
 import com.group6.freshfruit.util.MaChungTu;
+import com.group6.freshfruit.util.ThoiGian;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,7 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
  * LƯU Ý KHI SỬA:
  * - Trạng thái đơn đổi bằng UPDATE có điều kiện "WHERE status_code = trạng thái cũ"; mỗi hàm tự cố định trạng thái đi và đến vì DB không chặn cạnh sai. Trigger DB tự ghi order_status_history, đừng INSERT lịch sử.
  * - Đặt đơn và hủy/từ chối phải ghi phiếu kho giữ/nhả trong CÙNG transaction. Quên nhả hàng khi thêm đường hủy mới sẽ làm hàng bị giữ mãi.
- * - Đơn online đang bị chặn ở place() vì chưa có VNPay và job hủy quá hạn. Mở lại phải làm cả hai cùng lúc.
+ * - Đơn online: place() ghi `pending_payment`, payment_due_at = bean Clock (UTC) + order_hold_minutes; khách trả qua
+ *   ThanhToanService (cổng giả lập). Đơn quá hạn phải có job hủy và nhả hàng (SPEC 2.6), thiếu job thì hàng bị giữ mãi.
  * - Tiền giảm voucher/điểm ghi vào orders.voucher_discount, points_discount, points_used NGAY LÚC INSERT; đơn và dòng đơn không sửa được sau đó. Tiền giảm được CHIA xuống order_items.net_paid_snapshot (tiền thực trả của dòng); discount_snapshot = 0, nếu ghi giảm vào đó thì v_order_totals trừ hai lần.
  * - Thứ tự khóa khi đặt đơn: voucher -> khung giờ -> người dùng (trừ điểm) -> lô hàng. Thêm khóa mới phải giữ thứ tự này để tránh deadlock.
  * - Điểm: trừ điểm khi đặt, cộng điểm khi completed, hoàn điểm khi cancelled — cả ba đi qua DiemThuongService, không ghi thẳng sổ.
@@ -46,9 +50,10 @@ public class DonHangService {
     private final DiemThuongService points;
     private final ComboRepository combos;
     private final GioMoCuaService gioMoCua;
+    private final Clock clock;
 
     DonHangService(DonHangRepository orders, GioHangRepository cart, DiaChiRepository addresses, NguoiDungRepository people,
-            VoucherService vouchers, DiemThuongService points, ComboRepository combos, GioMoCuaService gioMoCua) {
+            VoucherService vouchers, DiemThuongService points, ComboRepository combos, GioMoCuaService gioMoCua, Clock clock) {
         this.orders = orders;
         this.cart = cart;
         this.addresses = addresses;
@@ -57,6 +62,7 @@ public class DonHangService {
         this.points = points;
         this.combos = combos;
         this.gioMoCua = gioMoCua;
+        this.clock = clock;
     }
 
     /** Kết quả tính tiền của một đơn trước khi ghi: mọi con số khách thấy ở trang thanh toán. */
@@ -86,8 +92,6 @@ public class DonHangService {
 
     /** Đặt đơn từ giỏ. Gửi lại cùng khóa chống trùng thì trả đơn đã tạo, không tạo thêm. */
     public long place(DatHangRequest form, String email) {
-        // shortcut: chưa có cổng thanh toán và việc tự hủy đơn quá hạn, nên chưa nhận đơn online; mở lại khi nối VNPay.
-        if (!"cod".equals(form.phuong_thuc())) throw LoiApiException.invalid("phuong_thuc", "Chưa mở thanh toán online.");
         long userId = user(email);
         var existing = orders.byIdempotencyKey(userId, form.khoa_chong_trung());
         if (existing.isPresent()) return ((Number) existing.get().get("id")).longValue();
@@ -119,8 +123,10 @@ public class DonHangService {
 
         boolean online = "online".equals(form.phuong_thuc());
         long shopId = people.shopId();
+        // Hạn tính từ bean Clock (UTC khi ghi), cùng đồng hồ với ThanhToanService và job hủy quá hạn.
+        LocalDateTime hanThanhToan = online ? ThoiGian.utc(clock).plusMinutes(orders.holdMinutes(shopId)) : null;
         long orderId = orders.insertOrder(shopId, MaChungTu.tao("DH"), userId, address, zoneId, usesSlots ? form.khung_gio_id() : null,
-                form.ngay_giao(), fee, form.phuong_thuc(), online ? "pending_payment" : "pending_confirm", online, form.khoa_chong_trung(),
+                form.ngay_giao(), fee, form.phuong_thuc(), online ? "pending_payment" : "pending_confirm", hanThanhToan, form.khoa_chong_trung(),
                 tien.voucherId(), tien.giamVoucher(), tien.diemSuDung(), tien.giamDiem());
         insertItems(orderId, items, tien.giamVoucher().add(tien.giamDiem()));
         points.truDiemKhiDat(userId, orderId, tien.diemSuDung());
@@ -168,6 +174,26 @@ public class DonHangService {
         change(id, from, "cancelled", blank(reason) ? "Khách hủy đơn" : reason.trim(), userId);
         release(id, userId);
         points.hoanDiemKhiHuy(id);
+    }
+
+    // ---------- Job hủy đơn quá hạn (HuyDonQuaHanJob) ----------
+
+    /** Id đơn online quá hạn còn `pending_payment`, tối đa `toiDa` đơn mỗi lượt. */
+    @Transactional(readOnly = true)
+    public List<Long> donQuaHan(int toiDa) {
+        return orders.overdueOnline(ThoiGian.utc(clock), toiDa);
+    }
+
+    /**
+     * Hủy một đơn quá hạn trong transaction riêng (job gọi qua proxy từng đơn): `cancelled` + `expired`,
+     * nhả hàng, hoàn điểm. Trả false nếu đơn đã đổi trạng thái (vd vừa thanh toán) thì không làm gì.
+     * Phiếu nhả ghi `created_by` = khách của đơn, như phiếu giữ lúc đặt, vì cột này bắt buộc và job không có người dùng.
+     */
+    public boolean huyQuaHan(long id) {
+        if (orders.cancelOverdue(id, ThoiGian.utc(clock)) == 0) return false;
+        release(id, orders.ownerOf(id).orElseThrow());
+        points.hoanDiemKhiHuy(id);
+        return true;
     }
 
     /** Khách xác nhận đã nhận hàng: đơn giao xong thì hoàn tất và được cộng điểm. */

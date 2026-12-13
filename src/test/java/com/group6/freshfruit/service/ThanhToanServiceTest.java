@@ -46,7 +46,8 @@ class ThanhToanServiceTest {
         orders = mock(DonHangRepository.class);
         var people = mock(NguoiDungRepository.class);
         when(people.userId(EMAIL)).thenReturn(Optional.of(7L));
-        service = new ThanhToanService(repo, orders, people, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+        // Bean Clock chạy múi VN; service tự đổi sang UTC để so với cột datetime.
+        service = new ThanhToanService(repo, orders, people, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), com.group6.freshfruit.util.ThoiGian.VN));
     }
 
     private void don(long userId, String phuongThuc, String trangThai, LocalDateTime han) {
@@ -127,6 +128,14 @@ class ThanhToanServiceTest {
         service.giaLap("TT-1", "thanh_cong", EMAIL);
         verify(repo).ghiKetQua(eq(3L), eq("success"), eq("paid_after_cancel"), anyString());
         verify(orders, never()).xacNhanDaThanhToan(anyLong());
+    }
+
+    @Test
+    void dungLucHanVanNhanThanhToan() {
+        when(repo.khoaGiaoDich("TT-1")).thenReturn(Optional.of(new GiaoDich(3L, 5L, 7L, "created", "pending_payment", NOW)));
+        when(repo.ghiKetQua(eq(3L), anyString(), any(), anyString())).thenReturn(1);
+        when(orders.xacNhanDaThanhToan(5L)).thenReturn(1);
+        assertEquals(KetQuaThanhToan.HanhDong.XAC_NHAN_DON, service.giaLap("TT-1", "thanh_cong", EMAIL));
     }
 
     @Test

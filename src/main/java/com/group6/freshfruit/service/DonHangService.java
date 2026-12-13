@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
  * - Trạng thái đơn đổi bằng UPDATE có điều kiện "WHERE status_code = trạng thái cũ"; không đổi bằng cách khác. Trigger DB chặn cạnh sai và tự ghi order_status_history, đừng INSERT lịch sử.
  * - Đặt đơn và hủy/từ chối phải ghi phiếu kho giữ/nhả trong CÙNG transaction. Quên nhả hàng khi thêm đường hủy mới sẽ làm hàng bị giữ mãi.
  * - Đơn online đang bị chặn ở place() vì chưa có VNPay và job hủy quá hạn. Mở lại phải làm cả hai cùng lúc.
- * - Tiền giảm voucher/điểm ghi vào orders.voucher_discount, points_discount, points_used NGAY LÚC INSERT; đơn và dòng đơn không sửa được sau đó. Tiền giảm được chia xuống order_items.discount_snapshot; tiền thực trả tính từ `quantity * unit_price_snapshot - discount_snapshot` vì DB hiện tại không có cột net_paid_snapshot.
+ * - Tiền giảm voucher/điểm ghi vào orders.voucher_discount, points_discount, points_used NGAY LÚC INSERT; đơn và dòng đơn không sửa được sau đó. Tiền giảm được chia xuống order_items.discount_snapshot; net_paid_snapshot lưu tiền thực trả sau giảm của dòng.
  * - Điểm: trừ điểm khi đặt, cộng điểm khi completed, hoàn điểm khi cancelled — cả ba đi qua DiemThuongService, không ghi thẳng sổ.
  * - Spec: .sdd/specs/feat-dat-hang/SPEC.md. Đổi hành vi thì cập nhật spec và docs/api/CRMS-API.md.
  */

@@ -61,7 +61,6 @@ public class BienTheService {
         variant.setSku("FF-%03d-%02d".formatted(product.getId(), variants.countByProduct_Id(product.getId()) + 1));
         variant.setQuantity(quantity);
         variant.setUnit(unit(unitCode));
-        variant.setPackagingCode("box");
         variant.setStatusCode("on_sale");
         return variants.save(variant).getId();
     }

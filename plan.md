@@ -1,5 +1,15 @@
 # plan.md — Việc đang làm
 
+## Chạy thử với Railway (13/12/2026)
+- [x] Ghi delivery_staff_id của nhân viên đã xác thực vào lần giao; test kiểm người giao được lưu.
+- [x] Sửa INSERT dòng đơn SKU/combo thiếu net_paid_snapshot theo schema; test luồng xác nhận snapshot tiền thực trả.
+- [x] Test đặt hàng tạo vùng/khung giờ riêng trong transaction; seed vùng Hà Nội demo idempotent theo DEMO_ACCOUNTS; kiểm tra rollback và chạy lại.
+- [x] mvn verify: 119 test qua, 0 lỗi, 0 bỏ qua; HTTP đăng nhập khách và API vùng/khung giờ demo hoạt động. git diff --check qua.
+- [x] Cập nhật future/ngoc bằng fast-forward từ origin/develop.
+- [x] Bỏ ánh xạ packaging_code không tồn tại trong schema và giá trị gán cố định không được dùng.
+- [x] Khởi động với Railway; trang chủ localhost:8080 trả HTTP 200.
+- [x] Khắc phục lỗi ban đầu thiếu vùng giao, net_paid_snapshot và delivery_staff_id; không sửa schema/SQL.
+
 Agent cập nhật sau mỗi bước.
 
 ## Kế hoạch

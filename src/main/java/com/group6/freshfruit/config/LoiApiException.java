@@ -25,4 +25,14 @@ public class LoiApiException extends RuntimeException {
     public static LoiApiException notFound(String message) {
         return new LoiApiException(HttpStatus.NOT_FOUND, null, message);
     }
+
+    /** Mã HTTP của lỗi, cho test và cho lớp khác đọc mà không mở field. */
+    public HttpStatus status() {
+        return status;
+    }
+
+    /** Tên trường gây lỗi (camelCase như body JSON), cho test; null nếu lỗi không gắn trường. */
+    public String field() {
+        return field;
+    }
 }

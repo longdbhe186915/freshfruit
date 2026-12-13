@@ -45,7 +45,27 @@
             </section>
 
             <section class="card">
-                <div class="card-header"><h3>3. Phương thức thanh toán</h3></div>
+                <div class="card-header"><h3>3. Voucher và điểm thưởng</h3></div>
+                <div class="card-body">
+                    <div class="field">
+                        <label for="ckVoucher">Mã giảm giá của shop</label>
+                        <select class="select" id="ckVoucher"><option value="">Không dùng voucher</option></select>
+                        <small><a th:href="@{/kho-voucher}" target="_blank" rel="noopener">Kho voucher của tôi</a></small>
+                    </div>
+                    <div class="field mt-16">
+                        <label class="pay-option pay-option-flat">
+                            <input type="checkbox" id="ckUsePoints">
+                            <span><strong>Dùng điểm tích lũy</strong><br><small class="muted" id="ckPointHint">Đang tải số dư điểm...</small></span>
+                        </label>
+                        <label class="small muted" for="ckPoints">Số điểm dùng</label>
+                        <input class="input" id="ckPoints" type="number" min="0" step="1" value="0" disabled>
+                        <small id="ckPointNote"></small>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card-header"><h3>4. Phương thức thanh toán</h3></div>
                 <div class="card-body">
                     <label class="pay-option">
                         <input type="radio" name="pay" value="cod" checked>
@@ -67,10 +87,12 @@
                 <div class="summary-list mt-16">
                     <div class="summary-row"><span>Tạm tính</span><strong id="ckSubtotal">0 đ</strong></div>
                     <div class="summary-row"><span>Phí giao hàng</span><strong id="ckShipping">0 đ</strong></div>
+                    <div class="summary-row" id="ckVoucherRow" hidden><span>Giảm giá voucher</span><strong id="ckVoucherDiscount">0 đ</strong></div>
+                    <div class="summary-row" id="ckPointsRow" hidden><span>Giảm bằng điểm</span><strong id="ckPointsDiscount">0 đ</strong></div>
                     <div class="summary-row total"><span>Tổng thanh toán</span><span id="ckTotal">0 đ</span></div>
                 </div>
                 <button type="submit" class="btn btn-primary btn-block mt-16" id="placeOrder">Đặt hàng</button>
-                <p class="small muted mt-16">Giá, tồn kho và khung giờ được kiểm tra lại khi bấm Đặt hàng.</p>
+                <p class="small muted mt-16">Giá, tồn kho, voucher và số dư điểm được kiểm tra lại khi bấm Đặt hàng.</p>
             </div>
         </aside>
     </form>

@@ -1,6 +1,7 @@
 package com.group6.freshfruit.controller;
 
 import com.group6.freshfruit.dto.DongGioHangRequest;
+import com.group6.freshfruit.dto.ThemVaoGioComboRequest;
 import com.group6.freshfruit.service.GioHangService;
 import jakarta.validation.Valid;
 import java.security.Principal;
@@ -33,6 +34,13 @@ class GioHangController {
     @PostMapping("/dong")
     Object add(@Valid @RequestBody DongGioHangRequest form, Principal user) {
         service.add(form, user.getName());
+        return Map.of("ok", true);
+    }
+
+    /** Thêm combo đang mở bán vào giỏ; số lượng cộng dồn nếu combo đã có. */
+    @PostMapping("/dong/combo")
+    Object addCombo(@Valid @RequestBody ThemVaoGioComboRequest form, Principal user) {
+        service.addCombo(form, user.getName());
         return Map.of("ok", true);
     }
 

@@ -1,0 +1,53 @@
+package com.group6.freshfruit.controller;
+
+import com.group6.freshfruit.dto.DieuChinhDiemRequest;
+import com.group6.freshfruit.service.DiemThuongService;
+import jakarta.validation.Valid;
+import java.security.Principal;
+import java.util.Map;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * API điểm của khách: số dư + quy tắc, lịch sử tích/tiêu.
+ * JS: static/js/customer/diem-thuong.js, thẻ điểm ở templates/customer/account/ho-so.html.
+ */
+@RestController
+class DiemThuongController {
+
+    private final DiemThuongService service;
+
+    DiemThuongController(DiemThuongService service) {
+        this.service = service;
+    }
+
+    /** `{soDu, daTich, daDung, diemMoiVnd, vndMoiDiem, tranPhanTram}`. */
+    @GetMapping("/api/ho-so/diem")
+    Object tomTat(Principal user) {
+        return service.tomTat(service.userId(user.getName()));
+    }
+
+    /** `{soDu, lichSu[{id, loai, diem, donHangId, maDon, thoiDiem}]}` — một lần gọi cho cả thẻ và bảng. */
+    @GetMapping("/api/ho-so/diem/lich-su")
+    Object lichSu(Principal user) {
+        long userId = service.userId(user.getName());
+        var tomTat = service.tomTat(userId);
+        return Map.of("soDu", tomTat.get("soDu"), "lichSu", service.lichSu(userId));
+    }
+
+    /** Tìm khách hoạt động để điều chỉnh điểm; Shop Owner only. */
+    @GetMapping("/api/quan-tri/diem/khach")
+    Object khachHang(@RequestParam(required = false) String tuKhoa) {
+        return service.khachHang(tuKhoa);
+    }
+
+    /** Cộng/trừ điểm có dấu, ghi `adjust` và trả số dư mới. */
+    @PostMapping("/api/quan-tri/diem/khach/{id}/dieu-chinh")
+    Object dieuChinh(@PathVariable long id, @Valid @RequestBody DieuChinhDiemRequest form) {
+        return Map.of("soDu", service.dieuChinhDiem(id, form.diem()));
+    }
+}

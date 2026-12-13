@@ -17,6 +17,19 @@ public class GioHangRepository {
             COALESCE((SELECT SUM(s.available) FROM v_stock_by_lot_variant s JOIN lots lt ON lt.id = s.lot_id
                        WHERE s.variant_id = v.id AND lt.status_code = 'passed' AND lt.expires_on >= CURDATE()), 0)""";
 
+    /** Số combo còn có thể bán: thành phần thiếu nhất quyết định, mỗi phần chia theo định lượng của combo. */
+    public static final String CON_BAN_COMBO = """
+            COALESCE((SELECT MIN(s.available DIV ci.quantity)
+                      FROM combo_items ci
+                      JOIN product_variants tv ON tv.id = ci.variant_id
+                      JOIN products tp ON tp.id = tv.product_id
+                      JOIN (SELECT sl.variant_id, SUM(sl.available) AS available
+                            FROM v_stock_by_lot_variant sl JOIN lots tl ON tl.id = sl.lot_id
+                            WHERE tl.status_code = 'passed' AND tl.expires_on >= CURDATE()
+                            GROUP BY sl.variant_id) s ON s.variant_id = ci.variant_id
+                      WHERE ci.combo_id = c2.id AND ci.quantity > 0
+                        AND tp.status_code = 'on_sale' AND tv.status_code = 'on_sale'), 0)""";
+
     private final JdbcClient jdbc;
 
     GioHangRepository(JdbcClient jdbc) {
@@ -36,21 +49,31 @@ public class GioHangRepository {
     }
 
     public List<Map<String, Object>> items(long userId) {
-        return jdbc.sql("""
-                SELECT ci.id, v.id AS sku_id, v.sku, p.id AS san_pham_id, p.name AS ten,
+        String sql = """
+                SELECT ci.id, v.id AS sku_id, c2.id AS combo_id, v.sku,
+                       COALESCE(p.name, c2.name) AS ten,
                        (SELECT i.url FROM product_images i WHERE i.product_id = p.id ORDER BY i.is_primary DESC, i.id LIMIT 1) AS anh,
                        v.quantity AS so_luong_quy_cach, u.code AS don_vi, ci.quantity AS so_luong,
-                       ci.unit_price_when_added AS gia_luc_them, cp.price AS gia_hien_tai,
-                       (p.status_code = 'on_sale' AND v.status_code = 'on_sale' AND cp.price IS NOT NULL) AS con_ban,
-                       """ + CON_BAN + """
-                        AS ton_kha_dung
+                       ci.unit_price_when_added AS gia_luc_them,
+                       CASE WHEN ci.combo_id IS NOT NULL THEN c2.price ELSE cp.price END AS gia_hien_tai,
+                       ((ci.combo_id IS NOT NULL AND c2.status_code = 'active')
+                        OR (p.status_code = 'on_sale' AND v.status_code = 'on_sale' AND cp.price IS NOT NULL)) AS con_ban,
+                       CASE WHEN ci.combo_id IS NOT NULL THEN
+"""
+                + CON_BAN_COMBO + """
+                            ELSE
+"""
+                + CON_BAN + """
+                        END AS ton_kha_dung
                 FROM cart_items ci
                 JOIN carts c ON c.id = ci.cart_id
-                JOIN product_variants v ON v.id = ci.variant_id
-                JOIN products p ON p.id = v.product_id
-                JOIN weight_units u ON u.id = v.weight_unit_id
+                LEFT JOIN product_variants v ON v.id = ci.variant_id
+                LEFT JOIN products p ON p.id = v.product_id
+                LEFT JOIN combos c2 ON c2.id = ci.combo_id
+                LEFT JOIN weight_units u ON u.id = v.weight_unit_id
                 LEFT JOIN v_current_prices cp ON cp.variant_id = v.id
-                WHERE c.user_id = ? ORDER BY ci.id""").param(userId).query().listOfRows();
+                WHERE c.user_id = ? ORDER BY ci.id""";
+        return jdbc.sql(sql).param(userId).query().listOfRows();
     }
 
     /** Biến thể đang bán kèm giá hiện hành; rỗng nếu ngừng bán hoặc chưa có giá. */
@@ -70,6 +93,21 @@ public class GioHangRepository {
     public int quantityOf(long cartId, long variantId) {
         return jdbc.sql("SELECT COALESCE(SUM(quantity), 0) FROM cart_items WHERE cart_id = ? AND variant_id = ?")
                 .params(cartId, variantId).query(Integer.class).single();
+    }
+
+    /** Số combo hiện có trong giỏ. */
+    public int comboQuantityOf(long cartId, long comboId) {
+        return jdbc.sql("SELECT COALESCE(SUM(quantity), 0) FROM cart_items WHERE cart_id = ? AND combo_id = ?")
+                .params(cartId, comboId).query(Integer.class).single();
+    }
+
+    public void upsertCombo(long cartId, long comboId, int quantity, BigDecimal price) {
+        int updated = jdbc.sql("UPDATE cart_items SET quantity = ? WHERE cart_id = ? AND combo_id = ?")
+                .params(quantity, cartId, comboId).update();
+        if (updated == 0) {
+            jdbc.sql("INSERT INTO cart_items (cart_id, combo_id, quantity, unit_price_when_added) VALUES (?, ?, ?, ?)")
+                    .params(cartId, comboId, quantity, price).update();
+        }
     }
 
     public void upsert(long cartId, long variantId, int quantity, BigDecimal price) {

@@ -39,14 +39,16 @@
         $('#freeShipHint').textContent = '';
 
         // Cảnh báo giá đổi, hết hàng, ngừng bán so với lúc thêm.
-        const warns = [];
+        const warnings = [];
         for (const l of items) {
-            if (!l.con_ban) warns.push(`${l.ten} đã ngừng bán, hãy xóa khỏi giỏ.`);
-            else if (l.so_luong > l.ton_kha_dung) warns.push(`${l.ten} chỉ còn ${l.ton_kha_dung} trong kho, hãy giảm số lượng.`);
-            else if (Number(l.gia_hien_tai) !== Number(l.gia_luc_them)) warns.push(`${l.ten} đổi giá từ ${money(l.gia_luc_them)} thành ${money(l.gia_hien_tai)}.`);
+            if (l.combo_id != null && !l.con_ban) warnings.push(`${l.ten} đã ngừng bán, hãy xóa khỏi giỏ.`);
+            else if (l.combo_id != null && Number(l.ton_kha_dung) <= 0) warnings.push(`${l.ten} đã hết thành phần, hãy xóa khỏi giỏ.`);
+            else if (l.sku_id != null && !l.con_ban) warnings.push(`${l.ten} đã ngừng bán, hãy xóa khỏi giỏ.`);
+            else if (l.so_luong > l.ton_kha_dung) warnings.push(`${l.ten} chỉ còn ${l.ton_kha_dung} trong kho, hãy giảm số lượng.`);
+            else if (Number(l.gia_hien_tai) !== Number(l.gia_luc_them)) warnings.push(`${l.ten} đổi giá từ ${money(l.gia_luc_them)} thành ${money(l.gia_hien_tai)}.`);
         }
         const priceChanged = items.some((l) => l.con_ban && Number(l.gia_hien_tai) !== Number(l.gia_luc_them));
-        $('#cartWarnings').innerHTML = warns.map((w) => `<div class="alert alert-warning">${esc(w)}</div>`).join('');
+        $('#cartWarnings').innerHTML = warnings.map((w) => `<div class="alert alert-warning">${esc(w)}</div>`).join('');
         $('#acceptPrices').hidden = !priceChanged;
         $('#goCheckout').disabled = !items.length || items.some((l) => !l.con_ban || l.so_luong > l.ton_kha_dung);
     }

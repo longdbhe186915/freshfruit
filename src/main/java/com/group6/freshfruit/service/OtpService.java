@@ -17,9 +17,17 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Mã OTP kích hoạt tài khoản: sinh, lưu bản băm vào auth_tokens, gửi email, kiểm tra. Không ghi mã vào log. */
+/**
+ * Mã OTP: sinh, lưu bản băm vào auth_tokens, gửi email, kiểm tra. Không ghi mã vào log.
+ * Luồng đặt mật khẩu của lời mời Admin dùng mật khẩu ngẫu nhiên gửi trong email, KHÔNG dùng OTP.
+ * OTP còn lại phục vụ đăng ký tài khoản (`otp_activate`).
+ * LUỒNG: XacThucController -> XacThucService -> OtpService -> NguoiDungRepository (auth_tokens).
+ */
 @Service
 public class OtpService {
+
+    /** Loại mã cho luồng khách tự đăng ký. */
+    public static final String KICH_HOAT = "otp_activate";
 
     private static final Logger log = LoggerFactory.getLogger(OtpService.class);
 
@@ -37,17 +45,25 @@ public class OtpService {
         key = new SecretKeySpec(bytes, "HmacSHA256");
     }
 
-    /** Thu hồi mã cũ rồi tạo mã mới. Trả null nếu chưa đủ 60 giây từ lần tạo trước. */
+    /** Mã kích hoạt đăng ký. Giữ chữ ký cũ để luồng đăng ký không phải đổi. */
     @Transactional
     public String newCode(long userId) {
-        boolean tooSoon = users.otpSentWithin60s(userId);
-        users.revokeOtps(userId);
+        return newCode(userId, KICH_HOAT);
+    }
+
+    /** Thu hồi mã cũ cùng loại rồi tạo mã mới. Trả null nếu chưa đủ 60 giây từ lần tạo trước. */
+    @Transactional
+    public String newCode(long userId, String tokenType) {
+        boolean tooSoon = users.otpSentWithin60s(userId, tokenType);
+        // Chỉ thu hồi mã cũ khi chắc chắn có mã mới. Nếu SMTP hỏng ở bước sau thì mã cũ vẫn còn
+        // và Admin có thể bấm "Gửi lại" sau 60 giây; revoked trước khi sinh mã sẽ làm mất cả hai.
         if (tooSoon) return null;
+        users.revokeOtps(userId, tokenType);
         // token_hash là duy nhất: cùng người ra lại mã cũ thì sinh mã khác.
         for (int i = 0; ; i++) {
             String code = String.format("%06d", random.nextInt(1_000_000));
             try {
-                users.insertOtp(userId, hash(userId, code));
+                users.insertOtp(userId, hash(userId, code), tokenType);
                 return code;
             } catch (DuplicateKeyException e) {
                 if (i == 2) throw e;
@@ -55,8 +71,17 @@ public class OtpService {
         }
     }
 
-    /** Gọi sau khi transaction tạo mã đã commit. */
+    /** Mã kích hoạt đăng ký, gửi bằng mẫu thư mặc định. */
     public boolean send(String email, String code) {
+        return send(email, code, "Mã xác nhận FreshFruit",
+                "Mã xác nhận của bạn là " + code + ". Mã có hiệu lực trong 5 phút.");
+    }
+
+    /**
+     * Gửi mã sau khi transaction tạo mã đã commit. Trả false khi chưa cấu hình SMTP
+     * hoặc máy chủ thư từ chối; controller phải hiện trạng thái này cho người dùng.
+     */
+    public boolean send(String email, String code, String subject, String text) {
         var sender = mail.getIfAvailable();
         if (sender == null) {
             log.warn("Chưa cấu hình spring.mail.*, không gửi được mã OTP");
@@ -64,8 +89,8 @@ public class OtpService {
         }
         var message = new SimpleMailMessage();
         message.setTo(email);
-        message.setSubject("Mã xác nhận FreshFruit");
-        message.setText("Mã xác nhận của bạn là " + code + ". Mã có hiệu lực trong 5 phút.");
+        message.setSubject(subject);
+        message.setText(text);
         try {
             sender.send(message);
             return true;
@@ -75,12 +100,14 @@ public class OtpService {
         }
     }
 
-    /** Đúng mã còn hạn thì tiêu thụ mã và kích hoạt tài khoản. */
+    /**
+     * Kiểm tra mã kích hoạt đăng ký: tiêu thụ mã rồi kích hoạt tài khoản trong cùng transaction.
+     */
     @Transactional
     public boolean verify(String email, String code) {
         var userId = users.pendingId(email);
         if (userId.isEmpty()) return false;
-        var otp = users.liveOtp(userId.get());
+        var otp = users.liveOtp(userId.get(), KICH_HOAT);
         if (otp.isEmpty() || !users.takeAttempt(otp.get().id())) return false;
         if (!hash(userId.get(), code).equals(otp.get().tokenHash()) || !users.consumeOtp(otp.get().id())) return false;
         users.activate(userId.get());

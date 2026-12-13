@@ -4,6 +4,8 @@ Agent cập nhật sau mỗi bước.
 
 ## Kế hoạch
 
+- [ ] Duyệt SPEC quản lý tài khoản Admin và amendment OTP; chưa code cho tới khi reviewer duyệt/merge.
+- [x] Seed dữ liệu demo idempotent qua service: catalog, kho, vùng/slot Hà Nội và một đơn COD có vận đơn đã phân công; module chưa có backend để trống.
 - [x] Demo frontend phần Ngọc theo workbook CRMS dòng 157–173: giao hàng, khiếu nại, đánh giá; tái sử dụng layout và main.css. Dữ liệu localStorage riêng, không API nghiệp vụ hay DB.
 - [x] Kiểm tra trình duyệt các trang mới ở 375px/1280px; luồng phân công, bàn giao, bắt đầu giao; cảnh báo COD sai, thiếu ảnh khiếu nại và đánh giá trùng.
 
@@ -93,3 +95,69 @@ Agent cập nhật sau mỗi bước.
 - [x] Test luồng DB thật: DonHangLuongTest.
 - [ ] Thanh toán online VNPay (cần khóa sandbox), hoàn hàng nhập kho, hết hạn giữ hàng tự hủy, tự hoàn tất sau giao.
 - [ ] Khiếu nại, đánh giá, thông báo, tài khoản, cấu hình bán hàng, báo cáo: còn dùng JS mẫu.
+
+## Khuyến mãi, voucher, điểm, combo, chiến dịch (TanPTH, theo yêu cầu trực tiếp, chưa có SPEC)
+
+- [x] Đợt 1 - Tài khoản Admin: lời mời đặt mật khẩu qua OTP, khóa/mở, đổi quyền, tạo Shop Owner, thu hồi phiên; màn dmin/account/tai-khoan.html + static/js/admin/tai-khoan.js.
+- [x] Đợt 2 - Khách: kho voucher, điểm thưởng, tính lại tiền ở thanh toán (voucher + điểm), lịch sử mua gồm đơn guest; voucher công khai cho khách chưa đăng nhập ở trang sản phẩm.
+- [x] Đợt 3 - Shop: VoucherShopService/Controller + shop-owner/voucher/khuyen-mai.html + shop-owner/khuyen-mai.js; lọc theo trạng thái tính theo giờ, sửa có điều kiện, đổi trạng thái, thống kê da_luu/da_dung/con_lai/tong_giam, cấp voucher bồi thường (SL 1 + ghi customer_vouchers).
+- [x] Đợt 4 - Quy tắc điểm (CauHinhDiemService/Controller, màn dmin/config/cau-hinh-diem.html), combo (ComboService/Controller, màn shop-owner/catalog/combo.html), chiến dịch (ChienDichService/Controller, màn shop-owner/catalog/chien-dich.html). Combo đã có đơn thì chặn đổi thành phần, buộc ngừng bán và tạo bản mới.
+- [x] Test: VoucherShopServiceTest (12), ComboServiceTest (7), ChienDichServiceTest (6), CauHinhDiemServiceTest (1), QuyenApiKhuyenMaiTest (8).
+- [x] Đợt 5 - `mvn -o verify -DexcludedGroups=db` qua (97 test); rà mock/inline style trên các màn khuyến mãi, bổ sung mô tả docs/api cho endpoint thiếu (`/api/quan-tri/vai-tro`).
+- [ ] Còn lại (thủ công): `/ponytail-review branch` trước khi mở PR - môi trường này không có lệnh ponytail chạy được.
+
+## Sửa lỗi tải Voucher/Combo/Chiến dịch (13/12/2026)
+- [x] `VoucherRepository`, `ComboRepository`, `ChienDichRepository`: thêm dấu cách khi nối `COT` vào `SELECT`/`FROM`.
+- [x] `VoucherRepository`: bỏ cột `recipient_user_id` (DB hiện tại không có), dùng `customer_vouchers` để xác định voucher riêng và người nhận.
+- [x] Thêm `DanhSachBanHangRepositoryTest` (tag db) chạy 3 câu SELECT thật; đã pass với DB local.
+- [x] Verify full (`mvn -o verify -DexcludedGroups=db`, 102 test) và test DB riêng đã qua; API voucher/combo/chien-dich sau restart trả 200 (combo có dữ liệu), hết lỗi "Dữ liệu không được chấp nhận".
+
+## Sửa mua combo, dùng voucher và chuyển cấu hình điểm (13/12/2026)
+- [x] Voucher: `VoucherRepository.khoCuaKhach` sửa lỗi truyền 4 tham số cho 3 `?` (409 khi mở kho/checkout); `apDungDuoc` cho phép voucher công khai đã lưu dùng được dù có nhiều khách cùng lưu.
+- [x] Combo: thêm `POST /api/gio-hang/dong/combo`, đọc dòng combo trong giỏ, `DonHangService` ghi `order_items.combo_id` và giữ tồn theo từng thành phần `combo_items`.
+- [x] `DonHangRepository`: bỏ cột `net_paid_snapshot` không tồn tại trong DB hiện tại; tính tiền thực trả từ `quantity * unit_price_snapshot - discount_snapshot`.
+- [x] Cấu hình điểm chuyển từ Admin sang Shop Owner: route `/shop-owner/cau-hinh-diem`, JS/template mới, nav shop-owner, bỏ khỏi `ADMIN_ACCOUNT_APIS`; test quyền cập nhật.
+- [x] Verify: `mvn -o test -DexcludedGroups=db` qua; live test voucher wallet 200, thêm combo 200, đặt đơn COD có voucher + 2 combo thành công (đơn #6 giảm 26.000đ), `/shop-owner/cau-hinh-diem` 200, `/admin/cau-hinh-diem` 403.
+- [ ] `/ponytail-review branch` trước PR (chưa có lệnh trong môi trường này).
+
+## Hiển thị combo và luồng lấy voucher cho khách (13/12/2026)
+- [x] `ComboRepository.dangBan`, `ComboService.dangBan`, `ComboKhachController`: API công khai `/api/combo/cong-khai` chỉ trả combo `active` có ít nhất một thành phần.
+- [x] `templates/guest/product/san-pham.html` + `static/js/customer/combo-cong-khai.js`: khối "Combo đang mở bán" gọi API mới, tự ẩn khi không có dữ liệu; chưa có nút mua combo.
+- [x] `BaoMatConfig`, `docs/api/CRMS-API.md`: thêm endpoint công khai; giải thích khách lưu voucher qua `/api/voucher/{id}/luu` và checkout chọn mã.
+- [x] Restart app, test `/api/combo/cong-khai` trả đúng combo `combo nuoc1` đang `active`, `/san-pham` nhúng script mới; `mvn -o test -DexcludedGroups=db` qua.
+- [x] Thêm khối combo + voucher công khai vào `templates/guest/home/index.html`; restart app để nạp template.
+- [x] Tạo voucher công khai mẫu `CHAO2026` (giảm 10%, trần 30.000đ, đơn tối thiểu 100.000đ, hạn 31/12/2026) qua `POST /api/quan-tri/voucher`.
+- [x] Browser QA: `/` và `/san-pham` đều render `combo nuoc1` và `CHAO2026`, không có console error / failed request. Ảnh QA tạm đã xóa.
+- [ ] `/ponytail-review branch` trước PR (chưa có lệnh trong môi trường này).
+
+## Sửa luồng gửi mail lời mời (13/12/2026)
+- [x] `OtpService.newCode` chỉ thu hồi mã cũ sau khi xác nhận có mã mới, tránh mất OTP khi SMTP báo lỗi.
+- [x] `TaiKhoanQuanTriServiceTest`, `XacThucControllerTest`: bổ sung/sửa test SMTP trả lỗi và hành vi chờ 60 giây; 21/21 test tập trung qua.
+- [x] `static/js/admin/tai-khoan.js`: thay toast tự mất bằng modal rõ "chưa gửi được email / kiểm tra SMTP / thử lại sau 60 giây".
+- [x] Cấu hình SMTP thật qua biến môi trường `MAIL_USERNAME`, `MAIL_PASSWORD`; đã thử gửi OTP thành công.
+
+## Sửa nút thanh toán khi giỏ có combo (13/12/2026)
+- [x] Nguyên nhân: `GioHangRepository.items()` lấy `ton_kha_dung` bằng tồn của `v.id`, nhưng dòng combo có `v.id = NULL` nên luôn ra 0; JS hiểu `so_luong > ton_kha_dung` và disable nút "Tiến hành thanh toán".
+- [x] Sửa repository tính tồn combo = MIN(FLOOR(tồn từng thành phần / số lượng trong combo)) và vẫn trả 0 nếu combo ngừng bán/hết thành phần.
+- [x] Sửa JS giỏ: phân biệt combo/dòng sản phẩm khi hiện cảnh báo; combo hết thành phần thì báo xóa, không disable vô lý; đồng bộ nút "Cập nhật giá mới".
+- [x] Unit test (`mvn -o clean test -DexcludedGroups=db`) qua.
+- [ ] DB test `GioHangRepositoryTest` chưa chạy được trong môi trường này: MySQL local từ chối credentials mặc định; cần chạy lại trên máy có `application-local.yml` đúng.
+
+## Đổi luồng mời Admin sang gửi mật khẩu (13/12/2026)
+- [x] `XacThucService`, `NguoiDungRepository`: tạo tài khoản `active` với mật khẩu ngẫu nhiên lưu BCrypt; gửi lại cũng sinh mật khẩu mới. Không ghi `auth_tokens` cho luồng này.
+- [x] `OtpService`: bỏ `otp_reset`/`consumeInvitationCode`; giữ nguyên OTP đăng ký.
+- [x] Xóa `MatKhauController`, `DatMatKhauRequest`, template `/dat-mat-khau`; bỏ matcher tương ứng trong `BaoMatConfig`.
+- [x] `TaiKhoanQuanTriService`, JS Admin, docs/spec/shared_context: email chứa mật khẩu, giao diện "Gửi lại mật khẩu"; không trả mật khẩu ra JSON.
+- [x] Chạy `mvn -o verify -DexcludedGroups=db` qua (101 test); thử tạo tài khoản thật qua API Admin trả 201/`active`/`daGuiLoiMoi=true`, gửi lại mật khẩu trả 200 và log không có lỗi SMTP.
+
+## Giới hạn sử dụng voucher theo khách (13/12/2026)
+- [x] Thêm giới hạn số lần mỗi khách dùng cùng một voucher tại form tạo voucher; mặc định 1.
+- [x] Lưu cấu hình theo voucher trong `app_settings` (không đổi schema/SQL), kiểm tra ở checkout và khóa voucher khi đặt đơn để chặn vượt giới hạn đồng thời.
+- [x] Cập nhật hợp đồng API/tài liệu và thêm test tạo voucher, lượt dùng vượt ngưỡng, khóa voucher.
+- [ ] Chạy test Maven; môi trường hiện không có lệnh `mvn` và VS Code không có test controller Java.
+
+## Chủ shop điều chỉnh điểm thành viên (13/12/2026)
+- [x] Thêm tìm khách hàng và form cộng/trừ điểm trên màn quy tắc điểm; không cho số dư âm.
+- [x] Ghi giao dịch `adjust` bất biến, khóa số dư để đồng bộ với checkout.
+- [x] Thêm API chỉ dành cho Shop Owner, cập nhật thống kê điểm và test quyền/nghiệp vụ; không sửa schema/SQL.
+- [x] Kiểm tra: `mvn -o verify -DexcludedGroups=db` qua (114 test); `node --check` và `git diff --check` qua.

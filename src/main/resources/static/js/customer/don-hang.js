@@ -31,8 +31,9 @@
         },
 
         // Danh sách đơn của khách, lọc theo mã và trạng thái ở trình duyệt.
+        // gomDonGuest=true: server trả thêm đơn giao tới SĐT của khách dù thuộc người khác (cờ don_guest).
         async 'ord-my-orders'() {
-            const orders = await get('/api/don-hang');
+            const orders = await get('/api/don-hang?gomDonGuest=true');
             const status = $('#orderStatusFilter');
             status.innerHTML = '<option value="">Tất cả trạng thái</option>' + Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
             const draw = () => {
@@ -41,9 +42,10 @@
                 $('#myOrdersEmpty').hidden = rows.length > 0;
                 $('#myOrdersList').innerHTML = rows.map((o) => `<article class="card"><div class="card-body">
                     <div class="row row-between"><strong>${esc(o.ma)}</strong>${statusBadge(o.trang_thai)}</div>
+                    ${o.don_guest ? '<p class="small"><span class="badge badge-info">Đơn khách vãng lai</span> đặt cùng số điện thoại của bạn</p>' : ''}
                     <p class="small muted">Đặt ${when(o.ngay_dat)} · Giao ${fmtDate(o.ngay_giao)}</p>
                     <div class="row row-between"><strong>${money(o.tong_tien)}</strong>
-                    <a class="btn btn-outline btn-sm" href="/don-hang-cua-toi/${o.id}">Chi tiết</a></div></div></article>`).join('');
+                    ${o.don_guest ? '' : `<a class="btn btn-outline btn-sm" href="/don-hang-cua-toi/${o.id}">Chi tiết</a>`}</div></div></article>`).join('');
             };
             $('#orderSearch').addEventListener('input', draw);
             status.addEventListener('change', draw);

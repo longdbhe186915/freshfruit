@@ -2,6 +2,7 @@ package com.group6.freshfruit.controller;
 
 import com.group6.freshfruit.dto.DatHangRequest;
 import com.group6.freshfruit.dto.LyDoRequest;
+import com.group6.freshfruit.dto.TinhTamRequest;
 import com.group6.freshfruit.service.DonHangService;
 import jakarta.validation.Valid;
 import java.security.Principal;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** API đơn hàng của khách (/api/don-hang) và duyệt đơn của shop (/api/quan-tri/don-hang). Quyền ở config/BaoMatConfig. */
 @RestController
+@RequestMapping
 class DonHangController {
 
     private final DonHangService service;
@@ -24,14 +26,24 @@ class DonHangController {
         this.service = service;
     }
 
+    /**
+     * Tính tạm: giỏ + địa chỉ + voucher + điểm, không ghi gì.
+     * JS thanh toán gọi mỗi lần khách đổi địa chỉ, mã giảm giá hay số điểm.
+     */
+    @PostMapping("/api/dat-hang/tinh-tam")
+    Object tinhTam(@RequestBody TinhTamRequest form, Principal user) {
+        return service.tinhTam(form, user.getName());
+    }
+
     @PostMapping("/api/don-hang")
     Object place(@Valid @RequestBody DatHangRequest form, Principal user) {
         return Map.of("id", service.place(form, user.getName()));
     }
 
+    /** `gomDonGuest=true` thì thêm đơn giao tới SĐT của khách dù thuộc người khác, cờ `don_guest`. */
     @GetMapping("/api/don-hang")
-    Object mine(Principal user) {
-        return service.mine(user.getName());
+    Object mine(@RequestParam(value = "gomDonGuest", defaultValue = "false") boolean gomDonGuest, Principal user) {
+        return service.lichSuMua(user.getName(), gomDonGuest);
     }
 
     @GetMapping("/api/don-hang/{id}")

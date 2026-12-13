@@ -93,12 +93,12 @@ class XacThucControllerTest {
         verify(mail).send(message.capture());
         var code = message.getValue().getText().replaceAll("^\\D*(\\d{6}).*$", "$1");
         var stored = ArgumentCaptor.forClass(String.class);
-        verify(users).insertOtp(anyLong(), stored.capture());
+        verify(users).insertOtp(anyLong(), stored.capture(), org.mockito.ArgumentMatchers.eq("otp_activate"));
         assertTrue(code.matches("\\d{6}") && stored.getValue().length() == 64 && !stored.getValue().contains(code));
 
         // Mã nhận được kích hoạt tài khoản; mã khác chỉ tốn một lượt thử.
         when(users.pendingId("moi@b.vn")).thenReturn(Optional.of(0L));
-        when(users.liveOtp(0)).thenReturn(Optional.of(new NguoiDungRepository.Otp(9, stored.getValue())));
+        when(users.liveOtp(0, "otp_activate")).thenReturn(Optional.of(new NguoiDungRepository.Otp(9, stored.getValue())));
         when(users.takeAttempt(9)).thenReturn(true);
         when(users.consumeOtp(9)).thenReturn(true);
         var wrong = code.equals("000000") ? "000001" : "000000";
@@ -115,7 +115,7 @@ class XacThucControllerTest {
     @Test
     void usedUpOrExpiredCodeIsRejected() throws Exception {
         when(users.pendingId("moi@b.vn")).thenReturn(Optional.of(1L));
-        when(users.liveOtp(1)).thenReturn(Optional.empty(), Optional.of(new NguoiDungRepository.Otp(9, "x")));
+        when(users.liveOtp(1, "otp_activate")).thenReturn(Optional.empty(), Optional.of(new NguoiDungRepository.Otp(9, "x")));
         mvc.perform(verifyCode("123456")).andExpect(model().attributeExists("error"));
         mvc.perform(verifyCode("123456")).andExpect(model().attributeExists("error")); // takeAttempt = false: đủ 5 lần
         verify(users, never()).consumeOtp(anyLong());
@@ -125,12 +125,13 @@ class XacThucControllerTest {
     @Test
     void pendingEmailIsOverwrittenAndResendWaitsSixtySeconds() throws Exception {
         when(users.pendingId("moi@b.vn")).thenReturn(Optional.of(7L));
-        when(users.otpSentWithin60s(7)).thenReturn(true);
+        when(users.otpSentWithin60s(7, "otp_activate")).thenReturn(true);
         mvc.perform(register("0912345678", "matkhau123")).andExpect(redirectedUrl("/xac-nhan-otp?wait"));
         verify(users).overwritePending(anyLong(), anyString(), anyString(), anyString());
-        verify(users).revokeOtps(7);
+        // Còn trong 60 giây: không sinh mã mới nên không thu hồi mã cũ (mã cũ vẫn còn dùng được).
+        verify(users, never()).revokeOtps(anyLong(), anyString());
         verify(users, never()).insertUser(any(), anyString(), anyString(), anyString(), anyString());
-        verify(users, never()).insertOtp(anyLong(), anyString());
+        verify(users, never()).insertOtp(anyLong(), anyString(), anyString());
     }
 
     @Test

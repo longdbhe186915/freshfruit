@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /admin/cau-hinh-diem
+    -> TrangAdminController (chỉ trả view)
+    -> templates/admin/config/cau-hinh-diem.html
+    -> shared/back-office.html (khung) -> shared/bo.js + admin/cau-hinh-diem.js
+  JS gọi: GET /api/quan-tri/quy-tac-diem, PUT /api/quan-tri/quy-tac-diem
+  Dữ liệu: THẬT, đọc/ghi bảng app_settings; DiemThuongService dùng cùng ba khóa nên đổi ở đây là áp dụng ngay.
+*/-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/back-office :: page('Quy tắc điểm thưởng', 'Tỷ lệ tích điểm, giá trị quy đổi và trần trừ điểm trong một đơn.', 'loyalty-settings', '/js/admin/cau-hinh-diem.js')}"></html>

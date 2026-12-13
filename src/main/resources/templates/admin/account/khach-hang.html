@@ -1,64 +1,10 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /admin/khach-hang
-    -> TrangAdminController (chỉ trả view, chưa có service / repository)
+    -> GiaoDienMauController (chỉ trả view)
     -> templates/admin/account/khach-hang.html
-    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="admin-customers"
-  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+    -> shared/back-office.html (khung) -> shared/bo.js + admin/khach-hang.js
+  JS gọi: GET /api/quan-tri/nguoi-dung?vaiTro=customer (cùng API với màn tài khoản, lọc sẵn khách hàng).
 */-->
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout/admin :: head('Khách hàng')}"></head>
-<body data-page="admin-customers">
-<div class="admin-shell">
-    <aside th:replace="~{layout/admin :: sidebar('customers')}"></aside>
-    <div class="admin-main">
-        <header th:replace="~{layout/admin :: header('Khách hàng')}"></header>
-
-        <main class="admin-content">
-            <div class="page-head">
-                <div>
-                    <h1>Khách hàng</h1>
-                    <p>Danh sách tài khoản khách mua hàng.</p>
-                </div>
-            </div>
-
-            <div class="toolbar">
-                <div class="search"><input class="input" type="search" id="customerSearch" placeholder="Tìm theo tên, email, SĐT..."></div>
-                <select class="select" id="customerRank">
-                    <option value="">Mọi hạng</option>
-                    <option value="Bạc">Bạc</option>
-                    <option value="Vàng">Vàng</option>
-                    <option value="Kim cương">Kim cương</option>
-                </select>
-                <span class="spacer"></span>
-                <span class="muted small" id="customerCount"></span>
-            </div>
-
-            <div class="card">
-                <div class="table-wrap">
-                    <table class="data-table">
-                        <thead><tr><th>Khách hàng</th><th>Liên hệ</th><th>Số đơn</th><th>Đã chi</th><th>Hạng</th><th>Thao tác</th></tr></thead>
-                        <tbody id="customerTableBody"></tbody>
-                    </table>
-                </div>
-                <div class="pagination" id="customerPagination"></div>
-            </div>
-        </main>
-    </div>
-</div>
-
-<div class="modal-backdrop" id="customerModal">
-    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="customerModalTitle">
-        <div class="modal-header">
-            <h3 id="customerModalTitle">Thông tin khách hàng</h3>
-            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
-        </div>
-        <div class="modal-body" id="customerModalBody"></div>
-        <div class="modal-footer">
-            <button class="btn btn-outline" type="button" data-modal-close>Đóng</button>
-        </div>
-    </div>
-</div>
-</body>
-</html>
-<th:block th:replace="~{layout/admin :: scripts}"></th:block>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/back-office :: page('Khách hàng', 'Tra cứu tài khoản khách, khóa khi cần và xem trạng thái xác minh email.', 'customers', '/js/admin/khach-hang.js')}"></html>

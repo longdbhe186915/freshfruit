@@ -2,7 +2,9 @@ package com.group6.freshfruit.service;
 
 import com.group6.freshfruit.config.LoiApiException;
 import com.group6.freshfruit.dto.DongGioHangRequest;
+import com.group6.freshfruit.dto.ThemVaoGioComboRequest;
 import com.group6.freshfruit.repository.NguoiDungRepository;
+import com.group6.freshfruit.repository.ComboRepository;
 import com.group6.freshfruit.repository.GioHangRepository;
 import java.util.List;
 import java.util.Map;
@@ -23,10 +25,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class GioHangService {
 
     private final GioHangRepository cart;
+    private final ComboRepository combos;
     private final NguoiDungRepository users;
 
-    GioHangService(GioHangRepository cart, NguoiDungRepository users) {
+    GioHangService(GioHangRepository cart, ComboRepository combos, NguoiDungRepository users) {
         this.cart = cart;
+        this.combos = combos;
         this.users = users;
     }
 
@@ -45,11 +49,29 @@ public class GioHangService {
         cart.upsert(cartId, form.sku_id(), total, price);
     }
 
+    public void addCombo(ThemVaoGioComboRequest form, String email) {
+        long userId = user(email);
+        long shopId = users.shopId();
+        var combo = combos.dangBanMot(shopId, form.combo_id())
+                .orElseThrow(() -> LoiApiException.conflict("combo_id", "Combo không tồn tại hoặc đã ngừng bán."));
+        if (combos.thanhPhan(form.combo_id()).isEmpty()) {
+            throw LoiApiException.conflict("combo_id", "Combo chưa có thành phần, chưa bán được.");
+        }
+        int total = cart.comboQuantityOf(cart.cartId(userId), form.combo_id()) + form.so_luong();
+        cart.upsertCombo(cart.cartId(userId), form.combo_id(), total, combo.gia());
+    }
+
     public void setQuantity(long itemId, DongGioHangRequest form, String email) {
         long userId = user(email);
         var item = cart.items(userId).stream().filter(i -> ((Number) i.get("id")).longValue() == itemId).findFirst()
                 .orElseThrow(() -> LoiApiException.notFound("Không có dòng này trong giỏ."));
-        checkStock(((Number) item.get("sku_id")).longValue(), form.so_luong());
+        Object comboId = item.get("combo_id");
+        if (comboId != null) {
+            combos.dangBanMot(users.shopId(), ((Number) comboId).longValue())
+                    .orElseThrow(() -> LoiApiException.conflict("combo_id", "Combo đã ngừng bán, hãy xóa khỏi giỏ."));
+        } else {
+            checkStock(((Number) item.get("sku_id")).longValue(), form.so_luong());
+        }
         cart.setQuantity(userId, itemId, form.so_luong());
     }
 

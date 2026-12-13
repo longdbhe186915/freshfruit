@@ -117,17 +117,19 @@ public class DonHangRepository {
      */
     public void insertItem(long orderId, long variantId, int quantity, BigDecimal price, BigDecimal discount) {
         jdbc.sql("""
-                INSERT INTO order_items (order_id, variant_id, quantity, unit_price_snapshot, discount_snapshot)
-                VALUES (?, ?, ?, ?, ?)""")
-                .params(orderId, variantId, quantity, price, discount).update();
+                INSERT INTO order_items (order_id, variant_id, quantity, unit_price_snapshot, discount_snapshot, net_paid_snapshot)
+                VALUES (?, ?, ?, ?, ?, ?)""")
+                .params(orderId, variantId, quantity, price, discount,
+                        price.multiply(BigDecimal.valueOf(quantity)).subtract(discount)).update();
     }
 
     /** Một dòng combo trong đơn; `combo_id` dùng chung cho mọi thành phần của combo đó. */
     public void insertComboItem(long orderId, long comboId, int quantity, BigDecimal price, BigDecimal discount) {
         jdbc.sql("""
-                INSERT INTO order_items (order_id, combo_id, quantity, unit_price_snapshot, discount_snapshot)
-                VALUES (?, ?, ?, ?, ?)""")
-                .params(orderId, comboId, quantity, price, discount).update();
+                INSERT INTO order_items (order_id, combo_id, quantity, unit_price_snapshot, discount_snapshot, net_paid_snapshot)
+                VALUES (?, ?, ?, ?, ?, ?)""")
+                .params(orderId, comboId, quantity, price, discount,
+                        price.multiply(BigDecimal.valueOf(quantity)).subtract(discount)).update();
     }
 
     /** Tổng tiền hàng thực trả của đơn (không gồm ship) — cơ sở tích điểm khi đơn hoàn tất. */

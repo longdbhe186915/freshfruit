@@ -96,11 +96,11 @@ public class GiaoHangRepository {
 
     // ---------- Lần giao ----------
 
-    public void startAttempt(long shipmentId) {
+    public void startAttempt(long shipmentId, long staffId) {
         jdbc.sql("""
-                INSERT INTO delivery_attempts (shipment_id, attempt_no, started_at)
-                SELECT ?, COALESCE(MAX(attempt_no), 0) + 1, NOW(3) FROM delivery_attempts WHERE shipment_id = ?""")
-                .params(shipmentId, shipmentId).update();
+                INSERT INTO delivery_attempts (shipment_id, attempt_no, started_at, delivery_staff_id)
+                SELECT ?, COALESCE(MAX(attempt_no), 0) + 1, NOW(3), ? FROM delivery_attempts WHERE shipment_id = ?""")
+                .params(shipmentId, staffId, shipmentId).update();
     }
 
     /** Ghi kết quả lần giao đang mở (chưa có kết quả). Trigger DB đòi ảnh khi thành công, lý do khi thất bại. */

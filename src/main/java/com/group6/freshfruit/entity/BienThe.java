@@ -26,9 +26,6 @@ public class BienThe {
     @JoinColumn(name = "weight_unit_id")
     private DonViCan unit;
 
-    @Column(name = "packaging_code")
-    private String packagingCode;
-
     @Column(name = "status_code")
     private String statusCode;
 
@@ -41,8 +38,6 @@ public class BienThe {
     public void setQuantity(BigDecimal quantity) { this.quantity = quantity; }
     public DonViCan getUnit() { return unit; }
     public void setUnit(DonViCan unit) { this.unit = unit; }
-    public String getPackagingCode() { return packagingCode; }
-    public void setPackagingCode(String packagingCode) { this.packagingCode = packagingCode; }
     public String getStatusCode() { return statusCode; }
     public void setStatusCode(String statusCode) { this.statusCode = statusCode; }
 

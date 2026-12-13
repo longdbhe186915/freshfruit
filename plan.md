@@ -161,3 +161,6 @@ Agent cập nhật sau mỗi bước.
 - [x] Ghi giao dịch `adjust` bất biến, khóa số dư để đồng bộ với checkout.
 - [x] Thêm API chỉ dành cho Shop Owner, cập nhật thống kê điểm và test quyền/nghiệp vụ; không sửa schema/SQL.
 - [x] Kiểm tra: `mvn -o verify -DexcludedGroups=db` qua (114 test); `node --check` và `git diff --check` qua.
+
+## Lọc sản phẩm theo mùa (14/12/2026)
+- [x] `demo/cua-hang.js`: đọc `mua` từ API, lọc sản phẩm nổi bật theo mùa hiện tại và bật bộ lọc `#shopSeason`; giữ nguyên các luồng khác.

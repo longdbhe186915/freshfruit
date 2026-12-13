@@ -77,7 +77,8 @@ public class SanPhamService {
                 .min(Comparator.comparing(Priced::price))
                 .map(c -> new SanPhamCuaHangDto(p.getId(), p.getName(), p.getDescription(), p.getCategory().getId(),
                         p.getCategory().getName(), primaryImage(images.findByProductIdOrderById(p.getId())), c.price(),
-                        c.variant().getQuantity().stripTrailingZeros().toPlainString() + " " + c.variant().getUnit().getCode(), c.variant().getId()))
+                        c.variant().getQuantity().stripTrailingZeros().toPlainString() + " " + c.variant().getUnit().getCode(),
+                        c.variant().getId(), List.copyOf(p.getSeasons() == null ? Set.of() : p.getSeasons())))
                 .orElse(null);
     }
 

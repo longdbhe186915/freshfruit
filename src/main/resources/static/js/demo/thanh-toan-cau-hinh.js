@@ -26,7 +26,6 @@ const payBadge = (s) => {
 };
 const TXN_EXCEPTION = {
     late_payment: 'Thanh toán trễ',
-    amount_mismatch: 'Sai số tiền',
     paid_after_cancel: 'Trả tiền sau khi hủy'
 };
 
@@ -101,49 +100,6 @@ const notFoundHtml = (text, href, label) => `<div class="card empty-state">${esc
 /* =====================================================================
    KẾT QUẢ THANH TOÁN (chỉ đọc)
    ===================================================================== */
-function initOrdPayResult() {
-    const code = queryParam('ma');
-    const o = code && findOrder(code);
-    const root = $('#resultRoot');
-    if (!o) {
-        root.innerHTML = notFoundHtml('Không tìm thấy đơn hàng.', '/don-hang-cua-toi', 'Xem đơn hàng của tôi');
-        return;
-    }
-    const total = money(orderTotals(o).total);
-    let title;
-    let body;
-    let actions = '';
-    if (o.payStatus === 'paid') {
-        title = 'Thanh toán thành công';
-        body = `<div class="notice notice-info">Cửa hàng đã nhận ${total} cho đơn ${esc(o.code)}. Đơn đang chờ cửa hàng xác nhận.</div>`;
-    } else if (canPayNow(o)) {
-        title = 'Chưa nhận được thanh toán';
-        body = `<div class="notice notice-warning">Giao dịch chưa hoàn tất. Đơn vẫn được giữ đến ${fmtTime(o.dueAt)}, bạn có thể thanh toán lại.</div>`;
-        actions = `<a href="/dat-hang/thanh-cong?ma=${encodeURIComponent(o.code)}" class="btn btn-primary">Thanh toán lại</a>`;
-    } else {
-        title = 'Đơn đã hết hạn thanh toán';
-        body = `<div class="notice notice-danger">Đơn ${esc(o.code)} đã bị hủy vì quá hạn thanh toán. Nếu tài khoản của bạn đã bị trừ tiền, cửa hàng sẽ liên hệ để hoàn tiền.</div>`;
-    }
-    root.innerHTML = `
-        <section class="card">
-            <div class="card-header"><h3>${title}</h3>${payBadge(o.payStatus)}</div>
-            <div class="card-body">
-                ${body}
-                <div class="summary-list">
-                    <div class="summary-row"><span class="muted">Mã đơn</span><strong>${esc(o.code)}</strong></div>
-                    <div class="summary-row"><span class="muted">Số tiền</span><strong>${total}</strong></div>
-                    <div class="summary-row"><span class="muted">Trạng thái đơn</span>${statusBadge(o.status)}</div>
-                </div>
-                <p class="small muted mt-16">Trang này chỉ hiển thị trạng thái. Kết quả chính thức do cổng thanh toán báo về cửa hàng.</p>
-                <div class="mt-16 row row-wrap">
-                    ${actions}
-                    <a href="/don-hang-cua-toi/${encodeURIComponent(o.code)}" class="btn btn-outline">Xem chi tiết đơn</a>
-                    <a href="/san-pham" class="btn btn-ghost">Tiếp tục mua sắm</a>
-                </div>
-            </div>
-        </section>`;
-}
-
 /* =====================================================================
    ADMIN: NGOẠI LỆ THANH TOÁN
    ===================================================================== */
@@ -155,7 +111,6 @@ function getTxns() {
 
 const TXN_HINT = {
     late_payment: 'Khách trả sau khi đơn đã quá hạn. Liên hệ khách: đặt lại đơn mới hoặc hoàn tiền ngoài hệ thống.',
-    amount_mismatch: 'Số tiền nhận khác tổng đơn. Đối chiếu với cổng thanh toán trước khi xác nhận đơn.',
     paid_after_cancel: 'Khách trả tiền cho đơn đã hủy. Hoàn tiền cho khách ngoài hệ thống.'
 };
 
@@ -233,7 +188,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     await productsReady;
     const routes = {
         // Luồng chung: <body data-page="ord-..."> -> init tương ứng -> đọc localStorage -> render -> thao tác thì lưu rồi render lại.
-        'ord-pay-result': initOrdPayResult,
         'ord-admin-pay-exceptions': initOrdAdminPayExceptions
     };
     routes[document.body.dataset.page]?.();

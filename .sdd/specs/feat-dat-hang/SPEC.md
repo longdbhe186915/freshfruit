@@ -44,7 +44,6 @@ Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đ
 - WHEN cổng giả lập báo thành công THE SYSTEM SHALL qua hàm xử lý kết quả: giao dịch `success`, đơn `pending_payment → pending_confirm`, `payment_status` = `paid`.
 - WHEN cổng giả lập báo thất bại THE SYSTEM SHALL đặt giao dịch `failed`, đơn giữ nguyên chờ tới hạn.
 - IF thanh toán thành công tới khi đơn đã hủy hoặc quá hạn THEN THE SYSTEM SHALL ghi giao dịch `success` với `exception_code` = `paid_after_cancel` (đơn đã hủy) hoặc `late_payment` (quá hạn), không mở lại đơn.
-- IF số tiền báo về khác tổng đơn THEN THE SYSTEM SHALL ghi `amount_mismatch` và không xác nhận đơn.
 - WHEN cùng một kết quả được báo lại THE SYSTEM SHALL không xử lý lần hai.
 - THE SYSTEM SHALL cho trang kết quả chỉ đọc trạng thái, không ghi DB.
 
@@ -81,6 +80,7 @@ Ghi ở `docs/api/CRMS-API.md`, mục "Giỏ hàng, đặt hàng, thanh toán". 
 - Giá đổi giữa lúc xem giỏ và đặt: đơn chốt giá hiện hành lúc đặt.
 - Hai người cùng duyệt một đơn: người sau nhận 409.
 - Khách trả tiền đúng lúc job hủy đơn: bên nào khóa đơn trước thắng; bên sau thấy trạng thái đã đổi (thanh toán sau thì ghi `paid_after_cancel`).
+- Cổng báo thành công khi đơn đã qua bước chờ thanh toán bằng đường khác (vd `pending_confirm`, `confirmed`): AC 2.5 không nói. Tạm thời trả 409, không ghi giao dịch, không đổi đơn (`KetQuaThanhToan.HanhDong.KHONG_HOP_LE`). Gần như không xảy ra vì mỗi đơn chỉ có một link `created` còn hạn. Cần chốt trước khi nối VNPay thật (khi đó tiền đã bị trừ, có thể cần ghi giao dịch `success` kèm ngoại lệ).
 
 ## 7. Ngoài phạm vi
 

@@ -200,6 +200,17 @@ public class DonHangRepository {
                 .params(to, reason, userId, orderId, from).update();
     }
 
+    /**
+     * Thanh toán online thành công: một câu UPDATE đổi cả trạng thái đơn và trạng thái tiền, có điều kiện
+     * đơn còn `pending_payment`; `status_changed_by` = NULL (hệ thống). Trả 0 nếu đơn đã đổi trạng thái.
+     */
+    public int xacNhanDaThanhToan(long orderId) {
+        return jdbc.sql("""
+                UPDATE orders SET status_code = 'pending_confirm', payment_status_code = 'paid',
+                       status_reason = 'Đã thanh toán online', status_changed_by = NULL
+                WHERE id = ? AND status_code = 'pending_payment'""").param(orderId).update();
+    }
+
     public void setPaymentStatus(long orderId, String status) {
         jdbc.sql("UPDATE orders SET payment_status_code = ? WHERE id = ?").params(status, orderId).update();
     }

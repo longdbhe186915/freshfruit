@@ -38,7 +38,7 @@
 
 - Thanh toán online dùng cổng giả lập trong app (chưa nối VNPay thật). Mỗi lần thanh toán là một dòng `payment_transactions` với `gateway_code` = `vnpay`. Chỉ hàm xử lý kết quả cập nhật DB; trang kết quả chỉ đọc trạng thái. Nối VNPay sau này chỉ thay trang cổng và thêm kiểm chữ ký.
 - COD không có dòng `payment_transactions`; trạng thái tiền nằm ở `orders.payment_status_code`.
-- Ngoại lệ (`txn_exception`): `late_payment`, `amount_mismatch`, `paid_after_cancel`. Hàm xử lý kết quả ghi ngoại lệ và không mở lại đơn. Màn Shop Owner xử lý ngoại lệ: làm nếu còn thời gian.
+- Ngoại lệ (`txn_exception`) dùng: `late_payment`, `paid_after_cancel`. `amount_mismatch` có trong DB nhưng không dùng (cổng giả lập trả đúng số tiền giao dịch). Hàm xử lý kết quả ghi ngoại lệ và không mở lại đơn. Màn Shop Owner xử lý ngoại lệ: làm nếu còn thời gian.
 
 ## Cấu hình dùng trong phần này (`app_settings`)
 

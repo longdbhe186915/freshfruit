@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /thanh-toan/gia-lap?ma=
+    -> TrangDonHangController (chỉ trả view)
+    -> templates/customer/payment/cong-gia-lap.html
+    -> JS: customer/cong-gia-lap.js
+  JS gọi: GET /api/thanh-toan/ket-qua?ma= (đọc số tiền, đơn), POST /api/thanh-toan/gia-lap/{ma} {ket_qua}
+  Dữ liệu: THẬT (payment_transactions, orders). Cổng là GIẢ LẬP thay cho VNPay, không trừ tiền thật.
+*/-->
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/customer :: head('Cổng thanh toán giả lập')}"></head>
+<body>
+<header th:replace="~{layout/customer :: header('orders')}"></header>
+
+<main class="container">
+    <div class="page-head mt-24">
+        <div>
+            <h1>Cổng thanh toán giả lập</h1>
+            <p class="muted">Trang thử thay cho VNPay. Không trừ tiền thật.</p>
+        </div>
+    </div>
+    <div id="gatewayRoot" class="narrow"><p class="muted">Đang tải giao dịch...</p></div>
+</main>
+
+<footer th:replace="~{layout/customer :: footer}"></footer>
+<th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/customer/cong-gia-lap.js}"></script>
+</body>
+</html>

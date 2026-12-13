@@ -145,30 +145,31 @@ Hiện có: `GET /api/san-pham` công khai, trả mảng `{id, ten, mo_ta, danh_
 
 | Method và đường dẫn                              | Làm gì                                                                        |
 |--------------------------------------------------|-------------------------------------------------------------------------------|
-| GET `/api/gio-hang`                              | Xem giỏ, báo đổi giá / ngừng bán                                              |
+| GET `/api/gio-hang`                              | Xem giỏ, báo đổi giá / ngừng bán. Khách chưa đăng nhập dùng giỏ theo cookie `ff_guest`; trả thêm `can_hoi_gop`, `so_dong_gio_tam` khi cần hỏi gộp |
 | POST `/api/gio-hang/dong`                        | Thêm SKU hoặc combo                                                           |
 | PATCH `/api/gio-hang/dong/{id}`                  | Sửa số lượng                                                                  |
 | DELETE `/api/gio-hang/dong/{id}`                 | Xóa dòng                                                                      |
 | DELETE `/api/gio-hang`                           | Xóa toàn bộ giỏ                                                               |
 | POST `/api/gio-hang/dong/{id}/chap-nhan-gia-moi` | Chấp nhận giá mới                                                             |
+| POST `/api/gio-hang/gop`                         | Khách đã đăng nhập chọn `{lua_chon: "gop" \| "bo"}` cho giỏ tạm (sau khi được hỏi) |
 | GET `/api/dat-hang/khung-gio`                    | Khung giờ giao còn chỗ                                                        |
-| POST `/api/dat-hang/tinh-tam`                    | Kiểm giỏ, phí ship, voucher, điểm, tổng tiền (gọi khi mở và khi đổi lựa chọn) |
-| POST `/api/don-hang`                             | Đặt đơn (chống trùng)                                                         |
+| POST `/api/dat-hang/tinh-tam`                    | Kiểm giỏ, phí ship, voucher, điểm, tổng tiền (gọi khi mở và khi đổi lựa chọn). Ngoài giờ mở cửa: 409 `STORE_CLOSED` |
+| POST `/api/don-hang`                             | Đặt đơn COD hoặc online (chống trùng). Ngoài giờ mở cửa: 409 `STORE_CLOSED` |
 | GET `/api/don-hang` ★                            | Đơn của tôi + lịch sử mua (gomDonGuest=true để lấy đơn Guest trùng SĐT)       |
 | GET `/api/don-hang/{id}` ★                       | Chi tiết + timeline, hạn giữ hàng (cả màn đặt thành công)                     |
 | POST `/api/don-hang/{id}/huy`                    | Hủy đơn                                                                       |
 | POST `/api/don-hang/{id}/xac-nhan-da-nhan`       | Xác nhận đã nhận                                                              |
-| POST `/api/thanh-toan/tao-link`                  | Tạo link thanh toán, dùng cả khi trả lại (hủy giao dịch cũ)                   |
-| POST `/api/thanh-toan/ipn`                       | Cổng thanh toán gọi về (kiểm chữ ký)                                          |
-| GET `/api/thanh-toan/ket-qua`                    | Kết quả đọc từ DB                                                             |
+| POST `/api/thanh-toan/tao-link`                  | `{don_hang_id}` -> `{ma_giao_dich, url}`: tạo `payment_transactions` và trả URL trang cổng giả lập `/thanh-toan/gia-lap?ma=`; dùng cả khi trả lại |
+| POST `/api/thanh-toan/gia-lap/{ma}`              | Cổng giả lập báo kết quả `{ket_qua: "thanh_cong" \| "that_bai"}`; đi qua cùng hàm xử lý kết quả mà IPN VNPay thật sẽ dùng |
+| GET `/api/thanh-toan/ket-qua?ma=`                | Kết quả đọc từ DB, không ghi gì                                               |
 | GET `/api/quan-tri/don-hang?trangThai=` ★        | Danh sách đơn theo trạng thái (chờ duyệt, đã xuất...)                         |
 | GET `/api/quan-tri/don-hang/{id}` ★              | Chi tiết đơn, khách, thanh toán                                               |
 | POST `/api/quan-tri/don-hang/{id}/duyet`         | Duyệt đơn                                                                     |
 | POST `/api/quan-tri/don-hang/{id}/tu-choi`       | Từ chối đơn kèm lý do                                                         |
-| GET `/api/quan-tri/ngoai-le`                     | Giao dịch ngoại lệ                                                            |
-| POST `/api/quan-tri/ngoai-le/{id}/xu-ly`         | Đánh dấu đã xử lý                                                             |
+| GET `/api/quan-tri/ngoai-le`                     | Giao dịch ngoại lệ (làm nếu còn thời gian)                                    |
+| POST `/api/quan-tri/ngoai-le/{id}/xu-ly`         | Đánh dấu đã xử lý (làm nếu còn thời gian)                                     |
 | POST `/api/quan-tri/tac-vu/huy-don-qua-han`      | Chạy ngay hủy đơn quá hạn                                                     |
-| POST `/api/quan-tri/tac-vu/tu-hoan-tat-don`      | Chạy ngay tự hoàn tất đơn                                                     |
+| POST `/api/quan-tri/tac-vu/tu-hoan-tat-don`      | Chạy ngay tự hoàn tất đơn (làm nếu còn thời gian)                             |
 
 ## Voucher, điểm, combo, chiến dịch
 
@@ -310,6 +311,8 @@ Hiện có: `GET /api/san-pham` công khai, trả mảng `{id, ten, mo_ta, danh_
 | PATCH `/api/thong-bao/doc-tat-ca`  | Đọc tất cả                 |
 | GET `/api/quan-tri/cau-hinh`       | Xem cấu hình cửa hàng      |
 | PUT `/api/quan-tri/cau-hinh`       | Lưu cấu hình               |
+| GET `/api/quan-tri/cau-hinh/gio-mo-cua` | Giờ mở, đóng cửa `{gio_mo, gio_dong}` (chủ shop) |
+| PUT `/api/quan-tri/cau-hinh/gio-mo-cua` | Lưu `{gio_mo, gio_dong}` dạng `HH:mm`, giờ mở trước giờ đóng (chủ shop) |
 
 ## Nhóm cần chốt
 

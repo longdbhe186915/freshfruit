@@ -23,12 +23,12 @@ public class DonHangRepository {
     public record Giu(long lotId, long variantId, int quantity) {}
 
     private static final String HEADER = """
-            SELECT o.id, o.order_no AS ma, o.status_code AS trang_thai, o.status_reason AS ly_do,
+            SELECT o.id, o.user_id, o.order_no AS ma, o.status_code AS trang_thai, o.status_reason AS ly_do,
                    o.payment_method_code AS phuong_thuc, o.payment_status_code AS thanh_toan, o.payment_due_at AS han_thanh_toan,
                    o.ship_to_name AS nguoi_nhan, o.ship_to_phone AS sdt, o.ship_to_line AS dia_chi, z.name AS ten_vung,
                    o.delivery_date AS ngay_giao, CONCAT(TIME_FORMAT(s.start_time, '%H:%i'), '-', TIME_FORMAT(s.end_time, '%H:%i')) AS khung_gio,
                    t.subtotal AS tam_tinh, t.ship_fee_snapshot AS phi_ship, t.voucher_discount AS giam_voucher,
-                   t.points_discount AS giam_diem, t.total AS tong_tien, o.created_at AS ngay_dat,
+                   t.points_discount AS giam_diem, t.total AS tong_tien, o.voucher_id, o.points_used, o.created_at AS ngay_dat,
                    u.full_name AS khach, u.phone AS sdt_khach
             FROM orders o
             JOIN v_order_totals t ON t.order_id = o.id
@@ -52,6 +52,18 @@ public class DonHangRepository {
                 .params(userId, userId, status, status).query().listOfRows();
     }
 
+    /**
+     * Đơn của khách cộng các đơn giao tới SĐT của khách nhưng thuộc người khác (đơn khách vãng lai).
+     * Chỉ đọc: schema bắt `orders.user_id` NOT NULL nên không gán lại chủ đơn (xem SPEC).
+     * Trả kèm `don_guest` = 1 cho đơn không phải của chính khách.
+     */
+    public List<Map<String, Object>> lichSuMuaGomGuest(long userId, String phone) {
+        return jdbc.sql("SELECT h.*, (h.user_id <> ?) AS don_guest FROM (" + HEADER + """
+                 WHERE (o.user_id = ? OR (o.ship_to_phone = ? AND o.user_id <> ?))) h
+                 ORDER BY h.id DESC""")
+                .params(userId, userId, phone, userId).query().listOfRows();
+    }
+
     public Optional<Map<String, Object>> find(long id) {
         return jdbc.sql(HEADER + " WHERE o.id = ?").param(id).query().listOfRows().stream().findFirst();
     }
@@ -62,9 +74,12 @@ public class DonHangRepository {
 
     public List<Map<String, Object>> items(long orderId) {
         return jdbc.sql("""
-                SELECT oi.id, v.sku, p.name AS ten, oi.quantity AS so_luong, oi.unit_price_snapshot AS don_gia,
+                SELECT oi.id, v.sku, COALESCE(p.name, c.name) AS ten, oi.quantity AS so_luong, oi.unit_price_snapshot AS don_gia,
                        oi.quantity * oi.unit_price_snapshot - oi.discount_snapshot AS thanh_tien
-                FROM order_items oi JOIN product_variants v ON v.id = oi.variant_id JOIN products p ON p.id = v.product_id
+                FROM order_items oi
+                LEFT JOIN product_variants v ON v.id = oi.variant_id
+                LEFT JOIN products p ON p.id = v.product_id
+                LEFT JOIN combos c ON c.id = oi.combo_id
                 WHERE oi.order_id = ? ORDER BY oi.id""").param(orderId).query().listOfRows();
     }
 
@@ -75,23 +90,50 @@ public class DonHangRepository {
                 WHERE h.order_id = ? ORDER BY h.id""").param(orderId).query().listOfRows();
     }
 
+    /**
+     * Ghi đơn với snapshot giảm giá NGAY LÚC INSERT: đơn và dòng đơn là bảng bất biến,
+     * thêm voucher/điểm sau khi insert là không thể.
+     */
     public long insertOrder(long shopId, String orderNo, long userId, Map<String, Object> address, long zoneId, Long slotId, LocalDate date,
-            BigDecimal shipFee, String method, String status, boolean holdPayment, String key) {
+            BigDecimal shipFee, String method, String status, boolean holdPayment, String key,
+            Long voucherId, BigDecimal voucherDiscount, int pointsUsed, BigDecimal pointsDiscount) {
         var keys = new GeneratedKeyHolder();
         jdbc.sql("""
                 INSERT INTO orders (shop_id, order_no, user_id, ship_to_name, ship_to_phone, ship_to_line, zone_id, slot_id, delivery_date,
-                                    ship_fee_snapshot, status_code, status_changed_by, payment_method_code, payment_status_code,
+                                    ship_fee_snapshot, voucher_id, voucher_discount, points_used, points_discount,
+                                    status_code, status_changed_by, payment_method_code, payment_status_code,
                                     payment_due_at, idempotency_key)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid',
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid',
                         IF(?, DATE_ADD(NOW(3), INTERVAL fn_setting_int(?, 'order_hold_minutes') MINUTE), NULL), ?)""")
                 .params(shopId, orderNo, userId, address.get("ten_nguoi_nhan"), address.get("sdt"), address.get("dia_chi"), zoneId, slotId, date,
-                        shipFee, status, userId, method, holdPayment, shopId, key).update(keys);
+                        shipFee, voucherId, voucherDiscount, pointsUsed, pointsDiscount, status, userId, method,
+                        holdPayment, shopId, key).update(keys);
         return keys.getKey().longValue();
     }
 
-    public void insertItem(long orderId, long variantId, int quantity, BigDecimal price) {
-        jdbc.sql("INSERT INTO order_items (order_id, variant_id, quantity, unit_price_snapshot) VALUES (?, ?, ?, ?)")
-                .params(orderId, variantId, quantity, price).update();
+    /**
+     * Một dòng đơn. `netPaid` là tiền hàng thực trả của dòng (đã chia voucher và điểm),
+     * KHÔNG gồm phí ship — đây là cơ sở tích điểm. CHECK của DB đòi netPaid ≤ thành tiền − giảm giá.
+     */
+    public void insertItem(long orderId, long variantId, int quantity, BigDecimal price, BigDecimal discount) {
+        jdbc.sql("""
+                INSERT INTO order_items (order_id, variant_id, quantity, unit_price_snapshot, discount_snapshot)
+                VALUES (?, ?, ?, ?, ?)""")
+                .params(orderId, variantId, quantity, price, discount).update();
+    }
+
+    /** Một dòng combo trong đơn; `combo_id` dùng chung cho mọi thành phần của combo đó. */
+    public void insertComboItem(long orderId, long comboId, int quantity, BigDecimal price, BigDecimal discount) {
+        jdbc.sql("""
+                INSERT INTO order_items (order_id, combo_id, quantity, unit_price_snapshot, discount_snapshot)
+                VALUES (?, ?, ?, ?, ?)""")
+                .params(orderId, comboId, quantity, price, discount).update();
+    }
+
+    /** Tổng tiền hàng thực trả của đơn (không gồm ship) — cơ sở tích điểm khi đơn hoàn tất. */
+    public BigDecimal netPaidTotal(long orderId) {
+        return jdbc.sql("SELECT COALESCE(SUM(quantity * unit_price_snapshot - discount_snapshot), 0) FROM order_items WHERE order_id = ?")
+                .param(orderId).query(BigDecimal.class).single();
     }
 
     /** Số đơn đang giữ khung giờ và mức tối đa của khung đó trong ngày. */

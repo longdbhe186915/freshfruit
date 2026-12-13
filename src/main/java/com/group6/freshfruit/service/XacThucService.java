@@ -1,5 +1,6 @@
 package com.group6.freshfruit.service;
 
+import com.group6.freshfruit.config.LoiApiException;
 import com.group6.freshfruit.dto.DangKyForm;
 import com.group6.freshfruit.repository.NguoiDungRepository;
 import org.springframework.security.core.userdetails.User;
@@ -81,5 +82,54 @@ public class XacThucService implements UserDetailsService {
         long id = users.insertUser(shopId, fullName, email, phone, encoder.encode(rawPassword));
         if (users.addRole(id, role) != 1) throw new IllegalStateException("Thiếu vai trò trong bảng roles: " + role);
         return id;
+    }
+
+    // ---------- Lời mời đặt mật khẩu lần đầu (màn Admin) ----------
+
+    /**
+     * Kết quả tạo lời mời. `matKhau` chỉ tồn tại trong bộ nhớ để controller gửi email NGAY SAU
+     * khi transaction commit; DB chỉ lưu BCrypt. Không trả ra JSON và không ghi log (SEC-01).
+     */
+    public record LoiMoi(long userId, String matKhau) {}
+
+    /**
+     * Tạo tài khoản do Admin mời. Sinh mật khẩu ngẫu nhiên an toàn, lưu BCrypt, gán role và đặt
+     * tài khoản `active` ngay để người dùng đăng nhập bằng mật khẩu trong email, không cần OTP.
+     * Kiểm tra trùng email/SĐT và role hợp lệ TRƯỚC khi ghi, ràng buộc UNIQUE của DB là chốt cuối.
+     */
+    @Transactional
+    public LoiMoi createAdminInvitation(Long shopId, String fullName, String email, String phone, String roleCode) {
+        if (users.emailUsed(email)) throw LoiApiException.conflict("email", "Email đã được dùng cho tài khoản khác.");
+        if (users.existsByPhone(phone)) throw LoiApiException.conflict("soDienThoai", "Số điện thoại đã được dùng.");
+        String role = users.activeRole(roleCode)
+                .orElseThrow(() -> LoiApiException.invalid("vaiTro", "Vai trò không hợp lệ hoặc đã bị tắt."));
+        String password = randomPassword();
+        long id = users.insertUser(shopId, fullName, email, phone, encoder.encode(password));
+        if (users.addRole(id, role) != 1) throw new IllegalStateException("Thiếu vai trò trong bảng roles: " + role);
+        return new LoiMoi(id, password);
+    }
+
+    /** Gửi lại mật khẩu lời mời: sinh mật khẩu mới, lưu BCrypt, trả plain chỉ để gửi email. */
+    @Transactional
+    public LoiMoi resendAdminInvitation(long userId) {
+        var account = users.findForAdmin(userId)
+                .orElseThrow(() -> LoiApiException.notFound("Không có tài khoản này."));
+        if ("locked".equals(account.trangThai())) {
+            throw LoiApiException.conflict(null, "Tài khoản đang bị khóa, hãy mở khóa trước.");
+        }
+        String password = randomPassword();
+        if (users.changePassword(userId, encoder.encode(password)) != 1) {
+            throw LoiApiException.conflict(null, "Tài khoản vừa đổi, hãy tải lại.");
+        }
+        return new LoiMoi(userId, password);
+    }
+
+    /** Mật khẩu ngẫu nhiên cho lời mời Admin. Không lưu plain, không ghi log. */
+    private String randomPassword() {
+        final String chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
+        var sb = new StringBuilder(16);
+        var random = new java.security.SecureRandom();
+        for (int i = 0; i < 16; i++) sb.append(chars.charAt(random.nextInt(chars.length())));
+        return sb.toString();
     }
 }

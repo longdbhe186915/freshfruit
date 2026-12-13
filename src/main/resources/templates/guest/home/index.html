@@ -45,6 +45,19 @@
         <div class="product-grid" data-featured-products></div>
     </section>
 
+    <section class="section section-box" hidden data-combo-strip>
+        <div class="section-head"><h2>Combo đang mở bán</h2></div>
+        <div class="product-grid" data-combo-list></div>
+    </section>
+
+    <section class="section section-box">
+        <div class="section-head">
+            <h2>Mã giảm giá đang phát</h2>
+            <a th:href="@{/kho-voucher}">Kho voucher của tôi</a>
+        </div>
+        <div class="voucher-grid" data-voucher-strip></div>
+    </section>
+
     <section class="section">
         <div class="product-grid product-grid-wide">
             <div class="card card-body"><h3>Giao trong ngày</h3><p class="muted">Nội thành Hà Nội, đặt trước 20h.</p></div>
@@ -59,3 +72,5 @@
 </body>
 </html>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/customer/voucher-cong-khai.js}"></script>
+<script th:src="@{/js/customer/combo-cong-khai.js}"></script>

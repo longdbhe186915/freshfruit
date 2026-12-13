@@ -1,0 +1,19 @@
+package com.group6.freshfruit.dto;
+
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
+
+/**
+ * Sửa voucher: trường NULL giữ nguyên. Chỉ sửa được voucher `scheduled`, `active`, `paused`
+ * (service kiểm trạng thái + cửa sổ thời gian trước khi ghi).
+ */
+public record SuaVoucherRequest(
+        @Size(max = 200) String ten,
+        @Min(value = 1, message = "Số lượng phải từ 1 trở lên.") Integer so_luong,
+        @DecimalMin(value = "0", message = "Đơn tối thiểu không được âm.") BigDecimal don_toi_thieu,
+        @DecimalMin(value = "0.01", message = "Trần giảm phải lớn hơn 0.") BigDecimal tran_giam,
+        @Pattern(regexp = "\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?", message = "Ngày kết thúc không đúng định dạng.")
+        String ket_thuc) {}

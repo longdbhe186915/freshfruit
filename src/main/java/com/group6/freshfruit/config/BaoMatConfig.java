@@ -6,6 +6,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -14,20 +16,33 @@ import org.springframework.security.web.SecurityFilterChain;
  *
  * LƯU Ý KHI SỬA:
  * - Thứ tự requestMatchers quan trọng: Spring lấy luật khớp ĐẦU TIÊN. Luật cụ thể (vd POST /api/quan-tri/phieu-mua cho nhân viên kho) phải đứng trước luật chung /api/quan-tri/** chỉ cho chủ shop.
+ * - Nhóm API quản trị TÀI KHOẢN (`/api/quan-tri/nguoi-dung/**`, `/api/quan-tri/tai-khoan-shop`, `/api/quan-tri/vai-tro`)
+ *   chỉ dành cho ADMIN và PHẢI đứng trước `GET /api/quan-tri/**` (luật đó chỉ cho SHOP_OWNER/STAFF).
  * - Thêm API mới thì thêm test vào QuyenApiDonHangTest. Không tắt CSRF.
+ * - `maximumSessions(-1)` + bean `SessionRegistry` là điều kiện để Admin khóa tài khoản thu hồi được phiên đang mở.
  */
 @Configuration
 public class BaoMatConfig {
 
+    /** Khu vực API quản trị tài khoản, dùng chung cho matcher và test. */
+    static final String[] ADMIN_ACCOUNT_APIS = {
+            "/api/quan-tri/nguoi-dung", "/api/quan-tri/nguoi-dung/**",
+            "/api/quan-tri/tai-khoan-shop", "/api/quan-tri/vai-tro"};
+
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SessionRegistry sessions) throws Exception {
         http
             .authorizeHttpRequests(auth -> auth
                 // PUBLIC ENDPOINT: đăng nhập, đăng ký, quên mật khẩu và tài nguyên tĩnh của các trang đó.
                 .requestMatchers("/dang-nhap", "/dang-ky", "/quen-mat-khau", "/xac-nhan-otp", "/xac-nhan-otp/gui-lai",
                                  "/css/**", "/js/**", "/images/**", "/uploads/**", "/error").permitAll()
                 // PUBLIC ENDPOINT: khách chưa đăng nhập được xem trang chủ và sản phẩm.
-                .requestMatchers(HttpMethod.GET, "/", "/san-pham", "/san-pham/*", "/api/san-pham").permitAll()
+                .requestMatchers(HttpMethod.GET, "/", "/san-pham", "/san-pham/*", "/api/san-pham",
+                                 "/api/voucher/cong-khai", "/api/combo/cong-khai").permitAll()
+                // Quản trị tài khoản: chỉ Admin. Đứng trước luật GET /api/quan-tri/** bên dưới.
+                .requestMatchers(ADMIN_ACCOUNT_APIS).hasRole("ADMIN")
+                // Số dư thành viên chỉ Shop Owner; không để Staff đọc qua luật GET quản trị chung.
+                .requestMatchers(HttpMethod.GET, "/api/quan-tri/diem/**").hasRole("SHOP_OWNER")
                 // API quản lý danh mục: Staff chỉ đọc, ghi là việc của Shop Owner.
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/**").hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF")
                 // Kho: nhân viên lập phiếu mua, kiểm chất lượng và lập phiếu kho; chủ shop cũng được.
@@ -44,6 +59,7 @@ public class BaoMatConfig {
                 .requestMatchers("/staff/**").hasAnyRole("STAFF", "WAREHOUSE_STAFF")
                 .requestMatchers("/field-staff/**").hasAnyRole("DELIVERY_STAFF", "FIELD_STAFF")
                 .anyRequest().authenticated())
+            .sessionManagement(session -> session.maximumSessions(-1).sessionRegistry(sessions))
             .formLogin(form -> form
                 .loginPage("/dang-nhap")
                 .successHandler((request, response, authentication) ->
@@ -63,6 +79,12 @@ public class BaoMatConfig {
         if (roles.contains("ROLE_STAFF") || roles.contains("ROLE_WAREHOUSE_STAFF")) return "/staff/tong-quan";
         if (roles.contains("ROLE_DELIVERY_STAFF") || roles.contains("ROLE_FIELD_STAFF")) return "/field-staff/giao-hang";
         return "/";
+    }
+
+    /** Danh sách phiên đăng nhập đang mở, để Admin khóa tài khoản/đổi quyền là thu hồi ngay. */
+    @Bean
+    SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
     }
 
     @Bean

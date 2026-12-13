@@ -1,45 +1,13 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /admin/tai-khoan
-    -> GiaoDienMauController (chỉ trả view, chưa có service / repository)
+    -> GiaoDienMauController (chỉ trả view)
     -> templates/admin/account/tai-khoan.html
-    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="admin-accounts"
-  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+    -> shared/back-office.html (khung) -> shared/bo.js + admin/tai-khoan.js
+  JS gọi: GET/POST /api/quan-tri/nguoi-dung, PATCH /api/quan-tri/nguoi-dung/{id}/trang-thai,
+          PATCH /api/quan-tri/nguoi-dung/{id}/quyen, POST /api/quan-tri/nguoi-dung/{id}/gui-loi-moi,
+          POST /api/quan-tri/tai-khoan-shop
+  Mật khẩu lời mời do hệ thống sinh, lưu BCrypt và gửi qua email; không dùng OTP.
 */-->
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout/admin :: head('Quản lý tài khoản')}"></head>
-<body data-page="admin-accounts">
-<div class="admin-shell">
-    <aside th:replace="~{layout/admin :: sidebar('accounts')}"></aside>
-    <div class="admin-main">
-        <header th:replace="~{layout/admin :: header('Quản lý tài khoản')}"></header>
-        <main class="admin-content">
-            <div class="page-head"><div><h1>Tài khoản người dùng</h1><p>Tra cứu, cập nhật vai trò, khóa tài khoản và khởi tạo Shop Owner.</p></div><a class="btn btn-primary" href="#tao-shop">Tạo tài khoản Shop</a></div>
-            <div class="stat-grid">
-                <article class="card stat-card"><div><div class="value">0</div><div class="label">Tổng tài khoản</div></div></article>
-                <article class="card stat-card"><div><div class="value">0</div><div class="label">Đang hoạt động</div></div></article>
-                <article class="card stat-card"><div><div class="value">0</div><div class="label">Đang khóa</div></div></article>
-                <article class="card stat-card"><div><div class="value">0</div><div class="label">Nhân viên</div></div></article>
-            </div>
-            <div class="toolbar"><div class="search"><input class="input" type="search" aria-label="Tìm người dùng" placeholder="Tên, email hoặc số điện thoại..."></div><select class="select" aria-label="Lọc vai trò"><option>Tất cả vai trò</option><option>Khách hàng</option><option>Nhân viên</option><option>Shop Owner</option><option>Admin</option></select><select class="select" aria-label="Lọc trạng thái"><option>Mọi trạng thái</option><option>Đang hoạt động</option><option>Đang khóa</option></select></div>
-            <section class="card"><div class="table-wrap"><table class="data-table">
-                <thead><tr><th>Người dùng</th><th>Vai trò</th><th>Ngày tạo</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
-                <tbody><tr><td colspan="5" class="muted table-empty">Chưa có dữ liệu.</td></tr></tbody>
-            </table></div></section>
-            <section class="card mt-24" id="tao-shop"><div class="card-header"><h2>Tạo tài khoản Shop Owner</h2></div><div class="card-body">
-                <form class="form-grid">
-                    <div class="field"><label for="shopOwnerName">Họ tên chủ cửa hàng</label><input class="input" id="shopOwnerName" placeholder="Nhập họ tên"></div>
-                    <div class="field"><label for="shopName">Cửa hàng</label><select class="select" id="shopName"></select></div>
-                    <div class="field"><label for="shopPhone">Số điện thoại</label><input class="input" id="shopPhone" type="tel" placeholder="09xx xxx xxx"></div>
-                    <div class="field"><label for="shopEmail">Email</label><input class="input" id="shopEmail" type="email" placeholder="shop@email.com"></div>
-                    <div class="field"><label for="shopPassword">Mật khẩu khởi tạo</label><input class="input" id="shopPassword" type="password" placeholder="Tối thiểu 8 ký tự"></div>
-                    <div class="field"><label for="shopRole">Vai trò</label><input class="input" id="shopRole" value="Shop Owner" readonly></div>
-                    <div class="full"><button class="btn btn-outline" type="button">Tạo tài khoản</button></div>
-                </form>
-            </div></section>
-        </main>
-    </div>
-</div>
-<th:block th:replace="~{layout/admin :: scripts}"></th:block>
-</body>
-</html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/back-office :: page('Tài khoản và phân quyền', 'Tạo tài khoản kèm mật khẩu gửi qua email, khóa/mở khóa và đổi vai trò.', 'accounts', '/js/admin/tai-khoan.js')}"></html>

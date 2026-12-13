@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /shop-owner/chien-dich
+    -> TrangQuanLyController (SHOP_OWNER map)
+    -> templates/shop-owner/catalog/chien-dich.html
+    -> shared/back-office.html (khung) -> shared/bo.js + shop-owner/chien-dich.js
+  JS gọi: GET  /api/quan-tri/chien-dich?trangThai=&tuKhoa=
+          GET  /api/quan-tri/chien-dich/san-pham     sản phẩm đang bán để chọn
+          GET  /api/quan-tri/chien-dich/{id}         chi tiết + sản phẩm
+          POST /api/quan-tri/chien-dich, PUT /{id}, PATCH /{id}/trang-thai
+  Dữ liệu: THẬT, bảng campaigns + campaign_products.
+*/-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/back-office :: page('Chiến dịch khuyến mãi', 'Gom sản phẩm theo đợt bán, đặt lịch chạy và banner riêng.', 'owner-chien-dich', '/js/shop-owner/chien-dich.js')}"></html>

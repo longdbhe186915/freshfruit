@@ -13,6 +13,12 @@ public class GiaoDienMauController {
     @GetMapping("/tai-khoan/ho-so")
     String profile() { return "customer/account/ho-so"; }
 
+    @GetMapping("/kho-voucher")
+    String voucherWallet() { return "customer/voucher/kho-voucher"; }
+
+    @GetMapping("/diem-thuong")
+    String loyalty() { return "customer/account/diem-thuong"; }
+
     @GetMapping("/thong-bao")
     String notifications() { return "customer/notification/danh-sach"; }
 

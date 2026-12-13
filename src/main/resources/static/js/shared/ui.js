@@ -6,6 +6,8 @@
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const money = (n) => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0)) + ' đ';
+// Số lượng, điểm, hệ số: không có đơn vị tiền, tối đa 3 số lẻ.
+const num = (n) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 }).format(n ?? 0);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtDate = (d) => new Date(d).toLocaleDateString('vi-VN');
 const todayISO = () => new Date().toISOString().slice(0, 10);

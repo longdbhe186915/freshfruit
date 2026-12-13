@@ -15,7 +15,8 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Mỗi màn phải nằm dưới URL và thư mục của đúng actor. */
-@WebMvcTest({TrangAdminController.class, TrangDonHangController.class, GiaoDienMauController.class})
+@WebMvcTest({TrangAdminController.class, TrangDonHangController.class, GiaoDienMauController.class,
+        TrangQuanLyController.class})
 @Import(BaoMatConfig.class)
 @WithMockUser(roles = {"ADMIN", "SHOP_OWNER", "STAFF", "DELIVERY_STAFF"})
 class DuongDanActorTest {
@@ -30,10 +31,13 @@ class DuongDanActorTest {
             {"/shop-owner/don-hang", "shop-owner/order/don-hang", "/shop-owner/don-hang"},
             {"/shop-owner/ngoai-le-thanh-toan", "shop-owner/payment/ngoai-le-thanh-toan", "/shop-owner/don-hang"},
             {"/shop-owner/khuyen-mai", "shop-owner/voucher/khuyen-mai", "/shop-owner/don-hang"},
+            {"/shop-owner/combo", "shop-owner/catalog/combo", "/shop-owner/khuyen-mai"},
+            {"/shop-owner/chien-dich", "shop-owner/catalog/chien-dich", "/shop-owner/khuyen-mai"},
             {"/shop-owner/doanh-thu", "shop-owner/report/doanh-thu", "/shop-owner/don-hang"},
             {"/admin/tai-khoan", "admin/account/tai-khoan", "/admin/khach-hang"},
             {"/admin/khach-hang", "admin/account/khach-hang", "/admin/tai-khoan"},
             {"/admin/cau-hinh-ban-hang", "admin/config/cau-hinh-ban-hang", "/admin/tai-khoan"},
+            {"/shop-owner/cau-hinh-diem", "shop-owner/catalog/cau-hinh-diem", "/shop-owner/khuyen-mai"},
             {"/admin/thong-bao", "admin/notification/danh-sach", "/admin/thong-bao"},
             {"/shop-owner/thong-bao", "shop-owner/notification/danh-sach", "/shop-owner/thong-bao"},
             {"/staff/thong-bao", "staff/notification/danh-sach", "/staff/thong-bao"},

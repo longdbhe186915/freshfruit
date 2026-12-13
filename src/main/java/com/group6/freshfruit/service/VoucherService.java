@@ -1,0 +1,127 @@
+package com.group6.freshfruit.service;
+
+import com.group6.freshfruit.config.LoiApiException;
+import com.group6.freshfruit.repository.NguoiDungRepository;
+import com.group6.freshfruit.repository.VoucherRepository;
+import com.group6.freshfruit.repository.VoucherRepository.VoucherApDung;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Voucher nhìn từ phía khách: danh sách đang phát, lưu vào kho, kiểm điều kiện và tính tiền giảm.
+ *
+ * LUỒNG: templates/guest/product/*.html (khối voucher công khai), customer/voucher/kho-voucher.html, checkout
+ *        -> VoucherKhachController -> VoucherService -> VoucherRepository (vouchers, customer_vouchers, orders).
+ *        DonHangService gọi kiemTra() và tienGiam() khi tính tạm và khi đặt đơn.
+ *
+ * LƯU Ý KHI SỬA:
+ * - Thứ tự kiểm: còn hiệu lực → đúng người nhận → còn lượt → đơn tối thiểu. Mỗi lỗi trả 400/409 kèm field
+ *   để giao diện chỉ đúng ô nhập.
+ * - Lượt đã dùng đếm từ `orders.voucher_id`; "còn lượt" là điều kiện cuối cùng vì nó đọc bảng đơn.
+ * - Giảm theo % dùng `discount_value` là phần trăm, chặn trần `max_discount`; giảm cố định không vượt tiền hàng.
+ * - Voucher riêng chỉ dùng được bởi đúng người nhận, kể cả khi người khác biết mã.
+ */
+@Service
+public class VoucherService {
+
+    /** Một voucher đã kiểm điều kiện cho đơn hiện tại, kèm số tiền giảm tính được. */
+    public record VoucherDaKiem(VoucherApDung voucher, BigDecimal tienGiam) {}
+
+    private final VoucherRepository vouchers;
+    private final NguoiDungRepository people;
+
+    VoucherService(VoucherRepository vouchers, NguoiDungRepository people) {
+        this.vouchers = vouchers;
+        this.people = people;
+    }
+
+    /** Voucher công khai đang phát cho trang cửa hàng/sản phẩm và trang chủ voucher. */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> dangPhat(long userId) {
+        return vouchers.congKhai(userId);
+    }
+
+    /** Như dangPhat nhưng cho khách chưa đăng nhập: không đánh dấu đã lưu. */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> dangPhatCongKhai() {
+        return vouchers.congKhai(null);
+    }
+
+    /** Kho voucher cá nhân: đã lưu + voucher riêng được cấp. */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> kho(long userId) {
+        return vouchers.khoCuaKhach(userId);
+    }
+
+    /**
+     * Lưu voucher vào kho. Chỉ lưu được voucher công khai còn hiệu lực và còn lượt:
+     * lưu voucher riêng của người khác là lỗi 404 (không tiết lộ mã có tồn tại).
+     */
+    @Transactional
+    public void luu(long userId, long voucherId) {
+        var voucher = vouchers.apDungDuoc(voucherId, userId)
+                .orElseThrow(() -> LoiApiException.notFound("Voucher không tồn tại hoặc đã hết hiệu lực."));
+        if (!voucher.conLuot()) throw LoiApiException.conflict(null, "Voucher đã hết lượt.");
+        vouchers.luu(userId, voucherId);
+    }
+
+    /**
+     * Kiểm voucher cho một đơn có tiền hàng `tienHang` (trước voucher, chưa gồm ship).
+     * Trả null khi khách không chọn voucher.
+     */
+    @Transactional(readOnly = true)
+    public VoucherDaKiem kiemTra(long userId, Long voucherId, BigDecimal tienHang) {
+        return kiemTraNoLock(userId, voucherId, tienHang);
+    }
+
+    /** Khóa mã voucher trong transaction đặt hàng để giới hạn mỗi khách không bị vượt đồng thời. */
+    @Transactional
+    public void khoaChoDatHang(long voucherId) {
+        vouchers.lockForUse(voucherId);
+    }
+
+    private VoucherDaKiem kiemTraNoLock(long userId, Long voucherId, BigDecimal tienHang) {
+        if (voucherId == null) return null;
+        var voucher = vouchers.apDungDuoc(voucherId, userId).orElseThrow(() ->
+                LoiApiException.invalid("voucher_id", "Voucher không tồn tại, đã hết hiệu lực hoặc không dành cho bạn."));
+        if (!voucher.conLuot()) throw LoiApiException.conflict("voucher_id", "Voucher đã hết lượt sử dụng.");
+        if (voucher.daDungCuaKhach() >= voucher.soLanToiDaMoiKhach()) {
+            throw LoiApiException.conflict("voucher_id", "Bạn đã sử dụng voucher này đủ số lần cho phép.");
+        }
+        if (voucher.donToiThieu() != null && tienHang.compareTo(voucher.donToiThieu()) < 0) {
+            throw LoiApiException.invalid("voucher_id",
+                    "Đơn tối thiểu " + voucher.donToiThieu().setScale(0, RoundingMode.DOWN) + " đ mới dùng được mã này.");
+        }
+        return new VoucherDaKiem(voucher, tienGiam(voucher, tienHang));
+    }
+
+    /** Tiền giảm của voucher, không vượt tiền hàng. */
+    public BigDecimal tienGiam(VoucherApDung v, BigDecimal tienHang) {
+        BigDecimal giam = "percent".equals(v.loaiGiam())
+                ? tienHang.multiply(v.giaTriGiam()).divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN)
+                : v.giaTriGiam();
+        if (v.tranGiam() != null) giam = giam.min(v.tranGiam());
+        return giam.max(BigDecimal.ZERO).min(tienHang).setScale(0, RoundingMode.DOWN);
+    }
+
+    /** Mã voucher của một id, cho thông báo và hóa đơn. */
+    @Transactional(readOnly = true)
+    public String ma(long voucherId) {
+        return vouchers.code(voucherId).orElse("");
+    }
+
+    /** Đơn vị dùng để đọc id shop duy nhất của hệ thống. */
+    long shopId() {
+        return people.shopId();
+    }
+
+    /** Id người dùng theo email đăng nhập; controller dùng chung một chỗ để không tự tra cứu. */
+    @Transactional(readOnly = true)
+    public long userId(String email) {
+        return people.userId(email).orElseThrow(() -> LoiApiException.invalid(null, "Không xác định được người dùng."));
+    }
+}

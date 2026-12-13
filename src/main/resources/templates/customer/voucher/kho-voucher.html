@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /kho-voucher
+    -> GiaoDienMauController (chỉ trả view)
+    -> templates/customer/voucher/kho-voucher.html
+    -> JS: customer/kho-voucher.js -> GET /api/voucher (đang phát), POST /api/voucher/{id}/luu (lưu),
+           GET /api/ho-so/voucher (kho cá nhân)
+  Dữ liệu: thật, đọc và ghi qua API; lưu xong thì tải lại kho.
+*/-->
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/customer :: head('Kho voucher')}"></head>
+<body data-page="voucher-wallet">
+<header th:replace="~{layout/customer :: header('')}"></header>
+
+<main class="container">
+    <div class="page-head mt-24">
+        <div>
+            <h1>Kho voucher của tôi</h1>
+            <p class="muted">Mã giảm giá đã lưu và voucher riêng cửa hàng tặng. Dùng mã ở bước thanh toán.</p>
+        </div>
+        <a th:href="@{/diem-thuong}" class="btn btn-outline">Điểm thưởng</a>
+    </div>
+
+    <section class="card">
+        <div class="card-header"><h2>Voucher đang phát</h2><span class="muted small">Bấm Lưu để thêm vào kho</span></div>
+        <div class="card-body"><div class="voucher-grid" id="offerList"></div></div>
+    </section>
+
+    <section class="card mt-24">
+        <div class="card-header"><h2>Voucher của tôi</h2></div>
+        <div class="card-body"><div class="voucher-grid" id="walletList"></div></div>
+    </section>
+</main>
+
+<footer th:replace="~{layout/customer :: footer}"></footer>
+<th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/customer/kho-voucher.js}"></script>
+</body>
+</html>

@@ -47,10 +47,20 @@
         <div class="section-head"><h2>Sản phẩm liên quan</h2></div>
         <div class="product-grid" id="relatedGrid"></div>
     </section>
+
+    <!-- Mã giảm giá đang phát: JS customer/voucher-cong-khai.js gọi /api/voucher/cong-khai. -->
+    <section class="card mt-24">
+        <div class="card-header">
+            <h2>Mã giảm giá đang phát</h2>
+            <a th:href="@{/kho-voucher}" class="btn btn-outline btn-sm">Kho voucher của tôi</a>
+        </div>
+        <div class="card-body"><div class="voucher-grid" data-voucher-strip></div></div>
+    </section>
 </main>
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
 </body>
 </html>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/customer/voucher-cong-khai.js}"></script>
 

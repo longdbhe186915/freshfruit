@@ -261,6 +261,23 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .checkout-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 24px; align-items: start; }
 .pay-option { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer; margin-bottom: 10px; }
 .pay-option:has(input:checked) { border-color: var(--color-primary); background: var(--color-primary-light); }
+.pay-option-flat { border: 0; padding: 0; }
+
+/* ---------- Thẻ voucher (kho voucher khách, danh sách voucher của shop) ---------- */
+.voucher-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.voucher-card {
+    display: flex; flex-direction: column; gap: 6px; padding: 16px;
+    border: 1px dashed var(--color-primary); border-radius: var(--radius); background: var(--color-primary-light);
+}
+.voucher-card.is-muted { border-color: var(--color-border); background: var(--color-bg-soft); opacity: .75; }
+.voucher-card h3 { margin: 0; font-size: 15px; }
+.voucher-card .voucher-value { color: var(--color-primary); font-weight: 700; margin: 0; }
+.voucher-code {
+    align-self: flex-start; padding: 3px 10px; border-radius: var(--radius-sm);
+    background: var(--color-primary); color: #fff; font-weight: 700; letter-spacing: .04em;
+}
+.voucher-card.is-muted .voucher-code { background: var(--color-muted); }
+.voucher-card .btn, .voucher-card .badge { align-self: flex-start; margin-top: 4px; }
 
 .order-card { display: flex; flex-direction: column; gap: 10px; padding: 16px 20px; }
 .order-card .top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -442,6 +459,21 @@ a.stat-card:hover { box-shadow: var(--shadow); }
     .sidebar, .admin-header, .no-print, .toast-stack, .sidebar-backdrop { display: none !important; }
     .admin-content:has(.sticker) .card:not(:has(.sticker)), .admin-content:has(.sticker) .page-head, .admin-content:has(.sticker) .toolbar, #print { display: none !important; }
     .admin-content { padding: 0; }
+}
+
+/* ---------- Back-office: combo, chiến dịch ---------- */
+/* Mỗi dòng thành phần combo: ô chọn biến thể giãn, ô số lượng nhỏ, nút xóa bên phải. */
+.combo-row { display: grid; grid-template-columns: 1fr 96px auto; gap: 10px; align-items: start; margin-bottom: 10px; }
+.combo-row .field { margin: 0; }
+.combo-row input[type="number"] { text-align: right; }
+/* Danh sách checkbox sản phẩm trong chiến dịch: cuộn được để modal không dài quá màn hình. */
+.check-list { max-height: 220px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 8px 12px; }
+.check-item { display: flex; gap: 8px; align-items: center; padding: 6px 0; cursor: pointer; }
+.check-item + .check-item { border-top: 1px solid var(--color-border); }
+
+@media (max-width: 640px) {
+    .combo-row { grid-template-columns: 1fr 88px; }
+    .combo-row [data-remove-row] { grid-column: 1 / -1; justify-self: end; }
 }
 
 /* ---------- Biểu đồ cột ngang (báo cáo) ---------- */

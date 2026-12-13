@@ -18,6 +18,8 @@
             <a th:href="@{/}" th:classappend="${active == 'home'} ? 'active' : ''">Trang chủ</a>
             <a th:href="@{/san-pham}" th:classappend="${active == 'shop'} ? 'active' : ''">Sản phẩm</a>
             <a th:href="@{/don-hang-cua-toi}" th:classappend="${active == 'orders'} ? 'active' : ''">Đơn hàng</a>
+            <a th:href="@{/kho-voucher}" th:classappend="${active == 'voucher'} ? 'active' : ''">Voucher</a>
+            <a th:href="@{/diem-thuong}" th:classappend="${active == 'points'} ? 'active' : ''">Điểm thưởng</a>
             <a th:href="@{/tai-khoan/ho-so}">Tài khoản</a>
             <a th:href="@{${notificationUrl}}">Thông báo</a>
             <a th:unless="${signedIn}" th:href="@{/dang-nhap}">Đăng nhập</a>

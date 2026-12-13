@@ -13,6 +13,8 @@ const DH = (() => {
     const summary = (o) => `<div class="summary-list">
         <div class="summary-row"><span>Tạm tính</span><strong>${money(o.tam_tinh)}</strong></div>
         <div class="summary-row"><span>Phí giao hàng</span><strong>${Number(o.phi_ship) ? money(o.phi_ship) : 'Miễn phí'}</strong></div>
+        ${Number(o.giam_voucher) ? `<div class="summary-row"><span>Giảm giá voucher</span><strong>-${money(o.giam_voucher)}</strong></div>` : ''}
+        ${Number(o.giam_diem) ? `<div class="summary-row"><span>Giảm bằng điểm (${o.points_used || 0} điểm)</span><strong>-${money(o.giam_diem)}</strong></div>` : ''}
         <div class="summary-row total"><span>Tổng thanh toán</span><span>${money(o.tong_tien)}</span></div></div>`;
 
     const itemsTable = (o) => `<div class="table-wrap"><table class="data-table">

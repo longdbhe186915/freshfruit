@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /shop-owner/combo
+    -> TrangQuanLyController (SHOP_OWNER map)
+    -> templates/shop-owner/catalog/combo.html
+    -> shared/back-office.html (khung) -> shared/bo.js + shop-owner/combo.js
+  JS gọi: GET  /api/quan-tri/combo?trangThai=&tuKhoa=   danh sách
+          GET  /api/quan-tri/combo/bien-the             biến thể đang bán để chọn thành phần
+          GET  /api/quan-tri/combo/{id}                  chi tiết + thành phần
+          POST /api/quan-tri/combo                      tạo
+          PUT  /api/quan-tri/combo/{id}                  sửa
+          PATCH /api/quan-tri/combo/{id}/trang-thai      mở bán / ngừng bán
+  Dữ liệu: THẬT, bảng combos + combo_items; đếm đơn từ order_items.
+*/-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/back-office :: page('Combo sản phẩm', 'Bán trọn gói nhiều biến thể. Combo đã có đơn thì ngừng bán và tạo bản mới khi đổi thành phần.', 'owner-combo', '/js/shop-owner/combo.js')}"></html>

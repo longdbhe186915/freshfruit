@@ -13,17 +13,18 @@ import org.springframework.web.server.ResponseStatusException;
 @Controller
 public class TrangQuanLyController {
 
-    static final Map<String, String> SHOP_OWNER = Map.of(
-            "danh-muc", "shop-owner/catalog/danh-muc",
-            "san-pham", "shop-owner/catalog/san-pham",
-            "bien-the", "shop-owner/catalog/bien-the",
-            "nha-cung-cap", "shop-owner/catalog/nha-cung-cap",
-            "lo", "shop-owner/inventory/lo",
-            "ton-kho", "shop-owner/inventory/ton-kho",
-            "combo", "shop-owner/catalog/combo",
-            "chien-dich", "shop-owner/catalog/chien-dich",
-            "cau-hinh-diem", "shop-owner/catalog/cau-hinh-diem",
-            "bao-cao", "shop-owner/report/bao-cao");
+    static final Map<String, String> SHOP_OWNER = Map.ofEntries(
+            entry("danh-muc", "shop-owner/catalog/danh-muc"),
+            entry("san-pham", "shop-owner/catalog/san-pham"),
+            entry("bien-the", "shop-owner/catalog/bien-the"),
+            entry("nha-cung-cap", "shop-owner/catalog/nha-cung-cap"),
+            entry("lo", "shop-owner/inventory/lo"),
+            entry("ton-kho", "shop-owner/inventory/ton-kho"),
+            entry("combo", "shop-owner/catalog/combo"),
+            entry("chien-dich", "shop-owner/catalog/chien-dich"),
+            entry("cau-hinh-diem", "shop-owner/catalog/cau-hinh-diem"),
+            entry("cau-hinh-ban-hang", "shop-owner/config/cau-hinh-ban-hang"),
+            entry("bao-cao", "shop-owner/report/bao-cao"));
 
     static final Map<String, String> STAFF = Map.ofEntries(
             entry("tong-quan", "staff/inventory/tong-quan"),

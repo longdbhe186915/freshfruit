@@ -21,15 +21,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Vòng đời đơn: đặt hàng từ giỏ (giữ tồn theo lô hạn gần nhất), hủy, duyệt, từ chối, xác nhận đã nhận.
- * Tồn do sổ kho giữ: đặt đơn ghi phiếu "giữ", hủy hoặc từ chối ghi phiếu "nhả". Trigger DB chặn đổi trạng thái sai.
+ * Tồn do sổ kho giữ: đặt đơn ghi phiếu "giữ", hủy hoặc từ chối ghi phiếu "nhả".
  * LUỒNG: customer/checkout, customer/order, shop-owner/order -> DonHangController -> DonHangService -> DonHangRepository.
  *
  * LƯU Ý KHI SỬA:
- * - Trạng thái đơn đổi bằng UPDATE có điều kiện "WHERE status_code = trạng thái cũ"; không đổi bằng cách khác. Trigger DB chặn cạnh sai và tự ghi order_status_history, đừng INSERT lịch sử.
+ * - Trạng thái đơn đổi bằng UPDATE có điều kiện "WHERE status_code = trạng thái cũ"; mỗi hàm tự cố định trạng thái đi và đến vì DB không chặn cạnh sai. Trigger DB tự ghi order_status_history, đừng INSERT lịch sử.
  * - Đặt đơn và hủy/từ chối phải ghi phiếu kho giữ/nhả trong CÙNG transaction. Quên nhả hàng khi thêm đường hủy mới sẽ làm hàng bị giữ mãi.
  * - Đơn online đang bị chặn ở place() vì chưa có VNPay và job hủy quá hạn. Mở lại phải làm cả hai cùng lúc.
- * - Tiền giảm voucher/điểm ghi vào orders.voucher_discount, points_discount, points_used NGAY LÚC INSERT; đơn và dòng đơn không sửa được sau đó. Tiền giảm được chia xuống order_items.discount_snapshot; tiền thực trả tính từ `quantity * unit_price_snapshot - discount_snapshot` vì DB hiện tại không có cột net_paid_snapshot.
+ * - Tiền giảm voucher/điểm ghi vào orders.voucher_discount, points_discount, points_used NGAY LÚC INSERT; đơn và dòng đơn không sửa được sau đó. Tiền giảm được CHIA xuống order_items.net_paid_snapshot (tiền thực trả của dòng); discount_snapshot = 0, nếu ghi giảm vào đó thì v_order_totals trừ hai lần.
+ * - Thứ tự khóa khi đặt đơn: voucher -> khung giờ -> người dùng (trừ điểm) -> lô hàng. Thêm khóa mới phải giữ thứ tự này để tránh deadlock.
  * - Điểm: trừ điểm khi đặt, cộng điểm khi completed, hoàn điểm khi cancelled — cả ba đi qua DiemThuongService, không ghi thẳng sổ.
+ * - Ngoài giờ mở cửa: tinhTam() và place() ném 409 STORE_CLOSED qua GioMoCuaService; giỏ vẫn sửa được.
  * - Spec: .sdd/specs/feat-dat-hang/SPEC.md. Đổi hành vi thì cập nhật spec và docs/api/CRMS-API.md.
  */
 @Service
@@ -43,9 +45,10 @@ public class DonHangService {
     private final VoucherService vouchers;
     private final DiemThuongService points;
     private final ComboRepository combos;
+    private final GioMoCuaService gioMoCua;
 
     DonHangService(DonHangRepository orders, GioHangRepository cart, DiaChiRepository addresses, NguoiDungRepository people,
-            VoucherService vouchers, DiemThuongService points, ComboRepository combos) {
+            VoucherService vouchers, DiemThuongService points, ComboRepository combos, GioMoCuaService gioMoCua) {
         this.orders = orders;
         this.cart = cart;
         this.addresses = addresses;
@@ -53,6 +56,7 @@ public class DonHangService {
         this.vouchers = vouchers;
         this.points = points;
         this.combos = combos;
+        this.gioMoCua = gioMoCua;
     }
 
     /** Kết quả tính tiền của một đơn trước khi ghi: mọi con số khách thấy ở trang thanh toán. */
@@ -69,6 +73,7 @@ public class DonHangService {
      */
     @Transactional(readOnly = true)
     public TienDon tinhTam(TinhTamRequest form, String email) {
+        gioMoCua.kiemTraDangMo();
         long userId = user(email);
         var items = cart.items(userId);
         if (items.isEmpty()) throw LoiApiException.conflict(null, "Giỏ hàng đang trống.");
@@ -86,6 +91,8 @@ public class DonHangService {
         long userId = user(email);
         var existing = orders.byIdempotencyKey(userId, form.khoa_chong_trung());
         if (existing.isPresent()) return ((Number) existing.get().get("id")).longValue();
+        // Sau bước chống trùng: gửi lại đơn đã tạo trong giờ vẫn nhận lại đơn đó, không báo đóng cửa.
+        gioMoCua.kiemTraDangMo();
         if (form.voucher_id() != null) {
             vouchers.khoaChoDatHang(form.voucher_id());
             existing = orders.byIdempotencyKey(userId, form.khoa_chong_trung());
@@ -115,7 +122,7 @@ public class DonHangService {
         long orderId = orders.insertOrder(shopId, MaChungTu.tao("DH"), userId, address, zoneId, usesSlots ? form.khung_gio_id() : null,
                 form.ngay_giao(), fee, form.phuong_thuc(), online ? "pending_payment" : "pending_confirm", online, form.khoa_chong_trung(),
                 tien.voucherId(), tien.giamVoucher(), tien.diemSuDung(), tien.giamDiem());
-        insertItems(orderId, items, subtotal, tien.giamVoucher().add(tien.giamDiem()));
+        insertItems(orderId, items, tien.giamVoucher().add(tien.giamDiem()));
         points.truDiemKhiDat(userId, orderId, tien.diemSuDung());
         reserve(orderId, items, form, shopId, userId);
         cart.clear(cart.cartId(userId));
@@ -221,29 +228,55 @@ public class DonHangService {
                 diem.diemKhaDung(), points.tranDiemToiDa(conLai), diem.tranPhanTram());
     }
 
-    /**
-     * Chia tổng tiền giảm xuống từng dòng theo tỷ lệ thành tiền; phần dư do làm tròn dồn vào dòng cuối
-     * để tổng giảm của các dòng bằng đúng tổng giảm của đơn.
-     */
-    private void insertItems(long orderId, List<Map<String, Object>> items, BigDecimal subtotal, BigDecimal tongGiam) {
-        BigDecimal daChia = BigDecimal.ZERO;
+    /** Ghi dòng đơn với tiền thực trả đã chia giảm giá (xem chiaGiam). */
+    private void insertItems(long orderId, List<Map<String, Object>> items, BigDecimal tongGiam) {
+        List<BigDecimal> thanhTien = new ArrayList<>();
+        for (var item : items) thanhTien.add(lineTotal(item));
+        List<BigDecimal> giam = chiaGiam(thanhTien, tongGiam);
         for (int i = 0; i < items.size(); i++) {
             var item = items.get(i);
             BigDecimal donGia = (BigDecimal) item.get("gia_hien_tai");
             int soLuong = ((Number) item.get("so_luong")).intValue();
-            BigDecimal thanhTien = donGia.multiply(BigDecimal.valueOf(soLuong)).setScale(0, RoundingMode.DOWN);
-            BigDecimal giamDong = i == items.size() - 1
-                    ? tongGiam.subtract(daChia)
-                    : tongGiam.multiply(thanhTien).divide(subtotal, 0, RoundingMode.DOWN);
-            giamDong = giamDong.min(thanhTien);
-            daChia = daChia.add(giamDong);
+            BigDecimal netPaid = thanhTien.get(i).subtract(giam.get(i));
             Object comboId = item.get("combo_id");
             if (comboId != null) {
-                orders.insertComboItem(orderId, ((Number) comboId).longValue(), soLuong, donGia, giamDong);
+                orders.insertComboItem(orderId, ((Number) comboId).longValue(), soLuong, donGia, netPaid);
             } else {
-                orders.insertItem(orderId, ((Number) item.get("sku_id")).longValue(), soLuong, donGia, giamDong);
+                orders.insertItem(orderId, ((Number) item.get("sku_id")).longValue(), soLuong, donGia, netPaid);
             }
         }
+    }
+
+    private static BigDecimal lineTotal(Map<String, Object> item) {
+        return ((BigDecimal) item.get("gia_hien_tai")).multiply(BigDecimal.valueOf(((Number) item.get("so_luong")).longValue()));
+    }
+
+    /**
+     * Chia tổng giảm (voucher + điểm) xuống các dòng theo tỷ lệ thành tiền, làm tròn xuống tới đồng;
+     * phần lẻ còn lại rải lần lượt từ dòng đầu vào dòng còn chỗ. Bảo đảm: mỗi dòng 0 ≤ giảm ≤ thành tiền
+     * và tổng giảm các dòng = tongGiam (tongGiam không vượt tổng thành tiền vì voucher và điểm đều bị chặn bởi tiền hàng).
+     */
+    static List<BigDecimal> chiaGiam(List<BigDecimal> thanhTien, BigDecimal tongGiam) {
+        BigDecimal tong = thanhTien.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        List<BigDecimal> giam = new ArrayList<>();
+        if (tongGiam.signum() <= 0 || tong.signum() <= 0) {
+            for (int i = 0; i < thanhTien.size(); i++) giam.add(BigDecimal.ZERO);
+            return giam;
+        }
+        BigDecimal canChia = tongGiam.min(tong);
+        BigDecimal daChia = BigDecimal.ZERO;
+        for (BigDecimal t : thanhTien) {
+            BigDecimal g = canChia.multiply(t).divide(tong, 0, RoundingMode.DOWN).min(t);
+            giam.add(g);
+            daChia = daChia.add(g);
+        }
+        BigDecimal conLai = canChia.subtract(daChia);
+        for (int i = 0; i < giam.size() && conLai.signum() > 0; i++) {
+            BigDecimal them = thanhTien.get(i).subtract(giam.get(i)).min(conLai);
+            giam.set(i, giam.get(i).add(them));
+            conLai = conLai.subtract(them);
+        }
+        return giam;
     }
 
     private BigDecimal subtotal(List<Map<String, Object>> items) {
@@ -312,6 +345,7 @@ public class DonHangService {
 
     private void checkSlot(DatHangRequest form) {
         if (form.khung_gio_id() == null) throw LoiApiException.invalid("khung_gio_id", "Vùng này cần chọn khung giờ giao.");
+        if (!orders.lockSlot(form.khung_gio_id())) throw LoiApiException.invalid("khung_gio_id", "Khung giờ không tồn tại.");
         var load = orders.slotLoad(form.khung_gio_id(), form.ngay_giao());
         if (load == null) throw LoiApiException.invalid("khung_gio_id", "Khung giờ không tồn tại.");
         if (((Number) load.get("da_dat")).intValue() >= ((Number) load.get("toi_da")).intValue()) {

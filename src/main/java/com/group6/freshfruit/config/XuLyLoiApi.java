@@ -22,7 +22,9 @@ class XuLyLoiApi {
 
     @ExceptionHandler(LoiApiException.class)
     ResponseEntity<Map<String, Object>> business(LoiApiException e) {
-        return body(e.status, e.field, e.getMessage());
+        var response = body(e.status, e.field, e.getMessage());
+        if (e.code != null) response.getBody().put("errorCode", e.code);
+        return response;
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

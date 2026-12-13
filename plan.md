@@ -161,3 +161,16 @@ Agent cập nhật sau mỗi bước.
 - [x] Ghi giao dịch `adjust` bất biến, khóa số dư để đồng bộ với checkout.
 - [x] Thêm API chỉ dành cho Shop Owner, cập nhật thống kê điểm và test quyền/nghiệp vụ; không sửa schema/SQL.
 - [x] Kiểm tra: `mvn -o verify -DexcludedGroups=db` qua (114 test); `node --check` và `git diff --check` qua.
+
+## Đặt hàng phần không cần DB chạy (13/12/2026, Long)
+Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online trong place() → 4 job hủy quá hạn → 5 gộp giỏ. Logic quyết định tách hàm thuần, test JUnit/Mockito (không @SpringBootTest, không tag db). Không đổi entity/DB.
+
+### 1. Giờ mở cửa (SPEC 2.3)
+- [x] `service/GioMoCua` (record thuần): `dangMo(Clock)` mở khi giờ mở ≤ bây giờ < giờ đóng (VN); `moLaiLuc(Clock)`; `tuChuoi(mo, dong)` kiểm `HH:mm` và mở < đóng. Test `GioMoCuaTest`.
+- [x] `repository/CauHinhBanHangRepository`: đọc/ghi `store_open_time`, `store_close_time` trong `app_settings` (thiếu/hỏng → 07:00–21:00).
+- [x] `service/GioMoCuaService`: `doc`, `luu`, `kiemTraDangMo()` ném 409 `STORE_CLOSED` kèm giờ mở lại. `LoiApiException` thêm mã lỗi riêng (mặc định vẫn là tên HTTP status).
+- [x] `DonHangService.tinhTam`, `place` gọi `kiemTraDangMo()` (place: sau bước chống trùng, gửi lại khóa cũ vẫn nhận đơn đã tạo).
+- [x] `controller/GioMoCuaController`: GET/PUT `/api/quan-tri/cau-hinh/gio-mo-cua`, chỉ SHOP_OWNER (cả GET); test quyền WebMvcTest.
+- [x] Màn chuyển từ admin sang shop-owner (Long duyệt 13/12): `templates/shop-owner/config/cau-hinh-ban-hang.html` + `static/js/shop-owner/cau-hinh-ban-hang.js`, route `/shop-owner/cau-hinh-ban-hang`; xóa màn admin cũ và phần demo cấu hình trong `demo/thanh-toan-cau-hinh.js`; chỉ giữ hai ô giờ.
+- [x] `customer/thanh-toan.js` + `thanh-toan.html`: 409 `STORE_CLOSED` từ tinh-tam/don-hang hiện `#ckClosed` (kèm giờ mở lại) và tắt nút Đặt hàng; tính tạm thành công thì bật lại. `GioMoCua.HH_MM` dùng `ResolverStyle.STRICT` ("24:00" bị từ chối).
+- [x] Verify: `mvn -o clean verify` 131 test, chỉ 4 test DB lỗi do thiếu `product_variants.packaging_code` (chờ SQL của Tấn). `GioMoCuaTest` 6, `QuyenApiGioMoCuaTest` 3 qua. `DonHangLuongTest` mock `GioMoCuaService` để không phụ thuộc giờ chạy.

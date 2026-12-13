@@ -37,7 +37,7 @@ Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đ
 - IF vùng dùng khung giờ mà thiếu khung, vùng không dùng mà có khung, hoặc khung đã đủ đơn THEN THE SYSTEM SHALL từ chối. Khung giờ được khóa (`FOR UPDATE`) trước khi đếm.
 - IF tồn khả dụng không đủ cho một dòng THEN THE SYSTEM SHALL không tạo đơn và báo tên sản phẩm (HTTP 409).
 - WHEN gửi lại cùng `khoa_chong_trung` THE SYSTEM SHALL trả đơn đã tạo, không tạo thêm.
-- THE SYSTEM SHALL khóa theo thứ tự voucher → người dùng (điểm) → khung giờ → lô hàng để hai đơn cùng lúc không dùng lố lượt voucher, điểm, chỗ khung giờ hay tồn.
+- THE SYSTEM SHALL khóa theo thứ tự voucher → khung giờ → người dùng (điểm) → lô hàng để hai đơn cùng lúc không dùng lố lượt voucher, chỗ khung giờ, điểm hay tồn.
 
 ### 2.5 Thanh toán online giả lập
 - WHEN khách bấm thanh toán cho đơn `pending_payment` còn hạn THE SYSTEM SHALL tạo `payment_transactions` (`gateway_code` = `vnpay`, mã tự sinh, `status` = `created`, `amount` = tổng đơn, `expires_at` = `payment_due_at`) và chuyển tới trang cổng giả lập.

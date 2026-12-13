@@ -9,9 +9,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
-/** Đơn hàng, dòng đơn, lịch sử trạng thái và giữ/xuất tồn theo lô. Trigger DB kiểm chuyển trạng thái và tồn. *
+/** Đơn hàng, dòng đơn, lịch sử trạng thái và giữ/xuất tồn theo lô. Trigger DB kiểm tồn và tự ghi lịch sử; cạnh chuyển trạng thái do service kiểm. *
  * LƯU Ý KHI SỬA:
  * - lotsFor() khóa các lô (FOR UPDATE) trước khi đọc tồn để hai đơn cùng lúc không giữ trùng hàng. Bỏ khóa là bán quá tồn; chỉ gọi trong transaction của service.
+ * - lockSlot() khóa khung giờ trước khi đếm số đơn của khung, cùng lý do.
  */
 @Repository
 public class DonHangRepository {
@@ -112,28 +113,39 @@ public class DonHangRepository {
     }
 
     /**
-     * Một dòng đơn. `netPaid` là tiền hàng thực trả của dòng (đã chia voucher và điểm),
-     * KHÔNG gồm phí ship — đây là cơ sở tích điểm. CHECK của DB đòi netPaid ≤ thành tiền − giảm giá.
+     * Một dòng đơn. `discount_snapshot` = 0 vì chưa có giảm giá theo dòng: giảm voucher và điểm đã nằm ở
+     * orders.voucher_discount / points_discount, view v_order_totals trừ chúng một lần ở cấp đơn.
+     * `netPaid` là tiền hàng thực trả của dòng sau khi chia voucher và điểm, KHÔNG gồm phí ship;
+     * là cơ sở tích điểm và trần hoàn tiền khiếu nại. CHECK của DB đòi 0 ≤ netPaid ≤ số lượng × đơn giá.
      */
-    public void insertItem(long orderId, long variantId, int quantity, BigDecimal price, BigDecimal discount) {
+    public void insertItem(long orderId, long variantId, int quantity, BigDecimal price, BigDecimal netPaid) {
         jdbc.sql("""
-                INSERT INTO order_items (order_id, variant_id, quantity, unit_price_snapshot, discount_snapshot)
-                VALUES (?, ?, ?, ?, ?)""")
-                .params(orderId, variantId, quantity, price, discount).update();
+                INSERT INTO order_items (order_id, variant_id, quantity, unit_price_snapshot, discount_snapshot, net_paid_snapshot)
+                VALUES (?, ?, ?, ?, 0, ?)""")
+                .params(orderId, variantId, quantity, price, netPaid).update();
     }
 
-    /** Một dòng combo trong đơn; `combo_id` dùng chung cho mọi thành phần của combo đó. */
-    public void insertComboItem(long orderId, long comboId, int quantity, BigDecimal price, BigDecimal discount) {
+    /** Một dòng combo trong đơn; tiền như insertItem(). */
+    public void insertComboItem(long orderId, long comboId, int quantity, BigDecimal price, BigDecimal netPaid) {
         jdbc.sql("""
-                INSERT INTO order_items (order_id, combo_id, quantity, unit_price_snapshot, discount_snapshot)
-                VALUES (?, ?, ?, ?, ?)""")
-                .params(orderId, comboId, quantity, price, discount).update();
+                INSERT INTO order_items (order_id, combo_id, quantity, unit_price_snapshot, discount_snapshot, net_paid_snapshot)
+                VALUES (?, ?, ?, ?, 0, ?)""")
+                .params(orderId, comboId, quantity, price, netPaid).update();
     }
 
-    /** Tổng tiền hàng thực trả của đơn (không gồm ship) — cơ sở tích điểm khi đơn hoàn tất. */
+    /** Tổng tiền hàng thực trả của đơn (không gồm ship), cơ sở tích điểm khi đơn hoàn tất. */
     public BigDecimal netPaidTotal(long orderId) {
-        return jdbc.sql("SELECT COALESCE(SUM(quantity * unit_price_snapshot - discount_snapshot), 0) FROM order_items WHERE order_id = ?")
+        return jdbc.sql("SELECT COALESCE(SUM(net_paid_snapshot), 0) FROM order_items WHERE order_id = ?")
                 .param(orderId).query(BigDecimal.class).single();
+    }
+
+    /**
+     * Khóa khung giờ tới hết transaction: hai đơn cùng lúc phải chờ nhau rồi mới đếm, để không vượt sức chứa.
+     * Trả false nếu khung không tồn tại hoặc đã tắt.
+     */
+    public boolean lockSlot(long slotId) {
+        return jdbc.sql("SELECT id FROM delivery_slots WHERE id = ? AND is_active = 1 FOR UPDATE")
+                .param(slotId).query(Long.class).optional().isPresent();
     }
 
     /** Số đơn đang giữ khung giờ và mức tối đa của khung đó trong ngày. */
@@ -182,7 +194,7 @@ public class DonHangRepository {
                 .params(docId, delta, orderId, lotId, variantId).update();
     }
 
-    /** Đổi trạng thái đơn; trigger DB chặn chuyển không hợp lệ và ghi lịch sử. Trả 0 nếu đơn không còn ở trạng thái cũ. */
+    /** Đổi trạng thái đơn có điều kiện trạng thái cũ; trigger DB tự ghi lịch sử. Trả 0 nếu đơn không còn ở trạng thái cũ. */
     public int changeStatus(long orderId, String from, String to, String reason, long userId) {
         return jdbc.sql("UPDATE orders SET status_code = ?, status_reason = ?, status_changed_by = ? WHERE id = ? AND status_code = ?")
                 .params(to, reason, userId, orderId, from).update();

@@ -2,7 +2,7 @@
 
 /* =====================================================================
    FreshFruit - thanh-toan-cau-hinh.js (Long)
-   Giỏ hàng, đặt hàng, thanh toán, duyệt đơn, ngoại lệ thanh toán, cấu hình bán hàng.
+   Kết quả thanh toán và ngoại lệ thanh toán (cấu hình bán hàng đã chuyển sang shop-owner/cau-hinh-ban-hang.js).
    Dữ liệu MOCK trong localStorage, chưa gọi API.
    Dùng lại tiện ích và dữ liệu mẫu của cua-hang.js ($, money, esc, toast, PRODUCTS, getCart...).
    Mỗi trang khai báo <body data-page="ord-..."> và chỉ chạy phần init của mình.
@@ -10,7 +10,6 @@
 
 /* ---------------- Hằng số, theo DB crms_swp ---------------- */
 const ORD_KEY = 'ff_ord_orders_v2';
-const ORD_SETTINGS_KEY = 'ff_ord_settings_v2';
 const ORD_TXN_KEY = 'ff_ord_txns_v2';
 
 STATUS.delivery_failed = { label: 'Giao thất bại', badge: 'danger' };
@@ -31,15 +30,6 @@ const TXN_EXCEPTION = {
     paid_after_cancel: 'Trả tiền sau khi hủy'
 };
 
-// Giá trị mặc định lấy từ seed app_settings của crms_swp.
-const DEFAULT_SETTINGS = {
-    store_open_time: '07:00',
-    store_close_time: '21:00',
-    order_hold_minutes: 30,
-    auto_complete_after_hours: 48,
-    free_ship_threshold: 300000,
-    max_orders_per_slot: 20
-};
 // shortcut: số đơn đã chiếm khung giờ là số giả, thay bằng v_slot_usage khi có API.
 
 /* ---------------- Tiện ích ---------------- */
@@ -57,13 +47,6 @@ const fmtTime = (d) => new Date(d).toLocaleTimeString('vi-VN', { hour: '2-digit'
 // Ngày theo giờ máy người dùng (todayISO của cua-hang.js dùng UTC, lệch ngày sau 0h ở Việt Nam).
 const queryParam = (name) => new URLSearchParams(location.search).get(name);
 
-const getSettings = () => ({ ...DEFAULT_SETTINGS, ...loadJson(ORD_SETTINGS_KEY, {}) });
-
-function storeState(now = new Date()) {
-    const s = getSettings();
-    const hm = now.toTimeString().slice(0, 5);
-    return { open: hm >= s.store_open_time && hm < s.store_close_time, openAt: s.store_open_time, closeAt: s.store_close_time };
-}
 
 /* ---------------- Dữ liệu đơn hàng mock ---------------- */
 
@@ -245,73 +228,13 @@ function initOrdAdminPayExceptions() {
     render();
 }
 
-/* =====================================================================
-   ADMIN: CẤU HÌNH BÁN HÀNG
-   ===================================================================== */
-// Giới hạn lấy từ min_value / max_value trong seed app_settings.
-const SETTING_RULES = {
-    order_hold_minutes: { min: 5, max: 1440, label: 'Thời gian giữ đơn chờ thanh toán' },
-    auto_complete_after_hours: { min: 1, max: 720, label: 'Tự hoàn tất đơn sau khi giao' },
-    free_ship_threshold: { min: 0, max: null, label: 'Ngưỡng miễn phí giao hàng' },
-    max_orders_per_slot: { min: 1, max: 1000, label: 'Số đơn tối đa mỗi khung giờ' }
-};
-
-function initOrdAdminSettings() {
-    const fields = ['store_open_time', 'store_close_time', ...Object.keys(SETTING_RULES)];
-
-    function renderState() {
-        const st = storeState();
-        $('#storeState').innerHTML = st.open
-            ? `<div class="notice notice-info">Cửa hàng đang mở cửa (${st.openAt} - ${st.closeAt}). Khách đặt được đơn.</div>`
-            : `<div class="notice notice-warning">Cửa hàng đang đóng cửa (${st.openAt} - ${st.closeAt}). Khách chỉ sửa được giỏ hàng, chưa đặt được đơn.</div>`;
-    }
-
-    function fill(values) {
-        fields.forEach((k) => { $('#set_' + k).value = values[k]; });
-        renderState();
-    }
-
-    $('#settingsForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const v = { store_open_time: $('#set_store_open_time').value, store_close_time: $('#set_store_close_time').value };
-        const errors = [];
-        if (!v.store_open_time || !v.store_close_time) errors.push('Nhập đủ giờ mở cửa và giờ đóng cửa.');
-        else if (v.store_open_time >= v.store_close_time) errors.push('Giờ mở cửa phải trước giờ đóng cửa.');
-        Object.entries(SETTING_RULES).forEach(([k, r]) => {
-            const raw = $('#set_' + k).value;
-            const n = Number(raw);
-            if (raw === '' || !Number.isInteger(n) || n < r.min || (r.max != null && n > r.max)) {
-                errors.push(`${r.label}: nhập số nguyên từ ${r.min}${r.max != null ? ' đến ' + r.max : ' trở lên'}.`);
-            }
-            v[k] = n;
-        });
-        if (errors.length) {
-            $('#settingsErrors').innerHTML = `<div class="notice notice-danger">${errors.map(esc).join('<br>')}</div>`;
-            toast('Cấu hình chưa hợp lệ', 'error');
-            return;
-        }
-        $('#settingsErrors').innerHTML = '';
-        saveJson(ORD_SETTINGS_KEY, v);
-        renderState();
-        toast('Đã lưu cấu hình bán hàng', 'success');
-    });
-
-    $('#settingsReset').addEventListener('click', () => {
-        fill(DEFAULT_SETTINGS);
-        toast('Đã điền lại giá trị mặc định. Bấm Lưu để áp dụng.', 'warning');
-    });
-
-    fill(getSettings());
-}
-
 /* ---------------- Khởi chạy theo trang ---------------- */
 document.addEventListener('DOMContentLoaded', async () => {
     await productsReady;
     const routes = {
         // Luồng chung: <body data-page="ord-..."> -> init tương ứng -> đọc localStorage -> render -> thao tác thì lưu rồi render lại.
         'ord-pay-result': initOrdPayResult,
-        'ord-admin-pay-exceptions': initOrdAdminPayExceptions,
-        'ord-admin-settings': initOrdAdminSettings
+        'ord-admin-pay-exceptions': initOrdAdminPayExceptions
     };
     routes[document.body.dataset.page]?.();
 });

@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
  *        DonHangService gọi tichDiemChoDon() khi đơn `completed` và hoanDiemKhiHuy() khi đơn `cancelled`.
  *
  * LƯU Ý KHI SỬA:
- * - Tích và tiêu trên TIỀN HÀNG THỰC TRẢ, không gồm phí ship: tính từ `quantity * unit_price_snapshot - discount_snapshot` (DB hiện tại không có net_paid_snapshot).
+ * - Tích và tiêu trên TIỀN HÀNG THỰC TRẢ, không gồm phí ship: tích điểm tính từ `SUM(order_items.net_paid_snapshot)` (đã chia voucher và điểm).
  * - Trần giảm = trần % × (tiền hàng), không tính phí ship; xem SPEC.
  * - Sổ điểm không sửa được. Hoàn điểm chỉ ghi dòng mới `refund_on_cancel`.
  * - Tích điểm idempotent: mỗi đơn chỉ một dòng `earn`. Nếu sau này có job tự hoàn tất đơn, job đó

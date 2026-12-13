@@ -7,11 +7,14 @@
  *   đổi lựa chọn  -> POST /api/dat-hang/tinh-tam  (server kiểm voucher/điểm rồi trả đủ con số)
  *   đặt hàng      -> POST /api/don-hang           (server tính lại lần cuối, giữ tồn, trừ điểm)
  * Khóa chống trùng sinh một lần mỗi lần mở trang: bấm đúp hay gửi lại không tạo thêm đơn.
+ * Ngoài giờ mở cửa: tinh-tam / don-hang trả 409 errorCode STORE_CLOSED (message có giờ mở lại)
+ *   -> hiện #ckClosed, tắt nút Đặt hàng; tính tạm thành công lại thì bật lại. Giỏ hàng không bị chặn.
  */
 (() => {
     const idempotencyKey = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).slice(0, 36);
     let items = [], addresses = [], options = { vung: [], khung_gio: [] }, selectedAddress = null;
     let wallets = [], pointSummary = { soDu: 0, vndMoiDiem: 1000, tranPhanTram: 20 };
+    let storeClosed = false;
 
     const zoneOf = (addr) => options.vung.find((z) => z.id === addr?.vung_id);
     const selectedVoucher = () => Number($('#ckVoucher').value) || null;
@@ -94,7 +97,7 @@
         $('#ckSubtotal').textContent = money(subtotal);
         $('#ckShipping').textContent = !zone ? 'Chọn địa chỉ' : ship ? money(ship) : 'Miễn phí';
         $('#ckTotal').textContent = money(subtotal + ship);
-        $('#placeOrder').disabled = !items.length;
+        $('#placeOrder').disabled = storeClosed || !items.length;
         refreshQuote();
     }
 
@@ -111,6 +114,14 @@
         if ($('#ckUsePoints').checked) $('#ckPoints').max = Math.min(q.diemKhaDung, q.diemToiDa);
     }
 
+    // message = câu server trả kèm giờ mở lại; null = cửa hàng đang mở.
+    function setClosed(message) {
+        storeClosed = Boolean(message);
+        $('#ckClosed').hidden = !storeClosed;
+        $('#ckClosed').textContent = message || '';
+        $('#placeOrder').disabled = storeClosed || !items.length;
+    }
+
     async function refreshQuote() {
         if (!selectedAddress || !items.length) return;
         try {
@@ -118,7 +129,9 @@
                 dia_chi_id: selectedAddress, voucher_id: selectedVoucher(), diem_su_dung: selectedPoints()
             });
             showQuote(quote);
+            setClosed(null);
         } catch (err) {
+            if (err.data?.errorCode === 'STORE_CLOSED') return setClosed(err.message);
             // Voucher/điểm không hợp lệ: bỏ chọn để khách chọn lại, không chặn việc xem đơn.
             toast(err.message, 'error');
             if (err.data?.field === 'voucher_id') $('#ckVoucher').value = '';
@@ -172,6 +185,7 @@
             });
             location.href = `/dat-hang/thanh-cong?id=${order.id}`;
         } catch (err) {
+            if (err.data?.errorCode === 'STORE_CLOSED') return setClosed(err.message);
             toast(err.message, 'error');
             button.disabled = false;
         }

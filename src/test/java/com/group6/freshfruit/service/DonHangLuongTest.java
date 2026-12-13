@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Luồng khách: giỏ → đặt đơn → giữ tồn → duyệt hoặc hủy → nhả tồn, chạy trên DB thật và tự hoàn tác. */
@@ -46,6 +47,8 @@ class DonHangLuongTest {
     @Autowired GiaoHangService delivery;
     @Autowired JdbcClient jdbc;
     @Autowired jakarta.persistence.EntityManager em;
+    // Mock không làm gì = luôn mở cửa, để test không phụ thuộc giờ chạy.
+    @MockitoBean GioMoCuaService gioMoCua;
 
     @Test
     void cartOrderApproveAndCancel() {

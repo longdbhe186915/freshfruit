@@ -43,6 +43,8 @@ public class BaoMatConfig {
                 .requestMatchers(ADMIN_ACCOUNT_APIS).hasRole("ADMIN")
                 // Số dư thành viên chỉ Shop Owner; không để Staff đọc qua luật GET quản trị chung.
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/diem/**").hasRole("SHOP_OWNER")
+                // Cấu hình cửa hàng chỉ Shop Owner, kể cả đọc; đứng trước luật GET quản trị chung.
+                .requestMatchers("/api/quan-tri/cau-hinh/**").hasRole("SHOP_OWNER")
                 // API quản lý danh mục: Staff chỉ đọc, ghi là việc của Shop Owner.
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/**").hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF")
                 // Kho: nhân viên lập phiếu mua, kiểm chất lượng và lập phiếu kho; chủ shop cũng được.

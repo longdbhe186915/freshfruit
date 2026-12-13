@@ -33,9 +33,4 @@ public class TrangDonHangController {
     String paymentExceptions() {
         return "shop-owner/payment/ngoai-le-thanh-toan";
     }
-
-    @GetMapping("/admin/cau-hinh-ban-hang")
-    String salesSettings() {
-        return "admin/config/cau-hinh-ban-hang";
-    }
 }

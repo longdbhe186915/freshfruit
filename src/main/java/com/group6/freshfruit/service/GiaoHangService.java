@@ -75,7 +75,7 @@ public class GiaoHangService {
         if (!status.equals("assigned") && !status.equals("failed")) throw LoiApiException.conflict(null, "Vận đơn không ở trạng thái bắt đầu giao được.");
         shipping.moveShipment(shipmentId, status, "in_transit");
         shipping.markHandedOver(shipmentId);
-        shipping.startAttempt(shipmentId);
+        shipping.startAttempt(shipmentId, user(email));
         long orderId = ((Number) shipment.get("don_id")).longValue();
         // Lần giao đầu đổi đơn sang đang giao; giao lại thì đơn đã ở đó.
         if (orders.status(orderId).filter("shipped_out"::equals).isPresent()

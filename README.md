@@ -13,6 +13,13 @@ Stack: Java 25 · Spring Boot 4.2.0 · Thymeleaf · HTML/CSS/JS · MySQL 9.7 · 
 
 Chạy test: `mvn verify`.
 
+Khi `DEMO_ACCOUNTS=true` (mặc định), ứng dụng tạo tài khoản mẫu và bổ sung vùng
+`Hà Nội (demo)` cho shop đang hoạt động đầu tiên nếu shop chưa có vùng giao.
+Phí demo 25.000đ, miễn phí từ 500.000đ, chuẩn bị 1 ngày; khung 08:00–12:00,
+tối đa 20 đơn/ngày/khung nếu shop chưa có khung giờ. Chạy lại không tạo trùng
+hoặc mở lại cấu hình đã đóng. Đặt `DEMO_ACCOUNTS=false` khi triển khai thật.
+Test đặt hàng tự tạo vùng/khung giờ trong transaction và rollback sau khi chạy.
+
 ## Dùng AI agent
 
 Đọc `AGENTS.md`. Claude Code: mở repo, đồng ý cài plugin ponytail khi được hỏi. Trước khi mở PR chạy `/ponytail-review branch`.

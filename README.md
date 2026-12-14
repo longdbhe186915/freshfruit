@@ -20,6 +20,11 @@ tối đa 20 đơn/ngày/khung nếu shop chưa có khung giờ. Chạy lại kh
 hoặc mở lại cấu hình đã đóng. Đặt `DEMO_ACCOUNTS=false` khi triển khai thật.
 Test đặt hàng tự tạo vùng/khung giờ trong transaction và rollback sau khi chạy.
 
+Tài khoản demo bổ sung: Farm Owner `0900000006` / `farmowner@freshfruit.test`,
+Field Staff `0900000007` / `fieldstaff@freshfruit.test`; mật khẩu chung `FreshFruit@123`.
+Farm Owner mang role `farm_owner`, đăng nhập về trang chủ do chưa có module trang trại;
+Field Staff dùng quyền `field_staff` hiện có và vào `/field-staff/giao-hang`.
+
 ## Dùng AI agent
 
 Đọc `AGENTS.md`. Claude Code: mở repo, đồng ý cài plugin ponytail khi được hỏi. Trước khi mở PR chạy `/ponytail-review branch`.

@@ -28,7 +28,7 @@ class GioHangRepositoryTest {
                 .param(shopId).query(Long.class).optional().orElse(null);
         if (combo == null) return; // DB chưa có combo active thì chỉ cần câu SELECT không lỗi.
 
-        long userId = jdbc.sql("SELECT user_id FROM users ORDER BY id LIMIT 1").query(Long.class).single();
+        long userId = jdbc.sql("SELECT id FROM users ORDER BY id LIMIT 1").query(Long.class).single();
         long cartId = cart.cartId(userId);
         jdbc.sql("DELETE FROM cart_items WHERE cart_id = ?").param(cartId).update();
         cart.upsertCombo(cartId, combo, 1, java.math.BigDecimal.valueOf(12000));

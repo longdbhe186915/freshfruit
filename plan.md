@@ -1,5 +1,10 @@
 # plan.md — Việc đang làm
 
+## Tài khoản demo theo yêu cầu Quốc Thái (14/12/2026)
+- [x] Bổ sung farm_owner và tài khoản Farm Owner/Field Staff vào seed demo trong transaction; giữ quyền mặc định hiện có.
+- [x] mvn verify: 120 test qua; chạy lại TaiKhoanDemoTest sau khi thêm transaction cũng qua. Kiểm role, BCrypt và seed chạy lại không tạo trùng.
+- [x] HTTP đăng nhập Farm Owner về /, Field Staff về /field-staff/giao-hang; cả hai bị chặn trang Admin (403). Farm Owner chưa có module quản lý riêng trên nhánh này.
+
 ## Chạy thử với Railway (13/12/2026)
 - [x] Ghi delivery_staff_id của nhân viên đã xác thực vào lần giao; test kiểm người giao được lưu.
 - [x] Sửa INSERT dòng đơn SKU/combo thiếu net_paid_snapshot theo schema; test luồng xác nhận snapshot tiền thực trả.

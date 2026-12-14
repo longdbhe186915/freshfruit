@@ -29,11 +29,13 @@ public class XuatKhoService {
     private final DonHangRepository orders;
     private final GiaoHangRepository shipping;
     private final NguoiDungRepository users;
+    private final ThongBaoService notifications;
 
-    XuatKhoService(DonHangRepository orders, GiaoHangRepository shipping, NguoiDungRepository users) {
+    XuatKhoService(DonHangRepository orders, GiaoHangRepository shipping, NguoiDungRepository users, ThongBaoService notifications) {
         this.orders = orders;
         this.shipping = shipping;
         this.users = users;
+        this.notifications = notifications;
     }
 
     @Transactional(readOnly = true)
@@ -66,6 +68,11 @@ public class XuatKhoService {
 
         long docId = orders.insertDoc(users.shopId(), MaChungTu.tao("PK"), "issue", orderId, userId);
         for (var h : orders.holds(orderId)) orders.insertDocLine(docId, h.lotId(), h.variantId(), -h.quantity(), orderId);
-        return shipping.insertShipment(orderId, MaChungTu.tao("VD"));
+        long shipmentId = shipping.insertShipment(orderId, MaChungTu.tao("VD"));
+        String ma = orders.find(orderId).map(o -> String.valueOf(o.get("ma"))).orElse("#" + orderId);
+        orders.ownerOf(orderId).ifPresent(ownerId -> notifications.gui(ownerId, "order_status",
+                "Đơn " + ma + " đã xuất kho",
+                "Đơn hàng đã được đóng gói xuất kho và chờ bàn giao vận chuyển.", "{\"order_id\":" + orderId + "}"));
+        return shipmentId;
     }
 }

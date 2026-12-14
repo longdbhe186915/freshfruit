@@ -16,6 +16,7 @@ import com.group6.freshfruit.repository.SanPhamRepository;
 import com.group6.freshfruit.repository.GiaBienTheRepository;
 import com.group6.freshfruit.repository.BienTheRepository;
 import com.group6.freshfruit.util.LuuAnh;
+import com.group6.freshfruit.util.TimKiem;
 import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.Map;
@@ -66,6 +67,11 @@ public class SanPhamService {
     // shortcut: trả cả danh sách bằng truy vấn theo lô; phân trang ở DB khi quá vài trăm sản phẩm.
     @Transactional(readOnly = true)
     public List<SanPhamCuaHangDto> storefront() {
+        return storefront(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SanPhamCuaHangDto> storefront(String tuKhoa) {
         var availableProducts = products.findStorefrontProducts();
         if (availableProducts.isEmpty()) return List.of();
 
@@ -92,7 +98,9 @@ public class SanPhamService {
                     currentPrices.get(variant.getId()),
                     variant.getQuantity().stripTrailingZeros().toPlainString() + " " + variant.getUnit().getCode(),
                     variant.getId(), List.copyOf(product.getSeasons() == null ? Set.of() : product.getSeasons()));
-        }).filter(Objects::nonNull).toList();
+        }).filter(Objects::nonNull)
+                .filter(p -> TimKiem.khopMotTrong(tuKhoa, p.ten(), p.ten_danh_muc()))
+                .toList();
     }
 
     /** Chi tiết công khai, giữ route sản phẩm của Hiếu; chỉ trả sản phẩm đủ điều kiện hiển thị. */

@@ -78,6 +78,7 @@ class XacThucControllerTest {
     void pagesAreOpenToGuests() throws Exception {
         mvc.perform(get("/dang-nhap")).andExpect(status().isOk());
         mvc.perform(get("/dang-ky")).andExpect(status().isOk());
+        mvc.perform(get("/quen-mat-khau")).andExpect(status().isOk());
     }
 
     @Test

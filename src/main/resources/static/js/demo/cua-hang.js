@@ -208,7 +208,7 @@ function initShop() {
 
     function filtered() {
         let list = [...PRODUCTS];
-        if (state.q) list = list.filter((p) => p.name.toLowerCase().includes(state.q.toLowerCase()));
+        if (state.q) list = list.filter((p) => khopTuKhoa(p.name, state.q));
         if (state.cat) list = list.filter((p) => p.cat === state.cat);
         if (state.season) list = list.filter((p) => {
             const seasons = p.seasons || [];
@@ -329,7 +329,7 @@ function initAdminOrders() {
 
     function filtered() {
         let list = items;
-        if (state.q) list = list.filter((o) => o.code.toLowerCase().includes(state.q.toLowerCase()) || o.customer.toLowerCase().includes(state.q.toLowerCase()));
+        if (state.q) list = list.filter((o) => khopTuKhoa(`${o.code} ${o.customer}`, state.q));
         if (state.status) list = list.filter((o) => o.status === state.status);
         return list;
     }
@@ -426,8 +426,7 @@ function initAdminCustomers() {
     function filtered() {
         let list = CUSTOMERS;
         if (state.q) {
-            const q = state.q.toLowerCase();
-            list = list.filter((c) => c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q) || c.phone.includes(q));
+            list = list.filter((c) => khopTuKhoa(`${c.name} ${c.email} ${c.phone}`, state.q));
         }
         if (state.rank) list = list.filter((c) => c.rank === state.rank);
         return list;
@@ -495,7 +494,7 @@ function initAdminPromotions() {
 
     function render() {
         let list = items;
-        if (state.q) list = list.filter((v) => v.code.toLowerCase().includes(state.q.toLowerCase()));
+        if (state.q) list = list.filter((v) => khopTuKhoa(v.code, state.q));
         if (state.status) list = list.filter((v) => v.status === state.status);
 
         tbody.innerHTML = list.map((v) => `

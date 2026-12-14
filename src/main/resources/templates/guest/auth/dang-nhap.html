@@ -14,10 +14,17 @@
             <div class="page-head"><div><h1>Chào mừng bạn trở lại</h1><p>Đăng nhập để tiếp tục mua sắm tại FreshFruit.</p></div></div>
             <div class="notice notice-danger" th:if="${param.error}" role="alert">Sai số điện thoại, email hoặc mật khẩu.</div>
             <div class="notice notice-info" th:if="${param.registered}">Đã tạo tài khoản. Mời bạn đăng nhập.</div>
+            <div class="notice notice-info" th:if="${param['dat-lai']}">Đã đặt mật khẩu mới. Mời bạn đăng nhập.</div>
             <div class="notice notice-info" th:if="${param.logout}">Bạn đã đăng xuất.</div>
             <form class="form-grid" th:action="@{/dang-nhap}" method="post">
                 <div class="field full"><label for="username">Số điện thoại hoặc email</label><input class="input" id="username" name="username" type="text" autocomplete="username" required></div>
-                <div class="field full"><label for="password">Mật khẩu</label><input class="input" id="password" name="password" type="password" autocomplete="current-password" required></div>
+                <div class="field full password-field">
+                    <label for="password">Mật khẩu</label>
+                    <div class="password-input">
+                        <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+                        <button class="btn btn-ghost btn-sm password-toggle" type="button" data-toggle-password="password" aria-label="Hiện mật khẩu">Hiện</button>
+                    </div>
+                </div>
                 <div class="full"><a th:href="@{/quen-mat-khau}">Quên mật khẩu?</a></div>
                 <div class="full"><button class="btn btn-primary btn-block" type="submit">Đăng nhập</button></div>
             </form>

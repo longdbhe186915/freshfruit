@@ -22,7 +22,7 @@
         filters: [
             {
                 name: 'q', html: BO.search('q', 'Tên, email hoặc số điện thoại'),
-                test: (u, v) => `${u.hoTen} ${u.email} ${u.soDienThoai}`.toLowerCase().includes(v.trim().toLowerCase())
+                test: (u, v) => khopTuKhoa(`${u.hoTen} ${u.email} ${u.soDienThoai}`, v)
             },
             { name: 'trangThai', html: BO.filter('trangThai', 'Mọi trạng thái', Object.entries(TRANG_THAI).map(([ma, [ten]]) => [ma, ten])), test: (u, v) => u.trangThai === v }
         ],

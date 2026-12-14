@@ -11,7 +11,7 @@ import java.math.BigDecimal;
  * (service kiểm trạng thái + cửa sổ thời gian trước khi ghi).
  */
 public record SuaVoucherRequest(
-        @Size(max = 200) String ten,
+        @Size(max = 200, message = "Độ dài không hợp lệ (từ {min} đến {max}).") String ten,
         @Min(value = 1, message = "Số lượng phải từ 1 trở lên.") Integer so_luong,
         @DecimalMin(value = "0", message = "Đơn tối thiểu không được âm.") BigDecimal don_toi_thieu,
         @DecimalMin(value = "0.01", message = "Trần giảm phải lớn hơn 0.") BigDecimal tran_giam,

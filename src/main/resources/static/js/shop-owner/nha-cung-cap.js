@@ -8,7 +8,7 @@
         heads: ['Tên', 'Số điện thoại', 'Địa chỉ', 'Trạng thái', 'Thao tác'],
         load: () => BO.get('/api/quan-tri/nha-cung-cap'),
         empty: 'Không có nhà cung cấp phù hợp.',
-        filters: [{ name: 'q', html: BO.search('q', 'Tìm theo tên hoặc số điện thoại'), test: (s, v) => `${s.ten} ${s.sdt}`.toLowerCase().includes(v.trim().toLowerCase()) }],
+        filters: [{ name: 'q', html: BO.search('q', 'Tìm theo tên hoặc số điện thoại'), test: (s, v) => khopTuKhoa(`${s.ten} ${s.sdt}`, v) }],
         row: (s) => `<tr><td>${esc(s.ten)}</td><td>${esc(s.sdt)}</td><td>${esc(s.dia_chi)}</td>
             <td>${s.hoat_dong ? BO.badge('Đang hợp tác', 'success') : BO.badge('Đã ngừng', 'warning')}</td>
             <td class="cell-actions">${BO.button('edit', 'Sửa', s.id)}${s.hoat_dong ? BO.button('stop', 'Ngừng hợp tác', s.id, 'danger') : ''}</td></tr>`

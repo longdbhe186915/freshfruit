@@ -1,5 +1,8 @@
 package com.group6.freshfruit.repository;
 
+import com.group6.freshfruit.util.TimKiem;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -217,7 +220,46 @@ public class NguoiDungRepository {
      * Không chọn password_hash hay token.
      */
     public List<TaiKhoanQuanTri> search(String tuKhoa, String vaiTro, String trangThai, int limit, int offset) {
-        String pattern = tuKhoa == null ? null : "%" + tuKhoa + "%";
+        if (tuKhoa == null) {
+            return jdbc.sql("""
+                            SELECT u.id, u.full_name, u.email, u.phone, u.status_code,
+                                   u.email_verified_at IS NOT NULL AS da_xac_minh,
+                                   DATE_FORMAT(u.created_at, '%Y-%m-%d') AS ngay_tao,
+                                   COALESCE((SELECT GROUP_CONCAT(r.code ORDER BY r.code) FROM user_roles ur
+                                             JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id), '') AS vai_tro
+                            FROM users u
+                            WHERE (? IS NULL OR EXISTS (SELECT 1 FROM user_roles ur2 JOIN roles r2 ON r2.id = ur2.role_id
+                                                      WHERE ur2.user_id = u.id AND r2.code = ?))
+                              AND (? IS NULL OR u.status_code = ?)
+                            ORDER BY u.id DESC
+                            LIMIT ? OFFSET ?""")
+                    .params(vaiTro, vaiTro, trangThai, trangThai, limit, offset)
+                    .query(NguoiDungRepository::mapAdmin)
+                    .list();
+        }
+        return searchByRoleAndStatus(vaiTro, trangThai).stream()
+                .filter(u -> TimKiem.khopMotTrong(tuKhoa, u.hoTen(), u.email(), u.soDienThoai()))
+                .skip(offset)
+                .limit(limit)
+                .toList();
+    }
+
+    public long countSearch(String tuKhoa, String vaiTro, String trangThai) {
+        if (tuKhoa == null) {
+            return jdbc.sql("""
+                            SELECT COUNT(*) FROM users u
+                            WHERE (? IS NULL OR EXISTS (SELECT 1 FROM user_roles ur2 JOIN roles r2 ON r2.id = ur2.role_id
+                                                      WHERE ur2.user_id = u.id AND r2.code = ?))
+                              AND (? IS NULL OR u.status_code = ?)""")
+                    .params(vaiTro, vaiTro, trangThai, trangThai)
+                    .query(Long.class).single();
+        }
+        return searchByRoleAndStatus(vaiTro, trangThai).stream()
+                .filter(u -> TimKiem.khopMotTrong(tuKhoa, u.hoTen(), u.email(), u.soDienThoai()))
+                .count();
+    }
+
+    private List<TaiKhoanQuanTri> searchByRoleAndStatus(String vaiTro, String trangThai) {
         return jdbc.sql("""
                         SELECT u.id, u.full_name, u.email, u.phone, u.status_code,
                                u.email_verified_at IS NOT NULL AS da_xac_minh,
@@ -225,29 +267,19 @@ public class NguoiDungRepository {
                                COALESCE((SELECT GROUP_CONCAT(r.code ORDER BY r.code) FROM user_roles ur
                                          JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id), '') AS vai_tro
                         FROM users u
-                        WHERE (? IS NULL OR u.full_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)
-                          AND (? IS NULL OR EXISTS (SELECT 1 FROM user_roles ur2 JOIN roles r2 ON r2.id = ur2.role_id
-                                                    WHERE ur2.user_id = u.id AND r2.code = ?))
+                        WHERE (? IS NULL OR EXISTS (SELECT 1 FROM user_roles ur2 JOIN roles r2 ON r2.id = ur2.role_id
+                                                  WHERE ur2.user_id = u.id AND r2.code = ?))
                           AND (? IS NULL OR u.status_code = ?)
-                        ORDER BY u.id DESC
-                        LIMIT ? OFFSET ?""")
-                .params(pattern, pattern, pattern, pattern, vaiTro, vaiTro, trangThai, trangThai, limit, offset)
-                .query((rs, n) -> new TaiKhoanQuanTri(rs.getLong("id"), rs.getString("full_name"), rs.getString("email"),
-                        rs.getString("phone"), rs.getString("vai_tro"), rs.getString("status_code"),
-                        rs.getBoolean("da_xac_minh"), rs.getString("ngay_tao")))
+                        ORDER BY u.id DESC""")
+                .params(vaiTro, vaiTro, trangThai, trangThai)
+                .query(NguoiDungRepository::mapAdmin)
                 .list();
     }
 
-    public long countSearch(String tuKhoa, String vaiTro, String trangThai) {
-        String pattern = tuKhoa == null ? null : "%" + tuKhoa + "%";
-        return jdbc.sql("""
-                        SELECT COUNT(*) FROM users u
-                        WHERE (? IS NULL OR u.full_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)
-                          AND (? IS NULL OR EXISTS (SELECT 1 FROM user_roles ur2 JOIN roles r2 ON r2.id = ur2.role_id
-                                                    WHERE ur2.user_id = u.id AND r2.code = ?))
-                          AND (? IS NULL OR u.status_code = ?)""")
-                .params(pattern, pattern, pattern, pattern, vaiTro, vaiTro, trangThai, trangThai)
-                .query(Long.class).single();
+    private static TaiKhoanQuanTri mapAdmin(ResultSet rs, int rowNum) throws SQLException {
+        return new TaiKhoanQuanTri(rs.getLong("id"), rs.getString("full_name"), rs.getString("email"),
+                rs.getString("phone"), rs.getString("vai_tro"), rs.getString("status_code"),
+                rs.getBoolean("da_xac_minh"), rs.getString("ngay_tao"));
     }
 
     public Optional<TaiKhoanQuanTri> findForAdmin(long id) {

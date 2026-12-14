@@ -13,14 +13,26 @@
 /* Sản phẩm thật, nạp từ GET /api/san-pham (đang bán). Danh mục suy ra từ chính danh sách này. */
 const CATEGORIES = [];
 const PRODUCTS = [];
-const productsReady = fetch('/api/san-pham')
-    .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
-    .then((list) => list.forEach((x) => {
-        const cat = String(x.danh_muc_id);
-        if (!CATEGORIES.some((c) => c.id === cat)) CATEGORIES.push({ id: cat, name: x.ten_danh_muc });
-        PRODUCTS.push({ id: x.id, name: x.ten, cat, price: Number(x.gia), sku: x.sku_id, unit: x.quy_cach, image: x.anh, desc: x.mo_ta || '', status: 'active' });
-    }))
-    .catch(() => toast('Không tải được danh sách sản phẩm', 'error'));
+let productsError = false;
+async function loadProducts() {
+    CATEGORIES.length = 0;
+    PRODUCTS.length = 0;
+    productsError = false;
+    try {
+        const res = await fetch('/api/san-pham');
+        if (!res.ok) throw new Error(res.status);
+        const list = await res.json();
+        list.forEach((x) => {
+            const cat = String(x.danh_muc_id);
+            if (!CATEGORIES.some((c) => c.id === cat)) CATEGORIES.push({ id: cat, name: x.ten_danh_muc });
+            PRODUCTS.push({ id: x.id, name: x.ten, cat, price: Number(x.gia), sku: x.sku_id, unit: x.quy_cach, image: x.anh, desc: x.mo_ta || '', status: 'active' });
+        });
+    } catch {
+        productsError = true;
+        toast('Không tải được danh sách sản phẩm', 'error');
+    }
+}
+const productsReady = loadProducts();
 
 const CURRENT_CUSTOMER = 'Khách hàng';
 
@@ -49,17 +61,25 @@ const statusBadge = (s) => {
 
 const productById = (id) => PRODUCTS.find((p) => p.id === Number(id));
 const catName = (id) => CATEGORIES.find((c) => c.id === id)?.name || id;
-// Chưa tải ảnh thì để ô trống.
-const productImg = (p) => p.image ? esc(p.image) : 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+// Thiếu ảnh từ API hoặc ảnh lỗi tải thì dùng ảnh mẫu có sẵn trong dự án.
+const FALLBACK_PRODUCT_IMG = '/images/tao.jpg';
+const productImg = (p) => (p && p.image) ? esc(p.image) : FALLBACK_PRODUCT_IMG;
+document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement) || img.dataset.fallbackApplied) return;
+    img.dataset.fallbackApplied = '1';
+    img.src = FALLBACK_PRODUCT_IMG;
+}, true);
 
 /* =====================================================================
    GIỎ HÀNG: lưu trong DB (bảng carts, cart_items), JS chỉ gọi API.
    Thêm vào giỏ: POST /api/gio-hang/dong {sku_id, so_luong}. Số trên biểu tượng giỏ: GET /api/gio-hang.
    ===================================================================== */
 async function updateCartBadge() {
-    if (document.getElementById('loginModal')) return; // chưa đăng nhập thì chưa có giỏ
+    if (document.getElementById('loginModal') || !$$('[data-cart-count]').length) return; // chưa đăng nhập hoặc trang không có giỏ
     const res = await fetch('/api/gio-hang').catch(() => null);
-    if (!res || !res.ok) return;
+    const ct = res?.headers.get('Content-Type') || '';
+    if (!res || !res.ok || !ct.includes('application/json')) return;
     const n = (await res.json()).reduce((sum, l) => sum + l.so_luong, 0);
     $$('[data-cart-count]').forEach((el) => {
         el.textContent = n;
@@ -89,11 +109,11 @@ function productCard(p) {
     <article class="card product-card">
         <a href="/san-pham/${p.id}" class="thumb"><img src="${productImg(p)}" alt="${esc(p.name)}" loading="lazy"></a>
         <div class="body">
-            <div class="small muted">${esc(catName(p.cat))}</div>
+            <div class="product-cat">${esc(catName(p.cat))}</div>
             <h3><a href="/san-pham/${p.id}" class="link-plain">${esc(p.name)}</a></h3>
             <div class="foot">
-                <span class="price">${money(p.price)} <small>/${esc(p.unit)}</small></span>
-                <button class="btn btn-primary btn-sm" type="button" data-add="${p.id}" aria-label="Thêm ${esc(p.name)} vào giỏ">+</button>
+                <div class="price-row"><span class="price">${money(p.price)}</span><span class="product-unit">/${esc(p.unit)}</span></div>
+                <button class="btn btn-primary btn-sm" type="button" data-add="${p.id}">Thêm vào giỏ</button>
             </div>
         </div>
     </article>`;
@@ -107,12 +127,40 @@ function bindAddButtons(root = document) {
 
 function initHome() {
     const tiles = $('[data-category-tiles]');
-    if (tiles) tiles.innerHTML = CATEGORIES.map((c) => {
-        const first = PRODUCTS.find((p) => p.cat === c.id);
-        return `<a class="category-tile" href="/san-pham?cat=${c.id}"><img src="${productImg(first)}" alt=""><span>${esc(c.name)}</span></a>`;
-    }).join('');
     const grid = $('[data-featured-products]');
-    if (grid) grid.innerHTML = PRODUCTS.slice(0, 12).map(productCard).join('');
+    if (productsError) {
+        if (tiles) tiles.innerHTML = '<p class="muted small home-status">Không tải được danh mục sản phẩm.</p>';
+        if (grid) {
+            grid.innerHTML = '<div class="empty-state home-status"><p>Không tải được danh sách sản phẩm.</p><button class="btn btn-outline btn-sm mt-8" type="button" data-retry-products>Thử lại</button></div>';
+            $('[data-retry-products]', grid)?.addEventListener('click', async () => {
+                if (tiles) tiles.innerHTML = '<p class="muted small home-status">Đang tải danh mục...</p>';
+                grid.innerHTML = '<p class="muted small home-status">Đang tải sản phẩm...</p>';
+                await loadProducts();
+                initHome();
+            });
+        }
+        return;
+    }
+    if (tiles) {
+        tiles.innerHTML = CATEGORIES.length
+            ? CATEGORIES.map((c) => {
+                const first = PRODUCTS.find((p) => p.cat === c.id);
+                const count = PRODUCTS.filter((p) => p.cat === c.id).length;
+                return `<a class="home-cat-card" href="/san-pham?cat=${encodeURIComponent(c.id)}">
+                    <img src="${productImg(first)}" alt="${esc(c.name)}">
+                    <span class="home-cat-info">
+                        <strong>${esc(c.name)}</strong>
+                        <span class="small muted">${num(count)} sản phẩm</span>
+                    </span>
+                </a>`;
+            }).join('')
+            : '<p class="muted small home-status">Chưa có danh mục nào đang hiển thị.</p>';
+    }
+    if (grid) {
+        grid.innerHTML = PRODUCTS.length
+            ? PRODUCTS.slice(0, 8).map(productCard).join('')
+            : '<div class="empty-state home-status"><p>Hiện chưa có sản phẩm nào đang mở bán.</p></div>';
+    }
     bindAddButtons();
 }
 
@@ -529,6 +577,7 @@ function initAdminReports() {
    ===================================================================== */
 document.addEventListener('DOMContentLoaded', async () => {
     updateCartBadge();
+    window.addEventListener('cart:changed', updateCartBadge);
     await productsReady;
     const page = document.body.dataset.page;
     const routes = {

@@ -15,6 +15,16 @@ public interface GiaBienTheRepository extends JpaRepository<GiaBienThe, Long> {
     @Query(value = "SELECT price FROM v_current_prices WHERE variant_id = :id", nativeQuery = true)
     Optional<BigDecimal> currentPrice(@Param("id") Long variantId);
 
+    /** Giá hiện hành cho nhiều biến thể, dùng cùng view với currentPrice để giữ quy tắc giá. */
+    @Query(value = "SELECT variant_id AS variantId, price AS price FROM v_current_prices "
+            + "WHERE variant_id IN (:ids)", nativeQuery = true)
+    List<CurrentPriceRow> currentPrices(@Param("ids") List<Long> variantIds);
+
+    interface CurrentPriceRow {
+        Long getVariantId();
+        BigDecimal getPrice();
+    }
+
     /** Thời điểm lấy theo giờ DB để khớp view; người đổi tra theo email đăng nhập. */
     @Modifying
     @Query(value = """

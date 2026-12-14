@@ -1,16 +1,21 @@
 'use strict';
 /*
- * Khối "Mã giảm giá đang phát" ở trang sản phẩm (templates/guest/product/*.html).
- * LUỒNG: GET /api/voucher/cong-khai -> voucher công khai còn hiệu lực (không cần đăng nhập).
- *        Khách đã đăng nhập bấm "Lưu" -> POST /api/voucher/{id}/luu; chưa đăng nhập thì layout tự mở hộp thoại
- *        đăng nhập (shared/ui.js chặn link, main.js gắn sự kiện).
- * Dùng bởi: <div class="voucher-grid" data-voucher-strip></div>; không có khối này thì file không làm gì.
+ * Khối "Mã giảm giá đang phát" ở trang chủ và trang sản phẩm (templates/guest/home/index.html, product/*.html).
+ * LUỒNG: Khách chưa đăng nhập -> GET /api/voucher/cong-khai; bấm Lưu -> mở hộp thoại đăng nhập (shared/ui.js).
+ *        Khách đã đăng nhập -> GET /api/voucher (có `da_luu`); bấm Lưu -> POST /api/voucher/{id}/luu.
  */
 (() => {
     const host = $('[data-voucher-strip]');
     if (!host) return;
 
+    const signedIn = !$('#loginModal');
     const conHieuLuc = (v) => v.da_dung < v.total_quantity;
+
+    function actionHtml(v) {
+        if (!signedIn) return '<a class="btn btn-primary btn-sm" href="/kho-voucher">Lưu voucher</a>';
+        if (v.da_luu) return '<span class="badge badge-success">Đã lưu</span>';
+        return `<button class="btn btn-primary btn-sm" type="button" data-save-voucher="${v.id}" ${conHieuLuc(v) ? '' : 'disabled'}>Lưu voucher</button>`;
+    }
 
     function card(v) {
         const giam = v.discount_type_code === 'percent'
@@ -22,17 +27,41 @@
             <p class="voucher-value">${giam}</p>
             <p class="small muted">Đơn tối thiểu ${money(v.min_order_value)} · còn ${num(v.total_quantity - v.da_dung)} lượt</p>
             <p class="small muted">Hạn dùng ${fmtDate(String(v.ends_at).slice(0, 10))}</p>
-            ${v.da_luu
-                ? '<span class="badge badge-success">Đã lưu</span>'
-                : `<a class="btn btn-primary btn-sm" href="/kho-voucher">Lưu voucher</a>`}
+            ${actionHtml(v)}
         </article>`;
     }
 
-    fetch('/api/voucher/cong-khai')
-        .then((r) => (r.ok ? r.json() : []))
-        .then((rows) => {
-            host.innerHTML = rows.length ? rows.map(card).join('')
-                : '<p class="muted">Cửa hàng chưa phát mã giảm giá nào.</p>';
-        })
-        .catch(() => { host.innerHTML = '<p class="muted">Không tải được danh sách mã giảm giá.</p>'; });
+    async function loadVouchers() {
+        host.innerHTML = '<p class="muted small home-status">Đang tải mã giảm giá...</p>';
+        try {
+            const res = await fetch(signedIn ? '/api/voucher' : '/api/voucher/cong-khai');
+            if (!res.ok) throw new Error(res.status);
+            const rows = await res.json();
+            host.innerHTML = rows.length
+                ? rows.map(card).join('')
+                : '<div class="home-empty-inline home-status"><span class="muted small">Hiện chưa có mã giảm giá công khai đang phát.</span><a class="link-more small" href="/kho-voucher">Xem kho voucher</a></div>';
+        } catch {
+            host.innerHTML = '<div class="home-empty-inline home-status"><span class="muted small">Không tải được danh sách mã giảm giá.</span><button class="btn btn-outline btn-sm" type="button" data-retry-vouchers>Thử lại</button></div>';
+        }
+    }
+
+    host.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-retry-vouchers]')) {
+            loadVouchers();
+            return;
+        }
+        const btn = e.target.closest('[data-save-voucher]');
+        if (!btn) return;
+        btn.disabled = true;
+        try {
+            await postJson(`/api/voucher/${btn.dataset.saveVoucher}/luu`);
+            toast('Đã lưu voucher vào kho.');
+            await loadVouchers();
+        } catch (err) {
+            toast(err.message || 'Không lưu được voucher.', 'error');
+            btn.disabled = false;
+        }
+    });
+
+    loadVouchers();
 })();

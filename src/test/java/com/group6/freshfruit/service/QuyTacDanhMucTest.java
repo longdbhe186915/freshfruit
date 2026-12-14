@@ -40,5 +40,8 @@ class QuyTacDanhMucTest {
         var service = new SanPhamService(products, null, null, null, null, null);
 
         assertEquals(List.of(), service.storefront());
+        when(products.findById(1L)).thenReturn(Optional.of(hidden));
+        var missing = assertThrows(LoiApiException.class, () -> service.storefrontProduct(1L));
+        assertEquals("Không có sản phẩm này.", missing.getMessage());
     }
 }

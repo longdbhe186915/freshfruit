@@ -65,8 +65,20 @@ public class SanPhamService {
     @Transactional(readOnly = true)
     public List<SanPhamCuaHangDto> storefront() {
         return products.findAllByOrderByIdDesc().stream()
-                .filter(p -> p.isOnSale() && p.getCategory().isVisible())
-                .map(this::toStoreDto).filter(Objects::nonNull).toList();
+                .filter(this::visibleOnStore).map(this::toStoreDto).filter(Objects::nonNull).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public SanPhamCuaHangDto storefrontProduct(Long id) {
+        var product = find(id);
+        if (!visibleOnStore(product)) throw LoiApiException.notFound("Không có sản phẩm này.");
+        var dto = toStoreDto(product);
+        if (dto == null) throw LoiApiException.notFound("Không có sản phẩm này.");
+        return dto;
+    }
+
+    private boolean visibleOnStore(SanPham p) {
+        return p.isOnSale() && p.getCategory().isVisible();
     }
 
     private SanPhamCuaHangDto toStoreDto(SanPham p) {

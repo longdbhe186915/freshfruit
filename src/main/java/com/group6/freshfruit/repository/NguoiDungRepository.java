@@ -288,6 +288,25 @@ public class NguoiDungRepository {
         return jdbc.sql("SELECT phone FROM users WHERE id = ?").param(userId).query(String.class).optional();
     }
 
+    public Optional<HoSo> findProfile(long userId) {
+        return jdbc.sql("SELECT id, full_name, email, phone, avatar_url FROM users WHERE id = ?")
+                .param(userId)
+                .query((rs, n) -> new HoSo(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)))
+                .optional();
+    }
+
+    public boolean phoneTakenByOther(String phone, long userId) {
+        return jdbc.sql("SELECT COUNT(*) FROM users WHERE phone = ? AND id <> ?")
+                .params(phone, userId).query(Long.class).single() > 0;
+    }
+
+    public int updateProfile(long userId, String fullName, String phone) {
+        return jdbc.sql("UPDATE users SET full_name = ?, phone = ? WHERE id = ?")
+                .params(fullName, phone, userId).update();
+    }
+
+    public record HoSo(long id, String hoTen, String email, String sdt, String anh) {}
+
     /** Đã có tài khoản Shop Owner ở bất kỳ trạng thái nào chưa (hệ thống chỉ một cửa hàng). */
     public boolean hasShopOwner() {
         return jdbc.sql("""

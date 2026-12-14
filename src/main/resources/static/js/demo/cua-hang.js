@@ -13,12 +13,29 @@
 /* Sản phẩm thật, nạp từ GET /api/san-pham (đang bán). Danh mục suy ra từ chính danh sách này. */
 const CATEGORIES = [];
 const PRODUCTS = [];
+function mapStore(x) {
+    return {
+        id: Number(x.id),
+        name: x.ten,
+        cat: String(x.danh_muc_id),
+        price: Number(x.gia),
+        sku: x.sku_id,
+        unit: x.quy_cach,
+        image: x.anh,
+        desc: x.mo_ta || '',
+        seasons: x.mua || [],
+        status: 'active'
+    };
+}
+function rememberCategory(p, tenDanhMuc) {
+    if (!CATEGORIES.some((c) => c.id === p.cat)) CATEGORIES.push({ id: p.cat, name: tenDanhMuc });
+}
 const productsReady = fetch('/api/san-pham')
     .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
     .then((list) => list.forEach((x) => {
-        const cat = String(x.danh_muc_id);
-        if (!CATEGORIES.some((c) => c.id === cat)) CATEGORIES.push({ id: cat, name: x.ten_danh_muc });
-        PRODUCTS.push({ id: x.id, name: x.ten, cat, price: Number(x.gia), sku: x.sku_id, unit: x.quy_cach, image: x.anh, desc: x.mo_ta || '', seasons: x.mua || [], status: 'active' });
+        const p = mapStore(x);
+        rememberCategory(p, x.ten_danh_muc);
+        PRODUCTS.push(p);
     }))
     .catch(() => toast('Không tải được danh sách sản phẩm', 'error'));
 
@@ -47,7 +64,7 @@ const statusBadge = (s) => {
     return `<span class="badge badge-${st.badge}">${st.label}</span>`;
 };
 
-const productById = (id) => PRODUCTS.find((p) => p.id === Number(id));
+const productById = (id) => PRODUCTS.find((p) => String(p.id) === String(id));
 const catName = (id) => CATEGORIES.find((c) => c.id === id)?.name || id;
 const SEASON_LABEL = { spring: 'Xuân', summer: 'Hạ', autumn: 'Thu', winter: 'Đông' };
 const currentSeason = () => {
@@ -180,11 +197,20 @@ function initShop() {
 /* =====================================================================
    CHI TIẾT SẢN PHẨM
    ===================================================================== */
-function initProductDetail() {
+async function initProductDetail() {
     const root = $('#detailRoot');
     if (!root) return;
-    const id = Number(document.body.dataset.productId);
-    const p = productById(id);
+    const id = Number(document.body.dataset.productId || location.pathname.split('/').pop());
+    let p = productById(id);
+    if (!p && Number.isFinite(id)) {
+        const res = await fetch('/api/san-pham/' + id).catch(() => null);
+        if (res && res.ok) {
+            const x = await res.json();
+            p = mapStore(x);
+            rememberCategory(p, x.ten_danh_muc);
+            if (!productById(p.id)) PRODUCTS.push(p);
+        }
+    }
     if (!p) { root.innerHTML = '<p class="muted">Sản phẩm không còn bán.</p>'; return; }
 
     $('#detailImage').src = productImg(p);
@@ -557,5 +583,5 @@ document.addEventListener('DOMContentLoaded', async () => {
         'admin-promotions': initAdminPromotions,
         'admin-reports': initAdminReports
     };
-    if (routes[page]) routes[page]();
+    if (routes[page]) await routes[page]();
 });

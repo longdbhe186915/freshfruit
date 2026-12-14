@@ -225,3 +225,7 @@ Agent cập nhật sau mỗi bước.
 - [x] Giữ giao diện mới, tải lại khi lỗi, ảnh thay thế và bộ lọc mùa từ develop; danh sách nổi bật lấy tối đa 8 sản phẩm theo mùa, thiếu thì dùng danh sách đang bán.
 - [x] API trả thêm `mua`; fetch mùa cùng truy vấn sản phẩm để giữ tốc độ truy vấn theo lô, không phát sinh một truy vấn cho mỗi sản phẩm.
 - [x] `mvn -o verify`: BUILD SUCCESS, 121 test qua; API trả 35 sản phẩm đều có mùa (~1,3 giây). Kiểm tra JS: lọc sản phẩm theo mùa và fallback khi không có sản phẩm đúng mùa qua; `node --check` và `git diff --check` qua.
+
+## Gộp origin/develop vào Hieu (14/12/2026)
+- [x] Giữ API danh sách theo lô từ develop và route chi tiết sản phẩm Hiếu; ghép UI tải lại khi lỗi với mapping dữ liệu mùa vụ.
+- [x] Gộp test tối ưu danh sách và kiểm tra sản phẩm ẩn; rà conflict và route.

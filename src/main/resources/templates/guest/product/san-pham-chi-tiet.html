@@ -4,11 +4,11 @@
     -> TrangChuController (chỉ trả view, chưa có service / repository)
     -> templates/guest/product/san-pham-chi-tiet.html
     -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="product-detail"
-  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+  Dữ liệu: GET /api/san-pham/{id} (JS demo/cua-hang.js), fallback GET /api/san-pham.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Chi tiết sản phẩm')}"></head>
-<body data-page="product-detail" th:attr="data-product-id=${productId}">
+<body data-page="product-detail" th:data-product-id="${productId}">
 <header th:replace="~{layout/customer :: header('shop')}"></header>
 
 <main class="container">
@@ -59,8 +59,8 @@
 </main>
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
-</body>
-</html>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
 <script th:src="@{/js/customer/voucher-cong-khai.js}"></script>
+</body>
+</html>
 

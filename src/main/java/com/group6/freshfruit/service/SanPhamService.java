@@ -95,6 +95,36 @@ public class SanPhamService {
         }).filter(Objects::nonNull).toList();
     }
 
+    /** Chi tiết công khai, giữ route sản phẩm của Hiếu; chỉ trả sản phẩm đủ điều kiện hiển thị. */
+    @Transactional(readOnly = true)
+    public SanPhamCuaHangDto storefrontProduct(Long id) {
+        var product = find(id);
+        if (!visibleOnStore(product)) throw LoiApiException.notFound("Không có sản phẩm này.");
+        var dto = toStoreDto(product);
+        if (dto == null) throw LoiApiException.notFound("Không có sản phẩm này.");
+        return dto;
+    }
+
+    private boolean visibleOnStore(SanPham product) {
+        return product.isOnSale() && product.getCategory().isVisible();
+    }
+
+    private SanPhamCuaHangDto toStoreDto(SanPham product) {
+        record Priced(BienThe variant, BigDecimal price) {}
+        return variants.findByProduct_IdOrderById(product.getId()).stream()
+                .filter(BienThe::isOnSale)
+                .flatMap(variant -> prices.currentPrice(variant.getId())
+                        .stream().map(price -> new Priced(variant, price)))
+                .min(Comparator.comparing(Priced::price))
+                .map(candidate -> new SanPhamCuaHangDto(product.getId(), product.getName(),
+                        product.getDescription(), product.getCategory().getId(), product.getCategory().getName(),
+                        primaryImage(images.findByProductIdOrderById(product.getId())), candidate.price(),
+                        candidate.variant().getQuantity().stripTrailingZeros().toPlainString() + " "
+                                + candidate.variant().getUnit().getCode(), candidate.variant().getId(),
+                        List.copyOf(product.getSeasons() == null ? Set.of() : product.getSeasons())))
+                .orElse(null);
+    }
+
     private static String primaryImage(List<AnhSanPham> list) {
         return list.stream().filter(AnhSanPham::isPrimaryImage).findFirst()
                 .or(() -> list.stream().findFirst()).map(AnhSanPham::getUrl).orElse(null);

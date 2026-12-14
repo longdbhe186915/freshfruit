@@ -47,6 +47,19 @@ class QuyTacDanhMucTest {
     }
 
     @Test
+    void storefrontProductHidesProductInHiddenCategory() {
+        var products = mock(SanPhamRepository.class);
+        var hidden = new SanPham();
+        hidden.setStatusCode("on_sale");
+        hidden.setCategory(new DanhMuc()); // danh mục mặc định là chưa hiện
+        when(products.findById(1L)).thenReturn(Optional.of(hidden));
+        var service = new SanPhamService(products, null, null, null, null, null);
+
+        var missing = assertThrows(LoiApiException.class, () -> service.storefrontProduct(1L));
+        assertEquals("Không có sản phẩm này.", missing.getMessage());
+    }
+
+    @Test
     void storefrontUsesBatchedDataAndReturnsCheapestSellingVariantAndPrimaryImage() {
         var products = mock(SanPhamRepository.class);
         var images = mock(AnhSanPhamRepository.class);

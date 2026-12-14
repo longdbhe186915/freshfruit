@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /tai-khoan/ho-so
-    -> SampleUiController (chỉ trả view, chưa có service / repository)
+    -> SampleUiController (trả view)
     -> templates/customer/account/ho-so.html
-    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="profile"
-  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+    -> JS: customer/ho-so.js
+  JS gọi: GET /api/ho-so (điền form), PATCH /api/ho-so {ho_ten, sdt}, POST /api/mat-khau/doi.
+  Sổ địa chỉ trên trang này chưa nối API (dùng lúc thanh toán).
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Hồ sơ cá nhân')}"></head>
@@ -26,7 +27,7 @@
                 <div class="field"><label for="profileName">Họ và tên</label><input class="input" id="profileName"></div>
                 <div class="field"><label for="profilePhone">Số điện thoại</label><input class="input" id="profilePhone"></div>
                 <div class="field full"><label for="profileEmail">Email</label><input class="input" id="profileEmail" readonly></div>
-                <div class="full"><button class="btn btn-primary" type="button">Lưu thay đổi</button></div>
+                <div class="full"><button class="btn btn-primary" id="profileSave" type="button">Lưu thay đổi</button></div>
             </form></div>
         </section>
         <section class="card" id="dia-chi">
@@ -39,12 +40,13 @@
                 <div class="field"><label for="currentPassword">Mật khẩu hiện tại</label><input class="input" id="currentPassword" type="password"></div>
                 <div class="field"><label for="profileNewPassword">Mật khẩu mới</label><input class="input" id="profileNewPassword" type="password"></div>
                 <div class="field full"><label for="profileConfirmPassword">Nhập lại mật khẩu mới</label><input class="input" id="profileConfirmPassword" type="password"></div>
-                <div class="full"><button class="btn btn-outline" type="button">Cập nhật mật khẩu</button></div>
+                <div class="full"><button class="btn btn-outline" id="passwordSave" type="button">Cập nhật mật khẩu</button></div>
             </form></div>
         </section>
     </div>
 </main>
 <footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/customer/ho-so.js}"></script>
 </body>
 </html>

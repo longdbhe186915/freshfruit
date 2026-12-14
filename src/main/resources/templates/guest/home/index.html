@@ -1,76 +1,88 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /
-    -> HomePageController (chỉ trả view, chưa có service / repository)
+    -> HomePageController
     -> templates/guest/home/index.html
-    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="home"
-  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+    -> JS: demo/cua-hang.js (/api/san-pham), customer/combo-cong-khai.js (/api/combo/cong-khai),
+           customer/voucher-cong-khai.js (/api/voucher/cong-khai hoặc /api/voucher)
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Trang chủ')}"></head>
 <body data-page="home">
 <header th:replace="~{layout/customer :: header('home')}"></header>
 
-<main class="container">
-    <section class="hero">
-        <div>
-            <h1>Hoa quả tươi mỗi ngày, giao trong Hà Nội</h1>
-            <p>Chọn hoa quả theo mùa từ các nhà vườn uy tín. Tươi, sạch, giá rõ ràng, giao trong ngày.</p>
-            <div class="hero-actions">
-                <a th:href="@{/san-pham}" class="btn btn-light">Mua sắm ngay</a>
-                <a th:href="@{/don-hang-cua-toi}" class="btn btn-outline">Đơn hàng của tôi</a>
+<main class="container home-main">
+    <section class="home-hero" aria-labelledby="home-hero-title">
+        <div class="home-hero-copy">
+            <span class="home-eyebrow">FreshFruit · Giao hàng Hà Nội</span>
+            <h1 id="home-hero-title">Tươi ngon mỗi ngày.<br><span>Chọn vị bạn yêu.</span></h1>
+            <p class="home-hero-lead">Từ loại quả quen thuộc đến những combo đầy màu sắc. Chọn món bạn thích cho bữa ăn và những khoảnh khắc mỗi ngày.</p>
+            <div class="home-hero-actions">
+                <a th:href="@{/san-pham}" class="btn btn-primary home-hero-cta">Mua sắm ngay</a>
+                <a href="#home-categories-title" class="home-hero-secondary">Khám phá danh mục</a>
             </div>
         </div>
-        <div class="hero-art" aria-hidden="true">
-            <img th:src="@{/images/dau.jpg}" alt="">
-            <img th:src="@{/images/xoai.jpg}" alt="">
-            <img th:src="@{/images/tao.jpg}" alt="">
-            <img th:src="@{/images/kiwi.jpg}" alt="">
+        <div class="home-hero-media">
+            <img class="home-hero-photo" th:src="@{/images/hero-fruit-basket.webp}"
+                 width="1536" height="1024" fetchpriority="high"
+                 alt="Giỏ trái cây nhiều màu sắc với cam, xoài, nho, táo, dâu và kiwi">
         </div>
     </section>
 
-    <section class="section section-box">
+    <section class="home-section home-categories" aria-labelledby="home-categories-title">
         <div class="section-head">
-            <h2>Danh mục</h2>
-            <a th:href="@{/san-pham}">Xem tất cả</a>
+            <div>
+                <h2 id="home-categories-title">Danh mục sản phẩm</h2>
+                <p class="muted small">Chọn nhóm trái cây phù hợp với khẩu vị của bạn</p>
+            </div>
+            <a th:href="@{/san-pham}" class="home-section-link">Xem tất cả</a>
         </div>
-        <div class="category-grid" data-category-tiles></div>
+        <div class="home-category-grid" data-category-tiles aria-live="polite">
+            <p class="muted small home-status">Đang tải danh mục...</p>
+        </div>
     </section>
 
-    <section class="section section-box">
+    <section class="home-section home-products" aria-labelledby="home-featured-title">
         <div class="section-head">
-            <h2>Sản phẩm nổi bật</h2>
-            <a th:href="@{/san-pham}">Xem tất cả</a>
+            <div>
+                <h2 id="home-featured-title">Sản phẩm nổi bật</h2>
+                <p class="muted small">Khám phá những loại quả đang có tại cửa hàng</p>
+            </div>
+            <a th:href="@{/san-pham}" class="home-section-link">Xem tất cả</a>
         </div>
-        <div class="product-grid" data-featured-products></div>
+        <div class="product-grid home-product-grid" data-featured-products aria-live="polite">
+            <p class="muted small home-status">Đang tải sản phẩm...</p>
+        </div>
     </section>
 
-    <section class="section section-box" hidden data-combo-strip>
-        <div class="section-head"><h2>Combo đang mở bán</h2></div>
-        <div class="product-grid" data-combo-list></div>
-    </section>
-
-    <section class="section section-box">
+    <section class="home-section home-combos" hidden data-combo-strip aria-labelledby="home-combos-title">
         <div class="section-head">
-            <h2>Mã giảm giá đang phát</h2>
-            <a th:href="@{/kho-voucher}">Inventory voucher của tôi</a>
+            <div>
+                <h2 id="home-combos-title">Combo đang mở bán</h2>
+                <p class="muted small">Gói trái cây kết hợp sẵn, thêm nhanh vào giỏ hàng</p>
+            </div>
+            <a th:href="@{/san-pham}" class="home-section-link">Xem thêm tại cửa hàng</a>
         </div>
-        <div class="voucher-grid" data-voucher-strip></div>
+        <div class="product-grid home-product-grid" data-combo-list aria-live="polite"></div>
     </section>
 
-    <section class="section">
-        <div class="product-grid product-grid-wide">
-            <div class="card card-body"><h3>Giao trong ngày</h3><p class="muted">Nội thành Hà Nội, đặt trước 20h.</p></div>
-            <div class="card card-body"><h3>Tươi từ nhà vườn</h3><p class="muted">Chọn lọc từng lô, không chất bảo quản.</p></div>
-            <div class="card card-body"><h3>Giá rõ ràng</h3><p class="muted">Giá theo kg, miễn phí ship đơn từ 300.000đ.</p></div>
-            <div class="card card-body"><h3>Đổi trả dễ dàng</h3><p class="muted">Hoa quả hư hỏng được đổi hoặc hoàn.</p></div>
+    <section class="home-section home-vouchers" id="home-vouchers" aria-labelledby="home-vouchers-title">
+        <div class="section-head">
+            <div>
+                <h2 id="home-vouchers-title">Mã giảm giá đang phát</h2>
+                <p class="muted small">Lưu mã vào kho cá nhân để áp dụng khi thanh toán</p>
+            </div>
+            <a th:href="@{/kho-voucher}" class="home-section-link">Kho voucher của tôi</a>
+        </div>
+        <div class="voucher-grid" data-voucher-strip aria-live="polite">
+            <p class="muted small home-status">Đang tải mã giảm giá...</p>
         </div>
     </section>
 </main>
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
-</body>
-</html>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
 <script th:src="@{/js/customer/voucher-cong-khai.js}"></script>
 <script th:src="@{/js/customer/combo-cong-khai.js}"></script>
+</body>
+</html>

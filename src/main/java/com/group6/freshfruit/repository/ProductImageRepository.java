@@ -12,6 +12,9 @@ public interface ProductImageRepository extends JpaRepository<ProductImage, Long
 
     List<ProductImage> findByProductIdOrderById(Long productId);
 
+    /** Lấy ảnh của toàn bộ danh sách sản phẩm trong một lượt, giữ thứ tự ảnh ổn định. */
+    List<ProductImage> findByProductIdInOrderByProductIdAscIdAsc(List<Long> productIds);
+
     /** Bỏ ảnh đại diện cũ trước khi đặt ảnh mới (DB chỉ cho một ảnh đại diện mỗi sản phẩm). */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE ProductImage i SET i.primaryImage = false WHERE i.productId = :productId")

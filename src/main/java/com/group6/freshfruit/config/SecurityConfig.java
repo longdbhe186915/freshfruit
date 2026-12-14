@@ -38,7 +38,7 @@ public class SecurityConfig {
                                  "/css/**", "/js/**", "/images/**", "/uploads/**", "/error").permitAll()
                 // PUBLIC ENDPOINT: khách chưa đăng nhập được xem trang chủ và sản phẩm.
                 .requestMatchers(HttpMethod.GET, "/", "/san-pham", "/san-pham/*", "/api/san-pham",
-                                 "/api/voucher/cong-khai", "/api/combo/cong-khai").permitAll()
+                                 "/api/san-pham/*", "/api/voucher/cong-khai", "/api/combo/cong-khai").permitAll()
                 // Quản trị tài khoản: chỉ Admin. Đứng trước luật GET /api/quan-tri/** bên dưới.
                 .requestMatchers(ADMIN_ACCOUNT_APIS).hasRole("ADMIN")
                 // Số dư thành viên chỉ Shop Owner; không để Staff đọc qua luật GET quản trị chung.

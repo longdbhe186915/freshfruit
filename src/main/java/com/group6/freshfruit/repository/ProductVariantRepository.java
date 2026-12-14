@@ -12,6 +12,11 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
 
     List<ProductVariant> findByProduct_IdOrderById(Long productId);
 
+    /** Lấy biến thể đang bán của toàn bộ danh sách sản phẩm trong một lượt. */
+    @Query("SELECT v FROM ProductVariant v JOIN FETCH v.unit "
+            + "WHERE v.product.id IN :productIds AND v.statusCode = 'on_sale' ORDER BY v.id")
+    List<ProductVariant> findSellingByProductIds(@Param("productIds") List<Long> productIds);
+
     long countByProduct_Id(Long productId);
 
     long countByProduct_IdAndStatusCode(Long productId, String statusCode);

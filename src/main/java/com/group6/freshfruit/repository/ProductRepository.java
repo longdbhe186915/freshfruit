@@ -10,6 +10,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     List<Product> findAllByOrderByIdDesc();
 
+    /** Cửa hàng chỉ lấy sản phẩm đang bán thuộc danh mục đang hiển thị. */
+    @Query("SELECT DISTINCT p FROM Product p JOIN FETCH p.category c LEFT JOIN FETCH p.seasons "
+            + "WHERE p.statusCode = 'on_sale' AND c.visible = true ORDER BY p.id DESC")
+    List<Product> findStorefrontProducts();
+
     List<Product> findByName(String name);
 
     long countByCategory_Id(Long categoryId);

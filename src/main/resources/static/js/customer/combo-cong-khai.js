@@ -1,42 +1,41 @@
+'use strict';
 /**
- * Combo đang mở bán trên trang sản phẩm khách.
+ * Combo đang mở bán trên trang chủ và trang sản phẩm khách.
  * LUỒNG: GET /api/combo/cong-khai -> CustomerComboController -> ComboService.dangBan -> ComboRepository.dangBan.
  *        Đã đăng nhập bấm "Thêm vào giỏ" -> POST /api/gio-hang/dong/combo {combo_id, so_luong}.
  */
 (() => {
-    const strip = document.querySelector('[data-combo-strip]');
-    const list = document.querySelector('[data-combo-list]');
+    const strip = $('[data-combo-strip]');
+    const list = $('[data-combo-list]');
     if (!strip || !list) return;
 
-    const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) =>
-        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-    const tien = (n) => Number(n || 0).toLocaleString('vi-VN');
-
-    const canMua = () => !document.querySelector('#loginModal');
+    const canMua = () => !$('#loginModal');
 
     fetch('/api/combo/cong-khai')
-        .then((r) => r.ok ? r.json() : Promise.reject(new Error('Không tải được combo.')))
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error('Không tải được combo.'))))
         .then((rows) => {
             if (!Array.isArray(rows) || rows.length === 0) return;
             list.innerHTML = rows.map((c) => `
-                <article class="product-card">
-                    <div class="product-card-body">
+                <article class="card product-card combo-card">
+                    <div class="body">
+                        <span class="badge badge-success">Combo ${num(c.so_thanh_phan)} món</span>
                         <h3>${esc(c.ten)}</h3>
-                        <p>${esc(c.mo_ta || `${c.so_thanh_phan} sản phẩm trong combo`)}</p>
-                        <div class="price">${tien(c.gia)} đ</div>
-                        <span class="badge badge-success">Đang mở bán</span>
-                        <button class="btn btn-primary btn-sm mt-8" type="button" data-combo-add="${c.id}">Thêm vào giỏ</button>
+                        <p class="small muted">${esc(c.mo_ta || `Gồm ${num(c.so_thanh_phan)} sản phẩm trong combo`)}</p>
+                        <div class="foot">
+                            <div class="price-row"><span class="price">${money(c.gia)}</span></div>
+                            <button class="btn btn-primary btn-sm" type="button" data-combo-add="${c.id}">Thêm vào giỏ</button>
+                        </div>
                     </div>
                 </article>`).join('');
             strip.hidden = false;
         })
-        .catch(() => { /* Lỗi mạng: giữ trang sản phẩm bình thường, không chặn khách mua hàng. */ });
+        .catch(() => { /* Lỗi mạng: giữ trang bình thường, không chặn khách mua hàng. */ });
 
     list.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-combo-add]');
         if (!b) return;
         if (!canMua()) {
-            document.querySelector('#loginModal')?.classList.add('open');
+            openModal('loginModal');
             return;
         }
         b.disabled = true;

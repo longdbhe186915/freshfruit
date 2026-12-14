@@ -37,6 +37,9 @@ class HomePageControllerTest {
                     .andExpect(content().string(containsString("id=\"loginModal\"")))
                     .andExpect(content().string(not(containsString("/dang-xuat"))));
         }
+        mvc.perform(get("/san-pham/1")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-product-id=\"1\"")))
+                .andExpect(content().string(containsString("/js/demo/cua-hang.js")));
     }
 
     @Test

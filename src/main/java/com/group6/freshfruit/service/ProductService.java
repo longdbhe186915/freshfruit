@@ -18,6 +18,8 @@ import com.group6.freshfruit.repository.ProductVariantRepository;
 import com.group6.freshfruit.util.ImageStorage;
 import java.math.BigDecimal;
 import java.util.Comparator;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -61,24 +63,65 @@ public class ProductService {
     }
 
     /** Chỉ hàng đang bán, danh mục đang hiện và có biến thể đang bán đã đặt giá. */
-    // shortcut: mỗi sản phẩm vài câu truy vấn, trả cả danh sách; phân trang ở DB khi quá vài trăm sản phẩm.
+    // shortcut: trả cả danh sách bằng truy vấn theo lô; phân trang ở DB khi quá vài trăm sản phẩm.
     @Transactional(readOnly = true)
     public List<ShopProductDto> storefront() {
-        return products.findAllByOrderByIdDesc().stream()
-                .filter(p -> p.isOnSale() && p.getCategory().isVisible())
-                .map(this::toStoreDto).filter(Objects::nonNull).toList();
+        var availableProducts = products.findStorefrontProducts();
+        if (availableProducts.isEmpty()) return List.of();
+
+        var productIds = availableProducts.stream().map(Product::getId).toList();
+        var variantsByProduct = variants.findSellingByProductIds(productIds).stream()
+                .collect(Collectors.groupingBy(v -> v.getProduct().getId()));
+        var variantIds = variantsByProduct.values().stream().flatMap(List::stream).map(ProductVariant::getId).toList();
+        Map<Long, BigDecimal> currentPrices = variantIds.isEmpty() ? Map.of()
+                : prices.currentPrices(variantIds).stream().collect(Collectors.toMap(
+                        VariantPriceRepository.CurrentPriceRow::getVariantId,
+                        VariantPriceRepository.CurrentPriceRow::getPrice));
+        var imagesByProduct = images.findByProductIdInOrderByProductIdAscIdAsc(productIds).stream()
+                .collect(Collectors.groupingBy(ProductImage::getProductId));
+
+        return availableProducts.stream().map(product -> {
+            var cheapest = variantsByProduct.getOrDefault(product.getId(), List.of()).stream()
+                    .filter(v -> currentPrices.containsKey(v.getId()))
+                    .min(Comparator.comparing(v -> currentPrices.get(v.getId())));
+            if (cheapest.isEmpty()) return null;
+            var variant = cheapest.get();
+            return new ShopProductDto(product.getId(), product.getName(), product.getDescription(),
+                    product.getCategory().getId(), product.getCategory().getName(),
+                    primaryImage(imagesByProduct.getOrDefault(product.getId(), List.of())),
+                    currentPrices.get(variant.getId()),
+                    variant.getQuantity().stripTrailingZeros().toPlainString() + " " + variant.getUnit().getCode(),
+                    variant.getId(), List.copyOf(product.getSeasons() == null ? Set.of() : product.getSeasons()));
+        }).filter(Objects::nonNull).toList();
     }
 
-    private ShopProductDto toStoreDto(Product p) {
+    /** Chi tiết công khai, giữ route sản phẩm của Hiếu; chỉ trả sản phẩm đủ điều kiện hiển thị. */
+    @Transactional(readOnly = true)
+    public ShopProductDto storefrontProduct(Long id) {
+        var product = find(id);
+        if (!visibleOnStore(product)) throw ApiException.notFound("Không có sản phẩm này.");
+        var dto = toStoreDto(product);
+        if (dto == null) throw ApiException.notFound("Không có sản phẩm này.");
+        return dto;
+    }
+
+    private boolean visibleOnStore(Product product) {
+        return product.isOnSale() && product.getCategory().isVisible();
+    }
+
+    private ShopProductDto toStoreDto(Product product) {
         record Priced(ProductVariant variant, BigDecimal price) {}
-        return variants.findByProduct_IdOrderById(p.getId()).stream()
+        return variants.findByProduct_IdOrderById(product.getId()).stream()
                 .filter(ProductVariant::isOnSale)
-                .flatMap(v -> prices.currentPrice(v.getId()).stream().map(price -> new Priced(v, price)))
+                .flatMap(variant -> prices.currentPrice(variant.getId())
+                        .stream().map(price -> new Priced(variant, price)))
                 .min(Comparator.comparing(Priced::price))
-                .map(c -> new ShopProductDto(p.getId(), p.getName(), p.getDescription(), p.getCategory().getId(),
-                        p.getCategory().getName(), primaryImage(images.findByProductIdOrderById(p.getId())), c.price(),
-                        c.variant().getQuantity().stripTrailingZeros().toPlainString() + " " + c.variant().getUnit().getCode(),
-                        c.variant().getId(), List.copyOf(p.getSeasons() == null ? Set.of() : p.getSeasons())))
+                .map(candidate -> new ShopProductDto(product.getId(), product.getName(),
+                        product.getDescription(), product.getCategory().getId(), product.getCategory().getName(),
+                        primaryImage(images.findByProductIdOrderById(product.getId())), candidate.price(),
+                        candidate.variant().getQuantity().stripTrailingZeros().toPlainString() + " "
+                                + candidate.variant().getUnit().getCode(), candidate.variant().getId(),
+                        List.copyOf(product.getSeasons() == null ? Set.of() : product.getSeasons())))
                 .orElse(null);
     }
 

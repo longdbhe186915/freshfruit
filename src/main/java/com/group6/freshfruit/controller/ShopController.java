@@ -4,9 +4,10 @@ import com.group6.freshfruit.dto.ShopProductDto;
 import com.group6.freshfruit.service.ProductService;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Cửa hàng công khai. LUỒNG: demo/cua-hang.js -> ShopController -> ProductService.storefront(). */
+/** Cửa hàng công khai. LUỒNG: demo/cua-hang.js -> ShopController -> ProductService.storefront / storefrontProduct. */
 @RestController
 class ShopController {
 
@@ -20,5 +21,11 @@ class ShopController {
     @GetMapping("/api/san-pham")
     List<ShopProductDto> list() {
         return products.storefront();
+    }
+
+    // PUBLIC ENDPOINT: chi tiết một sản phẩm đang bán.
+    @GetMapping("/api/san-pham/{id}")
+    ShopProductDto one(@PathVariable long id) {
+        return products.storefrontProduct(id);
     }
 }

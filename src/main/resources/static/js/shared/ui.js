@@ -32,9 +32,20 @@ function toast(message, type = 'success') {
 }
 
 /* ---------------- Modal / dropdown dùng chung ---------------- */
+function syncAriaExpanded() {
+    $$('[data-dropdown-toggle]').forEach((btn) => {
+        btn.setAttribute('aria-expanded', String(Boolean(btn.closest('.dropdown')?.classList.contains('open'))));
+    });
+    $$('[data-body-toggle]').forEach((btn) => {
+        btn.setAttribute('aria-expanded', String(document.body.classList.contains(btn.dataset.bodyToggle)));
+    });
+}
+
 function openModal(id) {
     const m = document.getElementById(id);
-    if (m) m.classList.add('open');
+    if (!m) return;
+    m.classList.add('open');
+    m.querySelector('a, button:not([disabled]), input')?.focus();
 }
 function closeModalFrom(el) {
     el.closest('.modal-backdrop')?.classList.remove('open');
@@ -79,6 +90,12 @@ document.addEventListener('click', (e) => {
     const toggle = e.target.closest('[data-dropdown-toggle]');
     $$('.dropdown.open').forEach((d) => { if (!toggle || !d.contains(toggle)) d.classList.remove('open'); });
     if (toggle) toggle.closest('.dropdown').classList.toggle('open');
+    if (document.body.classList.contains('nav-open')
+            && !e.target.closest('[data-body-toggle="nav-open"]')
+            && !e.target.closest('#customerMainNav')) {
+        document.body.classList.remove('nav-open');
+    }
+    syncAriaExpanded();
 });
 
 document.addEventListener('keydown', (e) => {
@@ -86,6 +103,7 @@ document.addEventListener('keydown', (e) => {
     $$('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
     $$('.dropdown.open').forEach((d) => d.classList.remove('open'));
     document.body.classList.remove('nav-open', 'sidebar-open');
+    syncAriaExpanded();
 });
 
 /* ---------------- Phân trang ---------------- */
@@ -111,9 +129,15 @@ function renderPagination(container, current, totalPages, onChange) {
 // Luồng: HTML đặt data-body-toggle / data-body-remove / data-demo-toast, click nổi lên document và xử lý tại đây.
 document.addEventListener('click', (e) => {
     const toggle = e.target.closest('[data-body-toggle]');
-    if (toggle) document.body.classList.toggle(toggle.dataset.bodyToggle);
+    if (toggle) {
+        document.body.classList.toggle(toggle.dataset.bodyToggle);
+        syncAriaExpanded();
+    }
     const remove = e.target.closest('[data-body-remove]');
-    if (remove) document.body.classList.remove(remove.dataset.bodyRemove);
+    if (remove) {
+        document.body.classList.remove(remove.dataset.bodyRemove);
+        syncAriaExpanded();
+    }
     const demo = e.target.closest('[data-demo-toast]');
     if (demo) toast(demo.dataset.demoToast, 'warning');
 });

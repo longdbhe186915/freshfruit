@@ -5,4 +5,4 @@ import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 
 /** Giá nhập mỗi kg của lô thu hoạch (nhập một lần). */
-public record GiaNhapRequest(@NotNull @DecimalMin("1") BigDecimal gia_nhap_kg) {}
+public record GiaNhapRequest(@NotNull(message = "Bắt buộc chọn hoặc nhập.") @DecimalMin(value = "1", message = "Giá trị phải từ {value} trở lên.") BigDecimal gia_nhap_kg) {}

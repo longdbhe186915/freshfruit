@@ -43,9 +43,10 @@ public class DonHangService {
     private final VoucherService vouchers;
     private final DiemThuongService points;
     private final ComboRepository combos;
+    private final ThongBaoService notifications;
 
     DonHangService(DonHangRepository orders, GioHangRepository cart, DiaChiRepository addresses, NguoiDungRepository people,
-            VoucherService vouchers, DiemThuongService points, ComboRepository combos) {
+            VoucherService vouchers, DiemThuongService points, ComboRepository combos, ThongBaoService notifications) {
         this.orders = orders;
         this.cart = cart;
         this.addresses = addresses;
@@ -53,6 +54,7 @@ public class DonHangService {
         this.vouchers = vouchers;
         this.points = points;
         this.combos = combos;
+        this.notifications = notifications;
     }
 
     /** Kết quả tính tiền của một đơn trước khi ghi: mọi con số khách thấy ở trang thanh toán. */
@@ -112,13 +114,18 @@ public class DonHangService {
 
         boolean online = "online".equals(form.phuong_thuc());
         long shopId = people.shopId();
-        long orderId = orders.insertOrder(shopId, MaChungTu.tao("DH"), userId, address, zoneId, usesSlots ? form.khung_gio_id() : null,
+        String orderNo = MaChungTu.tao("DH");
+        long orderId = orders.insertOrder(shopId, orderNo, userId, address, zoneId, usesSlots ? form.khung_gio_id() : null,
                 form.ngay_giao(), fee, form.phuong_thuc(), online ? "pending_payment" : "pending_confirm", online, form.khoa_chong_trung(),
                 tien.voucherId(), tien.giamVoucher(), tien.diemSuDung(), tien.giamDiem());
         insertItems(orderId, items, subtotal, tien.giamVoucher().add(tien.giamDiem()));
         points.truDiemKhiDat(userId, orderId, tien.diemSuDung());
         reserve(orderId, items, form, shopId, userId);
         cart.clear(cart.cartId(userId));
+        notifications.gui(userId, "order_status", "Đặt đơn " + orderNo + " thành công",
+                "Đơn hàng đã được ghi nhận và đang chờ cửa hàng xác nhận.", orderPayload(orderId));
+        notifications.guiChoVaiTro("shop_owner", "order_status", "Đơn hàng mới " + orderNo,
+                "Khách hàng vừa đặt đơn " + orderNo + ", đang chờ xác nhận.", orderPayload(orderId));
         return orderId;
     }
 
@@ -158,9 +165,13 @@ public class DonHangService {
         if (!orders.ownerOf(id).filter(o -> o == userId).isPresent()) throw LoiApiException.notFound("Không có đơn này.");
         String from = orders.status(id).orElseThrow();
         if (!from.equals("pending_payment") && !from.equals("pending_confirm")) throw LoiApiException.conflict(null, "Đơn đã được duyệt, không hủy được.");
-        change(id, from, "cancelled", blank(reason) ? "Khách hủy đơn" : reason.trim(), userId);
+        String lyDo = blank(reason) ? "Khách hủy đơn" : reason.trim();
+        change(id, from, "cancelled", lyDo, userId);
         release(id, userId);
         points.hoanDiemKhiHuy(id);
+        String ma = orderNo(id);
+        notifications.guiChoVaiTro("shop_owner", "order_status", "Khách đã hủy đơn " + ma,
+                "Lý do: " + lyDo, orderPayload(id));
     }
 
     /** Khách xác nhận đã nhận hàng: đơn giao xong thì hoàn tất và được cộng điểm. */
@@ -169,8 +180,14 @@ public class DonHangService {
         if (!orders.ownerOf(id).filter(o -> o == userId).isPresent()) throw LoiApiException.notFound("Không có đơn này.");
         // Đang ở delivered (hoặc đã completed do job tự hoàn tất): chuyển tiếp rồi mới tích điểm.
         String from = orders.status(id).orElseThrow(() -> LoiApiException.notFound("Không có đơn này."));
-        if ("delivered".equals(from)) change(id, "delivered", "completed", null, userId);
-        else if (!"completed".equals(from)) throw LoiApiException.conflict(null, "Chỉ xác nhận được đơn đã giao.");
+        if ("delivered".equals(from)) {
+            change(id, "delivered", "completed", null, userId);
+            String ma = orderNo(id);
+            notifications.guiChoVaiTro("shop_owner", "order_status", "Đơn " + ma + " đã hoàn tất",
+                    "Khách hàng đã xác nhận nhận hàng thành công.", orderPayload(id));
+        } else if (!"completed".equals(from)) {
+            throw LoiApiException.conflict(null, "Chỉ xác nhận được đơn đã giao.");
+        }
         points.tichDiemChoDon(id);
     }
 
@@ -191,15 +208,27 @@ public class DonHangService {
 
     public void approve(long id, String email) {
         change(id, "pending_confirm", "confirmed", null, user(email));
+        String ma = orderNo(id);
+        orders.ownerOf(id).ifPresent(ownerId -> notifications.gui(ownerId, "order_status",
+                "Đơn " + ma + " đã được xác nhận",
+                "Cửa hàng đã xác nhận đơn hàng của bạn và đang chuẩn bị xuất kho.", orderPayload(id)));
+        notifications.guiChoVaiTro("staff", "order_status", "Đơn " + ma + " cần xuất kho",
+                "Đơn hàng vừa được duyệt, sẵn sàng nhặt và xuất kho.", orderPayload(id));
+        notifications.guiChoVaiTro("warehouse_staff", "order_status", "Đơn " + ma + " cần xuất kho",
+                "Đơn hàng vừa được duyệt, sẵn sàng nhặt và xuất kho.", orderPayload(id));
     }
 
     /** Từ chối đơn: nhả hàng đang giữ và hoàn điểm nếu khách đã dùng. */
     public void reject(long id, String reason, String email) {
         if (blank(reason)) throw LoiApiException.invalid("ly_do", "Cần ghi lý do từ chối.");
         long userId = user(email);
-        change(id, "pending_confirm", "rejected", reason.trim(), userId);
+        String lyDo = reason.trim();
+        change(id, "pending_confirm", "rejected", lyDo, userId);
         release(id, userId);
         points.hoanDiemKhiHuy(id);
+        String ma = orderNo(id);
+        orders.ownerOf(id).ifPresent(ownerId -> notifications.gui(ownerId, "order_status",
+                "Đơn " + ma + " bị từ chối", "Lý do: " + lyDo, orderPayload(id)));
     }
 
     // ---------- Tính tiền ----------
@@ -331,6 +360,14 @@ public class DonHangService {
 
     private static Boolean toBool(Object v) {
         return v instanceof Boolean b ? b : v instanceof Number n ? n.intValue() == 1 : null;
+    }
+
+    private String orderNo(long orderId) {
+        return orders.find(orderId).map(o -> String.valueOf(o.get("ma"))).orElse("#" + orderId);
+    }
+
+    private static String orderPayload(long orderId) {
+        return "{\"order_id\":" + orderId + "}";
     }
 
     private long user(String email) {

@@ -40,7 +40,7 @@
                         <a th:href="@{/don-hang-cua-toi}" role="menuitem">Đơn hàng của tôi</a>
                         <a th:href="@{/kho-voucher}" role="menuitem">Kho voucher</a>
                         <a th:href="@{/diem-thuong}" role="menuitem">Điểm thưởng</a>
-                        <a th:href="@{${notificationUrl}}" role="menuitem">Thông báo</a>
+                        <a th:href="@{${notificationUrl}}" role="menuitem">Thông báo <span class="badge badge-warning" data-noti-count hidden>0</span></a>
                         <form class="contents" th:action="@{/dang-xuat}" method="post">
                             <button type="submit" role="menuitem">Đăng xuất</button>
                         </form>
@@ -103,6 +103,7 @@
     <div class="toast-stack" id="toastStack"></div>
     <script th:src="@{/js/main.js}"></script>
     <script th:src="@{/js/shared/ui.js}"></script>
+    <script th:src="@{/js/shared/thong-bao.js}"></script>
     <script th:src="@{/js/demo/cua-hang.js}"></script>
 </th:block>
 </body>

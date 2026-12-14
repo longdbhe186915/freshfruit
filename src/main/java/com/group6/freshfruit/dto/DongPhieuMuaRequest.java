@@ -8,9 +8,9 @@ import java.time.LocalDate;
 
 /** Một dòng của phiếu mua: sản phẩm, khối lượng, giá, ngày thu hoạch, hạn dùng. */
 public record DongPhieuMuaRequest(
-        @NotNull Long san_pham_id,
-        @NotNull @DecimalMin("0.001") BigDecimal khoi_luong_kg,
-        @NotNull @DecimalMin("1") BigDecimal don_gia,
-        @NotNull LocalDate ngay_thu_hoach,
-        @NotNull LocalDate han_dung,
-        @Size(max = 50) String ma_lo_ncc) {}
+        @NotNull(message = "Bắt buộc chọn hoặc nhập.") Long san_pham_id,
+        @NotNull(message = "Bắt buộc chọn hoặc nhập.") @DecimalMin(value = "0.001", message = "Giá trị phải từ {value} trở lên.") BigDecimal khoi_luong_kg,
+        @NotNull(message = "Bắt buộc chọn hoặc nhập.") @DecimalMin(value = "1", message = "Giá trị phải từ {value} trở lên.") BigDecimal don_gia,
+        @NotNull(message = "Bắt buộc chọn hoặc nhập.") LocalDate ngay_thu_hoach,
+        @NotNull(message = "Bắt buộc chọn hoặc nhập.") LocalDate han_dung,
+        @Size(max = 50, message = "Độ dài không hợp lệ (từ {min} đến {max}).") String ma_lo_ncc) {}

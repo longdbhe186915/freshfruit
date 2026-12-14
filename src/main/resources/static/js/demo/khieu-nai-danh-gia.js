@@ -75,7 +75,7 @@
         $('#ngocSearch').addEventListener('input',e=>{query=e.target.value; content();});
         $('#ngocFilter').addEventListener('change',e=>{filter=e.target.value; content();});
     }
-    const matches = obj => Object.values(obj).filter(v=>typeof v==='string').join(' ').toLocaleLowerCase('vi').includes(query.toLocaleLowerCase('vi'));
+    const matches = obj => khopTuKhoa(Object.values(obj).filter(v=>typeof v==='string').join(' '), query);
     function render() {
         if(kind==='delivery') {
             if(admin) $('#ngocActions').innerHTML=button('receive','','Tiếp nhận đơn xuất kho',true);

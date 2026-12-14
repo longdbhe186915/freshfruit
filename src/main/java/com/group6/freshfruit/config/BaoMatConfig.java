@@ -35,6 +35,7 @@ public class BaoMatConfig {
             .authorizeHttpRequests(auth -> auth
                 // PUBLIC ENDPOINT: đăng nhập, đăng ký, quên mật khẩu và tài nguyên tĩnh của các trang đó.
                 .requestMatchers("/dang-nhap", "/dang-ky", "/quen-mat-khau", "/xac-nhan-otp", "/xac-nhan-otp/gui-lai",
+                                 "/api/quen-mat-khau/**",
                                  "/css/**", "/js/**", "/images/**", "/uploads/**", "/error").permitAll()
                 // PUBLIC ENDPOINT: khách chưa đăng nhập được xem trang chủ và sản phẩm.
                 .requestMatchers(HttpMethod.GET, "/", "/san-pham", "/san-pham/*", "/api/san-pham",

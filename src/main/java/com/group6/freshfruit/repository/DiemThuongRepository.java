@@ -1,5 +1,6 @@
 package com.group6.freshfruit.repository;
 
+import com.group6.freshfruit.util.TimKiem;
 import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -38,7 +39,6 @@ public class DiemThuongRepository {
 
     /** Tìm khách hoạt động và số dư; giới hạn 30 dòng để dùng trong ô chọn của Shop Owner. */
     public List<KhachDiem> khachHang(String tuKhoa) {
-        String pattern = tuKhoa == null ? null : "%" + tuKhoa + "%";
         return jdbc.sql("""
                         SELECT u.id, u.full_name, u.email, u.phone,
                                COALESCE((SELECT SUM(t.points) FROM loyalty_transactions t WHERE t.user_id = u.id), 0) AS so_du
@@ -46,13 +46,13 @@ public class DiemThuongRepository {
                         WHERE u.status_code = 'active'
                           AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
                                       WHERE ur.user_id = u.id AND r.code = 'customer' AND r.is_active = 1)
-                          AND (? IS NULL OR u.full_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)
-                        ORDER BY u.full_name, u.id
-                        LIMIT 30""")
-                .params(pattern, pattern, pattern, pattern)
+                        ORDER BY u.full_name, u.id""")
                 .query((rs, n) -> new KhachDiem(rs.getLong("id"), rs.getString("full_name"),
                         rs.getString("email"), rs.getString("phone"), rs.getInt("so_du")))
-                .list();
+                .list().stream()
+                .filter(k -> TimKiem.khopMotTrong(tuKhoa, k.hoTen(), k.email(), k.soDienThoai()))
+                .limit(30)
+                .toList();
     }
 
     /** Khóa khách đang hoạt động để cộng/trừ và kiểm tra số dư trong một transaction. */

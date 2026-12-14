@@ -8,5 +8,5 @@ import java.math.BigDecimal;
 /** Thêm / sửa biến thể. san_pham_id chỉ cần khi thêm. */
 public record BienTheRequest(
         Long san_pham_id,
-        @NotNull @DecimalMin("0.001") BigDecimal so_luong,
-        @NotBlank String don_vi) {}
+        @NotNull(message = "Bắt buộc chọn hoặc nhập.") @DecimalMin(value = "0.001", message = "Giá trị phải từ {value} trở lên.") BigDecimal so_luong,
+        @NotBlank(message = "Không được để trống.") String don_vi) {}

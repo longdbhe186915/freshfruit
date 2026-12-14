@@ -7,6 +7,6 @@ import java.math.BigDecimal;
 
 /** Kết quả kiểm chất lượng một dòng phiếu mua. */
 public record KiemTraRequest(
-        @NotNull @DecimalMin("0") BigDecimal kg_dat,
-        @NotNull @DecimalMin("0") BigDecimal kg_khong_dat,
-        @Size(max = 255) String ly_do) {}
+        @NotNull(message = "Bắt buộc chọn hoặc nhập.") @DecimalMin(value = "0", message = "Giá trị phải từ {value} trở lên.") BigDecimal kg_dat,
+        @NotNull(message = "Bắt buộc chọn hoặc nhập.") @DecimalMin(value = "0", message = "Giá trị phải từ {value} trở lên.") BigDecimal kg_khong_dat,
+        @Size(max = 255, message = "Độ dài không hợp lệ (từ {min} đến {max}).") String ly_do) {}

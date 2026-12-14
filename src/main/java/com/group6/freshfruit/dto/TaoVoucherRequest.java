@@ -16,12 +16,12 @@ import java.math.BigDecimal;
  * - Ngày dạng `yyyy-MM-dd` hoặc `yyyy-MM-ddTHH:mm` để ô `datetime-local` gửi lên được.
  */
 public record TaoVoucherRequest(
-        @NotBlank @Pattern(regexp = "[A-Z0-9_-]{3,50}", message = "Mã chỉ gồm chữ in hoa, số, gạch.")
+        @NotBlank(message = "Không được để trống.") @Pattern(regexp = "[A-Z0-9_-]{3,50}", message = "Mã chỉ gồm chữ in hoa, số, gạch.")
         String ma,
-        @NotBlank @Size(max = 200) String ten,
-        @NotBlank @Pattern(regexp = "percent|fixed", message = "Loại giảm phải là percent hoặc fixed.")
+        @NotBlank(message = "Không được để trống.") @Size(max = 200, message = "Độ dài không hợp lệ (từ {min} đến {max}).") String ten,
+        @NotBlank(message = "Không được để trống.") @Pattern(regexp = "percent|fixed", message = "Loại giảm phải là percent hoặc fixed.")
         String loai,
-        @NotNull @DecimalMin(value = "0.01", message = "Giá trị giảm phải lớn hơn 0.")
+        @NotNull(message = "Bắt buộc chọn hoặc nhập.") @DecimalMin(value = "0.01", message = "Giá trị giảm phải lớn hơn 0.")
         BigDecimal gia_tri,
         @DecimalMin(value = "0.01", message = "Trần giảm phải lớn hơn 0.")
         BigDecimal tran_giam,
@@ -33,6 +33,6 @@ public record TaoVoucherRequest(
         @Min(value = 1, message = "Lượt dùng tối đa mỗi khách phải từ 1 trở lên.")
         @Max(value = 1_000_000, message = "Lượt dùng tối đa mỗi khách quá lớn.")
         Integer so_lan_toi_da_moi_khach,
-        @NotBlank String bat_dau,
-        @NotBlank String ket_thuc,
+        @NotBlank(message = "Không được để trống.") String bat_dau,
+        @NotBlank(message = "Không được để trống.") String ket_thuc,
         Long nguoi_nhan_id) {}

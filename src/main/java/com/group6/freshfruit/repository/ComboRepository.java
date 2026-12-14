@@ -1,5 +1,6 @@
 package com.group6.freshfruit.repository;
 
+import com.group6.freshfruit.util.TimKiem;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -49,18 +50,18 @@ public class ComboRepository {
     }
 
     public List<Combo> cuaShop(long shopId, String trangThai, String tuKhoa) {
-        String pattern = tuKhoa == null ? null : "%" + tuKhoa + "%";
         return jdbc.sql("SELECT " + COT + """
                         FROM combos c
                         WHERE c.shop_id = ?
                           AND (? IS NULL OR c.status_code = ?)
-                          AND (? IS NULL OR c.name LIKE ?)
                         ORDER BY c.id DESC""")
-                .params(shopId, trangThai, trangThai, pattern, pattern)
+                .params(shopId, trangThai, trangThai)
                 .query((rs, n) -> new Combo(rs.getLong("id"), rs.getString("name"), rs.getString("description"),
                         rs.getBigDecimal("price"), rs.getString("status_code"),
                         rs.getInt("so_thanh_phan"), rs.getInt("da_ban")))
-                .list();
+                .list().stream()
+                .filter(c -> TimKiem.khop(c.ten(), tuKhoa))
+                .toList();
     }
 
     /** Combo đang mở bán cho trang web khách; phải có ít nhất một thành phần. */

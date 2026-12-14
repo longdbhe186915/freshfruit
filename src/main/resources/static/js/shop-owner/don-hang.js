@@ -28,11 +28,11 @@
         $('#statPendingPayment').textContent = count('pending_payment');
         $('#statConfirmed').textContent = count('confirmed');
         $('#statRejected').textContent = count('rejected');
-        const q = $('#adminOrderSearch').value.trim().toLowerCase();
+        const q = $('#adminOrderSearch').value;
         const st = $('#adminOrderStatus').value;
         const pay = $('#adminOrderPay').value;
         // Đơn cũ nhất trước để duyệt theo thứ tự đặt.
-        const list = orders.filter((o) => (!q || o.ma.toLowerCase().includes(q) || (o.khach || '').toLowerCase().includes(q))
+        const list = orders.filter((o) => khopTuKhoa(`${o.ma} ${o.khach || ''}`, q)
             && (!st || o.trang_thai === st) && (!pay || o.phuong_thuc === pay)).sort((a, b) => a.id - b.id);
         $('#adminOrderCount').textContent = `${list.length} đơn`;
         $('#adminOrderPagination').innerHTML = '';

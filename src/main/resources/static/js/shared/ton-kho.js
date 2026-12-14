@@ -2,7 +2,8 @@
 /*
  * Màn tồn kho (shop-owner và staff dùng chung).
  * GET /api/quan-tri/ton-kho -> bảng; bấm nút -> form một phiếu -> POST /api/quan-tri/phieu-kho -> tải lại bảng.
- * Staff có thêm đóng gói, hao hụt (lấy lô từ GET /api/quan-tri/lo); chủ shop có hủy hàng.
+ * Staff có đóng gói, hao hụt (lấy lô từ GET /api/quan-tri/lo) và hủy hàng; chủ shop chỉ xem và điều chỉnh.
+ * Nút chỉ là UI: backend vẫn cho chủ shop POST /phieu-kho mọi loại phiếu (xem SecurityConfig, SPEC feat-kho).
  */
 (() => {
     const available = (s) => s.thuc_te - s.dang_giu;

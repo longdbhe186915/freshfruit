@@ -28,6 +28,8 @@ Ghi ở `docs/api/CRMS-API.md`, mục "Kho, đóng gói, xuất kho": GET và PO
 
 Quyền: GET dành cho chủ shop và nhân viên kho. POST `/phieu-mua`, `/phieu-kho`, PATCH `/phieu-mua/dong/*` cho cả hai vai. PATCH `/lo/{id}` và khóa lô chỉ chủ shop.
 
+Phân vai trên giao diện: nhân viên kho làm thao tác kho hằng ngày (nhập, kiểm, đóng gói, hao hụt, hủy). Chủ shop xem toàn bộ, điều chỉnh tồn, sửa giá nhập và khóa lô; màn của chủ shop ẩn nút đóng gói, hao hụt, hủy. Đây là ẩn nút, không phải chặn quyền: `POST /phieu-kho` vẫn nhận chủ shop ở mọi loại phiếu. Muốn chặn ở backend thì phải sửa spec và báo chủ feature kho.
+
 ## 4. Dữ liệu
 
 - Ghi: `purchase_receipts`, `purchase_receipt_lines`, `lots`, `stock_documents`, `stock_document_lines`. Đọc: `suppliers`, `products`, `product_variants`, view `v_stock_by_lot_variant`, hàm `fn_lot_*`.

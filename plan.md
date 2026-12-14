@@ -14,6 +14,7 @@ Agent cập nhật sau mỗi bước.
 
 ## Kế hoạch
 
+- [x] Tách `main.css` thành `main.css` (chung), `css/customer/customer.css`, `css/admin/admin.css`; layout nạp thêm file riêng. Chỉ chuyển rule, không đổi nội dung.
 - [ ] Duyệt SPEC quản lý tài khoản Admin và amendment OTP; chưa code cho tới khi reviewer duyệt/merge.
 - [x] Seed dữ liệu demo idempotent qua service: catalog, kho, vùng/slot Hà Nội và một đơn COD có vận đơn đã phân công; module chưa có backend để trống.
 - [x] Demo frontend phần Ngọc theo workbook CRMS dòng 157–173: giao hàng, khiếu nại, đánh giá; tái sử dụng layout và main.css. Dữ liệu localStorage riêng, không API nghiệp vụ hay DB.

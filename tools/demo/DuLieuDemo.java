@@ -209,10 +209,15 @@ class DuLieuDemo {
                             .query((r,n)->new XuatKhoRequest.Quet(r.getLong(1),r.getString(2))).list();
                     long shipment=export.export(order,new XuatKhoRequest(pick),"staff@freshfruit.test");
                     if(kind>=4) shipping.assign(shipment,driver);
-                    if(kind>=5) shipping.start(shipment,"giaohang@freshfruit.test");
-                    if(kind==6) shipping.finish(shipment,new HoanTatGiaoRequest("failed","customer_absent",List.of(),"DEMO khách hẹn giao lại"),"giaohang@freshfruit.test");
+                    if(kind>=5) {
+                        var assigned = (Map<?, ?>) shipping.detailForShop(shipment).get("van_don");
+                        shipping.handOver(shipment, driver, java.time.Instant.parse((String) assigned.get("phan_cong_luc")));
+                        shipping.start(shipment,"giaohang@freshfruit.test");
+                    }
+                    if(kind==6) shipping.finish(shipment,new HoanTatGiaoRequest("failed","customer_absent",List.of(),"DEMO khách hẹn giao lại",null),"giaohang@freshfruit.test");
                     if(kind==7||kind==8) {
-                        shipping.finish(shipment,new HoanTatGiaoRequest("success",null,List.of("/images/hero-fruit-basket.webp"),"DEMO bằng chứng minh họa, không phải giao dịch thật"),"giaohang@freshfruit.test");
+                        var codTotal = (BigDecimal) ((Map<?, ?>) shipping.detailForStaff(shipment,"giaohang@freshfruit.test").get("van_don")).get("tong_tien");
+                        shipping.finish(shipment,new HoanTatGiaoRequest("success",null,List.of("/images/hero-fruit-basket.webp"),"DEMO bằng chứng minh họa, không phải giao dịch thật",codTotal),"giaohang@freshfruit.test");
                         delivered.add(order);
                         if(kind==8) { service.confirmReceived(order,email); completed.add(order); }
                     }

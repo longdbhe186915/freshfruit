@@ -1,5 +1,7 @@
 # API dự án CRMS
 
+Luồng nhận hàng hoàn và hoàn tiền thủ công mới: [HOAN-TIEN-DEMO.md](../HOAN-TIEN-DEMO.md). API, quyền, dữ liệu và giới hạn mô tả trong tài liệu này; chỉ chủ shop được duyệt/xác nhận hoàn tiền. Nhận hoàn cho kho/chủ shop, khách chỉ đọc phiếu thuộc đơn của mình. Chạy migration `tools/db/20261215-manual-refunds.sql` trước khi chạy phiên bản mới.
+
 Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết một lần, phần khác gọi lại.
 
 ## Quy ước
@@ -271,6 +273,9 @@ Hiện có: `GET /api/san-pham` công khai, trả mảng `{id, ten, mo_ta, danh_
 | POST `/api/quan-tri/van-don/{id}/giao-lai`     | Hẹn giao lại                             |
 | POST `/api/quan-tri/van-don/{id}/hoan-kho`     | Chuyển chờ hoàn                          |
 
+Hẹn giao lại: xem `../NGOC-DELIVERY-RESCHEDULE.md`. Body `{hen_lai_luc, ly_do, lan_giao}`; chỉ kho/chủ shop, CSRF; `failed -> rescheduled`, giữ nhân viên hiện tại. Bắt đầu giao chỉ từ `handed_over` hoặc `rescheduled` đã đến lịch, không từ `failed` trực tiếp.
+Yêu cầu hoàn kho: xem `../NGOC-DELIVERY-RETURN.md`. Body `{ly_do, lan_giao}`; chỉ kho/chủ shop, CSRF; `failed -> returning`, giữ nguyên người giao, lịch sử giao/COD và không ghi `returned_at`.
+
 ## Khiếu nại
 
 | Method và đường dẫn                                 | Làm gì                                    |
@@ -362,8 +367,15 @@ Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng 
 | POST `/api/quan-tri/don-hang/{id}/duyet`, `/tu-choi` `{ly_do}` | chủ shop | Từ chối nhả hàng đang giữ |
 | GET `/api/quan-tri/hang-doi-xuat`, `/don-hang/{id}/phieu-nhat` | kho | Đơn chờ xuất; dòng cần nhặt theo lô |
 | POST `/api/quan-tri/don-hang/{id}/xuat-kho` | kho | `{quet:[{lo_id, ma_qr}]}` mã QR phải khớp từng lô; ghi phiếu xuất, đơn sang đã xuất kho, tạo vận đơn |
-| GET `/api/quan-tri/van-don?trangThai=`, `/nhan-vien-giao-hang` | kho | Vận đơn; nhân viên giao đang hoạt động |
+| GET `/api/quan-tri/van-don?trangThai=`, `/nhan-vien-giao-hang` | kho | Vận đơn (kèm `phan_cong_luc`, `ban_giao_luc`, `hen_lai_luc`, `yeu_cau_hoan_ly_do`, `yeu_cau_hoan_boi`, `yeu_cau_hoan_luc`); nhân viên giao đang hoạt động |
 | POST `/api/quan-tri/van-don/{id}/phan-cong` | kho | `{nhan_vien_id}` |
-| GET `/api/giao-hang` | nhân viên giao | Vận đơn của tôi |
-| POST `/api/giao-hang/{id}/bat-dau`, `/hoan-tat` | nhân viên giao | Kết quả `{ket_qua: success|failed, ly_do_that_bai?, anh[], ghi_chu}`; thành công cần ảnh, thất bại cần lý do; COD thành công thì ghi đã thu |
+| POST `/api/quan-tri/van-don/{id}/ban-giao` | shop, kho | `{nhan_vien_id, phan_cong_luc}` chụp từ hộp xác nhận (mốc ISO UTC đầy đủ); UPDATE chỉ khi người giao và mốc phân công còn khớp. Chuyển `assigned -> handed_over`, ghi `handed_over_at`; trả `{ok: true}`, thiếu/sai payload 400, thiếu vận đơn 404, đã đổi phân công/sai trạng thái/trùng 409 |
+| POST `/api/quan-tri/van-don/{id}/giao-lai` | shop, kho | `{hen_lai_luc, ly_do, lan_giao}`; hẹn giờ tương lai cho vận đơn `failed -> rescheduled`, giữ nhân viên hiện tại, gửi thông báo cho người giao |
+| POST `/api/quan-tri/van-don/{id}/hoan-kho` | shop, kho | `{ly_do, lan_giao}` (`ly_do` bắt buộc 1–500 ký tự, `lan_giao` > 0); chuyển `failed -> returning` nếu snapshot `lan_giao` và trạng thái khớp, lưu thông báo `delivery_return_requested` cho người giao trong cùng transaction; trả `{ok: true}`, sai input 400, thiếu vận đơn 404, sai trạng thái/snapshot cũ/trùng 409 |
+| GET `/api/giao-hang` | nhân viên giao | Vận đơn của tôi (kèm `phan_cong_luc`, `ban_giao_luc`, `hen_lai_luc`, `yeu_cau_hoan_ly_do`, `yeu_cau_hoan_boi`, `yeu_cau_hoan_luc`) |
+| GET `/api/quan-tri/van-don/{id}` | shop, kho | `{van_don, dong_hang[], lich_su[]}`; chi tiết vận đơn và lịch sử từng lần giao |
+| GET `/api/giao-hang/{id}` | nhân viên giao | Cùng cấu trúc chi tiết; chỉ vận đơn được phân công cho chính người gọi, sai người/không tồn tại trả 404; xem được cả vận đơn đã giao |
+| POST `/api/giao-hang/{id}/bat-dau`, `/hoan-tat` | nhân viên giao | `bat-dau`: chỉ từ `handed_over` hoặc `rescheduled` đã đến giờ của chính người giao (assigned/failed/trước giờ trả 409). `hoan-tat`: `{ket_qua: success|failed, ly_do_that_bai?, anh[], ghi_chu?, cod_thu?}`; thành công cần ảnh, COD bắt buộc cod_thu đúng tổng đơn từ DB; online/thất bại không gửi cod_thu. Sai tiền/thiếu ảnh trả 400, không đổi trạng thái; gửi trùng trả 409. Chi tiết: docs/NGOC-DELIVERY-COD.md |
 | POST `/api/giao-hang/anh` | nhân viên giao | multipart `file` -> `{url}` |
+
+Lịch sử chi tiết: `lan_giao`, `bat_dau`, `ket_thuc`, `ket_qua`, `ly_do_that_bai`, `cod_thu`, `anh[]`, `ghi_chu`, `nhan_vien`, xếp lần giao mới nhất trước. Mốc thời gian là ISO UTC có `Z`; giá trị chưa ghi nhận là `null`, ảnh chưa có là `[]`. `dong_hang[]` hỗ trợ cả SKU và combo. Màn chi tiết dùng `?id={id}` tại `/staff/giao-hang`, `/shop-owner/giao-hang` và `/field-staff/giao-hang`. Phạm vi và kiểm tra: `docs/NGOC-DELIVERY-DETAIL.md`.

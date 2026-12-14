@@ -101,8 +101,10 @@
         let rows;
         ['ngocStats','ngocToolbar','ngocActions'].forEach(id=>{ const el=document.getElementById(id); if(el) el.hidden=!!detailId; });
         if(detailId) {
-            if(kind==='delivery') deliveryDetail(db.deliveries.find(x=>x.id===detailId));
-            else complaintDetail(db.complaints.find(x=>x.id===detailId));
+            const item = kind==='delivery' ? db.deliveries.find(x=>x.id===detailId) : db.complaints.find(x=>x.id===detailId);
+            if(!item) { detailView('Không tìm thấy', '<p class="muted">Dữ liệu không tồn tại.</p>'); return; }
+            if(kind==='delivery') deliveryDetail(item);
+            else complaintDetail(item);
             return;
         }
         if(kind==='delivery') {

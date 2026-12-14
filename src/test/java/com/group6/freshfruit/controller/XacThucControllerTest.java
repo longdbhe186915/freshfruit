@@ -1,5 +1,6 @@
 package com.group6.freshfruit.controller;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -14,6 +15,7 @@ import static org.springframework.security.test.web.servlet.response.SecurityMoc
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -76,9 +78,13 @@ class XacThucControllerTest {
 
     @Test
     void pagesAreOpenToGuests() throws Exception {
-        mvc.perform(get("/dang-nhap")).andExpect(status().isOk());
-        mvc.perform(get("/dang-ky")).andExpect(status().isOk());
-        mvc.perform(get("/quen-mat-khau")).andExpect(status().isOk());
+        mvc.perform(get("/dang-nhap")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/\"")));
+        mvc.perform(get("/dang-ky")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/\"")));
+        mvc.perform(get("/xac-nhan-otp").sessionAttr(XacThucController.PENDING_EMAIL, "moi@b.vn"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/dang-ky\"")));
     }
 
     @Test

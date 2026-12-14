@@ -60,6 +60,7 @@ const ORDERS = [];
 const VOUCHERS = [];
 
 const STATUS = {
+    delivery_failed: { label: 'Giao thất bại, đã nhận hàng hoàn', badge: 'danger' },
     pending_payment: { label: 'Chờ thanh toán', badge: 'warning' },
     pending_confirm: { label: 'Chờ xác nhận', badge: 'warning' },
     confirmed: { label: 'Đã xác nhận', badge: 'info' },
@@ -257,7 +258,7 @@ async function initProductDetail() {
             if (!productById(p.id)) PRODUCTS.push(p);
         }
     }
-    if (!p) { root.innerHTML = '<p class="muted">Sản phẩm không còn bán.</p>'; return; }
+    if (!p) { root.innerHTML = '<div class="card empty-state"><p>Sản phẩm không còn bán.</p><div class="mt-16"><a href="/san-pham" class="btn btn-outline">Quay lại danh sách</a></div></div>'; return; }
 
     $('#detailImage').src = productImg(p);
     $('#detailImage').alt = p.name;

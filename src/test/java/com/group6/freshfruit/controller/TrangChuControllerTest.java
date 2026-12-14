@@ -51,6 +51,22 @@ class TrangChuControllerTest {
 
     @Test
     @WithMockUser(roles = "CUSTOMER")
+    void customerPagesRenderBackLinks() throws Exception {
+        String[][] routes = {
+            {"/san-pham", "href=\"/\""},
+            {"/san-pham/1", "href=\"/san-pham\""},
+            {"/gio-hang", "href=\"/san-pham\""},
+            {"/thanh-toan", "href=\"/gio-hang\""},
+            {"/don-hang-cua-toi", "href=\"/\""}
+        };
+        for (String[] route : routes) {
+            mvc.perform(get(route[0])).andExpect(status().isOk())
+                    .andExpect(content().string(containsString(route[1])));
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
     void customerCannotOpenStaffAreas() throws Exception {
         for (String url : new String[] {"/admin/tai-khoan", "/shop-owner/don-hang", "/staff/ton-kho", "/field-staff/giao-hang"}) {
             mvc.perform(get(url)).andExpect(status().isForbidden());

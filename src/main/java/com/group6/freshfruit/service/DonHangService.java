@@ -219,6 +219,10 @@ public class DonHangService {
     }
 
     /** Từ chối đơn: nhả hàng đang giữ và hoàn điểm nếu khách đã dùng. */
+    public void markReturned(long id,String reason,String email) {
+        change(id,"delivering","delivery_failed",reason.substring(0,Math.min(500,reason.length())),user(email));
+    }
+
     public void reject(long id, String reason, String email) {
         if (blank(reason)) throw LoiApiException.invalid("ly_do", "Cần ghi lý do từ chối.");
         long userId = user(email);

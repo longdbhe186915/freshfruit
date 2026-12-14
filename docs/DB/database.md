@@ -139,6 +139,12 @@ Lỗi nghiệp vụ trả `SQLSTATE 45000`, `MESSAGE_TEXT` bắt đầu bằng m
 
 ## 8. Từ điển dữ liệu
 
+### Bổ sung demo nhận hoàn/hoàn tiền (15/12/2026)
+
+- `shipment_returns`: `id`, `shipment_id` duy nhất/FK shipments, `received_by` FK users, `received_at` UTC, `note varchar(500)`, `line_details JSON` (mảng không rỗng), `stock_document_id` nullable duy nhất/FK stock_documents. JSON lưu từng lô/SKU, đã xuất/thực nhận/đạt/hỏng/thiếu; toàn bộ hỏng vẫn có biên bản, không tạo phiếu nhập tồn rỗng.
+- `order_refunds`: `id`, `order_id` duy nhất/FK orders, `complaint_id` nullable duy nhất/FK complaints, `amount decimal(15,2)>0`, `reason varchar(500)`, `status_code approved|completed`, `approved_by/approved_at`, `completed_by/completed_at`, `transfer_ref varchar(100)`, `proof_url varchar(500)`. Completed bắt buộc người/thời điểm/mã giao dịch/bằng chứng. Mỗi đơn một lần hoàn; đơn hủy/nhận hoàn hoàn đủ tiền, khiếu nại tối đa phần hàng thực trả. Duyệt không đồng nghĩa đã chuyển tiền.
+- Migration bổ sung: `tools/db/20261215-manual-refunds.sql`; đã áp dụng trên DB dùng chung, không đổi/xóa dữ liệu cũ. Xem [luồng demo](../HOAN-TIEN-DEMO.md).
+
 Đọc: `cột KIỂU` ; `?` = cho phép NULL ; `→` = khóa ngoại ; `lookup:x` = giá trị trong `lookup_values.type_code = x`.
 
 ### shops
@@ -365,7 +371,12 @@ Nha cung cap nguyen lieu
 - `phone varchar(20)`
 - `address varchar(500)`
 - `is_active tinyint(1)` =1
+- `contract_url varchar(500)?` — Link HTTPS den hop dong/thu muc Drive; NULL = chua co
+- `contract_signed_on date?` — Ngay ky hop dong; NULL = chua ro
+- `contract_valid_to date?` — Ngay het hieu luc; NULL = chua ro
 - Duy nhất: (shop_id,phone)
+- CHECK: `contract_url IS NULL OR LEFT(CAST(contract_url AS BINARY), 8) = _binary'https://'`
+- CHECK: `contract_signed_on IS NULL OR contract_valid_to IS NULL OR contract_valid_to >= contract_signed_on`
 
 ### purchase_receipts
 Phieu nhap hang tu nha cung cap
@@ -377,7 +388,12 @@ Phieu nhap hang tu nha cung cap
 - `receipt_date date`
 - `created_by bigint unsigned` → users.id
 - `note varchar(500)?` — NULL = khong ghi chu
+- `document_url varchar(500)?` — Link HTTPS den chung tu/thu muc Drive; NULL = chua co
+- `supplier_delivered_on date?` — Ngay NCC giao hang, doc lap voi receipt_date (ngay shop lap phieu)
 - Duy nhất: (receipt_no)
+- CHECK: `document_url IS NULL OR LEFT(CAST(document_url AS BINARY), 8) = _binary'https://'`
+
+Bo sung ngay 15/12/2026 theo yeu cau cua Tan qua Ngoc. Migration va gioi han: [hop dong/chung tu](../TAN-SUPPLIER-DOCUMENTS.md). Nam cot moi nullable, khong tu suy dien ngay tu du lieu cu.
 
 ### purchase_receipt_lines
 Dong phieu nhap: so luong, gia, ket qua kiem dinh

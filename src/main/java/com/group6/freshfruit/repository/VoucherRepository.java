@@ -82,7 +82,7 @@ public class VoucherRepository {
                 .param(1, userId, java.sql.Types.BIGINT).query().listOfRows();
     }
 
-    /** Kho voucher cá nhân: voucher đã lưu và voucher riêng được cấp cho chính khách. */
+    /** Inventory voucher cá nhân: voucher đã lưu và voucher riêng được cấp cho chính khách. */
     public List<Map<String, Object>> khoCuaKhach(long userId) {
         return jdbc.sql("""
                         SELECT v.id, v.code, v.name, v.discount_type_code, v.discount_value, v.max_discount,

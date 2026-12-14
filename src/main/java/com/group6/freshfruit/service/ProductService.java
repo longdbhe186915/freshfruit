@@ -1,0 +1,171 @@
+package com.group6.freshfruit.service;
+
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.dto.IdName;
+import com.group6.freshfruit.dto.ImageDto;
+import com.group6.freshfruit.dto.ProductDto;
+import com.group6.freshfruit.dto.ProductRequest;
+import com.group6.freshfruit.dto.ShopProductDto;
+import com.group6.freshfruit.entity.Product;
+import com.group6.freshfruit.entity.ProductImage;
+import com.group6.freshfruit.entity.ProductVariant;
+import com.group6.freshfruit.repository.CategoryRepository;
+import com.group6.freshfruit.repository.FruitTypeRepository;
+import com.group6.freshfruit.repository.ProductImageRepository;
+import com.group6.freshfruit.repository.ProductRepository;
+import com.group6.freshfruit.repository.VariantPriceRepository;
+import com.group6.freshfruit.repository.ProductVariantRepository;
+import com.group6.freshfruit.util.ImageStorage;
+import java.math.BigDecimal;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+/**
+ * Quy tắc sản phẩm: tên không trùng trong danh mục, điều kiện bật bán, quản lý ảnh.
+ * LUỒNG: shop-owner/san-pham.js -> ProductController -> ProductService -> các repository.
+ */
+@Service
+@Transactional
+public class ProductService {
+
+    private final ProductRepository products;
+    private final ProductImageRepository images;
+    private final CategoryRepository categories;
+    private final FruitTypeRepository plantTypes;
+    private final ProductVariantRepository variants;
+    private final VariantPriceRepository prices;
+
+    ProductService(ProductRepository products, ProductImageRepository images, CategoryRepository categories,
+                   FruitTypeRepository plantTypes, ProductVariantRepository variants, VariantPriceRepository prices) {
+        this.products = products;
+        this.images = images;
+        this.categories = categories;
+        this.plantTypes = plantTypes;
+        this.variants = variants;
+        this.prices = prices;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductDto> list() {
+        return products.findAllByOrderByIdDesc().stream().map(this::toDto).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ProductDto get(Long id) {
+        return toDto(find(id));
+    }
+
+    /** Chỉ hàng đang bán, danh mục đang hiện và có biến thể đang bán đã đặt giá. */
+    // shortcut: mỗi sản phẩm vài câu truy vấn, trả cả danh sách; phân trang ở DB khi quá vài trăm sản phẩm.
+    @Transactional(readOnly = true)
+    public List<ShopProductDto> storefront() {
+        return products.findAllByOrderByIdDesc().stream()
+                .filter(p -> p.isOnSale() && p.getCategory().isVisible())
+                .map(this::toStoreDto).filter(Objects::nonNull).toList();
+    }
+
+    private ShopProductDto toStoreDto(Product p) {
+        record Priced(ProductVariant variant, BigDecimal price) {}
+        return variants.findByProduct_IdOrderById(p.getId()).stream()
+                .filter(ProductVariant::isOnSale)
+                .flatMap(v -> prices.currentPrice(v.getId()).stream().map(price -> new Priced(v, price)))
+                .min(Comparator.comparing(Priced::price))
+                .map(c -> new ShopProductDto(p.getId(), p.getName(), p.getDescription(), p.getCategory().getId(),
+                        p.getCategory().getName(), primaryImage(images.findByProductIdOrderById(p.getId())), c.price(),
+                        c.variant().getQuantity().stripTrailingZeros().toPlainString() + " " + c.variant().getUnit().getCode(),
+                        c.variant().getId(), List.copyOf(p.getSeasons() == null ? Set.of() : p.getSeasons())))
+                .orElse(null);
+    }
+
+    private static String primaryImage(List<ProductImage> list) {
+        return list.stream().filter(ProductImage::isPrimaryImage).findFirst()
+                .or(() -> list.stream().findFirst()).map(ProductImage::getUrl).orElse(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<IdName> plantTypes() {
+        return plantTypes.findByActiveTrueOrderByName().stream().map(t -> new IdName(t.getId(), t.getName())).toList();
+    }
+
+    /** id = null là thêm mới (trạng thái nháp, chưa bán). */
+    public Long save(Long id, ProductRequest form) {
+        String name = form.ten().trim();
+        boolean duplicated = products.findByName(name).stream()
+                .anyMatch(p -> p.getCategory().getId().equals(form.danh_muc_id()) && !p.getId().equals(id));
+        if (duplicated) throw ApiException.conflict("ten", "Danh mục này đã có sản phẩm cùng tên.");
+
+        Product product;
+        if (id == null) {
+            product = new Product();
+            product.setShopId(products.shopId());
+            product.setStatusCode("draft");
+        } else {
+            product = find(id);
+        }
+        product.setName(name);
+        product.setDescription(form.mo_ta() == null ? "" : form.mo_ta());
+        product.setCategory(categories.findById(form.danh_muc_id())
+                .orElseThrow(() -> ApiException.invalid("danh_muc_id", "Danh mục không tồn tại.")));
+        product.setPlantTypeId(form.loai_cay_id());
+        product.getSeasons().clear();
+        if (form.mua() != null) product.getSeasons().addAll(form.mua());
+        return products.save(product).getId();
+    }
+
+    /** Chỉ bật bán được khi có ít nhất một biến thể đang bán. */
+    public void setSelling(Long id, boolean selling) {
+        var product = find(id);
+        if (selling && variants.countByProduct_IdAndStatusCode(id, "on_sale") == 0) {
+            throw ApiException.conflict("dang_ban", "Chưa bật bán được vì thiếu biến thể đang bán.");
+        }
+        // Sản phẩm nháp chưa bán thì giữ nguyên: DB không có cạnh nháp -> nháp.
+        if (selling || product.isOnSale()) product.setStatusCode(selling ? "on_sale" : "off_sale");
+    }
+
+    /** Lưu file vào uploads/ (config/UploadConfig phát file), rồi ghi đường dẫn vào DB. */
+    public void addImage(Long productId, MultipartFile file) {
+        find(productId);
+        attachImage(productId, ImageStorage.luu(file));
+    }
+
+    /** Ảnh đầu tiên của sản phẩm tự thành ảnh đại diện. */
+    public void attachImage(Long productId, String url) {
+        var image = new ProductImage();
+        image.setProductId(productId);
+        image.setUrl(url);
+        image.setPrimaryImage(images.findByProductIdOrderById(productId).isEmpty());
+        images.save(image);
+    }
+
+    public void setPrimaryImage(Long productId, Long imageId) {
+        images.clearPrimary(productId);
+        findImage(productId, imageId).setPrimaryImage(true);
+    }
+
+    public void deleteImage(Long productId, Long imageId) {
+        images.delete(findImage(productId, imageId));
+    }
+
+    private ProductImage findImage(Long productId, Long imageId) {
+        return images.findById(imageId).filter(i -> i.getProductId().equals(productId))
+                .orElseThrow(() -> ApiException.notFound("Không có ảnh này."));
+    }
+
+    private Product find(Long id) {
+        return products.findById(id).orElseThrow(() -> ApiException.notFound("Không có sản phẩm này."));
+    }
+
+    /** Đổi entity sang JSON mà màn hình cần. */
+    private ProductDto toDto(Product p) {
+        var list = images.findByProductIdOrderById(p.getId());
+        return new ProductDto(p.getId(), p.getName(), p.getDescription(), p.getCategory().getId(),
+                p.getCategory().getName(), p.getPlantTypeId(), p.isOnSale(), primaryImage(list),
+                variants.countByProduct_IdAndStatusCode(p.getId(), "on_sale"), Set.copyOf(p.getSeasons()),
+                list.stream().map(i -> new ImageDto(i.getId(), i.getUrl(), i.isPrimaryImage())).toList());
+    }
+}

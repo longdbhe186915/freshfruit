@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * Combo trả về cho màn chủ shop. Trường JSON snake_case theo quy ước chung của dự án
- * (xem `VoucherShopDto`), nên giao diện đọc `v.so_thanh_phan`, `v.da_ban`...
+ * (xem `ShopVoucherDto`), nên giao diện đọc `v.so_thanh_phan`, `v.da_ban`...
  */
 public record ComboDto(
         long id,

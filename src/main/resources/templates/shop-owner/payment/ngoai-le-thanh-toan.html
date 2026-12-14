@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /shop-owner/ngoai-le-thanh-toan
-    -> TrangDonHangController (chỉ trả view, chưa có service / repository)
+    -> OrderPageController (chỉ trả view, chưa có service / repository)
     -> templates/shop-owner/payment/ngoai-le-thanh-toan.html
     -> JS: demo/thanh-toan-cau-hinh.js (kèm demo/cua-hang.js từ layout), chạy theo data-page="ord-admin-pay-exceptions"
   Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
@@ -29,7 +29,7 @@
 
             <div class="toolbar">
                 <div>
-                    <label class="sr-only" for="excType">Loại ngoại lệ</label>
+                    <label class="sr-only" for="excType">Batchại ngoại lệ</label>
                     <select class="select" id="excType"></select>
                 </div>
                 <div>
@@ -48,7 +48,7 @@
                 <div class="table-wrap">
                     <table class="data-table">
                         <thead>
-                        <tr><th>Mã giao dịch</th><th>Mã đơn</th><th>Loại</th><th>Số tiền nhận</th><th>Tổng đơn</th><th>Tình trạng</th><th>Thao tác</th></tr>
+                        <tr><th>Mã giao dịch</th><th>Mã đơn</th><th>Batchại</th><th>Số tiền nhận</th><th>Tổng đơn</th><th>Tình trạng</th><th>Thao tác</th></tr>
                         </thead>
                         <tbody id="excTableBody"></tbody>
                     </table>

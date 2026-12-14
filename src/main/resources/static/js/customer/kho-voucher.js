@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Kho voucher của khách (templates/customer/voucher/kho-voucher.html).
+ * Inventory voucher của khách (templates/customer/voucher/kho-voucher.html).
  * LUỒNG: GET /api/voucher -> voucher đang phát (kèm `da_luu`); POST /api/voucher/{id}/luu -> lưu;
  *        GET /api/ho-so/voucher -> kho cá nhân (đã lưu + voucher riêng).
  * Thẻ voucher vẽ tại chỗ; mọi số liệu (còn lượt, hạn dùng) lấy từ server, không tự tính.
@@ -36,7 +36,7 @@
         $('#offerList').innerHTML = offers.length ? offers.map((v) => card(v)).join('')
             : '<p class="muted">Hiện chưa có voucher công khai nào.</p>';
         $('#walletList').innerHTML = wallet.length ? wallet.map((v) => card(v, { mine: true })).join('')
-            : '<p class="muted">Kho đang trống. Lưu voucher ở phía trên để dùng sau.</p>';
+            : '<p class="muted">Inventory đang trống. Lưu voucher ở phía trên để dùng sau.</p>';
     }
 
     $('#offerList').addEventListener('click', async (e) => {

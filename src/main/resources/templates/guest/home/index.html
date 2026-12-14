@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /
-    -> TrangChuController (chỉ trả view, chưa có service / repository)
+    -> HomePageController (chỉ trả view, chưa có service / repository)
     -> templates/guest/home/index.html
     -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="home"
   Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
@@ -53,7 +53,7 @@
     <section class="section section-box">
         <div class="section-head">
             <h2>Mã giảm giá đang phát</h2>
-            <a th:href="@{/kho-voucher}">Kho voucher của tôi</a>
+            <a th:href="@{/kho-voucher}">Inventory voucher của tôi</a>
         </div>
         <div class="voucher-grid" data-voucher-strip></div>
     </section>

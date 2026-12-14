@@ -1,6 +1,6 @@
 package com.group6.freshfruit.service;
 
-import com.group6.freshfruit.repository.NguoiDungRepository;
+import com.group6.freshfruit.repository.UserRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
@@ -21,23 +21,23 @@ import org.springframework.transaction.annotation.Transactional;
  * Mã OTP: sinh, lưu bản băm vào auth_tokens, gửi email, kiểm tra. Không ghi mã vào log.
  * Luồng đặt mật khẩu của lời mời Admin dùng mật khẩu ngẫu nhiên gửi trong email, KHÔNG dùng OTP.
  * OTP còn lại phục vụ đăng ký tài khoản (`otp_activate`).
- * LUỒNG: XacThucController -> XacThucService -> OtpService -> NguoiDungRepository (auth_tokens).
+ * LUỒNG: AuthController -> AuthService -> OtpService -> UserRepository (auth_tokens).
  */
 @Service
 public class OtpService {
 
-    /** Loại mã cho luồng khách tự đăng ký. */
+    /** Batchại mã cho luồng khách tự đăng ký. */
     public static final String KICH_HOAT = "otp_activate";
 
     private static final Logger log = LoggerFactory.getLogger(OtpService.class);
 
-    private final NguoiDungRepository users;
+    private final UserRepository users;
     private final ObjectProvider<JavaMailSender> mail;
     private final SecureRandom random = new SecureRandom();
     // shortcut: khóa HMAC nằm trong bộ nhớ (khởi động lại thì mã cũ hỏng); chạy nhiều instance thì đưa vào cấu hình.
     private final SecretKeySpec key;
 
-    OtpService(NguoiDungRepository users, ObjectProvider<JavaMailSender> mail) {
+    OtpService(UserRepository users, ObjectProvider<JavaMailSender> mail) {
         this.users = users;
         this.mail = mail;
         var bytes = new byte[32];

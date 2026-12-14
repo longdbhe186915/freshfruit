@@ -2,7 +2,7 @@
 /*
  * Màn quản lý giao hàng của nhân viên kho: danh sách vận đơn, phân công nhân viên giao.
  * LUỒNG: GET /api/quan-tri/van-don?trangThai= và GET /api/quan-tri/nhan-vien-giao-hang;
- * phân công: POST /api/quan-tri/van-don/{id}/phan-cong {nhan_vien_id} (GiaoHangController -> GiaoHangService).
+ * phân công: POST /api/quan-tri/van-don/{id}/phan-cong {nhan_vien_id} (DeliveryController -> DeliveryService).
  */
 (() => {
     const STATE = { created: ['Chờ phân công', 'warning'], assigned: ['Đã phân công', 'info'], in_transit: ['Đang giao', 'info'],

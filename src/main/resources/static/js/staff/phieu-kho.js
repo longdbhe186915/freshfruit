@@ -10,7 +10,7 @@
     const type = (t) => TYPES[t] || t;
 
     const table = BO.list(BO.app, {
-        heads: ['Mã phiếu', 'Loại', 'Ngày lập', 'Người lập', 'Thao tác'],
+        heads: ['Mã phiếu', 'Batchại', 'Ngày lập', 'Người lập', 'Thao tác'],
         load: () => BO.get('/api/quan-tri/phieu-kho'),
         empty: 'Không có phiếu phù hợp.',
         filters: [

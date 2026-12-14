@@ -5,7 +5,7 @@
  *  ord-my-orders /don-hang-cua-toi           GET /api/don-hang
  *  ord-detail    /don-hang-cua-toi/{id}      GET /api/don-hang/{id}, POST /api/don-hang/{id}/huy, POST /api/don-hang/{id}/xac-nhan-da-nhan
  * Phần vẽ dùng chung nằm ở shared/don-hang-ui.js.
- * LUỒNG: JS -> DonHangController -> DonHangService -> DonHangRepository. Số liệu luôn đọc từ DB, không lưu ở trình duyệt.
+ * LUỒNG: JS -> OrderController -> OrderService -> OrderRepository. Số liệu luôn đọc từ DB, không lưu ở trình duyệt.
  */
 (() => {
     const { when, payBadge, summary, itemsTable, delivery, timeline } = DH;

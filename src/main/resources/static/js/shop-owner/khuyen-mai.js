@@ -62,7 +62,7 @@
                         hint: 'Chữ in hoa, số, gạch. Khách nhập mã này ở bước thanh toán.' })
                    : BO.field('ma', 'Mã voucher', `<input class="input" id="f-ma" name="ma" value="${esc(v.ma)}" readonly>`)}
              ${BO.input('ten', 'Tên chương trình', { value: v?.ten, attrs: 'required maxlength="200"' })}
-             ${BO.select('loai', 'Loại giảm', Object.entries(LOAI), v?.loai ?? 'percent',
+             ${BO.select('loai', 'Batchại giảm', Object.entries(LOAI), v?.loai ?? 'percent',
                         { attrs: tao ? 'required' : 'disabled', hint: tao ? '' : 'Không đổi được loại giảm sau khi tạo.' })}             ${BO.input('gia_tri', tao ? 'Giá trị giảm (%, hoặc đ)' : 'Giá trị giảm', { type: 'number', value: v?.gia_tri,
                         attrs: tao ? 'min="1" step="1" required' : 'readonly',
                         hint: tao ? '' : 'Không đổi được giá trị sau khi tạo; hãy tạo voucher mới.' })}
@@ -135,7 +135,7 @@
                     'Voucher luôn có số lượng 1 và vào thẳng kho voucher của khách.')}
                 ${BO.input('ma', 'Mã voucher', { attrs: 'required maxlength="50"', hint: 'Ví dụ BUTHUONG01.' })}
                 ${BO.input('ten', 'Tên chương trình', { value: 'Voucher bồi thường', attrs: 'required maxlength="200"' })}
-                ${BO.select('loai', 'Loại giảm', Object.entries(LOAI), 'fixed', { attrs: 'required' })}
+                ${BO.select('loai', 'Batchại giảm', Object.entries(LOAI), 'fixed', { attrs: 'required' })}
                 ${BO.input('gia_tri', 'Giá trị giảm (đ hoặc %)', { type: 'number', value: 30000, attrs: 'min="1" step="1000" required' })}
                 ${BO.input('tran_giam', 'Trần giảm (đ)', { type: 'number', attrs: 'min="0" step="1000"', hint: 'Chỉ dùng khi giảm theo %.', })}
                 ${BO.input('don_toi_thieu', 'Đơn tối thiểu (đ)', { type: 'number', value: 0, attrs: 'min="0" step="1000"' })}

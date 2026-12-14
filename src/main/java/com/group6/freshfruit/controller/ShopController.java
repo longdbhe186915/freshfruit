@@ -1,0 +1,24 @@
+package com.group6.freshfruit.controller;
+
+import com.group6.freshfruit.dto.ShopProductDto;
+import com.group6.freshfruit.service.ProductService;
+import java.util.List;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Cửa hàng công khai. LUỒNG: demo/cua-hang.js -> ShopController -> ProductService.storefront(). */
+@RestController
+class ShopController {
+
+    private final ProductService products;
+
+    ShopController(ProductService products) {
+        this.products = products;
+    }
+
+    // PUBLIC ENDPOINT: khách chưa đăng nhập được xem sản phẩm đang bán.
+    @GetMapping("/api/san-pham")
+    List<ShopProductDto> list() {
+        return products.storefront();
+    }
+}

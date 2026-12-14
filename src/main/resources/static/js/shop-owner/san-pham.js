@@ -48,7 +48,7 @@
             `<div class="form-grid">
              ${BO.input('ten', 'Tên sản phẩm', { value: p?.ten, attrs: 'required maxlength="150"', cls: 'full' })}
              ${BO.select('danh_muc_id', 'Danh mục', categories.map((c) => [c.id, c.ten]), p?.danh_muc_id, { attrs: 'required' })}
-             ${BO.select('loai_cay_id', 'Loại cây', trees.map((t) => [t.id, t.ten]), p?.loai_cay_id, { attrs: 'required', hint: 'Dùng để tính hạn dùng.' })}
+             ${BO.select('loai_cay_id', 'Batchại cây', trees.map((t) => [t.id, t.ten]), p?.loai_cay_id, { attrs: 'required', hint: 'Dùng để tính hạn dùng.' })}
              ${BO.field('mo_ta', 'Mô tả', `<textarea class="textarea" id="f-mo_ta" name="mo_ta">${esc(p?.mo_ta)}</textarea>`, '', 'full')}
              <fieldset class="field full" data-field="mua"><legend>Mùa</legend><div class="check-row">${checks}</div></fieldset></div>`,
             async (v, form) => {

@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * API combo phía shop, gọi từ static/js/shop-owner/combo.js.
- * Quyền: `/api/quan-tri/**` chỉ `ROLE_SHOP_OWNER` (config/BaoMatConfig).
+ * Quyền: `/api/quan-tri/**` chỉ `ROLE_SHOP_OWNER` (config/SecurityConfig).
  */
 @RestController
 @RequestMapping("/api/quan-tri/combo")

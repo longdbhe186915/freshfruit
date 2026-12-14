@@ -1,6 +1,6 @@
 /**
  * Combo đang mở bán trên trang sản phẩm khách.
- * LUỒNG: GET /api/combo/cong-khai -> ComboKhachController -> ComboService.dangBan -> ComboRepository.dangBan.
+ * LUỒNG: GET /api/combo/cong-khai -> CustomerComboController -> ComboService.dangBan -> ComboRepository.dangBan.
  *        Đã đăng nhập bấm "Thêm vào giỏ" -> POST /api/gio-hang/dong/combo {combo_id, so_luong}.
  */
 (() => {

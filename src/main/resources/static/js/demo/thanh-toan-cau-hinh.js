@@ -214,7 +214,7 @@ function initOrdAdminPayExceptions() {
             <div class="notice notice-warning">${TXN_HINT[t.type]}</div>
             <div class="summary-list">
                 <div class="summary-row"><span class="muted">Mã đơn</span><strong>${esc(t.orderCode)}</strong></div>
-                <div class="summary-row"><span class="muted">Loại ngoại lệ</span><span>${TXN_EXCEPTION[t.type]}</span></div>
+                <div class="summary-row"><span class="muted">Batchại ngoại lệ</span><span>${TXN_EXCEPTION[t.type]}</span></div>
                 <div class="summary-row"><span class="muted">Số tiền nhận</span><strong>${money(t.amount)}</strong></div>
                 <div class="summary-row"><span class="muted">Tổng đơn</span><span>${money(t.orderTotal)}</span></div>
                 <div class="summary-row"><span class="muted">Thời điểm nhận</span><span>${fmtDateTime(t.at)}</span></div>

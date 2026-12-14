@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /diem-thuong
-    -> GiaoDienMauController (chỉ trả view)
+    -> SampleUiController (chỉ trả view)
     -> templates/customer/account/diem-thuong.html
     -> JS: customer/diem-thuong.js -> GET /api/ho-so/diem (số dư + quy tắc), GET /api/ho-so/diem/lich-su
   Dữ liệu: thật, chỉ đọc; điểm do hệ thống cộng khi đơn hoàn tất và trừ/hoàn khi thanh toán/hủy.
@@ -17,7 +17,7 @@
             <h1>Điểm thưởng</h1>
             <p class="muted">Điểm được cộng khi đơn hoàn tất, dùng để trừ tiền ở bước thanh toán.</p>
         </div>
-        <a th:href="@{/kho-voucher}" class="btn btn-outline">Kho voucher</a>
+        <a th:href="@{/kho-voucher}" class="btn btn-outline">Inventory voucher</a>
     </div>
 
     <p class="small muted" id="pointRule">Đang tải quy tắc điểm...</p>
@@ -28,7 +28,7 @@
         <div class="card-header"><h2>Lịch sử điểm</h2></div>
         <div class="card-body">
             <div class="table-wrap"><table class="data-table">
-                <thead><tr><th>Thời điểm</th><th>Loại</th><th>Đơn hàng</th><th class="ta-right">Điểm</th></tr></thead>
+                <thead><tr><th>Thời điểm</th><th>Batchại</th><th>Đơn hàng</th><th class="ta-right">Điểm</th></tr></thead>
                 <tbody id="pointHistory"><tr><td colspan="4" class="empty-state">Đang tải...</td></tr></tbody>
             </table></div>
         </div>

@@ -4,7 +4,7 @@
     -> TrangChuController (chỉ trả view, chưa có service / repository)
     -> templates/guest/product/san-pham.html
     -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="shop"
-  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+  Dữ liệu sản phẩm: GET /api/san-pham (JS demo/cua-hang.js). Lọc tên, danh mục, mùa, sắp xếp ở trình duyệt.
   Ngoại lệ: khối "Mã giảm giá đang phát" là THẬT, JS customer/voucher-cong-khai.js gọi /api/voucher/cong-khai.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -26,6 +26,13 @@
         </div>
         <select class="select" id="shopCategory">
             <option value="">Tất cả danh mục</option>
+        </select>
+        <select class="select" id="shopSeason">
+            <option value="">Tất cả mùa</option>
+            <option value="spring">Xuân (tháng 1–3)</option>
+            <option value="summer">Hạ (tháng 4–6)</option>
+            <option value="autumn">Thu (tháng 7–9)</option>
+            <option value="winter">Đông (tháng 10–12)</option>
         </select>
         <select class="select" id="shopSort">
             <option value="default">Sắp xếp: mặc định</option>

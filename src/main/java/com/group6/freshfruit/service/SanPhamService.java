@@ -91,7 +91,7 @@ public class SanPhamService {
                     primaryImage(imagesByProduct.getOrDefault(product.getId(), List.of())),
                     currentPrices.get(variant.getId()),
                     variant.getQuantity().stripTrailingZeros().toPlainString() + " " + variant.getUnit().getCode(),
-                    variant.getId());
+                    variant.getId(), List.copyOf(product.getSeasons() == null ? Set.of() : product.getSeasons()));
         }).filter(Objects::nonNull).toList();
     }
 

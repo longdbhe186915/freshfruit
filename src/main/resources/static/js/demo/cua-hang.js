@@ -25,7 +25,7 @@ async function loadProducts() {
         list.forEach((x) => {
             const cat = String(x.danh_muc_id);
             if (!CATEGORIES.some((c) => c.id === cat)) CATEGORIES.push({ id: cat, name: x.ten_danh_muc });
-            PRODUCTS.push({ id: x.id, name: x.ten, cat, price: Number(x.gia), sku: x.sku_id, unit: x.quy_cach, image: x.anh, desc: x.mo_ta || '', status: 'active' });
+            PRODUCTS.push({ id: x.id, name: x.ten, cat, price: Number(x.gia), sku: x.sku_id, unit: x.quy_cach, image: x.anh, desc: x.mo_ta || '', seasons: x.mua || [], status: 'active' });
         });
     } catch {
         productsError = true;
@@ -62,6 +62,11 @@ const statusBadge = (s) => {
 const productById = (id) => PRODUCTS.find((p) => p.id === Number(id));
 const catName = (id) => CATEGORIES.find((c) => c.id === id)?.name || id;
 // Thiếu ảnh từ API hoặc ảnh lỗi tải thì dùng ảnh mẫu có sẵn trong dự án.
+const SEASON_LABEL = { spring: 'Xuân', summer: 'Hạ', autumn: 'Thu', winter: 'Đông' };
+const currentSeason = () => {
+    const month = new Date().getMonth() + 1;
+    return month <= 3 ? 'spring' : month <= 6 ? 'summer' : month <= 9 ? 'autumn' : 'winter';
+};
 const FALLBACK_PRODUCT_IMG = '/images/tao.jpg';
 const productImg = (p) => (p && p.image) ? esc(p.image) : FALLBACK_PRODUCT_IMG;
 document.addEventListener('error', (e) => {
@@ -109,7 +114,7 @@ function productCard(p) {
     <article class="card product-card">
         <a href="/san-pham/${p.id}" class="thumb"><img src="${productImg(p)}" alt="${esc(p.name)}" loading="lazy"></a>
         <div class="body">
-            <div class="product-cat">${esc(catName(p.cat))}</div>
+            <div class="product-cat">${esc(catName(p.cat))}${(p.seasons || []).length ? ' · ' + p.seasons.map((s) => esc(SEASON_LABEL[s] || s)).join(', ') : ''}</div>
             <h3><a href="/san-pham/${p.id}" class="link-plain">${esc(p.name)}</a></h3>
             <div class="foot">
                 <div class="price-row"><span class="price">${money(p.price)}</span><span class="product-unit">/${esc(p.unit)}</span></div>
@@ -157,8 +162,9 @@ function initHome() {
             : '<p class="muted small home-status">Chưa có danh mục nào đang hiển thị.</p>';
     }
     if (grid) {
+        const inSeason = PRODUCTS.filter((p) => (p.seasons || []).includes(currentSeason()));
         grid.innerHTML = PRODUCTS.length
-            ? PRODUCTS.slice(0, 8).map(productCard).join('')
+            ? (inSeason.length ? inSeason : PRODUCTS).slice(0, 8).map(productCard).join('')
             : '<div class="empty-state home-status"><p>Hiện chưa có sản phẩm nào đang mở bán.</p></div>';
     }
     bindAddButtons();
@@ -171,20 +177,26 @@ function initShop() {
     const grid = $('#shopGrid');
     if (!grid) return;
     const params = new URLSearchParams(location.search);
-    const state = { q: params.get('q') || '', cat: params.get('cat') || '', sort: 'default', page: 1 };
+    const state = { q: params.get('q') || '', cat: params.get('cat') || '', season: params.get('mua') || '', sort: 'default', page: 1 };
     const pageSize = 8;
 
     const search = $('#shopSearch');
     const category = $('#shopCategory');
+    const season = $('#shopSeason');
     const sort = $('#shopSort');
     CATEGORIES.forEach((c) => category.add(new Option(c.name, c.id)));
     search.value = state.q;
     category.value = state.cat;
+    if (season) season.value = state.season;
 
     function filtered() {
         let list = [...PRODUCTS];
         if (state.q) list = list.filter((p) => p.name.toLowerCase().includes(state.q.toLowerCase()));
         if (state.cat) list = list.filter((p) => p.cat === state.cat);
+        if (state.season) list = list.filter((p) => {
+            const seasons = p.seasons || [];
+            return !seasons.length || seasons.includes(state.season);
+        });
         if (state.sort === 'price-asc') list.sort((a, b) => a.price - b.price);
         if (state.sort === 'price-desc') list.sort((a, b) => b.price - a.price);
         if (state.sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
@@ -206,6 +218,7 @@ function initShop() {
     let t;
     search.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { state.q = search.value; state.page = 1; render(); }, 200); });
     category.addEventListener('change', () => { state.cat = category.value; state.page = 1; render(); });
+    if (season) season.addEventListener('change', () => { state.season = season.value; state.page = 1; render(); });
     sort.addEventListener('change', () => { state.sort = sort.value; state.page = 1; render(); });
     render();
 }

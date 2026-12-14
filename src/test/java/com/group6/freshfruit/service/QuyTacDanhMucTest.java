@@ -19,6 +19,7 @@ import com.group6.freshfruit.repository.SanPhamRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class QuyTacDanhMucTest {
@@ -61,6 +62,7 @@ class QuyTacDanhMucTest {
         when(product.getName()).thenReturn("Dâu tây");
         when(product.getDescription()).thenReturn("Tươi");
         when(product.getCategory()).thenReturn(category);
+        when(product.getSeasons()).thenReturn(Set.of("winter", "spring"));
         when(products.findStorefrontProducts()).thenReturn(List.of(product));
 
         var unit = mock(DonViCan.class);
@@ -93,6 +95,7 @@ class QuyTacDanhMucTest {
         assertEquals(new BigDecimal("150000.00"), result.get(0).gia());
         assertEquals("0.5 kg", result.get(0).quy_cach());
         assertEquals(21L, result.get(0).sku_id());
+        assertEquals(Set.of("winter", "spring"), Set.copyOf(result.get(0).mua()));
         verify(variants).findSellingByProductIds(List.of(productId));
         verify(prices).currentPrices(List.of(21L));
         verify(images).findByProductIdInOrderByProductIdAscIdAsc(List.of(productId));

@@ -11,7 +11,7 @@ public interface SanPhamRepository extends JpaRepository<SanPham, Long> {
     List<SanPham> findAllByOrderByIdDesc();
 
     /** Cửa hàng chỉ lấy sản phẩm đang bán thuộc danh mục đang hiển thị. */
-    @Query("SELECT p FROM SanPham p JOIN FETCH p.category c "
+    @Query("SELECT DISTINCT p FROM SanPham p JOIN FETCH p.category c LEFT JOIN FETCH p.seasons "
             + "WHERE p.statusCode = 'on_sale' AND c.visible = true ORDER BY p.id DESC")
     List<SanPham> findStorefrontProducts();
 

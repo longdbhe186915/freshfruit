@@ -217,3 +217,11 @@ Agent cập nhật sau mỗi bước.
 - [x] Sửa test giỏ combo dùng nhầm `users.user_id` thành `users.id`; transaction test rollback sau khi kiểm tra.
 - [x] `mvn -o verify`: BUILD SUCCESS, 121 test qua, không lỗi; đóng gói JAR thành công. `node --check` cho 4 file JS thay đổi và `git diff --check` qua.
 - [x] Chỉ đưa source, ảnh WebP và tài liệu/công cụ demo vào commit; file cấu hình kết nối riêng được Git bỏ qua. Nhánh remote cùng điểm gốc, không cần merge.
+
+## Lọc sản phẩm theo mùa (14/12/2026)
+- [x] `demo/cua-hang.js`: đọc `mua` từ API, lọc sản phẩm nổi bật theo mùa hiện tại và bật bộ lọc `#shopSeason`; giữ nguyên các luồng khác.
+
+## Gộp develop vào future/ngoc để xử lý PR #17 (14/12/2026)
+- [x] Giữ giao diện mới, tải lại khi lỗi, ảnh thay thế và bộ lọc mùa từ develop; danh sách nổi bật lấy tối đa 8 sản phẩm theo mùa, thiếu thì dùng danh sách đang bán.
+- [x] API trả thêm `mua`; fetch mùa cùng truy vấn sản phẩm để giữ tốc độ truy vấn theo lô, không phát sinh một truy vấn cho mỗi sản phẩm.
+- [x] `mvn -o verify`: BUILD SUCCESS, 121 test qua; API trả 35 sản phẩm đều có mùa (~1,3 giây). Kiểm tra JS: lọc sản phẩm theo mùa và fallback khi không có sản phẩm đúng mùa qua; `node --check` và `git diff --check` qua.

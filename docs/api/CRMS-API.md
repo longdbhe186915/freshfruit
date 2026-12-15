@@ -166,8 +166,8 @@ Hiện có: `GET /api/san-pham` công khai, trả mảng `{id, ten, mo_ta, danh_
 | GET `/api/quan-tri/don-hang/{id}` ★              | Chi tiết đơn, khách, thanh toán                                               |
 | POST `/api/quan-tri/don-hang/{id}/duyet`         | Duyệt đơn                                                                     |
 | POST `/api/quan-tri/don-hang/{id}/tu-choi`       | Từ chối đơn kèm lý do                                                         |
-| GET `/api/quan-tri/ngoai-le`                     | Giao dịch ngoại lệ (làm nếu còn thời gian)                                    |
-| POST `/api/quan-tri/ngoai-le/{id}/xu-ly`         | Đánh dấu đã xử lý (làm nếu còn thời gian)                                     |
+| ~~GET `/api/quan-tri/ngoai-le`~~                 | Bỏ (15/12): màn ngoại lệ thanh toán ngoài phạm vi; giao dịch vẫn ghi `exception_code` |
+| ~~POST `/api/quan-tri/ngoai-le/{id}/xu-ly`~~     | Bỏ (15/12), như trên                                                          |
 | POST `/api/quan-tri/tac-vu/huy-don-qua-han`      | Chạy ngay hủy đơn quá hạn                                                     |
 | POST `/api/quan-tri/tac-vu/tu-hoan-tat-don`      | Chạy ngay tự hoàn tất đơn (làm nếu còn thời gian)                             |
 

@@ -268,6 +268,7 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [x] `han_thanh_toan` (ISO UTC) ở `GET /api/don-hang`, `/{id}`, `ket-qua`; dòng combo kèm `thanh_phan` (đọc combo hiện tại, `shortcut:`); test `DonHangCuaToiTest`.
 - [x] Đơn của tôi: phương thức ở danh sách, "Tiếp tục thanh toán" + đếm ngược (danh sách, chi tiết), món trong combo, bỏ ô SKU trống; cổng FreshFruit Pay (mô phỏng) có đếm ngược; đổi chữ VNPay ở file của Long.
 - [x] Giao diện đặt hàng: danh sách ngày dạng nút (theo `ngay-giao`, ngày đủ đơn khóa "Đã đủ đơn", ngày chưa giao được không hiện); tóm tắt tách tiền hàng, phí giao hàng, phụ phí lô, `giai_thich`, "Mua thêm X để được miễn phí ship"; lỗi `DELIVERY_DATE_FULL`/`STORE_CLOSED`/`ngay_giao` lúc đặt báo dễ hiểu và tải lại ngày, giỏ giữ nguyên; bỏ `khung_gio_id` khỏi `DatHangRequest`. (Tên cổng, đếm ngược, phương thức, ô SKU: xong ở dòng trên.)
+- [x] Bỏ màn "Ngoại lệ thanh toán" (15/12): gỡ mục menu ở `layout/admin.html`, route `/shop-owner/ngoai-le-thanh-toan` ở `TrangDonHangController`; SPEC mục 7, docs/api đánh dấu bỏ. Đã xóa template `shop-owner/payment/ngoai-le-thanh-toan.html` và `demo/thanh-toan-cau-hinh.js` (Long đồng ý 15/12).
 - [ ] Chờ người khác: Tấn (chữ VNPay ở `don-hang-ui.js`, màn shop-owner; Q4 phiếu kho), Ngọc (nhãn/màu `STATUS`, lọc vận đơn theo khung giờ), Hiếu (`sauDangNhap`).
 
 ## Tối ưu tốc độ danh sách sản phẩm công khai (14/12/2026)

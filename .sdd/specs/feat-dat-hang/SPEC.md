@@ -121,7 +121,7 @@ Ghi ở `docs/api/CRMS-API.md`, mục "Giỏ hàng, đặt hàng, thanh toán". 
 
 ## 7. Ngoài phạm vi
 
-Cổng thanh toán thật (chữ ký, IPN công khai), hoàn tiền và `refunded_outside`, ẩn COD khi giao thất bại nhiều lần, `delivery_failed` (phía giao hàng), mua lại đơn cũ, phân trang "Đơn của tôi". Làm nếu còn thời gian: màn chủ shop xử lý giao dịch ngoại lệ, job tự hoàn tất đơn sau `auto_complete_after_hours`.
+Cổng thanh toán thật (chữ ký, IPN công khai), hoàn tiền và `refunded_outside`, ẩn COD khi giao thất bại nhiều lần, `delivery_failed` (phía giao hàng), mua lại đơn cũ, phân trang "Đơn của tôi", màn chủ shop xử lý giao dịch ngoại lệ (bỏ 15/12; giao dịch vẫn ghi `late_payment`, `paid_after_cancel`, shop xử lý ngoài hệ thống). Làm nếu còn thời gian: job tự hoàn tất đơn sau `auto_complete_after_hours`.
 
 ## 8. Câu hỏi còn mở
 

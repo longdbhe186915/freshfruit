@@ -356,3 +356,12 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [x] DB Railway 9.7.4, sao lưu JSON + SHOW CREATE TABLE hai bảng trước DDL vào thư mục riêng ngoài Git. Người dùng đã yêu cầu rõ thay schema với 5 cột nullable, HTTPS và thứ tự ngày hợp đồng.
 - [x] Đã áp dụng hai ALTER TABLE, đủ 5 cột và 3 CHECK. Tool/SQL tại tools/db; giữ note, chỉ sao chép link đầu vào document_url trống, xuất link dư/lỗi riêng. DB hiện có 3 NCC/37 phiếu, không có link trong note nên sao chép 0, xử lý tay 0; dữ liệu cũ giữ nguyên, 5 trường mới đều NULL.
 - [x] CHECK HTTPS/ngày/NULL và backfill nhiều link/không ghi đè/link HTTP chạy trên transaction rollback, so sánh toàn bộ hai bảng trước/sau giống nhau. Apply lần hai: 0 ALTER, 0 link; self-test parser và PowerShell qua; `mvn -o verify` BUILD SUCCESS 186 test. Tài liệu: docs/TAN-SUPPLIER-DOCUMENTS.md. Phạm vi DB, chưa thêm form/API nhập các trường này; chưa commit/push.
+
+## Cải tiến canh tác
+- [x] Thay tỷ lệ bằng giai đoạn thực tế và dự kiến, khôi phục cảnh báo và chặn duyệt khi còn sự cố. Cải tiến nhập giống và tạo kế hoạch nhiều nhà kính.
+- [x] Rà soát Ponytail Review. Maven đạt 157 test, Node đạt 2 test. Kiểm tra rollback bằng transaction manager giả lập, chưa thao tác tạo nhiều nhà kính trên trình duyệt.
+
+## Từ canh tác đến kho và QR
+- [x] Giảm nhập liệu quy trình, nhật ký và sự cố. Hiển thị nhà kính bằng biểu tượng trạng thái. Bỏ sản lượng dự kiến. Kiểm soát tiếp nhận lô, phát hành QR và trang truy xuất công khai.
+- [x] Field Staff xác nhận kg đạt từng lần bàn giao. Farm Owner bật/tắt QR. Khách xem quy trình thực tế từ giống tới bàn giao.
+- [x] Rà soát Ponytail Review. mvn verify đạt 164 test, Node đạt 4 test. Chưa in và quét tem bằng điện thoại thật.

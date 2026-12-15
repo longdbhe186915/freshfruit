@@ -34,14 +34,13 @@ class GiaoHangChiTietControllerTest {
 
     @Test void deliveryEndpointUsesAuthenticatedIdentityAndReturnsNotFound() throws Exception {
         when(delivery.detailForStaff(2L, "driver@test")).thenThrow(LoiApiException.notFound("Không có vận đơn này."));
-        for (String role : List.of("DELIVERY_STAFF", "FIELD_STAFF"))
-            mvc.perform(get("/api/giao-hang/2").with(user("driver@test").roles(role)))
-                    .andExpect(status().isNotFound());
-        verify(delivery, times(2)).detailForStaff(2L, "driver@test");
+        mvc.perform(get("/api/giao-hang/2").with(user("driver@test").roles("DELIVERY_STAFF")))
+                .andExpect(status().isNotFound());
+        verify(delivery).detailForStaff(2L, "driver@test");
     }
 
     @Test void unauthorizedRolesCannotReachDeliveryService() throws Exception {
-        for (String role : List.of("CUSTOMER", "SHOP_OWNER", "STAFF", "ADMIN"))
+        for (String role : List.of("CUSTOMER", "SHOP_OWNER", "STAFF", "ADMIN", "FIELD_STAFF"))
             mvc.perform(get("/api/giao-hang/1").with(user("other").roles(role))).andExpect(status().isForbidden());
         mvc.perform(get("/api/giao-hang/1")).andExpect(status().is3xxRedirection());
         verifyNoInteractions(delivery);

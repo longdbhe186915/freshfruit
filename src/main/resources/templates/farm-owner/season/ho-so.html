@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><title>Hồ sơ canh tác</title><link rel="stylesheet" th:href="@{/css/main.css}"></head>
+<body>
+<h1 th:text="'Hồ sơ canh tác mùa vụ #' + ${season['id']}"></h1>
+<p th:text="${season['greenhouse_name']} + ', ' + ${season['variety_name']}"></p>
+<p th:text="${season['start_date']} + ' đến ' + ${season['expected_harvest_date']}"></p>
+<p th:text="${season['standards_note']}"></p>
+<table class="data-table">
+    <thead><tr><th>Thời gian</th><th>Loại</th><th>Ghi chú</th><th>Sâu bệnh</th><th>Phân bón, thuốc</th></tr></thead>
+    <tbody><tr th:each="r : ${season['records']}">
+        <td th:text="${r['recorded_at']}"></td>
+        <td th:switch="${r['record_type_code']}"><span th:case="'log'">Nhật ký</span><span th:case="'condition'">Tình trạng</span><span th:case="'incident'">Sự cố</span><span th:case="*">Xử lý sự cố</span></td>
+        <td th:text="${r['note']}"></td><td th:text="${r['pest_note']}"></td><td th:text="${r['inputs_used']}"></td>
+    </tr></tbody>
+</table>
+</body>
+</html>

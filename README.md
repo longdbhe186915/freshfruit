@@ -28,8 +28,7 @@ Test đặt hàng tự tạo vùng/khung giờ trong transaction và rollback sa
 
 Tài khoản demo bổ sung: Farm Owner `0900000006` / `farmowner@freshfruit.test`,
 Field Staff `0900000007` / `fieldstaff@freshfruit.test`; mật khẩu chung `FreshFruit@123`.
-Farm Owner mang role `farm_owner`, đăng nhập về trang chủ do chưa có module trang trại;
-Field Staff dùng quyền `field_staff` hiện có và vào `/field-staff/giao-hang`.
+Farm Owner vào `/farm-owner/tien-do`, Field Staff vào `/field-staff/tien-do`. Chỉ Delivery Staff vào `/field-staff/giao-hang`. Dữ liệu canh tác lấy từ MySQL qua API.
 
 ## Dùng AI agent
 
@@ -63,3 +62,7 @@ freshfruit/
 1. Nhánh `spec/<feature>`: viết `.sdd/specs/feat-<feature>/SPEC.md` từ `_template.md`, thêm API vào `docs/api/`, nhờ một người duyệt, merge.
 2. Nhánh `agent/<feature>` từ `develop`: code theo spec, `mvn verify`, `/ponytail-review branch`.
 3. Mở PR vào `develop`, điền checklist, người review xem demo rồi merge.
+
+### Truy xuất lô thu hoạch
+
+Field Staff mở Lô thu hoạch, bàn giao và xác nhận kg đạt từng lần. Farm Owner bật QR rồi chọn Xem và in QR. Mở trang bằng địa chỉ mà điện thoại truy cập được trước khi in, vì tem dùng địa chỉ website hiện tại. Nhật ký công khai chỉ hiển thị giai đoạn và hoạt động đã chọn, không hiển thị ghi chú nội bộ.

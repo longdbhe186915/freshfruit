@@ -4,8 +4,8 @@
     -> ManagementPageController (chỉ trả view)
     -> templates/shop-owner/catalog/cau-hinh-diem.html
     -> shared/back-office.html (khung) -> shared/bo.js + shop-owner/cau-hinh-diem.js
-  JS gọi: GET /api/quan-tri/quy-tac-diem, PUT /api/quan-tri/quy-tac-diem
-  Dữ liệu: THẬT, đọc/ghi bảng app_settings theo shopId của chủ shop.
+  JS gọi: GET/PUT /api/quan-tri/quy-tac-diem và GET/POST /api/quan-tri/diem/khach.
+  Dữ liệu: THẬT, đọc/ghi app_settings và loyalty_transactions.
 */-->
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{shared/back-office :: page('Quy tắc điểm thưởng', 'Cấu hình tích điểm và điều chỉnh số dư điểm thành viên.', 'owner-cau-hinh-diem', '/js/shop-owner/cau-hinh-diem.js')}"></html>
+      th:replace="~{shared/back-office :: page('Quy tắc điểm thưởng', 'Cấu hình tích điểm và quản lý số dư điểm khách hàng.', 'owner-cau-hinh-diem', '/js/shop-owner/cau-hinh-diem.js')}"></html>

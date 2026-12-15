@@ -1,5 +1,12 @@
 # plan.md — Việc đang làm
 
+## Điểm thưởng: gộp danh sách và điều chỉnh (15/12/2026)
+- [x] Gộp bảng số dư khách hàng vào `/shop-owner/cau-hinh-diem`, bỏ màn và menu riêng.
+- [x] Thêm nút Cộng/Trừ theo từng dòng, dùng modal nhập số điểm và tải lại trang hiện tại sau khi ghi.
+- [x] Bỏ ô tìm/chọn khách khỏi phần điều chỉnh; giữ tìm kiếm và phân trang trên bảng.
+- [x] Cập nhật route/test/API docs và chạy kiểm tra.
+- [x] Kiểm tra: 34 test liên quan, `node --check`, `mvn verify -DexcludedGroups=db` (278 test), HTTP thật trang/API 200 và route cũ 404 đều qua.
+
 ## Ảnh combo (15/12/2026)
 - [x] Thêm cột `combos.image_url`, migration idempotent và kiểm tra schema.
 - [x] Nối tải ảnh vào form combo, hiển thị ảnh trong danh sách chủ shop và trang khách.

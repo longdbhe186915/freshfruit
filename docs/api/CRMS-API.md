@@ -194,6 +194,7 @@ Hiện có: `GET /api/san-pham` công khai, trả mảng `{id, ten, mo_ta, danh_
 | GET `/api/quan-tri/voucher/{id}/thong-ke`        | Thống kê lượt lưu, dùng, tổng giảm               |
 | GET `/api/quan-tri/quy-tac-diem`                 | Xem quy tắc tích điểm                            |
 | PUT `/api/quan-tri/quy-tac-diem`                 | Lưu quy tắc tích điểm                            |
+| GET `/api/quan-tri/diem/khach`                   | Danh sách khách hoạt động và số dư, tìm kiếm, phân trang (`tuKhoa`, `trang`, `kichThuoc`; tối đa 100 dòng/trang) |
 | GET `/api/quan-tri/combo`                        | Danh sách combo                                  |
 | GET `/api/quan-tri/combo/{id}`                   | Chi tiết combo                                   |
 | POST `/api/quan-tri/combo`                       | Tạo combo                                        |

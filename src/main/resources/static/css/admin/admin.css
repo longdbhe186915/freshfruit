@@ -87,15 +87,17 @@
 }
 /* ---------- Back-office: combo, chiến dịch ---------- */
 /* Mỗi dòng thành phần combo: ô chọn biến thể giãn, ô số lượng nhỏ, nút xóa bên phải. */
-.combo-row { display: grid; grid-template-columns: 1fr 96px auto; gap: 10px; align-items: start; margin-bottom: 10px; }
+.combo-row { display: grid; grid-template-columns: minmax(180px, 1fr) 96px 150px auto; gap: 10px; align-items: start; margin-bottom: 10px; }
 .combo-row .field { margin: 0; }
 .combo-row input[type="number"] { text-align: right; }
+.combo-row-price { display: flex; flex-direction: column; gap: 4px; min-height: 58px; justify-content: center; }
 /* Danh sách checkbox sản phẩm trong chiến dịch: cuộn được để modal không dài quá màn hình. */
 .check-list { max-height: 220px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 8px 12px; }
 .check-item { display: flex; gap: 8px; align-items: center; padding: 6px 0; cursor: pointer; }
 .check-item + .check-item { border-top: 1px solid var(--color-border); }
 @media (max-width: 640px) {
-    .combo-row { grid-template-columns: 1fr 88px; }
+    .combo-row { grid-template-columns: minmax(0, 1fr) 88px; }
+    .combo-row-price { grid-column: 1 / -1; min-height: auto; }
     .combo-row [data-remove-row] { grid-column: 1 / -1; justify-self: end; }
 }
 /* ---------- Biểu đồ cột ngang (báo cáo) ---------- */

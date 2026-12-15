@@ -32,10 +32,10 @@ public record ComboDto(
     }
 
     /** Một biến thể chọn được khi tạo combo. */
-    public record LuaChonBienTheDto(long id, String sku, String ten_san_pham, String don_vi) {
+    public record LuaChonBienTheDto(long id, String sku, String ten_san_pham, String don_vi, BigDecimal gia) {
 
         public static LuaChonBienTheDto tu(LuaChonBienThe b) {
-            return new LuaChonBienTheDto(b.id(), b.sku(), b.tenSanPham(), b.donVi());
+            return new LuaChonBienTheDto(b.id(), b.sku(), b.tenSanPham(), b.donVi(), b.gia());
         }
     }
 

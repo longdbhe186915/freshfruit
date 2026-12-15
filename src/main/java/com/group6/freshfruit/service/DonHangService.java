@@ -176,9 +176,12 @@ public class DonHangService {
         return orders.list(user(email), null);
     }
 
+    /** Cột duy nhất được trả cho dòng `don_guest` (đơn không thuộc người đang đăng nhập). */
+    static final List<String> COT_DON_GUEST = List.of("ma", "ngay_dat", "ngay_giao", "tong_tien", "trang_thai");
+
     /**
      * Lịch sử mua hàng. `gomDonGuest` = true thì thêm các đơn giao tới SĐT của khách dù thuộc người khác,
-     * gắn cờ `don_guest = 1`. Chỉ đọc, không đổi chủ đơn (schema bắt orders.user_id NOT NULL).
+     * gắn cờ `don_guest` = true; các dòng đó chỉ có COT_DON_GUEST. Chỉ đọc, không đổi chủ đơn (orders.user_id NOT NULL).
      */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> lichSuMua(String email, boolean gomDonGuest) {
@@ -188,9 +191,16 @@ public class DonHangService {
         if (phone.isBlank()) return orders.list(userId, null);
         return orders.lichSuMuaGomGuest(userId, phone).stream()
                 .map(row -> {
-                    var copy = new LinkedHashMap<>(row);
-                    copy.put("don_guest", ((Number) row.get("don_guest")).intValue() == 1);
-                    return (Map<String, Object>) copy;
+                    if (((Number) row.get("don_guest")).intValue() != 1) {
+                        var copy = new LinkedHashMap<>(row);
+                        copy.put("don_guest", false);
+                        return (Map<String, Object>) copy;
+                    }
+                    // Đơn của tài khoản khác giao tới SĐT này: không lộ tên, SĐT, id người đặt hay địa chỉ.
+                    var guest = new LinkedHashMap<String, Object>();
+                    for (String key : COT_DON_GUEST) guest.put(key, row.get(key));
+                    guest.put("don_guest", true);
+                    return (Map<String, Object>) guest;
                 })
                 .toList();
     }

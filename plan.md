@@ -257,6 +257,10 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [ ] Sau review: thất bại chỉ báo "thanh toán lại" khi đơn còn `pending_payment`; test DB kiểm shop chưa được báo lúc đặt online, được báo sau khi trả.
 - [ ] `DonHangService.cancel`: sửa điều kiện báo shop trong cancel (dòng Hiếu thêm), cần báo Hiếu trong PR. Chỉ báo shop khi hủy từ `pending_confirm`; đơn online chưa trả thì shop chưa từng được báo.
 
+### 8. Đơn của tôi: không lộ dữ liệu đơn guest (15/12)
+- [ ] `DonHangService.lichSuMua`: dòng `don_guest` chỉ trả `ma, ngay_dat, ngay_giao, tong_tien, trang_thai, don_guest` (bỏ `khach`, `sdt_khach`, `user_id`, địa chỉ...).
+- [ ] Test Mockito `DonHangCuaToiTest`: dòng guest chỉ có 6 khóa; xem, hủy, xác nhận đã nhận đơn người khác trả 404.
+
 ## Tối ưu tốc độ danh sách sản phẩm công khai (14/12/2026)
 - [x] Đưa lọc sản phẩm đang bán/danh mục hiển thị xuống DB; gom truy vấn biến thể, giá hiện hành, ảnh theo danh sách ID để tránh N+1 qua DB từ xa.
 - [x] Kiểm tra giữ nguyên giá, SKU, ảnh đại diện: test `QuyTacDanhMucTest` (3/3) qua; API trả 35 sản phẩm trong 0,6–1,1 giây qua 4 lần đo (trước đó 6,4–18,4 giây). Homepage và ảnh WebP trả 200.

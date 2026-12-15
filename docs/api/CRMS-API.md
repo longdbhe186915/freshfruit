@@ -155,7 +155,7 @@ Hiện có: `GET /api/san-pham` công khai, trả mảng `{id, ten, mo_ta, danh_
 | GET `/api/dat-hang/khung-gio`                    | Khung giờ giao còn chỗ                                                        |
 | POST `/api/dat-hang/tinh-tam`                    | Kiểm giỏ, phí ship, voucher, điểm, tổng tiền (gọi khi mở và khi đổi lựa chọn). Ngoài giờ mở cửa: 409 `STORE_CLOSED` |
 | POST `/api/don-hang`                             | Đặt đơn COD hoặc online (chống trùng). Ngoài giờ mở cửa: 409 `STORE_CLOSED` |
-| GET `/api/don-hang` ★                            | Đơn của tôi + lịch sử mua (gomDonGuest=true để lấy đơn Guest trùng SĐT)       |
+| GET `/api/don-hang` ★                            | Đơn của tôi + lịch sử mua (gomDonGuest=true để lấy đơn Guest trùng SĐT); dòng `don_guest: true` chỉ có `ma, ngay_dat, ngay_giao, tong_tien, trang_thai` |
 | GET `/api/don-hang/{id}` ★                       | Chi tiết + timeline, hạn giữ hàng (cả màn đặt thành công)                     |
 | POST `/api/don-hang/{id}/huy`                    | Hủy đơn                                                                       |
 | POST `/api/don-hang/{id}/xac-nhan-da-nhan`       | Xác nhận đã nhận                                                              |

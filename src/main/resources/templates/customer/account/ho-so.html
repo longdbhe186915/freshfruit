@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /tai-khoan/ho-so
-    -> GiaoDienMauController (trả view)
+    -> SampleUiController (trả view)
     -> templates/customer/account/ho-so.html
     -> JS: customer/ho-so.js
   JS gọi: GET /api/ho-so, PATCH /api/ho-so {ho_ten, sdt}, POST /api/mat-khau/doi,
@@ -18,7 +18,7 @@
             <p class="mt-16"><a th:href="@{/tai-khoan/ho-so}">Hồ sơ cá nhân</a></p>
             <p class="mt-16"><a href="#dia-chi">Sổ địa chỉ</a></p>
             <p class="mt-16"><a th:href="@{/don-hang-cua-toi}">Lịch sử mua hàng</a></p>
-            <p class="mt-16"><a th:href="@{/kho-voucher}">Kho voucher của tôi</a></p>
+            <p class="mt-16"><a th:href="@{/kho-voucher}">Inventory voucher của tôi</a></p>
             <p class="mt-16"><a th:href="@{/diem-thuong}">Điểm thưởng</a></p>
             <p class="mt-16"><a href="#doi-mat-khau">Đổi mật khẩu</a></p>
         </nav>

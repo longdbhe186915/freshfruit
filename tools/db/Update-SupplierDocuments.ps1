@@ -15,7 +15,7 @@ try {
     $dbTaskArgs = @('--' + $Mode)
     if ($Mode -ne 'inspect') { $dbTaskArgs += $Database }
     if ($Mode -eq 'apply') { $dbTaskArgs += [IO.Path]::GetFullPath($BackupDirectory) }
-    & java '-Dspring.devtools.restart.enabled=false' '-Dfile.encoding=UTF-8' '-Dstdout.encoding=UTF-8' --class-path $dbTaskClasspath tools/db/CapNhatChungTu.java @dbTaskArgs
+    & java '-Dspring.devtools.restart.enabled=false' '-Dfile.encoding=UTF-8' '-Dstdout.encoding=UTF-8' --class-path $dbTaskClasspath tools/db/UpdateSupplierDocuments.java @dbTaskArgs
     if ($LASTEXITCODE -ne 0) { throw 'Migration/verify that bai. Xem backup va kiem tra schema truoc khi chay lai; DDL MySQL tu COMMIT.' }
 }
 finally { Pop-Location }

@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /staff/xuat-kho
-    -> TrangQuanLyController (chỉ trả view, chưa có service / repository)
+    -> ManagementPageController (chỉ trả view, chưa có service / repository)
     -> templates/staff/inventory/xuat-kho.html
     -> shared/back-office.html (khung) -> shared/bo.js + staff/xuat-kho.js
   JS gọi: /api/quan-tri/hang-doi-xuat, /api/quan-tri/don-hang/{id}/phieu-nhat, /api/quan-tri/don-hang/{id}/xuat-kho
-  Dữ liệu: thật (GiaoHangController -> XuatKhoService).
+  Dữ liệu: thật (DeliveryController -> StockOutService).
 */-->
 <html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{shared/back-office :: page('Xuất kho', 'Đơn đã xác nhận, xếp theo ngày giao.', 'staff-xuat-kho', '/js/staff/xuat-kho.js')}"></html>

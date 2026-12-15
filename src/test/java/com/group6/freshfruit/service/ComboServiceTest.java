@@ -9,12 +9,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.group6.freshfruit.config.LoiApiException;
+import com.group6.freshfruit.config.ApiException;
 import com.group6.freshfruit.dto.ComboRequest;
 import com.group6.freshfruit.repository.ComboRepository;
 import com.group6.freshfruit.repository.ComboRepository.Combo;
 import com.group6.freshfruit.repository.ComboRepository.ThanhPhan;
-import com.group6.freshfruit.repository.NguoiDungRepository;
+import com.group6.freshfruit.repository.UserRepository;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,7 +33,7 @@ import org.springframework.http.HttpStatus;
 class ComboServiceTest {
 
     @Mock ComboRepository combos;
-    @Mock NguoiDungRepository people;
+    @Mock UserRepository people;
     @InjectMocks ComboService service;
 
     @BeforeEach
@@ -52,7 +52,7 @@ class ComboServiceTest {
     @Test
     void taoComboTrungTenTraConflict() {
         when(combos.findIdByName(1, "Combo trái cây tuần")).thenReturn(Optional.of(4L));
-        var error = assertThrows(LoiApiException.class, () -> service.create(yeuCau(Map.of(10L, 1))));
+        var error = assertThrows(ApiException.class, () -> service.create(yeuCau(Map.of(10L, 1))));
         assertEquals(HttpStatus.CONFLICT, error.status());
         verify(combos, never()).insert(anyLong(), any(), any(), any(), any());
     }
@@ -72,7 +72,7 @@ class ComboServiceTest {
     void doiThanhPhanKhiDaCoDonTraConflict() {
         when(combos.motCuaShop(1, 4)).thenReturn(Optional.of(combo("active", 3)));
         when(combos.thanhPhan(4)).thenReturn(List.of(new ThanhPhan(10, "SKU1", "Táo", BigDecimal.ONE, "kg", 2)));
-        var error = assertThrows(LoiApiException.class, () -> service.update(4, yeuCau(Map.of(10L, 5))));
+        var error = assertThrows(ApiException.class, () -> service.update(4, yeuCau(Map.of(10L, 5))));
         assertEquals(HttpStatus.CONFLICT, error.status());
         assertEquals("thanh_phan", error.field());
         verify(combos, never()).update(anyLong(), anyLong(), any(), any(), any());
@@ -91,7 +91,7 @@ class ComboServiceTest {
     @Test
     void khongSuaComboDaNgungBan() {
         when(combos.motCuaShop(1, 4)).thenReturn(Optional.of(combo("inactive", 0)));
-        var error = assertThrows(LoiApiException.class, () -> service.update(4, yeuCau(Map.of(10L, 1))));
+        var error = assertThrows(ApiException.class, () -> service.update(4, yeuCau(Map.of(10L, 1))));
         assertEquals(HttpStatus.CONFLICT, error.status());
     }
 
@@ -106,7 +106,7 @@ class ComboServiceTest {
     @Test
     void trangThaiLaTraBadRequest() {
         when(combos.motCuaShop(1, 4)).thenReturn(Optional.of(combo("active", 0)));
-        var error = assertThrows(LoiApiException.class, () -> service.doiTrangThai(4, "published"));
+        var error = assertThrows(ApiException.class, () -> service.doiTrangThai(4, "published"));
         assertEquals(HttpStatus.BAD_REQUEST, error.status());
         assertEquals("trang_thai", error.field());
     }

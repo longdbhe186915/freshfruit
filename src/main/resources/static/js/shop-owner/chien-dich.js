@@ -65,8 +65,7 @@
         const m = BO.modal(tao ? 'Tạo chiến dịch' : `Sửa chiến dịch ${cd.ten}`,
             `<form novalidate><div class="form-grid">
                 ${BO.input('ten', 'Tên chiến dịch', { value: cd?.ten, attrs: 'required maxlength="200"' })}
-                ${BO.input('banner', 'Đường dẫn banner', { value: cd?.banner ?? '', attrs: 'maxlength="500"',
-                    hint: 'Tùy chọn, ví dụ /images/banner-he.jpg.' })}
+                ${BO.input('banner', 'Đường dẫn banner', { value: cd?.banner ?? '', attrs: 'maxlength="500"' })}
                 ${BO.input('bat_dau', 'Bắt đầu', { type: 'datetime-local', value: cd?.bat_dau ?? homNay + 'T00:00', attrs: 'required' })}
                 ${BO.input('ket_thuc', 'Kết thúc', { type: 'datetime-local', value: cd?.ket_thuc, attrs: 'required' })}
                 ${BO.field('mo_ta', 'Mô tả', `<textarea class="textarea" id="f-mo_ta" name="mo_ta" maxlength="1000" rows="2">${esc(cd?.mo_ta ?? '')}</textarea>`, '', 'full')}

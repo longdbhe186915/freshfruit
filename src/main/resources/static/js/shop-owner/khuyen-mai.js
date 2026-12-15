@@ -58,16 +58,14 @@
         const tao = !v;
         BO.form(tao ? 'Tạo voucher' : `Sửa voucher ${v.ma}`,
             `<div class="form-grid">
-             ${tao ? BO.input('ma', 'Mã voucher', { value: '', attrs: 'required maxlength="50" class="input uppercase"',
-                        hint: 'Chữ in hoa, số, gạch. Khách nhập mã này ở bước thanh toán.' })
+             ${tao ? BO.input('ma', 'Mã voucher', { value: '', attrs: 'required maxlength="50" class="input uppercase"' })
                    : BO.field('ma', 'Mã voucher', `<input class="input" id="f-ma" name="ma" value="${esc(v.ma)}" readonly>`)}
              ${BO.input('ten', 'Tên chương trình', { value: v?.ten, attrs: 'required maxlength="200"' })}
-             ${BO.select('loai', 'Loại giảm', Object.entries(LOAI), v?.loai ?? 'percent',
+             ${BO.select('loai', 'Batchại giảm', Object.entries(LOAI), v?.loai ?? 'percent',
                         { attrs: tao ? 'required' : 'disabled', hint: tao ? '' : 'Không đổi được loại giảm sau khi tạo.' })}             ${BO.input('gia_tri', tao ? 'Giá trị giảm (%, hoặc đ)' : 'Giá trị giảm', { type: 'number', value: v?.gia_tri,
                         attrs: tao ? 'min="1" step="1" required' : 'readonly',
                         hint: tao ? '' : 'Không đổi được giá trị sau khi tạo; hãy tạo voucher mới.' })}
-             ${BO.input('tran_giam', 'Trần giảm (đ)', { type: 'number', value: v?.tran_giam, attrs: 'min="0" step="1000"',
-                        hint: 'Chỉ dùng cho voucher %, bỏ trống nếu không giới hạn.' })}
+             ${BO.input('tran_giam', 'Trần giảm (đ)', { type: 'number', value: v?.tran_giam, attrs: 'min="0" step="1000"' })}
              ${BO.input('don_toi_thieu', 'Đơn tối thiểu (đ)', { type: 'number', value: v?.don_toi_thieu ?? 0,
                         attrs: 'min="0" step="1000"' })}
              ${tao ? BO.input('so_luong', 'Số lượng phát hành', { type: 'number', value: 1, attrs: 'min="1" step="1" required',
@@ -75,8 +73,7 @@
                    : BO.input('so_luong', 'Số lượng phát hành', { type: 'number', value: v.so_luong,
                         attrs: `min="${v.da_dung}" step="1"`, hint: `Đã dùng ${BO.num(v.da_dung)} lượt, không đặt thấp hơn.` })}
              ${tao ? BO.input('so_lan_toi_da_moi_khach', 'Lượt dùng tối đa mỗi khách', { type: 'number', value: 1,
-                        attrs: 'min="1" max="1000000" step="1" required',
-                        hint: 'Mỗi khách chỉ dùng cùng mã voucher tối đa số lần này.' }) : ''}
+                        attrs: 'min="1" max="1000000" step="1" required' }) : ''}
              ${tao ? BO.input('bat_dau', 'Bắt đầu', { type: 'datetime-local', value: today() + 'T00:00', attrs: 'required' })
                    : BO.field('bat_dau', 'Bắt đầu', `<input class="input" id="f-bat_dau" value="${esc(forInput(v.bat_dau))}" readonly>`)}
              ${BO.input('ket_thuc', 'Kết thúc', { type: 'datetime-local', value: forInput(v?.ket_thuc), attrs: 'required' })}
@@ -133,11 +130,11 @@
                 ${BO.field('nguoi_nhan_id', 'Khách nhận',
                     `<select class="select" id="f-nguoi_nhan_id" name="nguoi_nhan_id" required><option value="">Đang tải khách...</option></select>`,
                     'Voucher luôn có số lượng 1 và vào thẳng kho voucher của khách.')}
-                ${BO.input('ma', 'Mã voucher', { attrs: 'required maxlength="50"', hint: 'Ví dụ BUTHUONG01.' })}
+                ${BO.input('ma', 'Mã voucher', { attrs: 'required maxlength="50"' })}
                 ${BO.input('ten', 'Tên chương trình', { value: 'Voucher bồi thường', attrs: 'required maxlength="200"' })}
-                ${BO.select('loai', 'Loại giảm', Object.entries(LOAI), 'fixed', { attrs: 'required' })}
+                ${BO.select('loai', 'Batchại giảm', Object.entries(LOAI), 'fixed', { attrs: 'required' })}
                 ${BO.input('gia_tri', 'Giá trị giảm (đ hoặc %)', { type: 'number', value: 30000, attrs: 'min="1" step="1000" required' })}
-                ${BO.input('tran_giam', 'Trần giảm (đ)', { type: 'number', attrs: 'min="0" step="1000"', hint: 'Chỉ dùng khi giảm theo %.', })}
+                ${BO.input('tran_giam', 'Trần giảm (đ)', { type: 'number', attrs: 'min="0" step="1000"', })}
                 ${BO.input('don_toi_thieu', 'Đơn tối thiểu (đ)', { type: 'number', value: 0, attrs: 'min="0" step="1000"' })}
                 ${BO.input('ket_thuc', 'Hạn dùng', { type: 'datetime-local', attrs: 'required' })}
                 ${BO.field('ly_do', 'Lý do', `<input class="input" id="f-ly_do" name="ly_do" maxlength="300" placeholder="Bồi thường khiếu nại đơn DH0012">`, '', 'full')}

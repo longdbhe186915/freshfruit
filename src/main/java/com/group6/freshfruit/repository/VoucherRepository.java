@@ -1,6 +1,6 @@
 package com.group6.freshfruit.repository;
 
-import com.group6.freshfruit.util.TimKiem;
+import com.group6.freshfruit.util.TextSearch;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -83,7 +83,7 @@ public class VoucherRepository {
                 .param(1, userId, java.sql.Types.BIGINT).query().listOfRows();
     }
 
-    /** Kho voucher cá nhân: voucher đã lưu và voucher riêng được cấp cho chính khách. */
+    /** Inventory voucher cá nhân: voucher đã lưu và voucher riêng được cấp cho chính khách. */
     public List<Map<String, Object>> khoCuaKhach(long userId) {
         return jdbc.sql("""
                         SELECT v.id, v.code, v.name, v.discount_type_code, v.discount_value, v.max_discount,
@@ -181,7 +181,7 @@ public class VoucherRepository {
                         rs.getTimestamp("starts_at").toLocalDateTime(), rs.getTimestamp("ends_at").toLocalDateTime(),
                         rs.getString("status_code")))
                 .list().stream()
-                .filter(v -> TimKiem.khopMotTrong(tuKhoa, v.ma(), v.ten()))
+                .filter(v -> TextSearch.khopMotTrong(tuKhoa, v.ma(), v.ten()))
                 .toList();
     }
 
@@ -254,7 +254,7 @@ public class VoucherRepository {
                                       WHERE ur.user_id = u.id AND r.code = 'customer')
                         ORDER BY u.full_name""")
                 .query().listOfRows().stream()
-                .filter(r -> TimKiem.khopMotTrong(tuKhoa,
+                .filter(r -> TextSearch.khopMotTrong(tuKhoa,
                         String.valueOf(r.get("full_name")),
                         String.valueOf(r.get("email")),
                         String.valueOf(r.get("phone"))))

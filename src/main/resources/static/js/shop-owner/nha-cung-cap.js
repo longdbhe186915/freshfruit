@@ -1,25 +1,43 @@
 'use strict';
 /*
  * Màn nhà cung cấp: GET /api/quan-tri/nha-cung-cap -> bảng.
- * Thêm / sửa / ngừng hợp tác: POST hoặc PATCH -> tải lại bảng.
+ * Thêm / sửa / ngừng hợp tác: POST hoặc PATCH -> tải lại bảng. Nút Lịch sử mua: GET /nha-cung-cap/{id}/phieu-mua -> hộp thoại.
  */
 (() => {
     const table = BO.list(BO.app, {
-        heads: ['Tên', 'Số điện thoại', 'Địa chỉ', 'Trạng thái', 'Thao tác'],
+        heads: ['Tên', 'Số điện thoại', 'Địa chỉ', 'Số phiếu mua', 'Lần mua cuối', 'Hợp đồng', 'Trạng thái', 'Thao tác'],
         load: () => BO.get('/api/quan-tri/nha-cung-cap'),
         empty: 'Không có nhà cung cấp phù hợp.',
-        filters: [{ name: 'q', html: BO.search('q', 'Tìm theo tên hoặc số điện thoại'), test: (s, v) => khopTuKhoa(`${s.ten} ${s.sdt}`, v) }],
+        filters: [
+            { name: 'q', html: BO.search('q', 'Tìm theo tên, số điện thoại hoặc địa chỉ'), test: (s, v) => khopTuKhoa(`${s.ten} ${s.sdt} ${s.dia_chi}`, v) },
+            { name: 'trang_thai', html: BO.filter('trang_thai', 'Mọi trạng thái', [['hop_tac', 'Đang hợp tác'], ['ngung', 'Đã ngừng']]), test: (s, v) => s.hoat_dong === (v === 'hop_tac') }
+        ],
         row: (s) => `<tr><td>${esc(s.ten)}</td><td>${esc(s.sdt)}</td><td>${esc(s.dia_chi)}</td>
+            <td>${BO.num(s.so_phieu)}</td><td>${s.lan_mua_cuoi ? BO.date(s.lan_mua_cuoi) : '<span class="muted">Chưa mua</span>'}</td>
+            <td>${contract(s)}</td>
             <td>${s.hoat_dong ? BO.badge('Đang hợp tác', 'success') : BO.badge('Đã ngừng', 'warning')}</td>
-            <td class="cell-actions">${BO.button('edit', 'Sửa', s.id)}${s.hoat_dong ? BO.button('stop', 'Ngừng hợp tác', s.id, 'danger') : ''}</td></tr>`
+            <td class="cell-actions">${BO.button('edit', 'Sửa', s.id)}${BO.button('history', 'Lịch sử mua', s.id)}${s.hoat_dong ? BO.button('stop', 'Ngừng hợp tác', s.id, 'danger') : ''}</td></tr>`
     });
+
+    // Ô Hợp đồng: link Drive + hiệu lực; quá het_han thì gắn nhãn Hết hạn (so chuỗi yyyy-MM-dd).
+    function contract(s) {
+        if (!s.hop_dong_url) return '<span class="muted">Chưa có</span>';
+        const range = s.ngay_ky || s.het_han ? `<div class="muted small">${s.ngay_ky ? BO.date(s.ngay_ky) : '...'} - ${s.het_han ? BO.date(s.het_han) : 'không thời hạn'}</div>` : '';
+        const expired = s.het_han && s.het_han < BO.today() ? ` ${BO.badge('Hết hạn', 'warning')}` : '';
+        return `<a href="${esc(s.hop_dong_url)}" target="_blank" rel="noopener noreferrer">Xem hợp đồng</a>${expired}${range}`;
+    }
 
     function edit(s) {
         BO.form(s ? 'Sửa nhà cung cấp' : 'Thêm nhà cung cấp',
             `<div class="form-grid">${BO.input('ten', 'Tên', { value: s?.ten, attrs: 'required maxlength="150"' })}
-             ${BO.input('sdt', 'Số điện thoại', { type: 'tel', value: s?.sdt, attrs: 'required maxlength="15"' })}
-             ${BO.input('dia_chi', 'Địa chỉ', { value: s?.dia_chi, attrs: 'required maxlength="255"', cls: 'full' })}</div>`,
+             ${BO.input('sdt', 'Số điện thoại', { type: 'tel', value: s?.sdt, attrs: 'required maxlength="11" pattern="0[0-9]{9,10}" title="Bắt đầu bằng 0, có 10 hoặc 11 chữ số"' })}
+             ${BO.input('dia_chi', 'Địa chỉ', { value: s?.dia_chi, attrs: 'required maxlength="255"', cls: 'full' })}
+             ${BO.input('hop_dong_url', 'Link hợp đồng (Drive)', { type: 'url', value: s?.hop_dong_url || '', attrs: 'maxlength="500" pattern="https://.+" title="Link phải bắt đầu bằng https://"', cls: 'full' })}
+             ${BO.input('ngay_ky', 'Ngày ký', { type: 'date', value: s?.ngay_ky || '' })}
+             ${BO.input('het_han', 'Hiệu lực đến', { type: 'date', value: s?.het_han || '' })}</div>`,
             async (v) => {
+                if (table.all().some((x) => x.id !== s?.id && x.ten.trim().toLowerCase() === v.ten.trim().toLowerCase()))
+                    throw Object.assign(new Error('Đã có nhà cung cấp cùng tên.'), { status: 409, data: { field: 'ten' } });
                 if (table.all().some((x) => x.id !== s?.id && x.sdt === v.sdt))
                     throw Object.assign(new Error('Số điện thoại đã thuộc nhà cung cấp khác.'), { status: 409, data: { field: 'sdt' } });
                 await BO.send(s ? `/api/quan-tri/nha-cung-cap/${s.id}` : '/api/quan-tri/nha-cung-cap', v, s ? 'PATCH' : 'POST');
@@ -28,10 +46,27 @@
             });
     }
 
+    function history(s) {
+        const m = BO.modal(`Lịch sử mua của ${s.ten}`, '<div></div>');
+        const host = $('.modal-body > div', m);
+        BO.view(host, () => BO.get(`/api/quan-tri/nha-cung-cap/${s.id}/phieu-mua`), (rows) => {
+            host.innerHTML = rows.length
+                ? `<p class="muted small">${rows.length} phiếu, tổng ${money(rows.reduce((t, r) => t + Number(r.tong_tien), 0))}.</p>
+                   <div class="table-wrap"><table class="data-table"><thead><tr><th>Mã phiếu</th><th>Ngày</th><th>Số dòng</th><th>Tổng kg</th><th>Tổng tiền</th><th>Ngày giao</th><th>Kiểm chất lượng</th><th>Hợp đồng</th></tr></thead><tbody>
+                   ${rows.map((r) => `<tr><td>${esc(r.ma)}</td><td>${BO.date(r.ngay)}</td><td>${BO.num(r.so_dong)}</td><td>${BO.kg(r.tong_kg)}</td><td>${money(r.tong_tien)}</td>
+                       <td>${r.han_giao ? BO.date(r.han_giao) : '<span class="muted small">Chưa ghi</span>'}</td>
+                       <td>${Number(r.chua_kiem) ? BO.badge(`Còn ${r.chua_kiem} dòng chưa kiểm`, 'warning') : BO.badge('Đã kiểm xong', 'success')}</td>
+                       <td>${r.hop_dong_url ? `<a href="${esc(r.hop_dong_url)}" target="_blank" rel="noopener noreferrer">Xem hợp đồng</a>` : '<span class="muted small">Chưa có</span>'}</td></tr>`).join('')}
+                   </tbody></table></div>`
+                : '<div class="empty-state">Chưa mua hàng của nhà cung cấp này.</div>';
+        });
+    }
+
     BO.actions.innerHTML = '<button class="btn btn-primary" type="button">Thêm nhà cung cấp</button>';
     BO.actions.onclick = (e) => { if (e.target.closest('button')) edit(); };
     BO.on(BO.app, {
         edit: (id) => edit(table.find(id)),
+        history: (id) => history(table.find(id)),
         stop: (id) => BO.confirm('Ngừng hợp tác', `Ngừng hợp tác với "${table.find(id).ten}"? Nhà cung cấp này sẽ không chọn được ở phiếu mua mới.`, 'Ngừng hợp tác', async () => {
             await BO.send(`/api/quan-tri/nha-cung-cap/${id}`, { hoat_dong: false }, 'PATCH');
             table.reload();

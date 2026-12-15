@@ -1,6 +1,6 @@
 package com.group6.freshfruit.repository;
 
-import com.group6.freshfruit.util.TimKiem;
+import com.group6.freshfruit.util.TextSearch;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -60,7 +60,7 @@ public class ComboRepository {
                         rs.getBigDecimal("price"), rs.getString("status_code"),
                         rs.getInt("so_thanh_phan"), rs.getInt("da_ban")))
                 .list().stream()
-                .filter(c -> TimKiem.khop(c.ten(), tuKhoa))
+                .filter(c -> TextSearch.khop(c.ten(), tuKhoa))
                 .toList();
     }
 

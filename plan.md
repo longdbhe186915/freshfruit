@@ -1,5 +1,62 @@
 # plan.md — Việc đang làm
 
+## Tồn kho: chủ shop chỉ xem (15/12/2026)
+- [x] Chủ shop có màn `/shop-owner/phieu-kho` (lịch sử phiếu kho, chỉ đọc): `shared/phieu-kho.js` (chuyển từ `staff/`), template `shop-owner/inventory/phieu-kho.html`, route trong `ManagementPageController`, mục menu "Phiếu kho". Sửa nhãn cột "Batchại" thành "Loại".
+- [x] Chủ shop có khối "Theo sản phẩm" ở `shared/ton-kho.js`: số biến thể, từng lô (ngày nhập, hạn sử dụng, kg nhập, kg thô còn), lấy từ `GET /bien-the` và `GET /lo`, không đổi backend. Chưa xem trên trình duyệt.
+- [x] `SecurityConfig`: `POST /phieu-kho` chỉ STAFF/WAREHOUSE_STAFF; `shared/ton-kho.js` ẩn Hủy hàng, Điều chỉnh, Ghi hao hụt với chủ shop. Chưa làm bước duyệt (cần cột trạng thái trên phiếu kho). Chưa có test riêng cho luật này.
+
+## Hạn giao hàng và hạn sử dụng từng dòng (15/12/2026)
+- [x] Đầu phiếu: "Hạn giao hàng" (`han_giao`, không ở quá khứ). Mỗi dòng: "Hạn sử dụng" (`han_dung`, bắt buộc, sau hôm nay và sau hạn giao hàng). Bỏ ô Hạn kết thúc chung. Nhân viên thấy hạn sử dụng trên phiếu, giữ hoặc sửa lúc kiểm; sớm hơn thì cần lý do; lô lấy hạn đã xác nhận.
+
+## Nhân viên xác nhận hạn dùng thật khi kiểm (15/12/2026)
+- [x] `PATCH /phieu-mua/dong/{id}` nhận `han_dung`; `PurchaseReceiptService.check` kiểm (sau ngày nhập, chưa quá hạn, sớm hơn cam kết thì cần lý do) rồi `insertLot` dùng hạn thật; dòng phiếu giữ hạn cam kết. `shared/nhap-hang.js`: hộp thoại Kiểm có ô Hạn dùng thật (mặc định hạn cam kết), bảng chi tiết thêm cột Hạn dùng thật. Test: InventoryFlowTest.
+
+## Khóa lô hết hạn tự động (15/12/2026)
+- [x] `service/ExpiredLotScheduler`: `@Scheduled` 00:05 giờ Việt Nam gọi `BatchService.lockExpired` (cùng tác vụ với nút Khóa lô hết hạn ngay). Không thêm test riêng; chỉ kiểm context nạp được. Giới hạn: tắt ứng dụng đúng giờ đó thì bỏ lượt (có `shortcut:`).
+
+## Nhập hàng: chủ shop lập phiếu và dán link hợp đồng, nhân viên chỉ kiểm (15/12/2026)
+- [x] Quyền: `POST /phieu-mua`, `PUT /phieu-mua/{id}/chung-tu` chỉ chủ shop; `PATCH /phieu-mua/dong/*` chỉ nhân viên kho (`SecurityConfig`). Link: một link https ở `purchase_receipts.document_url` + `supplier_delivered_on`, không ghi `note` nữa (`PurchaseReceiptRequest`, `PurchaseReceiptRepository`, `PurchaseReceiptService`, `SupplierService.receiptsOf`). Dùng chung `util/DriveLink`.
+- [x] Giao diện: `shared/nhap-hang.js` thay `staff/nhap-hang.js`, chia theo `BO.owner`: chủ shop có Lập phiếu + ô link, nhân viên chỉ xem link và nút Kiểm. Thêm `/shop-owner/nhap-hang` (template, map trong `ManagementPageController`, nav). Phiếu xong khi `chua_kiem = 0`. Sửa test, `SPEC feat-kho`, `docs/api`. Test qua: InventoryFlowTest, OrderFlowTest, CategoryRuleTest, PurchaseReceiptApiPermissionTest. Chưa xem trên trình duyệt; link cũ trong `note` không tự chuyển sang `document_url`.
+
+## Nhà cung cấp: link hợp đồng, ngày ký, hiệu lực (15/12/2026)
+- [x] DB đã có `suppliers.contract_url/contract_signed_on/contract_valid_to` (đã kiểm). `Supplier` thêm 3 trường; `UpdateSupplierRequest` thêm `hop_dong_url`, `ngay_ky`, `het_han` (null giữ nguyên, chuỗi rỗng xóa); `SupplierService.update` kiểm link `https://` và `het_han` không trước `ngay_ky`; `SupplierDto` trả 3 trường. `nha-cung-cap.js`: form Sửa có 3 ô, bảng có cột Hợp đồng. Chỉ chủ shop ghi (luật `/api/quan-tri/**`). Chưa đụng phiếu mua (`document_url`, `supplier_delivered_on`).
+
+## Lô hàng: tìm kiếm và lọc (15/12/2026)
+- [x] `shared/lo.js` (dùng cho `/shop-owner/lo` và `/staff/lo`): ô tìm theo mã lô, sản phẩm, nhà cung cấp; lọc theo sản phẩm, nguồn, trạng thái, khoảng hạn dùng; thêm cột Nhà cung cấp. Chỉ sửa JS, API `/lo` và `/san-pham` giữ nguyên. Lọc chạy trong trình duyệt trên toàn bộ lô đã tải. Chưa xem trên trình duyệt.
+
+## Phiếu mua: link chứng từ không đổi schema (15/12/2026)
+- [x] `PUT /phieu-mua/{id}/chung-tu` (`PurchaseReceiptController` → `PurchaseReceiptService.saveLinks` → `PurchaseReceiptRepository.updateNote`): link https lưu ở `purchase_receipts.note`, mỗi dòng một link, tối đa 5; `GET /phieu-mua/{id}` trả `chung_tu[]`. `nhap-hang.js` có ô nhập link. Đã bỏ phương án tải file lên (file nằm riêng từng máy, không dùng chung). Hạn chế: note là ghi chú chung, link ngoài có thể hỏng; RFC-001 là phương án cột riêng.
+
+## Nhà cung cấp: chặn trùng tên, lịch sử mua, chặn ngừng khi chưa kiểm (15/12/2026)
+- [x] `SupplierService`: trùng tên (không phân biệt hoa thường) bị 409; `hoat_dong:false` bị 409 khi còn dòng phiếu mua `passed_kg IS NULL`; `GET /nha-cung-cap/{id}/phieu-mua` (`PurchaseReceiptRepository.listBySupplier`). `nha-cung-cap.js`: nút Lịch sử mua mở hộp thoại, có cột Chứng từ (link do nhân viên nhập ở phiếu mua). Thêm: SĐT chỉ nhận số Việt Nam (0 đầu, 10 hoặc 11 chữ số), cột Số phiếu mua / Lần mua cuối, lọc trạng thái, tìm theo địa chỉ. Test: InventoryFlowTest. Ghi vào `docs/api`.
+
+## Màn Biến thể: đặt giá ngay trong form thêm/sửa (15/12/2026)
+- [x] `bien-the.js`: form có ô Giá bán, bỏ nút "Đặt giá" ở danh sách. `ProductVariantRequest.gia` tuỳ chọn, `ProductVariantService.create/update` ghi giá cùng transaction. Biến thể đã phát sinh đơn: nút Sửa chỉ hiện ô giá, gọi `POST /gia`. Chưa có test riêng cho nhánh có giá.
+
+## Bỏ ô Loại cây khỏi màn Sản phẩm (15/12/2026)
+- [x] `san-pham.js`: bỏ ô chọn, bỏ điều kiện thiếu loại cây khi bật bán, bỏ dòng Loại cây ở màn chi tiết. `ProductRequest.loai_cay_id` tuỳ chọn; `ProductService.save` giữ loại cây cũ, sản phẩm mới nhận loại đầu tiên đang dùng (cột `plant_type_id` bắt buộc trong DB). InventoryFlowTest kiểm sản phẩm không chọn loại cây vẫn lưu được. Chưa xem trên trình duyệt, chưa commit.
+
+## Chi tiết sản phẩm: lịch sử đơn mua thay lịch sử giá (15/12/2026)
+- [x] `GET /quan-tri/san-pham/{id}/don-mua` (`OrderController` → `OrderService.salesOfProduct` → `OrderRepository.salesOfProduct`): dòng SKU của đơn `delivered`/`completed`, mới nhất trước; chưa tính combo; ghi vào `docs/api`. `san-pham.js` hiện bảng này thay khối Lịch sử giá (vẫn xem được giá ở nút Lịch sử giá trong màn Biến thể và giá). OrderFlowTest kiểm đơn chưa giao không vào, đơn hoàn tất vào, đơn hủy không vào.
+
+## Màn Biến thể và giá: danh sách toàn bộ (15/12/2026)
+- [x] `GET /quan-tri/bien-the` bỏ `san_pham_id` thì trả mọi biến thể theo id tăng dần, thêm `san_pham_id`, `ten_san_pham` (`ProductVariantController` → `ProductVariantService.list`); ghi vào `docs/api`.
+- [x] `bien-the.js`: một bảng duy nhất, tìm theo tên sản phẩm hoặc SKU (`BO.search` như màn Sản phẩm), lọc trạng thái, Thêm biến thể chọn sản phẩm trong form, Lịch sử giá mở hộp thoại theo SKU. OrderFlowTest, CategoryRuleTest qua; chưa xem trên trình duyệt, chưa commit.
+
+## Bỏ thao tác đóng gói, tự đóng gói khi đặt đơn (15/12/2026)
+- [x] `OrderService.reserve`: thiếu gói đã đóng thì ghi phiếu `packing` (không gắn đơn) từ kg thô của lô rồi mới `reserve`, cùng transaction; kg mỗi gói = quy cách × hệ số kg (`OrderRepository.kgPerUnit`, `insertPackLine`, `lotsFor` trả cả lô chưa đóng).
+- [x] `CartRepository.sellable`: số gói còn bán được = gói rảnh + floor(kg thô ÷ kg mỗi gói) theo lô đạt còn hạn; dùng cho giỏ, combo và cột Còn bán được của biến thể.
+- [x] Bỏ loại phiếu `dong_goi` (`InventoryService`, `StockSlipRequest`, nút ở `ton-kho.js`); `GET /lo` thêm `kg_con`; màn chi tiết sản phẩm hiện lô và kg còn lại.
+- [x] Sửa `SPEC feat-kho` và `docs/api/CRMS-API.md`. Giới hạn: hủy đơn không trả kg thô, gói đã đóng ở lại SKU đó (có `shortcut:` trong code).
+- [x] InventoryFlowTest, OrderFlowTest (thêm SKU 5 kg trừ đúng 5 kg, thiếu kg thô thì chặn) qua trên DB thật.
+
+## Chi tiết sản phẩm + lỗi thao tác bảng (14/12/2026)
+- [x] `san-pham.js`: thêm cột ID, nút Chi tiết (`?xem=<id>`) hiện ảnh, thông tin, biến thể, tồn theo lô, lịch sử giá; chỉ dùng API có sẵn, không thêm endpoint.
+- [x] Ảnh chuyển vào form thêm/sửa sản phẩm, mỗi sản phẩm một ảnh: chọn 1 file, lưu xong mới tải lên; tải ảnh mới thì `ProductService.addImage` thay ảnh cũ. Bỏ màn `?anh=<id>`, nút Ảnh và khối Ảnh ở màn chi tiết. CategoryRuleTest qua.
+- [x] `bo.js` `BO.on`: lỗi từ nút trong bảng hiện dải `callout danger` đầu trang thay vì chèn vào ô thao tác. `node --check` qua; chưa chạy trên trình duyệt, chưa commit.
+
+## Đổi font giao diện sang Inter (14/12/2026)
+- [x] Thêm Inter v4.1 (OFL) tại `static/css/fonts/`, khai báo `@font-face` và `--font` trong `main.css`, cập nhật `docs/ui/STYLE-GUIDE.md`.
 ## Hoàn tiền thủ công và nhận hoàn tối giản (15/12/2026)
 - [x] Người dùng giao quyền chốt luồng demo, code, kiểm tra và push future/ngoc, sau cùng tắt máy. Đã thêm shipment_returns/order_refunds trên DB chung, backup riêng ngoài Git trước migration; không thay dữ liệu cũ.
 - [x] Kho nhận hàng returning: kiểm đúng số xuất, chỉ nhập lại hàng đạt/lô còn bán được, toàn bộ hỏng vẫn lưu biên bản; đổi returned và đơn delivery_failed cùng transaction với return_in. Chủ shop duyệt hoàn cho đơn đã thu tiền, đủ điều kiện trả hàng/hủy hoặc khiếu nại; xác nhận chuyển khoản bên ngoài có bằng chứng, chống trùng, mỗi đơn một lần.
@@ -8,13 +65,13 @@
 
 ## Ngọc: giao diện giao hàng cho chủ shop & kiểm tra điều kiện nhận hàng hoàn (15/12/2026)
 - [x] Task 1 — Bổ sung `/shop-owner/giao-hang`: tạo fragment `templates/shared/giao-hang.html`, JS dùng chung `static/js/shared/giao-hang-quan-ly.js`, view `templates/shop-owner/delivery/giao-hang.html`, route `GiaoHangDemoController` và mục menu `Giao hàng` trong `layout/admin.html` (`owner-`). Giữ nguyên phân quyền `/staff/**` và quyền API hiện có của `SHOP_OWNER`.
-- [x] Task 1 — Kiểm thử: bổ sung test render, menu theo actor và phân quyền route `/shop-owner/giao-hang` vs `/staff/giao-hang` trong `GiaoHangDemoControllerTest`, quyền API `SHOP_OWNER` trong `GiaoHangHoanKhoControllerTest`, cập nhật `giao-hang-ui.test.cjs` dùng `shared/giao-hang-quan-ly.js`.
+- [x] Task 1 — Kiểm thử: bổ sung test render, menu theo actor và phân quyền route `/shop-owner/giao-hang` vs `/staff/giao-hang` trong `GiaoHangDemoControllerTest`, quyền API `SHOP_OWNER` trong `DeliveryReturnToStockControllerTest`, cập nhật `giao-hang-ui.test.cjs` dùng `shared/giao-hang-quan-ly.js`.
 - [x] Task 2 — Rà soát tích hợp nhận hàng hoàn (`returning → returned`, `return_in`): dừng triển khai code ghi tồn vì chưa có hàm/hợp đồng `return_in` trong `KhoService` (`shared_context.md`, `feat-kho/SPEC.md`) và schema hiện tại (`stock_documents`, `stock_document_lines`, `shipments`) chưa có cấu trúc lưu số lượng thực nhận, đạt, hỏng, chênh lệch và `returned_by`; đã ghi chi tiết phần cần Tấn/Long/nhóm chốt trong `docs/NGOC-DELIVERY-RETURN.md`. Chưa commit/push.
 
 ## Ngọc: yêu cầu hoàn kho sau giao thất bại (15/12/2026)
-- [x] Backend: thêm `YeuCauHoanKhoRequest`, matcher `POST /api/quan-tri/van-don/*/hoan-kho` (`SHOP_OWNER`, `STAFF`, `WAREHOUSE_STAFF` + CSRF) trong `BaoMatConfig`; `GiaoHangRepository.requestReturn` cập nhật có điều kiện `failed -> returning` theo `lan_giao` snapshot và không có lần giao mở; `GiaoHangService.requestReturn` gửi thông báo `order_status` (`delivery_return_requested`) cho người giao trong cùng `@Transactional`; bổ sung `yeu_cau_hoan_*` trong `SHIPMENT`.
+- [x] Backend: thêm `ReturnToStockRequest`, matcher `POST /api/quan-tri/van-don/*/hoan-kho` (`SHOP_OWNER`, `STAFF`, `WAREHOUSE_STAFF` + CSRF) trong `BaoMatConfig`; `GiaoHangRepository.requestReturn` cập nhật có điều kiện `failed -> returning` theo `lan_giao` snapshot và không có lần giao mở; `GiaoHangService.requestReturn` gửi thông báo `order_status` (`delivery_return_requested`) cho người giao trong cùng `@Transactional`; bổ sung `yeu_cau_hoan_*` trong `SHIPMENT`.
 - [x] Frontend: `staff/giao-hang.js` thêm trạng thái/lọc `Chờ hoàn kho` (`returning`), chỉ hiện nút `Yêu cầu hoàn kho` cho `failed`, modal xác nhận có mã vận đơn, người giao, ô lý do có label, chặn rỗng, khóa nút khi gửi và báo lỗi rõ; `field-staff/giao-hang.js` hiện `Chờ hoàn kho`, lý do hoàn và hướng dẫn mang hàng về kho, ẩn nút bắt đầu/kết quả cho `returning`; `giao-hang-chi-tiet.js` hiển thị thời điểm, người yêu cầu và lý do hoàn kho đã escape, giữ lịch sử giao/COD.
-- [x] Kiểm thử & tài liệu: thêm `GiaoHangHoanKhoControllerTest`, `GiaoHangHoanKhoServiceTest`, các ca test DB rollback và lỗi thông báo trong `GiaoHangBanGiaoDbTest`, và test JS trong `giao-hang-ui.test.cjs` + `giao-hang-chi-tiet.test.cjs`; cập nhật `docs/api/CRMS-API.md`, `docs/NGOC-DELIVERY-RETURN.md` (gồm hợp đồng bàn giao cho Tấn). Chưa commit/push.
+- [x] Kiểm thử & tài liệu: thêm `DeliveryReturnToStockControllerTest`, `DeliveryReturnToStockServiceTest`, các ca test DB rollback và lỗi thông báo trong `DeliveryHandoverDbTest`, và test JS trong `giao-hang-ui.test.cjs` + `giao-hang-chi-tiet.test.cjs`; cập nhật `docs/api/CRMS-API.md`, `docs/NGOC-DELIVERY-RETURN.md` (gồm hợp đồng bàn giao cho Tấn). Chưa commit/push.
 
 ## Ngọc: xác nhận COD thực thu (15/12/2026)
 - [x] Thêm cod_thu vào request hoàn tất; server so với tổng đơn từ DB, chặn thiếu/sai tiền và thiếu ảnh trước khi ghi; online/thất bại không thu COD. Kiểm CAS vận đơn để rollback nếu trạng thái đã đổi.
@@ -23,7 +80,7 @@
 
 ## Cập nhật develop và giữ phần Ngọc đang làm (15/12/2026)
 - [x] Fast-forward future/ngoc tới develop `76c6d09` (3 commit mới); lưu tạm và khôi phục cả file chưa tracked.
-- [x] Gộp thông báo mới với kiểm trạng thái phân công/bàn giao; giữ nút quay lại và các hook đọc thông báo (`data-read-all`, `notificationDetail`). Điều chỉnh unit test cho ThongBaoService mới.
+- [x] Gộp thông báo mới với kiểm trạng thái phân công/bàn giao; giữ nút quay lại và các hook đọc thông báo (`data-read-all`, `notificationDetail`). Điều chỉnh unit test cho NotificationService mới.
 - [x] Maven verify BUILD SUCCESS: 170 test Java qua; 9 test JS giao hàng qua, không còn conflict. Khôi phục đủ 12 file từng chưa tracked; giữ các thay đổi cục bộ chưa commit/push.
 
 ## Sửa bàn giao khi phân công đã đổi (15/12/2026)
@@ -34,7 +91,7 @@
 ## Ngọc: tách xác nhận bàn giao khỏi bắt đầu giao hàng (15/12/2026)
 - [x] Backend: thêm `POST /api/quan-tri/van-don/{id}/ban-giao` (`SHOP_OWNER`, `STAFF`, `WAREHOUSE_STAFF` trong `BaoMatConfig`), `UPDATE` có điều kiện `assigned -> handed_over` ghi `handed_over_at = NOW(3)` không ghi đè; sửa `GiaoHangService.start()` chỉ nhận `handed_over` hoặc `failed` có dấu bàn giao hợp lệ, bỏ `markHandedOver()`, kiểm số dòng cập nhật trước khi tạo `delivery_attempt`, giữ `shipped_out -> delivering` trong transaction.
 - [x] Frontend: `staff/giao-hang.js` thêm trạng thái `Đã bàn giao`, nút `Xác nhận bàn giao` khi đủ điều kiện có modal xác nhận, khóa nút khi gửi qua `postJson()`, tải lại/báo lỗi; `field-staff/giao-hang.js` hiện `Chờ kho bàn giao` cho `assigned`, nút `Bắt đầu giao` cho `handed_over`, giữ `Giao lại` cho `failed` và ghi kết quả cho `in_transit`; giữ màn chi tiết `giao-hang-chi-tiet.js` và thay đổi nút quay lại đang có.
-- [x] Kiểm thử & tài liệu: bổ sung `GiaoHangBanGiaoControllerTest`, `GiaoHangBanGiaoServiceTest` (gồm race 2 luồng và rollback AOP), `GiaoHangBanGiaoDbTest` (fixture + rollback trên DB thật), cập nhật `DonHangLuongTest`, `giao-hang-chi-tiet.test.cjs` và `giao-hang-ui.test.cjs`; cập nhật `docs/api/CRMS-API.md` và `docs/NGOC-DELIVERY-HANDOVER.md`. Chưa commit hoặc push.
+- [x] Kiểm thử & tài liệu: bổ sung `DeliveryHandoverControllerTest`, `DeliveryHandoverServiceTest` (gồm race 2 luồng và rollback AOP), `DeliveryHandoverDbTest` (fixture + rollback trên DB thật), cập nhật `DonHangLuongTest`, `giao-hang-chi-tiet.test.cjs` và `giao-hang-ui.test.cjs`; cập nhật `docs/api/CRMS-API.md` và `docs/NGOC-DELIVERY-HANDOVER.md`. Chưa commit hoặc push.
 
 ## Ngọc: chi tiết vận đơn và lịch sử lần giao (15/12/2026)
 - [x] Thêm GET chi tiết cho kho và người giao; kiểm phân công trong SQL trước khi đọc lịch sử/dòng hàng. Tái sử dụng schema và quyền hiện có.
@@ -89,6 +146,7 @@ Agent cập nhật sau mỗi bước.
 
 ## Kế hoạch
 
+- [x] Tách `main.css` thành `main.css` (chung), `css/customer/customer.css`, `css/admin/admin.css`; layout nạp thêm file riêng. Chỉ chuyển rule, không đổi nội dung.
 - [ ] Duyệt SPEC quản lý tài khoản Admin và amendment OTP; chưa code cho tới khi reviewer duyệt/merge.
 - [x] Seed dữ liệu demo idempotent qua service: catalog, kho, vùng/slot Hà Nội và một đơn COD có vận đơn đã phân công; module chưa có backend để trống.
 - [x] Demo frontend phần Ngọc theo workbook CRMS dòng 157–173: giao hàng, khiếu nại, đánh giá; tái sử dụng layout và main.css. Dữ liệu localStorage riêng, không API nghiệp vụ hay DB.
@@ -251,23 +309,23 @@ Agent cập nhật sau mỗi bước.
 Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online trong place() → 4 job hủy quá hạn → 5 gộp giỏ. Logic quyết định tách hàm thuần, test JUnit/Mockito (không @SpringBootTest, không tag db). Không đổi entity/DB.
 
 ### 1. Giờ mở cửa (SPEC 2.3)
-- [x] `service/GioMoCua` (record thuần): `dangMo(Clock)` mở khi giờ mở ≤ bây giờ < giờ đóng (VN); `moLaiLuc(Clock)`; `tuChuoi(mo, dong)` kiểm `HH:mm` và mở < đóng. Test `GioMoCuaTest`.
-- [x] `repository/CauHinhBanHangRepository`: đọc/ghi `store_open_time`, `store_close_time` trong `app_settings` (thiếu/hỏng → 07:00–21:00).
-- [x] `service/GioMoCuaService`: `doc`, `luu`, `kiemTraDangMo()` ném 409 `STORE_CLOSED` kèm giờ mở lại. `LoiApiException` thêm mã lỗi riêng (mặc định vẫn là tên HTTP status).
+- [x] `service/StoreHours` (record thuần): `dangMo(Clock)` mở khi giờ mở ≤ bây giờ < giờ đóng (VN); `moLaiLuc(Clock)`; `tuChuoi(mo, dong)` kiểm `HH:mm` và mở < đóng. Test `StoreHoursTest`.
+- [x] `repository/SalesSettingsRepository`: đọc/ghi `store_open_time`, `store_close_time` trong `app_settings` (thiếu/hỏng → 07:00–21:00).
+- [x] `service/StoreHoursService`: `doc`, `luu`, `kiemTraDangMo()` ném 409 `STORE_CLOSED` kèm giờ mở lại. `LoiApiException` thêm mã lỗi riêng (mặc định vẫn là tên HTTP status).
 - [x] `DonHangService.tinhTam`, `place` gọi `kiemTraDangMo()` (place: sau bước chống trùng, gửi lại khóa cũ vẫn nhận đơn đã tạo).
-- [x] `controller/GioMoCuaController`: GET/PUT `/api/quan-tri/cau-hinh/gio-mo-cua`, chỉ SHOP_OWNER (cả GET); test quyền WebMvcTest.
+- [x] `controller/StoreHoursController`: GET/PUT `/api/quan-tri/cau-hinh/gio-mo-cua`, chỉ SHOP_OWNER (cả GET); test quyền WebMvcTest.
 - [x] Màn chuyển từ admin sang shop-owner (Long duyệt 13/12): `templates/shop-owner/config/cau-hinh-ban-hang.html` + `static/js/shop-owner/cau-hinh-ban-hang.js`, route `/shop-owner/cau-hinh-ban-hang`; xóa màn admin cũ và phần demo cấu hình trong `demo/thanh-toan-cau-hinh.js`; chỉ giữ hai ô giờ.
-- [x] `customer/thanh-toan.js` + `thanh-toan.html`: 409 `STORE_CLOSED` từ tinh-tam/don-hang hiện `#ckClosed` (kèm giờ mở lại) và tắt nút Đặt hàng; tính tạm thành công thì bật lại. `GioMoCua.HH_MM` dùng `ResolverStyle.STRICT` ("24:00" bị từ chối).
-- [x] Verify: `mvn -o clean verify` 131 test, chỉ 4 test DB lỗi do thiếu `product_variants.packaging_code` (chờ SQL của Tấn). `GioMoCuaTest` 6, `QuyenApiGioMoCuaTest` 3 qua. `DonHangLuongTest` mock `GioMoCuaService` để không phụ thuộc giờ chạy.
+- [x] `customer/thanh-toan.js` + `thanh-toan.html`: 409 `STORE_CLOSED` từ tinh-tam/don-hang hiện `#ckClosed` (kèm giờ mở lại) và tắt nút Đặt hàng; tính tạm thành công thì bật lại. `StoreHours.HH_MM` dùng `ResolverStyle.STRICT` ("24:00" bị từ chối).
+- [x] Verify: `mvn -o clean verify` 131 test, chỉ 4 test DB lỗi do thiếu `product_variants.packaging_code` (chờ SQL của Tấn). `StoreHoursTest` 6, `StoreHoursApiPermissionTest` 3 qua. `DonHangLuongTest` mock `StoreHoursService` để không phụ thuộc giờ chạy.
 
 ### 2. Thanh toán online giả lập (SPEC 2.5)
-- [x] `service/KetQuaThanhToan` (thuần): `quyetDinh(trạng thái đơn, hạn thanh toán, trạng thái giao dịch, thành công?, bây giờ)` → XAC_NHAN_DON / DANH_DAU_THAT_BAI / GHI_LATE_PAYMENT / GHI_PAID_AFTER_CANCEL / BO_QUA_DA_XU_LY / KHONG_HOP_LE. Test đủ nhánh.
-- [x] `repository/ThanhToanRepository` (payment_transactions): khóa đơn, tìm giao dịch còn hạn, tạo giao dịch, khóa giao dịch kèm đơn (FOR UPDATE), ghi kết quả có điều kiện `status_code IN ('created','expired')`, đọc kết quả. `DonHangRepository.xacNhanDaThanhToan`: một UPDATE `pending_payment → pending_confirm` + `payment_status_code = paid`.
-- [x] `service/ThanhToanService` (@Transactional): `taoLink` (khóa đơn, của mình, `pending_payment`, còn hạn; dùng lại giao dịch `created` còn hạn để một đơn chỉ có một link sống), `giaLap` (kiểm chủ đơn rồi gọi chung `xuLy` với IPN sau này), `xuLyKetQua(ma, ...)` cho IPN, `ketQua` chỉ đọc. Test Mockito.
-- [x] `controller/ThanhToanController`: POST `/api/thanh-toan/tao-link`, POST `/api/thanh-toan/gia-lap/{ma}`, GET `/api/thanh-toan/ket-qua?ma=`. Trang `/thanh-toan/gia-lap` (mới) và `/thanh-toan/ket-qua` (bỏ demo).
+- [x] `service/PaymentResult` (thuần): `quyetDinh(trạng thái đơn, hạn thanh toán, trạng thái giao dịch, thành công?, bây giờ)` → XAC_NHAN_DON / DANH_DAU_THAT_BAI / GHI_LATE_PAYMENT / GHI_PAID_AFTER_CANCEL / BO_QUA_DA_XU_LY / KHONG_HOP_LE. Test đủ nhánh.
+- [x] `repository/PaymentRepository` (payment_transactions): khóa đơn, tìm giao dịch còn hạn, tạo giao dịch, khóa giao dịch kèm đơn (FOR UPDATE), ghi kết quả có điều kiện `status_code IN ('created','expired')`, đọc kết quả. `DonHangRepository.xacNhanDaThanhToan`: một UPDATE `pending_payment → pending_confirm` + `payment_status_code = paid`.
+- [x] `service/PaymentService` (@Transactional): `taoLink` (khóa đơn, của mình, `pending_payment`, còn hạn; dùng lại giao dịch `created` còn hạn để một đơn chỉ có một link sống), `giaLap` (kiểm chủ đơn rồi gọi chung `xuLy` với IPN sau này), `xuLyKetQua(ma, ...)` cho IPN, `ketQua` chỉ đọc. Test Mockito.
+- [x] `controller/PaymentController`: POST `/api/thanh-toan/tao-link`, POST `/api/thanh-toan/gia-lap/{ma}`, GET `/api/thanh-toan/ket-qua?ma=`. Trang `/thanh-toan/gia-lap` (mới) và `/thanh-toan/ket-qua` (bỏ demo).
 - [x] Bỏ `amount_mismatch`: SPEC 2.5, business.md, demo ngoại lệ thanh toán.
-- [x] Verify: `mvn -o clean verify`, chỉ 4 test DB lỗi do `packaging_code`. `KetQuaThanhToanTest` 6, `ThanhToanServiceTest` qua. SQL mới (FOR UPDATE trên JOIN, đọc `payment_due_at`) chưa chạy trên DB thật.
-- [x] Sau review mục 2: thêm test `late_payment` và `KHONG_HOP_LE` (409, không ghi) vào `ThanhToanServiceTest` (10 test); bỏ `xuLyKetQua` chưa ai gọi và trường `het_han` không dùng; ghi ca "đơn đã qua bước chờ thanh toán" vào SPEC §6. `mvn -o clean verify` 147 test, chỉ 4 test DB lỗi do `packaging_code`.
+- [x] Verify: `mvn -o clean verify`, chỉ 4 test DB lỗi do `packaging_code`. `PaymentResultTest` 6, `PaymentServiceTest` qua. SQL mới (FOR UPDATE trên JOIN, đọc `payment_due_at`) chưa chạy trên DB thật.
+- [x] Sau review mục 2: thêm test `late_payment` và `KHONG_HOP_LE` (409, không ghi) vào `PaymentServiceTest` (10 test); bỏ `xuLyKetQua` chưa ai gọi và trường `het_han` không dùng; ghi ca "đơn đã qua bước chờ thanh toán" vào SPEC §6. `mvn -o clean verify` 147 test, chỉ 4 test DB lỗi do `packaging_code`.
 
 ### 3. Mở đặt đơn online (SPEC 2.4)
 - [x] `DonHangService.place`: bỏ chặn `phuong_thuc = online`; đơn online ghi `pending_payment`, `payment_due_at` = NOW + `order_hold_minutes` (đã có sẵn trong `DonHangRepository.insertOrder`).
@@ -277,14 +335,14 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 
 ### 4. Job hủy đơn quá hạn (SPEC 2.6)
 - [x] `FreshFruitApplication`: `@EnableScheduling`.
-- [x] `service/HuyDonQuaHanJob`: `@Scheduled` mỗi phút (chờ 1 phút sau khi khởi động), lấy tối đa 100 đơn, hủy từng đơn; đơn lỗi ghi log, không chặn đơn sau.
+- [x] `service/OverdueOrderCancelJob`: `@Scheduled` mỗi phút (chờ 1 phút sau khi khởi động), lấy tối đa 100 đơn, hủy từng đơn; đơn lỗi ghi log, không chặn đơn sau.
 - [x] `DonHangService.donQuaHan`, `huyQuaHan` (mỗi đơn một transaction): `DonHangRepository.cancelOverdue` một UPDATE có điều kiện (`pending_payment`, quá hạn theo NOW(3)) → `cancelled`, `expired`, lý do "Quá hạn thanh toán", người đổi NULL; rồi phiếu `release` (`created_by` = khách của đơn) và `hoanDiemKhiHuy`.
-- [x] Test Mockito: `HuyDonQuaHanJobTest` (1), `HuyQuaHanTest` (2). `mvn -o clean verify` 150 test, chỉ 4 test DB lỗi do `packaging_code`.
-- [x] Một đồng hồ cho mọi mốc hạn: `config/DongHoConfig` (bean `Clock`, múi Asia/Ho_Chi_Minh), `ThoiGian.utc(clock)` để ghi/so cột datetime (UTC). `place()` tự tính `payment_due_at` = bây giờ + `holdMinutes`; `overdueOnline`/`cancelOverdue` nhận `now` làm tham số (`payment_due_at < ?`), không còn NOW() trong SQL so hạn. `GioMoCuaService`, `ThanhToanService` dùng bean thay cho đồng hồ tự tạo. Test: đúng hạn vẫn nhận thanh toán, job truyền đúng mốc. `mvn -o clean verify` 154 test, chỉ 4 test DB lỗi do `packaging_code`.
+- [x] Test Mockito: `OverdueOrderCancelJobTest` (1), `OverdueCancelTest` (2). `mvn -o clean verify` 150 test, chỉ 4 test DB lỗi do `packaging_code`.
+- [x] Một đồng hồ cho mọi mốc hạn: `config/ClockConfig` (bean `Clock`, múi Asia/Ho_Chi_Minh), `ThoiGian.utc(clock)` để ghi/so cột datetime (UTC). `place()` tự tính `payment_due_at` = bây giờ + `holdMinutes`; `overdueOnline`/`cancelOverdue` nhận `now` làm tham số (`payment_due_at < ?`), không còn NOW() trong SQL so hạn. `StoreHoursService`, `PaymentService` dùng bean thay cho đồng hồ tự tạo. Test: đúng hạn vẫn nhận thanh toán, job truyền đúng mốc. `mvn -o clean verify` 154 test, chỉ 4 test DB lỗi do `packaging_code`.
 
 ### 5. Giỏ khách và gộp giỏ (SPEC 2.2, phần không phụ thuộc Hiếu)
-- [ ] `service/GopGio` (thuần): `gop(giỏ tài khoản, giỏ tạm)` cộng số lượng theo biến thể/combo, tối đa 99; `quyetDinh(tạm có hàng, tài khoản có hàng, từ thanh toán)` → KHONG_LAM_GI / CHUYEN_HET / GOP_VA_THANH_TOAN / HOI. Test.
-- [ ] `util/GioKhachCookie`: cookie `ff_guest` (64 ký tự ngẫu nhiên, HttpOnly, 7 ngày): đọc, đặt, xóa; Hiếu dùng lại khi xóa cookie sau đăng nhập.
+- [ ] `service/CartMerge` (thuần): `gop(giỏ tài khoản, giỏ tạm)` cộng số lượng theo biến thể/combo, tối đa 99; `quyetDinh(tạm có hàng, tài khoản có hàng, từ thanh toán)` → KHONG_LAM_GI / CHUYEN_HET / GOP_VA_THANH_TOAN / HOI. Test.
+- [ ] `util/GuestCartCookie`: cookie `ff_guest` (64 ký tự ngẫu nhiên, HttpOnly, 7 ngày): đọc, đặt, xóa; Hiếu dùng lại khi xóa cookie sau đăng nhập.
 - [ ] `GioHangRepository`: giỏ theo `carts.guest_token` (tạo, tìm, xóa), các thao tác dòng theo `cart_id` thay vì `user_id`.
 - [ ] `GioHangService`: thao tác giỏ cho khách đã đăng nhập hoặc giỏ tạm; `trangThai` trả `{dong, can_hoi_gop, so_dong_gio_tam}`; `chonGop(gop|bo)`; `sauDangNhap(guestToken, userId, tuThanhToan)` cho Hiếu.
 - [ ] `GioHangController` + `BaoMatConfig`: API giỏ mở cho khách chưa đăng nhập (trừ `/gop`); POST `/api/gio-hang/gop`.
@@ -297,21 +355,21 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 
 ### 7. Thông báo đơn online (Long chốt 15/12)
 - [ ] `DonHangService.place`: online chỉ báo khách "chờ thanh toán, hạn <giờ VN>"; COD giữ hai thông báo cũ (tách `baoDatDon`, `baoChoXacNhan`).
-- [ ] `ThanhToanService`: thành công (`XAC_NHAN_DON`) gọi `baoDaThanhToan` (khách + shop); thất bại còn hạn chỉ báo khách "thanh toán lại trước <hạn>" (SPEC 2.5: thất bại không hủy đơn), quá hạn thì không báo vì job sẽ báo hủy.
+- [ ] `PaymentService`: thành công (`XAC_NHAN_DON`) gọi `baoDaThanhToan` (khách + shop); thất bại còn hạn chỉ báo khách "thanh toán lại trước <hạn>" (SPEC 2.5: thất bại không hủy đơn), quá hạn thì không báo vì job sẽ báo hủy.
 - [ ] `huyQuaHan`: hủy được thì báo khách "đã hủy vì quá hạn thanh toán", không báo shop.
-- [ ] Test Mockito: `ThanhToanServiceTest`, `HuyQuaHanTest`, test `baoDatDon` online/COD.
+- [ ] Test Mockito: `PaymentServiceTest`, `OverdueCancelTest`, test `baoDatDon` online/COD.
 - [ ] Sau review: thất bại chỉ báo "thanh toán lại" khi đơn còn `pending_payment`; test DB kiểm shop chưa được báo lúc đặt online, được báo sau khi trả.
 - [ ] `DonHangService.cancel`: sửa điều kiện báo shop trong cancel (dòng Hiếu thêm), cần báo Hiếu trong PR. Chỉ báo shop khi hủy từ `pending_confirm`; đơn online chưa trả thì shop chưa từng được báo.
 
 ### 8. Đơn của tôi: không lộ dữ liệu đơn guest (15/12)
 - [ ] `DonHangService.lichSuMua`: dòng `don_guest` chỉ trả `ma, ngay_dat, ngay_giao, tong_tien, trang_thai, don_guest` (bỏ `khach`, `sdt_khach`, `user_id`, địa chỉ...).
-- [ ] Test Mockito `DonHangCuaToiTest`: dòng guest chỉ có 6 khóa; xem, hủy, xác nhận đã nhận đơn người khác trả 404.
+- [ ] Test Mockito `MyOrdersTest`: dòng guest chỉ có 6 khóa; xem, hủy, xác nhận đã nhận đơn người khác trả 404.
 
 ### 9. Chốt nghiệp vụ ngày giao, phí ship, FreshFruit Pay, đơn của tôi (15/12, chưa code)
 - [x] Áp vào SPEC feat-dat-hang (2.3, 2.4, 2.5, 2.6, 2.7, mục mới 2.8 phí ship, 2.9 thông báo, 3–8), `docs/api` (bỏ `khung-gio`, thêm `ngay-giao`, thân `tinh-tam`/`don-hang`, FreshFruit Pay, dòng `don_guest`), business.md (phần của Long, đánh dấu chờ nhóm đồng ý).
-- [x] Code ngày giao + phí ship (15/12): `NgayGiao`, `PhiShip` (+ test thuần); `GET /api/dat-hang/ngay-giao`; `tinh-tam` nhận `ngay_giao`, trả `loai_don, phi_co_ban, phu_phi_lo, con_thieu_de_mien_phi, giai_thich`; `place()` kiểm ngày, khóa `delivery_slots` theo id, sức chứa ngày (không có khung bật thì `max_orders_per_slot`), `slot_id` = NULL, ghi `ship_fee_snapshot`; cấu hình `freshfruit.ship.*` là mặc định trong `@Value` (10 kg, 20.000 đ); ngưỡng miễn phí mặc định qua `fn_setting_int`; test DB `datTheoNgayPhiShipVaNgayDay`.
+- [x] Code ngày giao + phí ship (15/12): `DeliveryDate`, `ShippingFee` (+ test thuần); `GET /api/dat-hang/ngay-giao`; `tinh-tam` nhận `ngay_giao`, trả `loai_don, phi_co_ban, phu_phi_lo, con_thieu_de_mien_phi, giai_thich`; `place()` kiểm ngày, khóa `delivery_slots` theo id, sức chứa ngày (không có khung bật thì `max_orders_per_slot`), `slot_id` = NULL, ghi `ship_fee_snapshot`; cấu hình `freshfruit.ship.*` là mặc định trong `@Value` (10 kg, 20.000 đ); ngưỡng miễn phí mặc định qua `fn_setting_int`; test DB `datTheoNgayPhiShipVaNgayDay`.
 - [x] Checkout tối thiểu: bỏ chọn khung giờ, `<select>` ngày tạm (bỏ kết quả cũ khi đổi địa chỉ), dòng giải thích phí ship.
-- [x] `han_thanh_toan` (ISO UTC) ở `GET /api/don-hang`, `/{id}`, `ket-qua`; dòng combo kèm `thanh_phan` (đọc combo hiện tại, `shortcut:`); test `DonHangCuaToiTest`.
+- [x] `han_thanh_toan` (ISO UTC) ở `GET /api/don-hang`, `/{id}`, `ket-qua`; dòng combo kèm `thanh_phan` (đọc combo hiện tại, `shortcut:`); test `MyOrdersTest`.
 - [x] Đơn của tôi: phương thức ở danh sách, "Tiếp tục thanh toán" + đếm ngược (danh sách, chi tiết), món trong combo, bỏ ô SKU trống; cổng FreshFruit Pay (mô phỏng) có đếm ngược; đổi chữ VNPay ở file của Long.
 - [x] Giao diện đặt hàng: danh sách ngày dạng nút (theo `ngay-giao`, ngày đủ đơn khóa "Đã đủ đơn", ngày chưa giao được không hiện); tóm tắt tách tiền hàng, phí giao hàng, phụ phí lô, `giai_thich`, "Mua thêm X để được miễn phí ship"; lỗi `DELIVERY_DATE_FULL`/`STORE_CLOSED`/`ngay_giao` lúc đặt báo dễ hiểu và tải lại ngày, giỏ giữ nguyên; bỏ `khung_gio_id` khỏi `DatHangRequest`. (Tên cổng, đếm ngược, phương thức, ô SKU: xong ở dòng trên.)
 - [x] Bỏ màn "Ngoại lệ thanh toán" (15/12): gỡ mục menu ở `layout/admin.html`, route `/shop-owner/ngoai-le-thanh-toan` ở `TrangDonHangController`; SPEC mục 7, docs/api đánh dấu bỏ. Đã xóa template `shop-owner/payment/ngoai-le-thanh-toan.html` và `demo/thanh-toan-cau-hinh.js` (Long đồng ý 15/12).
@@ -325,7 +383,7 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 
 ## Dữ liệu demo liên kết toàn bộ module (14/12/2026)
 - [x] Kiểm tra schema/trigger thật; nhập 1.084 bản ghi mới trên 40 bảng có tiền tố DEMO; không đổi schema hoặc xóa dữ liệu hiện có.
-- [x] Importer thủ công `tools/demo/DuLieuDemo.java` + `Import-Demo.ps1`: hai transaction, hai marker chống trùng; 43 đơn, 28 vận đơn, 38 lô, 9 voucher, 4 combo, trang trại và hậu mãi.
+- [x] Importer thủ công `tools/demo/DemoData.java` + `Import-Demo.ps1`: hai transaction, hai marker chống trùng; 43 đơn, 28 vận đơn, 38 lô, 9 voucher, 4 combo, trang trại và hậu mãi.
 - [x] Assert số lượng/snapshot tiền và tồn kho; xác minh 53 bảng trước/sau, không có tồn âm; đăng nhập 5 tài khoản và 14 lượt gọi API dữ liệu trả 200; hai lần chạy lại đều bỏ qua. Hướng dẫn tại `docs/DEMO-DATA.md`.
 - [x] Ghi giới hạn: khiếu nại/đánh giá dùng localStorage, một số màn trang trại và thanh toán online chưa nối đầy đủ nên dữ liệu DB chưa hiện hết trên UI. Đã chạy importer thật, assertion DB, kiểm tra cú pháp PowerShell và API.
 

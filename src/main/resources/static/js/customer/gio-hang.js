@@ -1,7 +1,7 @@
 'use strict';
 /*
  * Màn giỏ hàng (templates/customer/cart/gio-hang.html).
- * LUỒNG: trang tải -> GET /api/gio-hang (GioHangController -> GioHangService -> GioHangRepository) -> vẽ bảng.
+ * LUỒNG: trang tải -> GET /api/gio-hang (CartController -> CartService -> CartRepository) -> vẽ bảng.
  * Đổi số lượng: PATCH /api/gio-hang/dong/{id}; xóa: DELETE /api/gio-hang/dong/{id}; chấp nhận giá mới: POST /api/gio-hang/chap-nhan-gia-moi.
  * Lỗi server (hết hàng, ngừng bán) hiện bằng toast, giỏ được tải lại từ DB.
  * Chưa đăng nhập: cùng các API trên, server dùng giỏ tạm theo cookie ff_guest.

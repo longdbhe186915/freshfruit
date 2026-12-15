@@ -1,0 +1,16 @@
+package com.group6.freshfruit.dto;
+
+import java.math.BigDecimal;
+
+/** Một dòng ở màn biến thể. */
+public record ProductVariantDto(
+        Long id,
+        String sku,
+        BigDecimal so_luong,
+        String don_vi,
+        BigDecimal gia,
+        boolean dang_ban,
+        BigDecimal ton,
+        boolean co_phat_sinh,
+        Long san_pham_id,
+        String ten_san_pham) {}

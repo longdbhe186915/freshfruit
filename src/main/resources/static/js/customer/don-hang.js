@@ -8,7 +8,7 @@
  *    về 0 thì ẩn nút; bấm -> POST /api/thanh-toan/tao-link {don_hang_id} -> {url} cổng FreshFruit Pay (mô phỏng).
  *    Server vẫn kiểm hạn khi tạo link.
  * Phần vẽ dùng chung nằm ở shared/don-hang-ui.js.
- * LUỒNG: JS -> DonHangController -> DonHangService -> DonHangRepository. Số liệu luôn đọc từ DB, không lưu ở trình duyệt.
+ * LUỒNG: JS -> OrderController -> OrderService -> OrderRepository. Số liệu luôn đọc từ DB, không lưu ở trình duyệt.
  */
 (() => {
     const { when, summary, delivery, timeline } = DH;

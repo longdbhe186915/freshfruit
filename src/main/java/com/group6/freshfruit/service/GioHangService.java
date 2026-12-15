@@ -180,7 +180,8 @@ public class GioHangService {
 
     private void checkStock(long skuId, int quantity) {
         long available = cart.available(skuId);
-        if (quantity > available) throw LoiApiException.conflict("so_luong", "Chỉ còn " + available + " sản phẩm trong kho.");
+        if (quantity <= available) return;
+        throw LoiApiException.conflict("so_luong", available == 0 ? "Sản phẩm tạm hết hàng." : "Chỉ còn " + available + " sản phẩm trong kho.");
     }
 
     private long user(String email) {

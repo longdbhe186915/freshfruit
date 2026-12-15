@@ -29,7 +29,6 @@ class DuongDanActorTest {
         String[][] routes = {
             {"/shop-owner/tong-quan", "shop-owner/report/tong-quan", "/shop-owner/don-hang"},
             {"/shop-owner/don-hang", "shop-owner/order/don-hang", "/shop-owner/don-hang"},
-            {"/shop-owner/ngoai-le-thanh-toan", "shop-owner/payment/ngoai-le-thanh-toan", "/shop-owner/don-hang"},
             {"/shop-owner/khuyen-mai", "shop-owner/voucher/khuyen-mai", "/shop-owner/don-hang"},
             {"/shop-owner/combo", "shop-owner/catalog/combo", "/shop-owner/khuyen-mai"},
             {"/shop-owner/chien-dich", "shop-owner/catalog/chien-dich", "/shop-owner/khuyen-mai"},
@@ -49,5 +48,9 @@ class DuongDanActorTest {
                     .andExpect(view().name(route[1]))
                     .andExpect(content().string(containsString("href=\"" + route[2] + "\"")));
         }
+        // Màn ngoại lệ thanh toán đã bỏ: menu chủ shop không còn link, URL cũ không còn trang.
+        mvc.perform(get("/shop-owner/don-hang"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("ngoai-le-thanh-toan"))));
+        mvc.perform(get("/shop-owner/ngoai-le-thanh-toan")).andExpect(status().isNotFound());
     }
 }

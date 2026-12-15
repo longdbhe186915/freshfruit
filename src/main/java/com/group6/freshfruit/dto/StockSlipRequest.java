@@ -8,10 +8,10 @@ import java.math.BigDecimal;
 
 /** Lập phiếu kho. Trường nào cần tùy loại: hao hụt (khoi_luong_kg), hủy (sku_id, so_luong), điều chỉnh (sku_id, so_dem). */
 public record StockSlipRequest(
-        @NotBlank @Pattern(regexp = "hao_hut|huy|dieu_chinh") String loai,
-        @NotNull Long lo_id,
+        @NotBlank(message = "Không được để trống.") @Pattern(regexp = "hao_hut|huy|dieu_chinh", message = "Định dạng không hợp lệ.") String loai,
+        @NotNull(message = "Bắt buộc chọn hoặc nhập.") Long lo_id,
         Long sku_id,
         Integer so_luong,
         BigDecimal khoi_luong_kg,
         Integer so_dem,
-        @Size(max = 255) String ly_do) {}
+        @Size(max = 255, message = "Độ dài không hợp lệ (từ {min} đến {max}).") String ly_do) {}

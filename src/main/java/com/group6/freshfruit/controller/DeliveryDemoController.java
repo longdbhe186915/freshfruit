@@ -9,6 +9,12 @@ public class DeliveryDemoController {
     @GetMapping("/staff/giao-hang")
     String deliveries() { return "staff/delivery/giao-hang"; }
 
+    @GetMapping("/shop-owner/giao-hang")
+    String shopOwnerDeliveries() { return "shop-owner/delivery/giao-hang"; }
+
+    @GetMapping("/shop-owner/hoan-tien")
+    String refunds() { return "shop-owner/payment/hoan-tien"; }
+
     @GetMapping("/field-staff/giao-hang")
     String assignedDeliveries() { return "field-staff/delivery/giao-hang"; }
 

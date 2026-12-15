@@ -1,8 +1,11 @@
 package com.group6.freshfruit.controller;
 
 import com.group6.freshfruit.dto.CompleteDeliveryRequest;
+import com.group6.freshfruit.dto.BanGiaoRequest;
+import com.group6.freshfruit.dto.HenGiaoLaiRequest;
 import com.group6.freshfruit.dto.AssignRequest;
 import com.group6.freshfruit.dto.StockOutRequest;
+import com.group6.freshfruit.dto.YeuCauHoanKhoRequest;
 import com.group6.freshfruit.service.DeliveryService;
 import com.group6.freshfruit.service.StockOutService;
 import jakarta.validation.Valid;
@@ -61,7 +64,35 @@ class DeliveryController {
         return Map.of("ok", true);
     }
 
+    @PostMapping("/api/quan-tri/van-don/{id}/ban-giao")
+    Object handOver(@PathVariable Long id, @Valid @RequestBody BanGiaoRequest form) {
+        delivery.handOver(id, form.nhan_vien_id(), form.phan_cong_luc());
+        return Map.of("ok", true);
+    }
+
+    @PostMapping("/api/quan-tri/van-don/{id}/giao-lai")
+    Object reschedule(@PathVariable Long id, @Valid @RequestBody HenGiaoLaiRequest form, Principal user) {
+        delivery.reschedule(id, form, user.getName());
+        return Map.of("ok", true);
+    }
+
+    @PostMapping("/api/quan-tri/van-don/{id}/hoan-kho")
+    Object requestReturn(@PathVariable Long id, @Valid @RequestBody YeuCauHoanKhoRequest form, Principal user) {
+        delivery.requestReturn(id, form, user.getName());
+        return Map.of("ok", true);
+    }
+
     // ----- Nhân viên giao hàng -----
+
+    @GetMapping("/api/quan-tri/van-don/{id}")
+    Object detailForShop(@PathVariable Long id) {
+        return delivery.detailForShop(id);
+    }
+
+    @GetMapping("/api/giao-hang/{id}")
+    Object detailForStaff(@PathVariable Long id, Principal user) {
+        return delivery.detailForStaff(id, user.getName());
+    }
 
     @GetMapping("/api/giao-hang")
     Object mine(Principal user) {

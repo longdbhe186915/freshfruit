@@ -23,6 +23,11 @@ public final class TimeUtil {
     private TimeUtil() {
     }
 
+    /** "Bây giờ" theo bean Clock (config/DongHoConfig), đổi sang UTC để ghi và so với cột datetime. */
+    public static LocalDateTime utc(java.time.Clock clock) {
+        return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+    }
+
     /** "Bây giờ" theo đồng hồ DB (UTC), cùng gốc với `NOW(3)` và các cột `datetime` khác. */
     public static LocalDateTime nowUtc() {
         return LocalDateTime.now(ZoneOffset.UTC);

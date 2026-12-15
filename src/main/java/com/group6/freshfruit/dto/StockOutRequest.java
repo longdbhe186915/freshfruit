@@ -7,7 +7,7 @@ import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
 /** Mã QR đã quét của từng lô trên phiếu nhặt. */
-public record StockOutRequest(@NotEmpty @Valid List<Quet> quet) {
+public record StockOutRequest(@NotEmpty(message = "Không được để trống.") @Valid List<Quet> quet) {
 
-    public record Quet(@NotNull Long lo_id, @NotBlank String ma_qr) {}
+    public record Quet(@NotNull(message = "Bắt buộc chọn hoặc nhập.") Long lo_id, @NotBlank(message = "Không được để trống.") String ma_qr) {}
 }

@@ -11,6 +11,6 @@ public record RegisterForm(
         @NotBlank(message = "Nhập số điện thoại.") @Pattern(regexp = "^$|0\\d{9}", message = "Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.") String phone,
         @NotBlank(message = "Nhập email.") @Email(message = "Email không hợp lệ.") @Size(max = 255, message = "Email quá dài.") String email,
         // BCrypt chỉ dùng 72 byte đầu nên giới hạn trên 72 ký tự.
-        @Size(min = 8, max = 72, message = "Mật khẩu từ 8 đến 72 ký tự.") String password,
-        String confirmPassword) {
+        @NotBlank(message = "Nhập mật khẩu.") @Size(min = 8, max = 72, message = "Mật khẩu từ 8 đến 72 ký tự.") String password,
+        @NotBlank(message = "Nhập lại mật khẩu.") String confirmPassword) {
 }

@@ -16,19 +16,28 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /** Mọi lỗi của @RestController trả JSON {errorCode, message, requestId, field}, không lộ stack trace (ARCH-03). */
 @RestControllerAdvice(annotations = RestController.class)
-class ApiExceptionHandler {
+public class ApiExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<Map<String, Object>> business(ApiException e) {
-        return body(e.status, e.field, e.getMessage());
+        var response = body(e.status, e.field, e.getMessage());
+        if (e.code != null) response.getBody().put("errorCode", e.code);
+        return response;
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<Map<String, Object>> validation(MethodArgumentNotValidException e) {
         var error = e.getBindingResult().getFieldError();
-        return body(HttpStatus.BAD_REQUEST, error == null ? null : error.getField(), "Dữ liệu không hợp lệ.");
+        if (error == null) {
+            return body(HttpStatus.BAD_REQUEST, null, "Dữ liệu không hợp lệ.");
+        }
+        String message = error.getDefaultMessage();
+        if (message == null || message.isBlank()) {
+            message = "Dữ liệu không hợp lệ.";
+        }
+        return body(HttpStatus.BAD_REQUEST, error.getField(), message);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

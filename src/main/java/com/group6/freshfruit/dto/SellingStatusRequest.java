@@ -4,4 +4,4 @@ import jakarta.validation.constraints.NotNull;
 
 /** Bật / tắt bán. */
 public record SellingStatusRequest(
-        @NotNull Boolean dang_ban) {}
+        @NotNull(message = "Bắt buộc chọn hoặc nhập.") Boolean dang_ban) {}

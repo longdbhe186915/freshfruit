@@ -11,12 +11,14 @@
 <header th:replace="~{layout/customer :: header('orders')}"></header>
 
 <main class="container">
-    <div class="page-head mt-24">
+    <p class="mt-24 small muted"><a th:href="@{/}" class="link-plain">Quay lại trang chủ</a></p>
+    <div class="page-head">
         <div>
             <h1>Đơn hàng của tôi</h1>
             <p class="muted">Theo dõi trạng thái, thanh toán và hủy đơn.</p>
         </div>
         <div class="row row-wrap">
+            <a th:href="@{/}" class="btn btn-ghost btn-sm">Về trang chủ</a>
             <a th:href="@{/khieu-nai}" class="btn btn-outline btn-sm">Khiếu nại của tôi</a>
             <a th:href="@{/danh-gia}" class="btn btn-outline btn-sm">Đánh giá của tôi</a>
         </div>
@@ -35,7 +37,7 @@
 
     <div id="myOrdersList" class="stack"></div>
     <div class="card empty-state" id="myOrdersEmpty" hidden>
-        Chưa có đơn hàng phù hợp.
+        <span id="myOrdersEmptyText">Chưa có đơn hàng nào.</span>
         <div class="mt-16"><a th:href="@{/san-pham}" class="btn btn-primary">Mua sắm ngay</a></div>
     </div>
 </main>

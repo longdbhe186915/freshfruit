@@ -5,10 +5,24 @@
 /* ---------------- Tiện ích chung ---------------- */
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+/* Hiện / ẩn mật khẩu: nút [data-toggle-password="<id input>"] */
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-toggle-password]');
+    if (!btn) return;
+    const input = document.getElementById(btn.getAttribute('data-toggle-password'));
+    if (!input) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.textContent = show ? 'Ẩn' : 'Hiện';
+    btn.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+});
 const money = (n) => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0)) + ' đ';
 // Số lượng, điểm, hệ số: không có đơn vị tiền, tối đa 3 số lẻ.
 const num = (n) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 }).format(n ?? 0);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const boDau = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+const khopTuKhoa = (text, q) => !q || !String(q).trim() || boDau(text).includes(boDau(q).trim());
 const fmtDate = (d) => new Date(d).toLocaleDateString('vi-VN');
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -156,8 +170,8 @@ applySizes();
 
 /* ---------------- Khách chưa đăng nhập ---------------- */
 // Luồng: layout/customer chỉ in #loginModal cho khách. Khách bấm link cần đăng nhập thì mở hộp thoại, ở lại trang.
-// Danh sách trang công khai phải khớp SecurityConfig (server vẫn là nơi chặn thật).
-const PUBLIC_PATHS = new RegExp('^/($|san-pham(/[^/]*)?$|dang-nhap$|dang-ky$|quen-mat-khau$|xac-nhan-otp$)');
+// Danh sách trang công khai phải khớp BaoMatConfig (server vẫn là nơi chặn thật).
+const PUBLIC_PATHS = new RegExp('^/($|san-pham(/[^/]*)?$|gio-hang$|dang-nhap$|dang-ky$|quen-mat-khau$|xac-nhan-otp$)');
 if (document.getElementById('loginModal')) {
     document.addEventListener('click', (e) => {
         const link = e.target.closest('a[href]');

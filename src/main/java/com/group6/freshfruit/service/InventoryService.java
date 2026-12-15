@@ -113,6 +113,20 @@ public class InventoryService {
         return Map.of("id", docId, "ma", docNo);
     }
 
+    public record DongNhanHoan(long loId,long skuId,int dat,BigDecimal giaVon) {}
+
+    /** Nguoi goi da khoa van don/lo va kiem so luong, phieu cung transaction voi bien ban. */
+    public Long nhanHoan(long orderId,java.util.List<DongNhanHoan> lines,String reason,String email) {
+        if(lines.isEmpty()) return null;
+        long actor=people.userId(email).orElseThrow(()->ApiException.notFound("Không có tài khoản."));
+        long doc=kho.insertReturnDoc(people.shopId(),orderId,DocumentCode.tao("PK"),reason,actor);
+        for(var line:lines) {
+            kho.restoreDepleted(line.loId());
+            kho.insertLine(doc,line.loId(),line.skuId(),line.dat(),BigDecimal.ZERO,line.giaVon());
+        }
+        return doc;
+    }
+
     private BienTheKho variantOf(StockSlipRequest form, LoKho lot) {
         if (form.sku_id() == null) throw ApiException.invalid("sku_id", "Chọn SKU.");
         var variant = kho.variant(form.sku_id()).orElseThrow(() -> ApiException.invalid("sku_id", "Không có SKU này."));

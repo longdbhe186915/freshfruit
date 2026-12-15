@@ -7,9 +7,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class SampleUiController {
 
-    @GetMapping("/quen-mat-khau")
-    String forgotPassword() { return "guest/auth/quen-mat-khau"; }
-
     @GetMapping("/tai-khoan/ho-so")
     String profile() { return "customer/account/ho-so"; }
 

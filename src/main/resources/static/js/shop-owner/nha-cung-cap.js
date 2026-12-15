@@ -9,7 +9,7 @@
         load: () => BO.get('/api/quan-tri/nha-cung-cap'),
         empty: 'Không có nhà cung cấp phù hợp.',
         filters: [
-            { name: 'q', html: BO.search('q', 'Tìm theo tên, số điện thoại hoặc địa chỉ'), test: (s, v) => `${s.ten} ${s.sdt} ${s.dia_chi}`.toLowerCase().includes(v.trim().toLowerCase()) },
+            { name: 'q', html: BO.search('q', 'Tìm theo tên, số điện thoại hoặc địa chỉ'), test: (s, v) => khopTuKhoa(`${s.ten} ${s.sdt} ${s.dia_chi}`, v) },
             { name: 'trang_thai', html: BO.filter('trang_thai', 'Mọi trạng thái', [['hop_tac', 'Đang hợp tác'], ['ngung', 'Đã ngừng']]), test: (s, v) => s.hoat_dong === (v === 'hop_tac') }
         ],
         row: (s) => `<tr><td>${esc(s.ten)}</td><td>${esc(s.sdt)}</td><td>${esc(s.dia_chi)}</td>

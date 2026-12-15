@@ -1,15 +1,17 @@
 'use strict';
 /**
  * Combo đang mở bán trên trang chủ và trang sản phẩm khách.
- * LUỒNG: GET /api/combo/cong-khai -> CustomerComboController -> ComboService.dangBan -> ComboRepository.dangBan.
- *        Đã đăng nhập bấm "Thêm vào giỏ" -> POST /api/gio-hang/dong/combo {combo_id, so_luong}.
+ * LUỒNG: GET /api/combo/cong-khai -> ComboKhachController -> ComboService.dangBan -> ComboRepository.dangBan.
+ *        Bấm "Thêm vào giỏ" -> POST /api/gio-hang/dong/combo {combo_id, so_luong}; chưa đăng nhập thì vào giỏ tạm (cookie ff_guest).
  */
 (() => {
     const strip = $('[data-combo-strip]');
     const list = $('[data-combo-list]');
     if (!strip || !list) return;
 
-    const canMua = () => !$('#loginModal');
+    const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const tien = (n) => Number(n || 0).toLocaleString('vi-VN');
 
     fetch('/api/combo/cong-khai')
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error('Không tải được combo.'))))
@@ -34,10 +36,6 @@
     list.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-combo-add]');
         if (!b) return;
-        if (!canMua()) {
-            openModal('loginModal');
-            return;
-        }
         b.disabled = true;
         try {
             await postJson('/api/gio-hang/dong/combo', { combo_id: Number(b.dataset.comboAdd), so_luong: 1 });

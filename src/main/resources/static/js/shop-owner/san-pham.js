@@ -18,7 +18,7 @@
             load: () => BO.get('/api/quan-tri/san-pham'),
             empty: 'Không có sản phẩm phù hợp.',
             filters: [
-                { name: 'q', html: BO.search('q', 'Tìm theo tên'), test: (p, v) => p.ten.toLowerCase().includes(v.trim().toLowerCase()) },
+                { name: 'q', html: BO.search('q', 'Tìm theo tên'), test: (p, v) => khopTuKhoa(p.ten, v) },
                 { name: 'danh_muc', html: BO.filter('danh_muc', 'Mọi danh mục', categories.map((c) => [c.id, c.ten])), test: (p, v) => String(p.danh_muc_id) === v },
                 { name: 'trang_thai', html: BO.filter('trang_thai', 'Mọi trạng thái', [['ban', 'Đang bán'], ['tat', 'Đã tắt bán']]), test: (p, v) => p.dang_ban === (v === 'ban') }
             ],

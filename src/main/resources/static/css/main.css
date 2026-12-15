@@ -121,6 +121,12 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label { font-size: 14px; font-weight: 600; }
 .field small { color: var(--color-muted); font-size: 12px; }
+.password-input { position: relative; display: flex; align-items: stretch; }
+.password-input .input { padding-right: 64px; }
+.password-input .password-toggle {
+    position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+    min-width: 52px; height: 32px; padding: 0 8px; color: var(--color-muted);
+}
 .input, .select, .textarea {
     width: 100%; padding: 10px 12px; border: 1px solid var(--color-border);
     border-radius: var(--radius-sm); font: inherit; background: #fff; color: var(--color-text);
@@ -620,4 +626,11 @@ body[data-page="home"] .home-empty-inline {
     body[data-page="home"] .home-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     body[data-page="home"] .home-cat-card { padding: 10px; gap: 10px; }
     body[data-page="home"] .home-cat-card img { width: 44px; height: 44px; }
+}
+
+.trace-label { display: grid; justify-items: center; gap: 6px; padding: 12px; text-align: center; }
+@media print {
+    body[data-page="farm-lo-thu-hoach"]:has(.trace-label) > :not(#boModal),
+    #boModal:has(.trace-label) .modal-header, #boModal:has(.trace-label) .modal-body > :not(.trace-label) { display: none; }
+    #boModal.open:has(.trace-label), #boModal:has(.trace-label) .modal { position: static; display: block; background: white; box-shadow: none; max-height: none; }
 }

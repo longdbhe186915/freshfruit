@@ -60,6 +60,7 @@ const ORDERS = [];
 const VOUCHERS = [];
 
 const STATUS = {
+    delivery_failed: { label: 'Giao thất bại, đã nhận hàng hoàn', badge: 'danger' },
     pending_payment: { label: 'Chờ thanh toán', badge: 'warning' },
     pending_confirm: { label: 'Chờ xác nhận', badge: 'warning' },
     confirmed: { label: 'Đã xác nhận', badge: 'info' },
@@ -95,14 +96,15 @@ document.addEventListener('error', (e) => {
 
 /* =====================================================================
    GIỎ HÀNG: lưu trong DB (bảng carts, cart_items), JS chỉ gọi API.
-   Thêm vào giỏ: POST /api/gio-hang/dong {sku_id, so_luong}. Số trên biểu tượng giỏ: GET /api/gio-hang.
+   Thêm vào giỏ: POST /api/gio-hang/dong {sku_id, so_luong}. Số trên biểu tượng giỏ: GET /api/gio-hang (.dong).
+   Khách chưa đăng nhập dùng giỏ tạm (cookie ff_guest), cùng API.
    ===================================================================== */
 async function updateCartBadge() {
-    if (document.getElementById('loginModal') || !$$('[data-cart-count]').length) return; // chưa đăng nhập hoặc trang không có giỏ
+    if (!$$('[data-cart-count]').length) return; // trang không có giỏ
     const res = await fetch('/api/gio-hang').catch(() => null);
     const ct = res?.headers.get('Content-Type') || '';
     if (!res || !res.ok || !ct.includes('application/json')) return;
-    const n = (await res.json()).reduce((sum, l) => sum + l.so_luong, 0);
+    const n = (await res.json()).dong.reduce((sum, l) => sum + l.so_luong, 0);
     $$('[data-cart-count]').forEach((el) => {
         el.textContent = n;
         el.hidden = !n;
@@ -110,8 +112,7 @@ async function updateCartBadge() {
 }
 
 async function addToCart(id, qty = 1) {
-    // #loginModal chỉ có khi chưa đăng nhập: mời đăng nhập, không thêm vào giỏ.
-    if (document.getElementById('loginModal')) return openModal('loginModal');
+    // Chưa đăng nhập vẫn thêm được: server dùng giỏ tạm theo cookie ff_guest (SPEC feat-dat-hang 2.2).
     const p = productById(id);
     if (!p) return;
     try {
@@ -208,7 +209,7 @@ function initShop() {
 
     function filtered() {
         let list = [...PRODUCTS];
-        if (state.q) list = list.filter((p) => p.name.toLowerCase().includes(state.q.toLowerCase()));
+        if (state.q) list = list.filter((p) => khopTuKhoa(p.name, state.q));
         if (state.cat) list = list.filter((p) => p.cat === state.cat);
         if (state.season) list = list.filter((p) => {
             const seasons = p.seasons || [];
@@ -257,7 +258,7 @@ async function initProductDetail() {
             if (!productById(p.id)) PRODUCTS.push(p);
         }
     }
-    if (!p) { root.innerHTML = '<p class="muted">Sản phẩm không còn bán.</p>'; return; }
+    if (!p) { root.innerHTML = '<div class="card empty-state"><p>Sản phẩm không còn bán.</p><div class="mt-16"><a href="/san-pham" class="btn btn-outline">Quay lại danh sách</a></div></div>'; return; }
 
     $('#detailImage').src = productImg(p);
     $('#detailImage').alt = p.name;
@@ -329,7 +330,7 @@ function initAdminOrders() {
 
     function filtered() {
         let list = items;
-        if (state.q) list = list.filter((o) => o.code.toLowerCase().includes(state.q.toLowerCase()) || o.customer.toLowerCase().includes(state.q.toLowerCase()));
+        if (state.q) list = list.filter((o) => khopTuKhoa(`${o.code} ${o.customer}`, state.q));
         if (state.status) list = list.filter((o) => o.status === state.status);
         return list;
     }
@@ -426,8 +427,7 @@ function initAdminCustomers() {
     function filtered() {
         let list = CUSTOMERS;
         if (state.q) {
-            const q = state.q.toLowerCase();
-            list = list.filter((c) => c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q) || c.phone.includes(q));
+            list = list.filter((c) => khopTuKhoa(`${c.name} ${c.email} ${c.phone}`, state.q));
         }
         if (state.rank) list = list.filter((c) => c.rank === state.rank);
         return list;
@@ -495,7 +495,7 @@ function initAdminPromotions() {
 
     function render() {
         let list = items;
-        if (state.q) list = list.filter((v) => v.code.toLowerCase().includes(state.q.toLowerCase()));
+        if (state.q) list = list.filter((v) => khopTuKhoa(v.code, state.q));
         if (state.status) list = list.filter((v) => v.status === state.status);
 
         tbody.innerHTML = list.map((v) => `

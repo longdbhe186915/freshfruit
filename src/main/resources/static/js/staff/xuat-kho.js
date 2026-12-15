@@ -36,7 +36,16 @@
             BO.on(BO.app, {
                 finish: async () => {
                     BO.clearErrors(BO.app);
-                    const quet = $$('[data-lot]', BO.app).map((i) => ({ lo_id: Number(i.dataset.lot), ma_qr: i.value.trim() }));
+                    function maLo(raw) {
+                        try {
+                            const url = new URL(raw);
+                            if (url.origin === location.origin && /^\/truy-xuat\/[^/]+$/.test(url.pathname)) {
+                                return decodeURIComponent(url.pathname.split('/').pop());
+                            }
+                        } catch { /* Mã lô thuần */ }
+                        return raw;
+                    }
+                    const quet = $$('[data-lot]', BO.app).map((i) => ({ lo_id: Number(i.dataset.lot), ma_qr: maLo(i.value.trim()) }));
                     if (quet.some((q) => !q.ma_qr)) return BO.fieldError(BO.app, 'ma_qr', 'Hãy quét mã QR của mọi lô.');
                     try {
                         await BO.send(`/api/quan-tri/don-hang/${encodeURIComponent(orderId)}/xuat-kho`, { quet });

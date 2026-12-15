@@ -13,7 +13,7 @@
 
 <!-- ===== Sidebar Admin ===== -->
 <aside th:fragment="sidebar(active)" class="sidebar">
-    <a th:href="${#strings.startsWith(active, 'owner-')} ? @{/shop-owner/tong-quan} : (${#strings.startsWith(active, 'staff-')} ? @{/staff/tong-quan} : @{/admin})" class="brand">
+    <a th:href="${#strings.startsWith(active, 'owner-')} ? @{/shop-owner/tong-quan} : (${#strings.startsWith(active, 'staff-')} ? @{/staff/tong-quan} : (${#strings.startsWith(active, 'farm-')} ? @{/farm-owner/tien-do} : (${#strings.startsWith(active, 'field-')} ? @{/field-staff/tien-do} : @{/admin})))" class="brand">
         <strong class="brand-name">FreshFruit</strong>
     </a>
     <nav aria-label="Menu quản trị">
@@ -22,13 +22,15 @@
             <div class="nav-label">Shop Owner</div>
             <a th:href="@{/shop-owner/tong-quan}" class="nav-item" th:classappend="${active == 'owner-tong-quan'} ? 'active' : ''">Tổng quan</a>
             <a th:href="@{/shop-owner/don-hang}" class="nav-item" th:classappend="${active == 'owner-don-hang'} ? 'active' : ''">Duyệt đơn</a>
-            <a th:href="@{/shop-owner/ngoai-le-thanh-toan}" class="nav-item" th:classappend="${active == 'owner-ngoai-le'} ? 'active' : ''">Ngoại lệ thanh toán</a>
+            <a th:href="@{/shop-owner/giao-hang}" class="nav-item" th:classappend="${active == 'owner-giao-hang'} ? 'active' : ''">Giao hàng</a>
+            <a th:href="@{/shop-owner/hoan-tien}" class="nav-item" th:classappend="${active == 'owner-hoan-tien'} ? 'active' : ''">Hoàn tiền</a>
             <a th:href="@{/shop-owner/khieu-nai}" class="nav-item" th:classappend="${active == 'owner-khieu-nai'} ? 'active' : ''">Khiếu nại</a>
             <a th:href="@{/shop-owner/danh-gia}" class="nav-item" th:classappend="${active == 'owner-danh-gia'} ? 'active' : ''">Đánh giá</a>
             <a th:href="@{/shop-owner/khuyen-mai}" class="nav-item" th:classappend="${active == 'owner-khuyen-mai'} ? 'active' : ''">Khuyến mãi</a>
             <a th:href="@{/shop-owner/combo}" class="nav-item" th:classappend="${active == 'owner-combo'} ? 'active' : ''">Combo</a>
             <a th:href="@{/shop-owner/chien-dich}" class="nav-item" th:classappend="${active == 'owner-chien-dich'} ? 'active' : ''">Chiến dịch</a>
             <a th:href="@{/shop-owner/cau-hinh-diem}" class="nav-item" th:classappend="${active == 'owner-cau-hinh-diem'} ? 'active' : ''">Quy tắc điểm thưởng</a>
+            <a th:href="@{/shop-owner/cau-hinh-ban-hang}" class="nav-item" th:classappend="${active == 'owner-cau-hinh-ban-hang'} ? 'active' : ''">Giờ mở cửa</a>
             <a th:href="@{/shop-owner/danh-muc}" class="nav-item" th:classappend="${active == 'owner-danh-muc'} ? 'active' : ''">Danh mục</a>
             <a th:href="@{/shop-owner/san-pham}" class="nav-item" th:classappend="${active == 'owner-san-pham'} ? 'active' : ''">Sản phẩm</a>
             <a th:href="@{/shop-owner/bien-the}" class="nav-item" th:classappend="${active == 'owner-bien-the'} ? 'active' : ''">Biến thể và giá</a>
@@ -51,15 +53,35 @@
             <a th:href="@{/staff/hoan-hang}" class="nav-item" th:classappend="${active == 'staff-hoan-hang'} ? 'active' : ''">Hoàn hàng</a>
             <a th:href="@{/staff/giao-hang}" class="nav-item" th:classappend="${active == 'staff-giao-hang'} ? 'active' : ''">Giao hàng</a>
         </th:block>
-        <th:block th:if="${!#strings.startsWith(active, 'owner-') and !#strings.startsWith(active, 'staff-')}">
+        <th:block th:if="${#strings.startsWith(active, 'farm-')}">
+            <div class="nav-label">Farm Owner</div>
+            <a th:href="@{/farm-owner/tien-do}" class="nav-item" th:classappend="${active == 'farm-tien-do'} ? 'active' : ''">Tiến độ mùa vụ</a>
+            <a th:href="@{/farm-owner/mua-vu}" class="nav-item" th:classappend="${active == 'farm-mua-vu'} ? 'active' : ''">Mùa vụ</a>
+            <a th:href="@{/farm-owner/nha-kinh}" class="nav-item" th:classappend="${active == 'farm-nha-kinh'} ? 'active' : ''">Nhà kính</a>
+            <a th:href="@{/farm-owner/giong-cay}" class="nav-item" th:classappend="${active == 'farm-giong-cay'} ? 'active' : ''">Giống cây</a>
+            <a th:href="@{/farm-owner/quy-trinh}" class="nav-item" th:classappend="${active == 'farm-quy-trinh'} ? 'active' : ''">Quy trình canh tác</a>
+            <a th:href="@{/farm-owner/su-co}" class="nav-item" th:classappend="${active == 'farm-su-co'} ? 'active' : ''">Sự cố</a>
+            <a th:href="@{/farm-owner/de-xuat}" class="nav-item" th:classappend="${active == 'farm-de-xuat'} ? 'active' : ''">Đề xuất thu hoạch</a>
+            <a th:href="@{/farm-owner/lo-thu-hoach}" class="nav-item" th:classappend="${active == 'farm-lo-thu-hoach'} ? 'active' : ''">Lô thu hoạch</a>
+        </th:block>
+        <th:block th:if="${#strings.startsWith(active, 'field-')}">
+            <div class="nav-label">Field Staff</div>
+            <a th:href="@{/field-staff/tien-do}" class="nav-item" th:classappend="${active == 'field-tien-do'} ? 'active' : ''">Tiến độ mùa vụ</a>
+            <a th:href="@{/field-staff/mua-vu}" class="nav-item" th:classappend="${active == 'field-mua-vu'} ? 'active' : ''">Mùa vụ</a>
+            <a th:href="@{/field-staff/nhat-ky}" class="nav-item" th:classappend="${active == 'field-nhat-ky'} ? 'active' : ''">Nhật ký canh tác</a>
+            <a th:href="@{/field-staff/tinh-trang}" class="nav-item" th:classappend="${active == 'field-tinh-trang'} ? 'active' : ''">Tình trạng nhà kính</a>
+            <a th:href="@{/field-staff/su-co}" class="nav-item" th:classappend="${active == 'field-su-co'} ? 'active' : ''">Sự cố</a>
+            <a th:href="@{/field-staff/de-xuat}" class="nav-item" th:classappend="${active == 'field-de-xuat'} ? 'active' : ''">Đề xuất thu hoạch</a>
+            <a th:href="@{/field-staff/lo-thu-hoach}" class="nav-item" th:classappend="${active == 'field-lo-thu-hoach'} ? 'active' : ''">Lô thu hoạch</a>
+        </th:block>
+        <th:block th:if="${!#strings.startsWith(active, 'owner-') and !#strings.startsWith(active, 'staff-') and !#strings.startsWith(active, 'farm-') and !#strings.startsWith(active, 'field-')}">
             <div class="nav-label">Quản trị hệ thống</div>
             <a th:href="@{/admin/tai-khoan}" class="nav-item" th:classappend="${active == 'accounts'} ? 'active' : ''">Tài khoản và phân quyền</a>
             <a th:href="@{/admin/khach-hang}" class="nav-item" th:classappend="${active == 'customers'} ? 'active' : ''">Khách hàng</a>
-            <a th:href="@{/admin/cau-hinh-ban-hang}" class="nav-item" th:classappend="${active == 'sales-settings'} ? 'active' : ''">Cấu hình bán hàng</a>
         </th:block>
 
         <div class="nav-label">Khác</div>
-        <a th:href="@{${notificationUrl}}" class="nav-item">Thông báo</a>
+        <a th:href="@{${notificationUrl}}" class="nav-item">Thông báo <span class="badge badge-warning" data-noti-count hidden>0</span></a>
 
     </nav>
     <div class="sidebar-backdrop" data-body-remove="sidebar-open"></div>
@@ -73,7 +95,7 @@
         <div class="admin-search">
             <input type="search" placeholder="Tìm nhanh..." aria-label="Tìm nhanh">
         </div>
-        <a class="header-btn" th:href="@{${notificationUrl}}">Thông báo</a>
+        <a class="header-btn" th:href="@{${notificationUrl}}">Thông báo <span class="badge badge-warning" data-noti-count hidden>0</span></a>
         <div class="dropdown" data-dropdown>
             <button class="user-chip" type="button" data-dropdown-toggle>
                 <span class="avatar">KA</span>
@@ -93,6 +115,7 @@
     <div class="toast-stack" id="toastStack"></div>
     <script th:src="@{/js/main.js}"></script>
     <script th:src="@{/js/shared/ui.js}"></script>
+    <script th:src="@{/js/shared/thong-bao.js}"></script>
     <script th:src="@{/js/demo/cua-hang.js}"></script>
 </th:block>
 </body>

@@ -6,5 +6,5 @@ import java.math.BigDecimal;
 
 /** Đặt giá bán mới. */
 public record PriceRequest(
-        @NotNull Long sku_id,
-        @NotNull @DecimalMin("1") BigDecimal gia) {}
+        @NotNull(message = "Bắt buộc chọn hoặc nhập.") Long sku_id,
+        @NotNull(message = "Bắt buộc chọn hoặc nhập.") @DecimalMin(value = "1", message = "Giá trị phải từ {value} trở lên.") BigDecimal gia) {}

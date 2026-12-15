@@ -29,11 +29,13 @@ public class StockOutService {
     private final OrderRepository orders;
     private final DeliveryRepository shipping;
     private final UserRepository users;
+    private final ThongBaoService notifications;
 
-    StockOutService(OrderRepository orders, DeliveryRepository shipping, UserRepository users) {
+    StockOutService(OrderRepository orders, DeliveryRepository shipping, UserRepository users, ThongBaoService notifications) {
         this.orders = orders;
         this.shipping = shipping;
         this.users = users;
+        this.notifications = notifications;
     }
 
     @Transactional(readOnly = true)
@@ -66,6 +68,11 @@ public class StockOutService {
 
         long docId = orders.insertDoc(users.shopId(), DocumentCode.tao("PK"), "issue", orderId, userId);
         for (var h : orders.holds(orderId)) orders.insertDocLine(docId, h.lotId(), h.variantId(), -h.quantity(), orderId);
-        return shipping.insertShipment(orderId, DocumentCode.tao("VD"));
+        long shipmentId = shipping.insertShipment(orderId, DocumentCode.tao("VD"));
+        String ma = orders.find(orderId).map(o -> String.valueOf(o.get("ma"))).orElse("#" + orderId);
+        orders.ownerOf(orderId).ifPresent(ownerId -> notifications.gui(ownerId, "order_status",
+                "Đơn " + ma + " đã xuất kho",
+                "Đơn hàng đã được đóng gói xuất kho và chờ bàn giao vận chuyển.", "{\"order_id\":" + orderId + "}"));
+        return shipmentId;
     }
 }

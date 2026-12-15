@@ -11,7 +11,7 @@
     // Quy cách bán của một biến thể, kèm mã SKU: "500 g (FF-010-01)".
     const spec = (s) => `${BO.num(s.so_luong)} ${esc(s.don_vi)} (${esc(s.sku)})`;
     const available = (s) => s.thuc_te - s.dang_giu;
-    const has = (text, v) => String(text).toLowerCase().includes(v.trim().toLowerCase());
+    const has = (text, v) => khopTuKhoa(text, v);
 
     let tableHost = BO.app;
     if (BO.owner) {

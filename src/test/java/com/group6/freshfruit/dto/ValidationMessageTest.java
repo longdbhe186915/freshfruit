@@ -1,0 +1,27 @@
+package com.group6.freshfruit.dto;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import java.math.BigDecimal;
+import org.junit.jupiter.api.Test;
+
+class ValidationMessageTest {
+
+    private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+
+    @Test
+    void inlineValidationMessagesWorkWithoutPropertiesFile() {
+        var blankDto = new ThemDanhMucRequest(" ", null);
+        var violations = validator.validate(blankDto);
+        assertFalse(violations.isEmpty());
+        assertEquals("Không được để trống.", violations.iterator().next().getMessage());
+
+        var minDto = new GiaRequest(1L, BigDecimal.ZERO);
+        var minViolations = validator.validate(minDto);
+        assertFalse(minViolations.isEmpty());
+        assertEquals("Giá trị phải từ 1 trở lên.", minViolations.iterator().next().getMessage());
+    }
+}

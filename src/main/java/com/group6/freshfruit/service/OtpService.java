@@ -20,14 +20,17 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Mã OTP: sinh, lưu bản băm vào auth_tokens, gửi email, kiểm tra. Không ghi mã vào log.
  * Luồng đặt mật khẩu của lời mời Admin dùng mật khẩu ngẫu nhiên gửi trong email, KHÔNG dùng OTP.
- * OTP còn lại phục vụ đăng ký tài khoản (`otp_activate`).
- * LUỒNG: AuthController -> AuthService -> OtpService -> UserRepository (auth_tokens).
+ * OTP phục vụ đăng ký (`otp_activate`) và quên mật khẩu (`otp_reset`).
+ * LUỒNG: AuthController / QuenMatKhauController -> AuthService -> OtpService -> UserRepository.
  */
 @Service
 public class OtpService {
 
     /** Batchại mã cho luồng khách tự đăng ký. */
     public static final String KICH_HOAT = "otp_activate";
+
+    /** Loại mã cho luồng quên mật khẩu (tài khoản đã active). */
+    public static final String DAT_LAI = "otp_reset";
 
     private static final Logger log = LoggerFactory.getLogger(OtpService.class);
 
@@ -111,6 +114,15 @@ public class OtpService {
         if (otp.isEmpty() || !users.takeAttempt(otp.get().id())) return false;
         if (!hash(userId.get(), code).equals(otp.get().tokenHash()) || !users.consumeOtp(otp.get().id())) return false;
         users.activate(userId.get());
+        return true;
+    }
+
+    /** Kiểm tra và tiêu thụ mã quên mật khẩu; không đổi trạng thái tài khoản. */
+    @Transactional
+    public boolean verifyReset(long userId, String code) {
+        var otp = users.liveOtp(userId, DAT_LAI);
+        if (otp.isEmpty() || !users.takeAttempt(otp.get().id())) return false;
+        if (!hash(userId, code).equals(otp.get().tokenHash()) || !users.consumeOtp(otp.get().id())) return false;
         return true;
     }
 

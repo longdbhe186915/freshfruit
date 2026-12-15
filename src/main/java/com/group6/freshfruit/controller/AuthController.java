@@ -37,6 +37,11 @@ public class AuthController {
         return "guest/auth/dang-nhap";
     }
 
+    @GetMapping("/quen-mat-khau")
+    String forgotPassword() {
+        return "guest/auth/quen-mat-khau";
+    }
+
     @GetMapping("/dang-ky")
     String registerPage(Model model) {
         model.addAttribute("form", new RegisterForm("", "", "", "", ""));

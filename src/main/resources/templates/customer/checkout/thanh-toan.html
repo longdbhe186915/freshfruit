@@ -2,7 +2,7 @@
 <!--/*
   LUỒNG: GET /thanh-toan
     -> controller trả view (chỉ render khung trang)
-    -> JS: customer/thanh-toan.js gọi /api/gio-hang, /api/ho-so/dia-chi, /api/don-hang
+    -> JS: customer/thanh-toan.js gọi /api/gio-hang, /api/ho-so/dia-chi, /api/dat-hang/ngay-giao, /api/don-hang
   Dữ liệu: thật, đọc và ghi qua API vào DB.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -33,14 +33,13 @@
             </section>
 
             <section class="card">
-                <div class="card-header"><h3>2. Thời gian giao hàng</h3></div>
+                <div class="card-header"><h3>2. Ngày giao hàng</h3></div>
                 <div class="card-body">
-                    <div class="field">
-                        <label for="ckDate">Ngày giao</label>
-                        <select class="select" id="ckDate"></select>
-                    </div>
-                    <p class="small muted mt-16">Khung giờ</p>
-                    <div id="slotList"></div>
+                    <fieldset class="pay-option-flat">
+                        <legend class="small muted">Chọn ngày giao (giao trong ngày, không chọn giờ)</legend>
+                        <div class="category-chips mt-16" id="ckDates" role="radiogroup"></div>
+                    </fieldset>
+                    <div class="notice notice-warning mt-16" id="ckDateNotice" role="alert" hidden></div>
                 </div>
             </section>
 
@@ -72,8 +71,8 @@
                         <span><strong>Thanh toán khi nhận hàng (COD)</strong><br><small class="muted">Trả tiền mặt cho nhân viên giao hàng.</small></span>
                     </label>
                     <label class="pay-option">
-                        <input type="radio" name="pay" value="online" disabled>
-                        <span><strong>Thanh toán online qua VNPay</strong><br><small class="muted">Chưa mở: chờ cấu hình cổng thanh toán.</small></span>
+                        <input type="radio" name="pay" value="online">
+                        <span><strong>FreshFruit Pay (mô phỏng)</strong><br><small class="muted">Cổng thanh toán mô phỏng, không trừ tiền thật. Đơn được giữ trong thời gian chờ thanh toán, quá hạn sẽ tự hủy.</small></span>
                     </label>
                 </div>
             </section>
@@ -85,12 +84,16 @@
             <div class="card-body">
                 <div class="summary-list" id="ckItems"></div>
                 <div class="summary-list mt-16">
-                    <div class="summary-row"><span>Tạm tính</span><strong id="ckSubtotal">0 đ</strong></div>
+                    <div class="summary-row"><span>Tiền hàng</span><strong id="ckSubtotal">0 đ</strong></div>
                     <div class="summary-row"><span>Phí giao hàng</span><strong id="ckShipping">0 đ</strong></div>
+                    <div class="summary-row" id="ckLotRow" hidden><span>Phụ phí hàng lô</span><strong id="ckLotFee">0 đ</strong></div>
+                    <p class="small muted" id="ckShipNote"></p>
+                    <p class="small" id="ckFreeHint" hidden></p>
                     <div class="summary-row" id="ckVoucherRow" hidden><span>Giảm giá voucher</span><strong id="ckVoucherDiscount">0 đ</strong></div>
                     <div class="summary-row" id="ckPointsRow" hidden><span>Giảm bằng điểm</span><strong id="ckPointsDiscount">0 đ</strong></div>
                     <div class="summary-row total"><span>Tổng thanh toán</span><span id="ckTotal">0 đ</span></div>
                 </div>
+                <div class="notice notice-warning mt-16" id="ckClosed" role="alert" hidden></div>
                 <button type="submit" class="btn btn-primary btn-block mt-16" id="placeOrder">Đặt hàng</button>
                 <p class="small muted mt-16">Giá, tồn kho, voucher và số dư điểm được kiểm tra lại khi bấm Đặt hàng.</p>
             </div>

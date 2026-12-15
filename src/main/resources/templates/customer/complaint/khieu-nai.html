@@ -9,7 +9,7 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Khiếu nại của tôi')}"></head>
 <body data-page="ngoc-complaint" data-admin="false">
-<header th:replace="~{layout/customer :: header('orders')}"></header><main class="container section"><div class="page-head"><div><h1>Khiếu nại của tôi</h1><p class="muted">Giao diện demo · dữ liệu mô phỏng lưu trong trình duyệt</p></div><div id="ngocActions"></div></div>
+<header th:replace="~{layout/customer :: header('orders')}"></header><main class="container section"><div class="page-head"><div><h1>Khiếu nại của tôi</h1><p class="muted">Giao diện demo · dữ liệu mô phỏng lưu trong trình duyệt</p></div><div class="row row-wrap"><a th:href="@{/don-hang-cua-toi}" class="btn btn-ghost">Về đơn hàng của tôi</a><div id="ngocActions"></div></div></div>
 <div id="ngocStats" class="stat-grid"></div>
 <div id="ngocToolbar" class="toolbar"></div>
 <div id="ngocContent" aria-live="polite"></div></main><footer th:replace="~{layout/customer :: footer}"></footer>

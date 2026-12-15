@@ -25,6 +25,15 @@ class ShopControllerTest {
     @MockitoBean ProductService products;
 
     @Test
+    void guestCanSearchStorefrontProducts() throws Exception {
+        when(products.storefront("tao")).thenReturn(List.of(new SanPhamCuaHangDto(
+                1L, "Táo", "Táo giòn", 2L, "Trái cây", "/images/tao.jpg",
+                new BigDecimal("35000"), "1 kg", 9L, List.of("autumn"))));
+        mvc.perform(get("/api/san-pham").param("tuKhoa", "tao")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].ten").value("Táo"));
+    }
+
+    @Test
     void guestCanReadStorefrontProduct() throws Exception {
         when(products.storefrontProduct(1L)).thenReturn(new ShopProductDto(
                 1L, "Táo", "Táo giòn", 2L, "Trái cây", "/images/tao.jpg",

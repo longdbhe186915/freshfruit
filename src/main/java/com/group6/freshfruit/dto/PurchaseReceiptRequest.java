@@ -8,8 +8,8 @@ import java.util.List;
 
 /** Lập phiếu mua (chủ shop). Lô chưa sinh ở đây, chỉ sinh khi nhân viên kiểm chất lượng dòng. Link hợp đồng và ngày nhà cung cấp giao là tuỳ chọn. */
 public record PurchaseReceiptRequest(
-        @NotNull Long ncc_id,
-        @NotEmpty @Valid List<PurchaseReceiptLineRequest> dong,
+        @NotNull(message = "Bắt buộc chọn hoặc nhập.") Long ncc_id,
+        @NotEmpty(message = "Không được để trống.") @Valid List<PurchaseReceiptLineRequest> dong,
         String hop_dong_url,
         LocalDate han_giao) {
 

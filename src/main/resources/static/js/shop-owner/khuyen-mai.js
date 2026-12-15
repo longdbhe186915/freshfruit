@@ -32,7 +32,7 @@
         empty: 'Chưa có voucher nào. Bấm "Tạo voucher" để bắt đầu.',
         filters: [
             { name: 'q', html: BO.search('q', 'Tìm theo mã hoặc tên'), test: (v, x) =>
-                    (v.ma + ' ' + v.ten).toLowerCase().includes(x.trim().toLowerCase()) },
+                    khopTuKhoa(`${v.ma} ${v.ten}`, x) },
             { name: 'trang_thai', html: BO.filter('trang_thai', 'Mọi trạng thái',
                     Object.entries(NHAN).map(([k, [ten]]) => [k, ten])), test: (v, x) => v.trang_thai === x }
         ],

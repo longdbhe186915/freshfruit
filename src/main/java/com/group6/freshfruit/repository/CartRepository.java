@@ -1,6 +1,7 @@
 package com.group6.freshfruit.repository;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -8,7 +9,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
-/** Giỏ hàng của khách đã đăng nhập (bảng carts, cart_items). Mỗi khách một giỏ, hết hạn sau 30 ngày không dùng. */
+/**
+ * Giỏ hàng (bảng carts, cart_items). Giỏ tài khoản theo `user_id` (hết hạn sau 30 ngày không dùng); giỏ tạm của khách
+ * chưa đăng nhập theo `guest_token` (cookie ff_guest, hết hạn 7 ngày). Thao tác dòng đi theo `cart_id`.
+ */
 @Repository
 public class CartRepository {
 
@@ -59,8 +63,18 @@ public class CartRepository {
         return key.getKey().longValue();
     }
 
+    /** Dòng giỏ của tài khoản (DonHangService dùng khi tính tiền, đặt đơn). */
     public List<Map<String, Object>> items(long userId) {
-        String sql = """
+        return jdbc.sql(itemsSql("c.user_id = ?")).param(userId).query().listOfRows();
+    }
+
+    /** Dòng của một giỏ bất kỳ (tài khoản hoặc giỏ tạm). */
+    public List<Map<String, Object>> itemsOfCart(long cartId) {
+        return jdbc.sql(itemsSql("c.id = ?")).param(cartId).query().listOfRows();
+    }
+
+    private static String itemsSql(String where) {
+        return """
                 SELECT ci.id, v.id AS sku_id, c2.id AS combo_id, v.sku,
                        COALESCE(p.name, c2.name) AS ten,
                        (SELECT i.url FROM product_images i WHERE i.product_id = p.id ORDER BY i.is_primary DESC, i.id LIMIT 1) AS anh,
@@ -83,8 +97,45 @@ public class CartRepository {
                 LEFT JOIN combos c2 ON c2.id = ci.combo_id
                 LEFT JOIN weight_units u ON u.id = v.weight_unit_id
                 LEFT JOIN v_current_prices cp ON cp.variant_id = v.id
-                WHERE c.user_id = ? ORDER BY ci.id""";
-        return jdbc.sql(sql).param(userId).query().listOfRows();
+                """ + "WHERE " + where + " ORDER BY ci.id";
+    }
+
+    // ---------- Giỏ tạm (khách chưa đăng nhập) ----------
+
+    /** Giỏ tạm còn hạn của mã cookie; rỗng nếu chưa có hoặc đã hết hạn. `now` (UTC) lấy từ bean Clock. */
+    public Optional<Long> guestCartId(String token, LocalDateTime now) {
+        return jdbc.sql("SELECT id FROM carts WHERE guest_token = ? AND expires_at > ?")
+                .params(token, now).query(Long.class).optional();
+    }
+
+    /** Tạo giỏ tạm hoặc gia hạn tới `hetHan` nếu đã có (guest_token là UNIQUE). Trả id giỏ. */
+    public long guestCart(String token, LocalDateTime hetHan) {
+        jdbc.sql("""
+                INSERT INTO carts (guest_token, expires_at) VALUES (?, ?)
+                ON DUPLICATE KEY UPDATE expires_at = ?""").params(token, hetHan, hetHan).update();
+        return jdbc.sql("SELECT id FROM carts WHERE guest_token = ?").param(token).query(Long.class).single();
+    }
+
+    /** Giỏ tài khoản nếu đã có, không tạo (dùng trong transaction chỉ đọc). */
+    public Optional<Long> userCartId(long userId) {
+        return jdbc.sql("SELECT id FROM carts WHERE user_id = ?").param(userId).query(Long.class).optional();
+    }
+
+    /** Dòng thô để gộp: biến thể hoặc combo, số lượng, giá lúc thêm. */
+    public List<Map<String, Object>> lines(long cartId) {
+        return jdbc.sql("SELECT variant_id, combo_id, quantity, unit_price_when_added FROM cart_items WHERE cart_id = ? ORDER BY id")
+                .param(cartId).query().listOfRows();
+    }
+
+    public int countLines(long cartId) {
+        return jdbc.sql("SELECT COUNT(*) FROM cart_items WHERE cart_id = ?").param(cartId).query(Integer.class).single();
+    }
+
+    /** Xóa giỏ tạm cùng các dòng của nó. Chỉ xóa giỏ có guest_token, không đụng giỏ tài khoản. */
+    public void deleteGuestCart(long cartId) {
+        jdbc.sql("DELETE ci FROM cart_items ci JOIN carts c ON c.id = ci.cart_id WHERE c.id = ? AND c.guest_token IS NOT NULL")
+                .param(cartId).update();
+        jdbc.sql("DELETE FROM carts WHERE id = ? AND guest_token IS NOT NULL").param(cartId).update();
     }
 
     /** Biến thể đang bán kèm giá hiện hành; rỗng nếu ngừng bán hoặc chưa có giá. */
@@ -130,23 +181,20 @@ public class CartRepository {
         }
     }
 
-    /** Đổi số lượng một dòng của chính khách; trả 0 nếu dòng không thuộc khách. */
-    public int setQuantity(long userId, long itemId, int quantity) {
-        return jdbc.sql("""
-                UPDATE cart_items ci JOIN carts c ON c.id = ci.cart_id
-                SET ci.quantity = ? WHERE ci.id = ? AND c.user_id = ?""").params(quantity, itemId, userId).update();
+    /** Đổi số lượng một dòng của giỏ; trả 0 nếu dòng không thuộc giỏ. */
+    public int setQuantity(long cartId, long itemId, int quantity) {
+        return jdbc.sql("UPDATE cart_items SET quantity = ? WHERE id = ? AND cart_id = ?").params(quantity, itemId, cartId).update();
     }
 
     /** Cập nhật giá lúc thêm về giá hiện hành khi khách đã xem thông báo đổi giá. */
-    public void refreshPrices(long userId) {
+    public void refreshPrices(long cartId) {
         jdbc.sql("""
-                UPDATE cart_items ci JOIN carts c ON c.id = ci.cart_id JOIN v_current_prices cp ON cp.variant_id = ci.variant_id
-                SET ci.unit_price_when_added = cp.price WHERE c.user_id = ?""").param(userId).update();
+                UPDATE cart_items ci JOIN v_current_prices cp ON cp.variant_id = ci.variant_id
+                SET ci.unit_price_when_added = cp.price WHERE ci.cart_id = ?""").param(cartId).update();
     }
 
-    public int remove(long userId, long itemId) {
-        return jdbc.sql("DELETE ci FROM cart_items ci JOIN carts c ON c.id = ci.cart_id WHERE ci.id = ? AND c.user_id = ?")
-                .params(itemId, userId).update();
+    public int remove(long cartId, long itemId) {
+        return jdbc.sql("DELETE FROM cart_items WHERE id = ? AND cart_id = ?").params(itemId, cartId).update();
     }
 
     public void clear(long cartId) {

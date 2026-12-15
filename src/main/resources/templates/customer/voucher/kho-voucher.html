@@ -13,12 +13,16 @@
 <header th:replace="~{layout/customer :: header('voucher')}"></header>
 
 <main class="container">
-    <div class="page-head mt-24">
+    <p class="mt-24 small muted"><a th:href="@{/tai-khoan/ho-so}" class="link-plain">Quay lại hồ sơ</a></p>
+    <div class="page-head">
         <div>
             <h1>Inventory voucher của tôi</h1>
             <p class="muted">Mã giảm giá đã lưu và voucher riêng cửa hàng tặng. Dùng mã ở bước thanh toán.</p>
         </div>
-        <a th:href="@{/diem-thuong}" class="btn btn-outline">Điểm thưởng</a>
+        <div class="row row-wrap">
+            <a th:href="@{/}" class="btn btn-ghost">Về trang chủ</a>
+            <a th:href="@{/diem-thuong}" class="btn btn-outline">Điểm thưởng</a>
+        </div>
     </div>
 
     <section class="card">

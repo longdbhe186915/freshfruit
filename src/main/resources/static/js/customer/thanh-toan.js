@@ -108,9 +108,17 @@
                     || '<p class="muted small">Chưa có ngày giao nào cho địa chỉ này.</p>';
                 if (days.length && !pick) dateNotice('Các ngày tới đều đã đủ đơn. Hãy quay lại sau.');
             } else if (data?.errorCode === 'STORE_CLOSED') setClosed(data.message);
+            else if (data?.field === 'dia_chi_id') return zoneClosed();
             else toast(data?.message || 'Không tải được ngày giao.', 'error');
         }
         drawSummary(zone);
+    }
+
+    // Vùng giao của địa chỉ đã đóng: một thông báo, tắt Đặt hàng, không tính tạm (tính tạm cũng sẽ lỗi).
+    // Chọn địa chỉ khác thì drawDelivery() chạy lại và drawSummary() bật lại nút.
+    function zoneClosed() {
+        dateNotice('Vùng giao của địa chỉ này đã ngừng. Hãy chọn hoặc thêm địa chỉ khác.');
+        $('#placeOrder').disabled = true;
     }
 
     // Thông báo dưới danh sách ngày; null = ẩn.
@@ -185,6 +193,7 @@
             // Không tải lại ngày khi đóng cửa: drawDelivery() gọi lại hàm này, sẽ lặp mãi.
             if (err.data?.errorCode === 'STORE_CLOSED') return setClosed(err.message);
             if (isDeliveryError(err)) return handleDeliveryError(err);
+            if (err.data?.field === 'dia_chi_id') return zoneClosed();
             // Voucher/điểm không hợp lệ: bỏ chọn để khách chọn lại, không chặn việc xem đơn.
             toast(err.message, 'error');
             if (err.data?.field === 'voucher_id') $('#ckVoucher').value = '';
@@ -248,6 +257,7 @@
         } catch (err) {
             button.disabled = false;
             if (isDeliveryError(err)) return handleDeliveryError(err); // đơn không được tạo, giỏ giữ nguyên
+            if (err.data?.field === 'dia_chi_id') return zoneClosed();
             toast(err.message, 'error');
         }
     });

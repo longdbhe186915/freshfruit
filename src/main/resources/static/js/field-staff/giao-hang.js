@@ -100,7 +100,7 @@
 
     function renderToolbar() {
         $('#ngocTabs').innerHTML = [['active', 'Đang xử lý'], ['history', 'Lịch sử']].map(([key, label]) =>
-            `<button class="chip${activeTab === key ? ' active' : ''}" type="button" data-delivery-tab="${key}" aria-pressed="${activeTab === key}">${label} <span class="chip-count">${rows.filter(s => isHistory(s) === (key === 'history')).length}</span></button>`).join('');
+            `<button class="delivery-tab${activeTab === key ? ' active' : ''}" type="button" data-delivery-tab="${key}" aria-pressed="${activeTab === key}">${label} <span class="chip-count">${rows.filter(s => isHistory(s) === (key === 'history')).length}</span></button>`).join('');
         const scoped = scopeRows();
         $('#ngocToolbar').innerHTML = `
             <div class="delivery-filters" role="group" aria-label="Lọc theo trạng thái">

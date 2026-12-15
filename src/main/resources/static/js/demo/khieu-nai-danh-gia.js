@@ -25,7 +25,7 @@
     let detailId = '';
     const badge = s => `<span class="badge badge-${['delivered','resolved'].includes(s)?'success':['failed','rejected','withdrawn'].includes(s)?'danger':'info'}">${esc(labels[s] || s)}</span>`;
     const button = (action,id,text,primary=false) => `<button type="button" class="btn btn-${primary?'primary':'outline'} btn-sm" data-ngoc="${action}" data-id="${esc(id)}">${text}</button>`;
-    const select = (id,options,label) => `<label class="small" for="${id}">${label}</label><select class="select" id="${id}">${options.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select>`;
+    const select = (id,options,label) => `<div class="ngoc-filter-group"><label class="small muted" for="${id}">${label}</label><select class="select" id="${id}">${options.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></div>`;
     const field = (name,label,type='text',value='',extra='') => `<div class="field"><label for="n-${name}">${label}</label><input class="input" id="n-${name}" name="${name}" type="${type}" value="${esc(value)}" ${extra}></div>`;
     const choices = (name,label,options) => `<div class="field">${select('n-'+name,options,label).replace('<select ',`<select name="${name}" `)}</div>`;
     const noteField = label => `<div class="field full"><label for="n-note">${label}</label><textarea class="input" name="note" id="n-note" rows="3" maxlength="1000" required></textarea></div>`;
@@ -45,7 +45,7 @@
     }
     function modal(title,body) { $('#ngocTitle').textContent=title; $('#ngocBody').innerHTML=body; openModal('ngocModal'); }
     function form(title,body,onSubmit) {
-        modal(title,`<form id="ngocForm"><div class="form-grid">${body}</div><p class="text-danger mt-16" id="ngocError" role="alert"></p><div class="ngoc-actions mt-24"><button class="btn btn-outline" type="button" data-modal-close>Hủy</button><button class="btn btn-primary" type="submit">Lưu mô phỏng</button></div></form>`);
+        modal(title,`<form id="ngocForm"><div class="form-grid">${body}</div><p class="text-danger mt-16" id="ngocError" role="alert"></p><div class="modal-footer modal-footer-flat"><button class="btn btn-outline" type="button" data-modal-close>Hủy</button><button class="btn btn-primary" type="submit">Lưu mô phỏng</button></div></form>`);
         $('#ngocForm').addEventListener('submit',async e=>{
             e.preventDefault(); const f=e.currentTarget; const data=Object.fromEntries(new FormData(f));
             const submit=f.querySelector('[type="submit"]'); submit.disabled=true;
@@ -89,7 +89,7 @@
             if(admin) { $('#n-from').onchange=content; $('#n-to').onchange=content; }
         } else {
             if(!publicReviews) $('#ngocActions').innerHTML=admin?'':button('newReview','','Viết đánh giá',true);
-            toolbar([1,2,3,4,5].map(n=>[String(n),n+' sao']),'<label class="small"><input type="checkbox" id="ngocImages"> Chỉ có hình ảnh</label>');
+            toolbar([1,2,3,4,5].map(n=>[String(n),n+' sao']),'<label class="ngoc-check-pill small"><input type="checkbox" id="ngocImages"> Chỉ có hình ảnh</label>');
             $('#ngocImages').checked=imagesOnly; $('#ngocImages').onchange=e=>{imagesOnly=e.target.checked;content();};
         }
         content();
@@ -124,7 +124,7 @@
             const published=db.reviews.filter(r=>!r.hidden&&!r.deleted&&(!publicReviews||r.product===Number(document.body.dataset.productId)));
             const avg=published.length?(published.reduce((n,r)=>n+r.rating,0)/published.length).toFixed(1):'—';
             stats([[published.length,'Đánh giá công khai'],[avg,'Điểm trung bình / 5'],[rows.filter(r=>r.photo).length,'Có hình ảnh'],[rows.filter(r=>!r.reply).length,'Chưa phản hồi']]);
-            $('#ngocContent').innerHTML=`<p class="muted">${publicReviews?`${avg}/5 · ${published.length} đánh giá công khai`:rows.length+' đánh giá theo bộ lọc'}</p>`+ (rows.map(r=>`<article class="card card-body mt-16"><div class="section-head"><div><strong>${esc(r.author)}</strong><div class="muted small">${fmtDate(r.created)} · ${esc(productName(r.product))}</div></div><span class="badge badge-success">${r.rating}/5 sao</span></div><p class="ngoc-note">${esc(r.note)}</p>${imageHtml(r.photo)}${r.reply?`<div class="card card-body mt-16"><strong>FreshFruit phản hồi</strong><p class="ngoc-note">${esc(r.reply)}</p></div>`:''}${r.hidden?`<p class="text-danger">Đã ẩn: ${esc(r.hideReason)}</p>`:''}<div class="ngoc-actions mt-16">${admin?(!r.reply?button('reply',r.id,'Phản hồi'):'')+(!r.hidden?button('hide',r.id,'Ẩn đánh giá'):''):(!publicReviews&&Date.now()-Date.parse(r.created)<=7*86400000?button('editReview',r.id,'Chỉnh sửa')+button('deleteReview',r.id,'Xóa đánh giá'):'')}</div></article>`).join('')||'<div class="card empty-state">Chưa có đánh giá phù hợp.</div>');
+            $('#ngocContent').innerHTML=`<p class="muted">${publicReviews?`${avg}/5 · ${published.length} đánh giá công khai`:rows.length+' đánh giá theo bộ lọc'}</p>`+ (rows.map(r=>`<article class="card card-body mt-16"><div class="row row-between row-wrap"><div><strong>${esc(r.author)}</strong><div class="muted small">${fmtDate(r.created)} · ${esc(productName(r.product))}</div></div><span class="badge badge-success">${r.rating}/5 sao</span></div><p class="ngoc-note mt-16">${esc(r.note)}</p>${imageHtml(r.photo)}${r.reply?`<div class="card card-body mt-16"><strong>FreshFruit phản hồi</strong><p class="ngoc-note">${esc(r.reply)}</p></div>`:''}${r.hidden?`<p class="text-danger">Đã ẩn: ${esc(r.hideReason)}</p>`:''}<div class="ngoc-actions mt-16">${admin?(!r.reply?button('reply',r.id,'Phản hồi'):'')+(!r.hidden?button('hide',r.id,'Ẩn đánh giá'):''):(!publicReviews&&Date.now()-Date.parse(r.created)<=7*86400000?button('editReview',r.id,'Chỉnh sửa')+button('deleteReview',r.id,'Xóa đánh giá'):'')}</div></article>`).join('')||'<div class="card empty-state">Chưa có đánh giá phù hợp.</div>');
         }
     }
     // Màn chi tiết vẽ thẳng vào vùng nội dung. Mỗi nút trong đó mở form một giao dịch, lưu xong render() vẽ lại.
@@ -233,5 +233,7 @@
             const a=document.createElement('a');a.href=url;a.download='bao-cao-khieu-nai.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
         }
     });
-    productsReady.then(render);
+    Promise.resolve(typeof loadProducts === 'function' ? loadProducts() : null)
+        .catch(() => null)
+        .finally(render);
 })();

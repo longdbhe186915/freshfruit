@@ -41,7 +41,8 @@
                 ${a.ghi_chu ? `<p class="ngoc-note mt-16">${esc(a.ghi_chu)}</p>` : ''}
                 <div class="row row-wrap mt-16">${(a.anh || []).map(proof).join('') || '<span class="small muted">Chưa có ảnh bằng chứng.</span>'}</div></div></article>`;
         }).join('');
-        host.innerHTML = `<section class="card"><div class="card-header"><h2>Thông tin giao hàng</h2><span class="badge badge-info">${esc(states[s.trang_thai] || s.trang_thai)}</span></div>
+        const tone = s.trang_thai === 'delivered' ? 'success' : ['failed', 'returned'].includes(s.trang_thai) ? 'danger' : ['rescheduled', 'returning'].includes(s.trang_thai) ? 'warning' : 'info';
+        host.innerHTML = `<section class="card"><div class="card-header"><h2>Thông tin giao hàng</h2><span class="badge badge-${tone}">${esc(states[s.trang_thai] || s.trang_thai)}</span></div>
             <div class="card-body"><div class="summary-list">${pair('Mã đơn hàng', s.ma_don)}${pair('Người nhận', s.nguoi_nhan)}${pair('Số điện thoại', s.sdt)}
             ${pair('Địa chỉ', s.dia_chi)}${pair('Vùng giao', s.ten_vung)}${pair('Ngày giao', fmtDate(s.ngay_giao))}
             ${pair('Khung giờ', s.khung_tu ? `${s.khung_tu} – ${s.khung_den}` : 'Không dùng khung giờ')}
@@ -57,7 +58,7 @@
             </tbody></table></div></section>
             ${(s.yeu_cau_hoan_ly_do || s.yeu_cau_hoan_boi || s.yeu_cau_hoan_luc) ? `<section class="card mt-24"><div class="card-header"><h2>Yêu cầu hoàn kho</h2></div><div class="card-body"><div class="summary-list">${pair('Thời điểm yêu cầu', time(s.yeu_cau_hoan_luc))}${pair('Người yêu cầu', s.yeu_cau_hoan_boi)}${pair('Lý do hoàn kho', s.yeu_cau_hoan_ly_do)}</div></div></section>` : ''}
             ${(data.lich_hen || []).length ? `<section class="card mt-24"><div class="card-header"><h2>Lịch sử hẹn giao lại</h2></div><div class="card-body">${data.lich_hen.map(h => `<div class="summary-list mt-16">${pair('Hẹn sau lần giao', h.lan_giao)}${pair('Giờ hẹn (Việt Nam)', time(h.hen_lai_luc))}${pair('Lý do', h.ly_do)}${pair('Người hẹn', h.nguoi_hen)}</div>`).join('')}</div></section>` : ''}
-            ${s.nhan_hoan_luc ? `<section class="card mt-24"><div class="card-header"><h2>Biên bản nhận hàng hoàn</h2></div><div class="card-body">${pair('Kho nhận lúc',time(s.nhan_hoan_luc))}${pair('Người nhận',s.nhan_hoan_boi)}${pair('Ghi chú',s.nhan_hoan_ghi_chu)}</div><div class="table-wrap"><table class="data-table"><thead><tr><th>SKU / Lô</th><th>Đã xuất</th><th>Thực nhận</th><th>Đạt</th><th>Hỏng</th><th>Thiếu</th></tr></thead><tbody>${(s.bien_ban_dong||[]).map(d=>`<tr><td>${esc(d.sku)} · ${esc(d.ma_lo)}</td><td>${esc(d.da_xuat)}</td><td>${esc(d.thuc_nhan)}</td><td>${esc(d.dat)}</td><td>${esc(d.hong)}</td><td>${esc(d.thieu)}</td></tr>`).join('')}</tbody></table></div></section>`:''}
+            ${s.nhan_hoan_luc ? `<section class="card mt-24"><div class="card-header"><h2>Biên bản nhận hàng hoàn</h2></div><div class="card-body"><div class="summary-list">${pair('Kho nhận lúc',time(s.nhan_hoan_luc))}${pair('Người nhận',s.nhan_hoan_boi)}${pair('Ghi chú',s.nhan_hoan_ghi_chu)}</div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>SKU / Lô</th><th>Đã xuất</th><th>Thực nhận</th><th>Đạt</th><th>Hỏng</th><th>Thiếu</th></tr></thead><tbody>${(s.bien_ban_dong||[]).map(d=>`<tr><td>${esc(d.sku)} · ${esc(d.ma_lo)}</td><td>${esc(d.da_xuat)}</td><td>${esc(d.thuc_nhan)}</td><td>${esc(d.dat)}</td><td>${esc(d.hong)}</td><td>${esc(d.thieu)}</td></tr>`).join('')}</tbody></table></div></section>`:''}
             <section class="mt-24"><h2>Lịch sử các lần giao</h2>
             ${history || '<div class="card empty-state mt-16">Chưa có lần giao nào.</div>'}</section>`;
     }

@@ -36,7 +36,7 @@ class ShopControllerTest {
         var featured = new ShopProductDto(
                 1L, "Dâu tây", "Tươi", 2L, "Trái cây", "/images/dau.jpg",
                 new BigDecimal("150000"), "500 g", 9L, List.of("spring"), 8L,
-                List.of(new VariantDto(9L, "500 g", new BigDecimal("150000"), 8L),
+                List.of(new VariantDto(9L, "500 g", new BigDecimal("150000"), 8L, java.time.LocalDate.of(2027, 1, 3)),
                         new VariantDto(10L, "1 kg", new BigDecimal("280000"), 0L)));
         when(storeHours.doc()).thenReturn(StoreHours.MAC_DINH);
         when(products.storefront(null)).thenReturn(List.of(featured));
@@ -48,6 +48,9 @@ class ShopControllerTest {
                 .andExpect(jsonPath("$.cua_hang.gio_dong").value("21:00"))
                 .andExpect(jsonPath("$.danh_muc[0].ten").value("Trái cây"))
                 .andExpect(jsonPath("$.san_pham[0].ton_kha_dung").value(8))
+                .andExpect(jsonPath("$.san_pham[0].het_hang").value(false))
+                .andExpect(jsonPath("$.san_pham[0].bien_the[0].so_luong_con_ban").value(8))
+                .andExpect(jsonPath("$.san_pham[0].bien_the[0].han_gan_nhat").value("2027-01-03"))
                 .andExpect(jsonPath("$.san_pham[0].bien_the[1].ton_kha_dung").value(0));
 
         when(products.featuredProducts(any(), any(), org.mockito.ArgumentMatchers.eq(2L),

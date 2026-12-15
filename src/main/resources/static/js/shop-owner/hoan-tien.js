@@ -9,15 +9,27 @@
     }
     function currentCandidate(){const value=$('#refundCandidate').value;return value===''?undefined:candidates[Number(value)];}
     function pick(){const c=currentCandidate();$('#refundAmount').value=c?.muc_hoan||'';$('#refundAmount').max=c?.muc_hoan||'';$('#refundAmount').readOnly=!c?.khieu_nai_id;}
+    function renderStats(){
+        const stats=$('#refundStats');if(!stats)return;
+        const approved=refunds.filter(r=>r.trang_thai==='approved').length;
+        const completed=refunds.filter(r=>r.trang_thai==='completed').length;
+        stats.innerHTML=`<div class="card stat-card"><div><div class="value">${candidates.length}</div><div class="label">Đơn chờ duyệt hoàn</div></div></div><div class="card stat-card"><div><div class="value">${refunds.length}</div><div class="label">Tổng phiếu hoàn</div></div></div><div class="card stat-card"><div><div class="value">${approved}</div><div class="label">Chờ chuyển khoản</div></div></div><div class="card stat-card"><div><div class="value">${completed}</div><div class="label">Đã hoàn tiền</div></div></div>`;
+    }
     async function load(){
+        $('#refundList').innerHTML='<div class="card empty-state" role="status">Đang tải danh sách hoàn tiền...</div>';
         try{
             [candidates,refunds]=await Promise.all([get('/api/quan-tri/hoan-tien/du-dieu-kien'),get('/api/quan-tri/hoan-tien')]);
             $('#refundCandidate').innerHTML=candidates.map((c,i)=>`<option value="${i}">${esc(c.ma_don)} · ${esc(c.loai)} · tối đa ${money(c.muc_hoan)}</option>`).join('')||'<option value="">Chưa có đơn đủ điều kiện</option>';
             const claim=new URLSearchParams(location.search||'').get('khieu_nai_id');
             if(claim){const index=candidates.findIndex(c=>String(c.khieu_nai_id)===claim);if(index>=0)$('#refundCandidate').value=String(index);else{$('#refundCandidate').innerHTML='<option value="">Khiếu nại được chọn chưa đủ điều kiện hoàn hoặc đã có phiếu hoàn</option>'+$('#refundCandidate').innerHTML;$('#refundCandidate').value='';}}
             pick();
-            $('#refundList').innerHTML=refunds.length?`<div class="card table-wrap"><table class="data-table"><thead><tr><th>Đơn / khách</th><th>Số tiền</th><th>Lý do</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>${refunds.map(r=>`<tr><td>${esc(r.ma_don)}<div class="small muted">${esc(r.khach)}</div></td><td>${money(r.so_tien)}</td><td>${esc(r.ly_do)}</td><td>${r.trang_thai==='completed'?'Đã hoàn tiền':'Chờ chuyển khoản'}<div class="small muted">${esc(time(r.hoan_luc||r.duyet_luc))}</div></td><td>${r.trang_thai==='approved'?`<button class="btn btn-primary btn-sm" type="button" data-refund-complete="${r.id}">Xác nhận chuyển khoản</button>`:`${esc(r.ma_giao_dich)}${safeLink(r.bang_chung)}`}</td></tr>`).join('')}</tbody></table></div>`:'<div class="card empty-state">Chưa có phiếu hoàn tiền.</div>';
-        }catch(e){$('#refundList').innerHTML=`<p class="notice notice-danger" role="alert">${esc(e.message)}</p>`;}
+            renderStats();
+            $('#refundList').innerHTML=refunds.length?`<div class="card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Đơn / khách</th><th>Số tiền</th><th>Lý do</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>${refunds.map(r=>`<tr><td>${esc(r.ma_don)}<div class="small muted">${esc(r.khach)}</div></td><td><strong>${money(r.so_tien)}</strong></td><td>${esc(r.ly_do)}</td><td><span class="badge badge-${r.trang_thai==='completed'?'success':'warning'}">${r.trang_thai==='completed'?'Đã hoàn tiền':'Chờ chuyển khoản'}</span><div class="small muted">${esc(time(r.hoan_luc||r.duyet_luc))}</div></td><td>${r.trang_thai==='approved'?`<button class="btn btn-primary btn-sm" type="button" data-refund-complete="${r.id}">Xác nhận chuyển khoản</button>`:`${esc(r.ma_giao_dich)}${safeLink(r.bang_chung)}`}</td></tr>`).join('')}</tbody></table></div></div>`:'<div class="card empty-state">Chưa có phiếu hoàn tiền.</div>';
+        }catch(e){
+            $('#refundCandidate').innerHTML='<option value="">Không tải được danh sách đủ điều kiện</option>';
+            $('#refundStats').innerHTML='';
+            $('#refundList').innerHTML=`<div class="card empty-state"><p class="text-danger" role="alert">${esc(e.message)}</p><button class="btn btn-outline mt-16" type="button" data-refund-retry>Thử lại</button></div>`;
+        }
     }
     function safeLink(v){try{const u=new URL(v,location.origin);return ['https:','http:'].includes(u.protocol)?`<div><a href="${esc(u.href)}" target="_blank" rel="noopener noreferrer">Xem bằng chứng</a></div>`:'';}catch{return '';}}
     $('#refundCandidate').addEventListener('change',pick);
@@ -27,7 +39,7 @@
         if(!c){toast('Chưa có đơn đủ điều kiện.','error');return;}button.disabled=true;
         try{await postJson('/api/quan-tri/hoan-tien',{don_id:c.don_id,khieu_nai_id:c.khieu_nai_id,so_tien:$('#refundAmount').value,ly_do:$('#refundReason').value.trim()});toast('Đã duyệt hoàn, đang chờ chuyển khoản.');$('#refundReason').value='';await load();}catch(err){toast(err.message,'error');}finally{button.disabled=false;}
     });
-    document.addEventListener('click',e=>{const b=e.target.closest('[data-refund-complete]');if(!b)return;selected=refunds.find(r=>String(r.id)===b.dataset.refundComplete);if(!selected)return;$('#refundComplete').reset();$('#refundConfirmInfo').textContent=`${selected.ma_don} · ${money(selected.so_tien)}. Chỉ xác nhận sau khi đã chuyển khoản cho khách.`;$('#refundConfirmSection').hidden=false;$('#refundConfirmSection').scrollIntoView({behavior:'smooth'});});
+    document.addEventListener('click',e=>{const b=e.target.closest('[data-refund-complete]');if(b){selected=refunds.find(r=>String(r.id)===b.dataset.refundComplete);if(!selected)return;$('#refundComplete').reset();$('#refundConfirmInfo').textContent=`${selected.ma_don} · ${money(selected.so_tien)}. Chỉ xác nhận sau khi đã chuyển khoản cho khách.`;$('#refundConfirmSection').hidden=false;$('#refundConfirmSection').scrollIntoView({behavior:'smooth'});return;}if(e.target.closest('[data-refund-retry]'))load();});
     $('#refundCancel').addEventListener('click',()=>{$('#refundConfirmSection').hidden=true;selected=null;});
     $('#refundComplete').addEventListener('submit',async e=>{
         e.preventDefault();const button=e.submitter||$('#refundComplete button[type="submit"]');if(button.disabled||!selected)return;

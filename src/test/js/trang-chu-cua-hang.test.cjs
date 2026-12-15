@@ -51,7 +51,7 @@ function createHarness({ fetchImpl, postImpl } = {}) {
         window: { addEventListener() {}, dispatchEvent() {}, scrollTo() {} },
         location: { search: '', pathname: '/' },
         $: (sel, root) => (root && root !== document && root.querySelector ? root.querySelector(sel) : node(sel)),
-        $$: () => [],
+        $$: (sel) => (sel === '[data-footer-store-hours]' ? [node(sel)] : []),
         esc: escape,
         money: (n) => `${n} đ`,
         num: (n) => String(n),
@@ -185,4 +185,41 @@ test('homepage filter tabs fetch only filtered group and update view-all link', 
     await new Promise((r) => setTimeout(r, 10));
     assert.deepEqual(requestedUrls, ['/api/trang-chu', '/api/trang-chu?danhMucId=10']);
     assert.equal(node('[data-featured-view-all]').href, '/san-pham?cat=10');
+});
+
+test('homepage populates footer store hours, seasonal spotlight band and season picker filters', async () => {
+    const requestedUrls = [];
+    const { ctx, node } = createHarness({
+        fetchImpl: async (url) => {
+            requestedUrls.push(url);
+            return {
+                ok: true,
+                json: async () => ({
+                    cua_hang: { gio_mo: '07:00', gio_dong: '21:00', dang_mo: true },
+                    danh_muc: [
+                        { id: 10, ten: 'Nội địa', anh: '/images/catalog/chuoi.jpg', so_san_pham: 24 },
+                        { id: 11, ten: 'Nhập khẩu', anh: '/images/catalog/dau.jpg', so_san_pham: 11 }
+                    ],
+                    san_pham: [{
+                        id: 44, ten: 'Dâu tây', mo_ta: 'Dâu tây tươi chọn lọc.', danh_muc_id: 11, ten_danh_muc: 'Nhập khẩu',
+                        anh: '/images/catalog/dau.jpg', gia: 150000, quy_cach: '500 g', sku_id: 44, mua: ['spring', 'summer', 'autumn', 'winter'],
+                        ton_kha_dung: 12, bien_the: [{ sku_id: 44, quy_cach: '500 g', gia: 150000, ton_kha_dung: 12 }]
+                    }]
+                })
+            };
+        }
+    });
+    await ctx.initHome();
+    assert.match(node('[data-store-status]').textContent, /07:00 – 21:00/);
+    assert.match(node('[data-footer-store-hours]').textContent, /07:00 – 21:00/);
+    assert.equal(node('#home-season-spotlight').hidden, false);
+    assert.match(node('[data-season-spotlight]').innerHTML, /Dâu tây/);
+
+    const seasonPicker = node('[data-season-picker]');
+    const summerTile = { dataset: { seasonPick: 'summer' } };
+    seasonPicker.listeners.click[0]({ target: { closest: (s) => (s === '[data-season-pick]' ? summerTile : null) } });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(requestedUrls, ['/api/trang-chu', '/api/trang-chu?mua=summer']);
+    assert.equal(node('[data-featured-view-all]').href, '/san-pham?mua=summer');
+    assert.match(node('[data-featured-subtitle]').textContent, /vụ Hạ/);
 });

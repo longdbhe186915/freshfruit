@@ -25,7 +25,6 @@
                     <a th:href="@{/#home-combos}" data-nav-combo hidden>Combo</a>
                     <a th:href="@{/kho-voucher}" th:classappend="${active == 'voucher'} ? 'active' : ''"
                        th:attr="aria-current=${active == 'voucher'} ? 'page' : null">Voucher</a>
-                    <a th:unless="${signedIn}" th:href="@{/dang-nhap}" class="nav-mobile-only">Đăng nhập</a>
                     <a th:unless="${signedIn}" th:href="@{/dang-ky}" class="nav-mobile-only">Đăng ký</a>
                 </nav>
             </div>
@@ -70,31 +69,42 @@
 <footer th:fragment="footer" class="site-footer">
     <div class="container">
         <div class="footer-grid">
-            <div class="footer-brand">
+            <div class="footer-col footer-brand">
                 <a th:href="@{/}" class="logo">FreshFruit</a>
-                <p class="footer-intro">Cửa hàng hoa quả tươi trực tuyến, phục vụ giao hàng trong khu vực Hà Nội.</p>
+                <p class="footer-intro">Trái cây tươi, giao hàng tại Hà Nội.</p>
             </div>
             <div class="footer-col">
                 <h4>Mua sắm</h4>
-                <a th:href="@{/}">Trang chủ</a>
                 <a th:href="@{/san-pham}">Sản phẩm</a>
+                <a th:href="@{/#home-combos}" data-nav-combo hidden>Combo</a>
+                <a th:href="@{/kho-voucher}">Voucher</a>
+            </div>
+            <div class="footer-col">
+                <h4>Hỗ trợ mua hàng</h4>
+                <a th:href="@{/#home-guide}">Hướng dẫn đặt &amp; giao hàng</a>
                 <a th:href="@{/gio-hang}">Giỏ hàng</a>
-                <a th:href="@{/kho-voucher}">Kho voucher</a>
+                <a th:href="@{/khieu-nai}">Khiếu nại &amp; hoàn tiền</a>
+                <p class="footer-note">Giao tại Hà Nội trong 7 ngày tới; thanh toán COD hoặc FreshFruit Pay.</p>
             </div>
             <div class="footer-col">
-                <h4>Tài khoản</h4>
-                <a th:href="@{/tai-khoan/ho-so}">Hồ sơ cá nhân</a>
-                <a th:href="@{/don-hang-cua-toi}">Đơn hàng của tôi</a>
-                <a th:href="@{/diem-thuong}">Điểm thưởng</a>
-                <a th:href="@{${notificationUrl}}">Thông báo</a>
-            </div>
-            <div class="footer-col">
-                <h4>Hỗ trợ</h4>
-                <a th:href="@{/khieu-nai}">Khiếu nại của tôi</a>
-                <a th:href="@{/danh-gia}">Đánh giá của tôi</a>
+                <h4>Thông tin cửa hàng</h4>
+                <div class="footer-meta-list">
+                    <div class="footer-meta-item">
+                        <strong>Giờ nhận đơn</strong>
+                        <span data-footer-store-hours th:text="${storeHoursText ?: '07:00 – 21:00 hằng ngày'}">07:00 – 21:00 hằng ngày</span>
+                    </div>
+                    <div class="footer-meta-item">
+                        <strong>Khu vực giao hàng</strong>
+                        <span>Nội thành Hà Nội (các vùng giao đang mở)</span>
+                    </div>
+                    <div class="footer-meta-item">
+                        <strong>Hỗ trợ đơn hàng</strong>
+                        <span>Theo dõi đơn và gửi khiếu nại qua tài khoản khách hàng</span>
+                    </div>
+                </div>
             </div>
         </div>
-        <div class="copyright">© 2026 FreshFruit · SWP BL5 Group 6 · <a href="/images/catalog/credits.html">Nguồn ảnh minh họa</a></div>
+        <div class="copyright">© 2026 FreshFruit · SWP BL5 Group 6 · <a th:href="@{/images/catalog/credits.html}">Nguồn ảnh minh họa</a></div>
     </div>
     <div class="modal-backdrop" id="loginModal" th:unless="${signedIn}">
         <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">

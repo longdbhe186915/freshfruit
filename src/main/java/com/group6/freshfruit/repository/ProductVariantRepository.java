@@ -32,7 +32,7 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
                              LEFT JOIN v_stock_by_lot_variant s ON s.lot_id = lt.id AND s.variant_id = v.id
                              WHERE lt.product_id = v.product_id
                                AND lt.status_code = 'passed'
-                               AND lt.expires_on >= CURDATE()), 0) AS available
+                               AND lt.expires_on >= DATE(UTC_TIMESTAMP() + INTERVAL 7 HOUR)), 0) AS available
             FROM product_variants v
             WHERE v.id IN (:ids)""", nativeQuery = true)
     List<SellableRow> sellableByVariantIds(@Param("ids") List<Long> ids);

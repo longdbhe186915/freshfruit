@@ -73,6 +73,22 @@
     border-radius: var(--radius); padding: 12px 16px; margin-bottom: 20px; box-shadow: var(--shadow-sm);
 }
 .delivery-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.delivery-tabs {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    border-bottom: 1px solid var(--color-border); padding-bottom: 12px; margin: 16px 0;
+}
+.delivery-tab {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 16px;
+    border-radius: var(--radius-sm); border: 1px solid var(--color-border);
+    background: var(--color-bg); color: var(--color-muted);
+    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: border-color .15s, background .15s, color .15s;
+}
+.delivery-tab:hover { border-color: var(--color-primary); color: var(--color-primary-dark); }
+.delivery-tab.active {
+    background: var(--color-primary-light); border-color: var(--color-primary); color: var(--color-primary-dark);
+}
+.delivery-tab.active .chip-count { background: var(--color-primary); color: var(--color-on-brand); }
 .delivery-filters .chip {
     min-height: 40px; padding: 6px 14px; font-size: 13px; font-weight: 600;
     background: var(--color-surface);
@@ -132,6 +148,14 @@
 @media (max-width: 900px) {
     .delivery-grid { grid-template-columns: 1fr; }
 }
+@media (max-width: 768px) {
+    .delivery-page .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+    .delivery-stat-card { padding: 12px 14px; }
+    .delivery-stat-card .value { font-size: 19px; }
+}
+@media (max-width: 340px) {
+    .delivery-page .stat-grid { grid-template-columns: 1fr; }
+}
 @media (max-width: 600px) {
     .delivery-page { padding: 18px 0 28px; }
     .delivery-card-head, .delivery-card-body { padding: 14px 16px; }
@@ -159,4 +183,305 @@
     object-fit: contain;
     padding: var(--space-3, 12px);
     background: var(--color-bg-soft);
+}
+
+/* ---------- Trang chủ (giới hạn phạm vi trong body[data-page="home"]) ---------- */
+body[data-page="home"] { background: var(--color-bg); }
+body[data-page="home"] .home-main { padding: 0; }
+body[data-page="home"] .home-eyebrow {
+    display: inline-block; margin-bottom: 6px;
+    font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--color-primary-dark);
+}
+body[data-page="home"] .home-eyebrow-light { color: var(--color-brand-highlight); }
+
+/* Hero */
+body[data-page="home"] .home-hero-band {
+    background: linear-gradient(160deg, var(--color-brand-soft) 0%, var(--color-bg) 72%, var(--color-brand-soft) 100%);
+    border-bottom: 1px solid var(--color-brand-border);
+    padding: 36px 0 42px;
+}
+body[data-page="home"] .home-hero {
+    display: grid; grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr); gap: 36px; align-items: center;
+}
+body[data-page="home"] .home-hero-copy { min-width: 0; }
+body[data-page="home"] .home-store-pill {
+    display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px;
+    background: var(--color-bg); border: 1px solid var(--color-brand-border); box-shadow: var(--shadow-sm);
+    color: var(--color-brand-dark); font-size: 13px; font-weight: 600; margin-bottom: 18px;
+}
+body[data-page="home"] .home-store-pill::before {
+    content: ""; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+    background: var(--color-primary); box-shadow: 0 0 0 4px var(--color-primary-light);
+}
+body[data-page="home"] .home-store-pill.is-closed {
+    background: var(--color-accent-soft); border-color: var(--color-accent-warm); color: var(--color-accent-dark);
+}
+body[data-page="home"] .home-store-pill.is-closed::before {
+    background: var(--color-accent); box-shadow: 0 0 0 4px var(--color-accent-soft);
+}
+body[data-page="home"] .home-hero h1 {
+    font-size: clamp(32px, 3.6vw, 48px); line-height: 1.12; letter-spacing: -.035em;
+    font-weight: 800; margin: 0 0 14px; color: var(--color-brand-dark);
+}
+body[data-page="home"] .home-hero h1 span { color: var(--color-primary); }
+body[data-page="home"] .home-hero-lead {
+    font-size: 16px; line-height: 1.65; color: var(--color-text); max-width: 490px; margin: 0;
+}
+body[data-page="home"] .home-hero-actions {
+    margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+}
+body[data-page="home"] .home-hero-cta,
+body[data-page="home"] .home-hero-secondary {
+    min-height: 48px; padding: 12px 26px; font-size: 15px;
+}
+body[data-page="home"] .home-hero-cta {
+    background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-brand);
+    box-shadow: var(--shadow-sm);
+}
+body[data-page="home"] .home-hero-cta:hover {
+    background: var(--color-brand-dark); border-color: var(--color-brand-dark);
+}
+body[data-page="home"] .home-hero-secondary {
+    background: var(--color-bg); border-color: var(--color-brand-border); color: var(--color-brand-dark);
+}
+body[data-page="home"] .home-hero-secondary:hover {
+    background: var(--color-primary-light); border-color: var(--color-primary);
+}
+body[data-page="home"] .home-hero-media { min-width: 0; }
+body[data-page="home"] .home-hero-photo {
+    width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; object-position: center;
+    border-radius: var(--radius); box-shadow: var(--shadow); background: var(--color-brand-soft);
+}
+
+/* Quy cách và tồn kho trên một hàng gọn trong thẻ sản phẩm */
+.product-spec-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+
+/* Nhịp điệu từng band */
+body[data-page="home"] .home-band { padding: 52px 0; background: var(--color-bg); }
+body[data-page="home"] .home-band-soft { background: var(--color-brand-soft); }
+body[data-page="home"] .home-band-warm { background: var(--color-accent-soft); }
+body[data-page="home"] .home-band-dark {
+    background: linear-gradient(135deg, var(--color-brand-dark) 0%, var(--color-brand-deep) 100%);
+    color: var(--color-on-brand);
+}
+body[data-page="home"] .home-band .section-head {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap; margin-bottom: 24px;
+}
+body[data-page="home"] .home-band .section-head h2 {
+    font-size: 26px; font-weight: 800; letter-spacing: -.02em; color: var(--color-brand-dark); margin: 0 0 4px;
+}
+body[data-page="home"] .home-band-dark .section-head h2 { color: var(--color-on-brand); }
+body[data-page="home"] .home-band .section-head p { margin: 0; }
+body[data-page="home"] .home-dark-lead { color: var(--color-on-brand-muted); font-size: 14px; }
+body[data-page="home"] .home-section-link {
+    color: var(--color-primary); font-size: 14px; font-weight: 700;
+    text-decoration: none; min-height: 44px; display: inline-flex; align-items: center;
+    padding: 0 4px;
+}
+body[data-page="home"] .home-section-link:hover { color: var(--color-brand-dark); text-decoration: underline; }
+body[data-page="home"] .home-dark-cta {
+    background: var(--color-on-brand); color: var(--color-brand-dark); border-color: var(--color-on-brand);
+    min-height: 44px;
+}
+body[data-page="home"] .home-dark-cta:hover {
+    background: var(--color-brand-highlight); border-color: var(--color-brand-highlight);
+}
+
+/* Danh mục & mùa vụ */
+body[data-page="home"] .home-discover-grid {
+    display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: stretch;
+}
+body[data-page="home"] .home-category-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;
+}
+body[data-page="home"] .home-cat-card {
+    display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
+    padding: 20px; border-radius: var(--radius); background: var(--color-brand-soft);
+    border: 1px solid var(--color-brand-border); text-decoration: none; min-height: 156px;
+    transition: background .15s, border-color .15s, transform .15s, box-shadow .15s;
+}
+body[data-page="home"] .home-cat-card:hover {
+    background: var(--color-brand-tint); border-color: var(--color-primary);
+    transform: translateY(-2px); box-shadow: var(--shadow-sm);
+}
+body[data-page="home"] .home-cat-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+body[data-page="home"] .home-cat-thumb {
+    width: 68px; height: 68px; border-radius: var(--radius); overflow: hidden; flex-shrink: 0;
+    background: var(--color-bg); border: 2px solid var(--color-bg); box-shadow: var(--shadow-sm);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: var(--color-brand-dark);
+}
+body[data-page="home"] .home-cat-thumb img { width: 100%; height: 100%; object-fit: cover; }
+body[data-page="home"] .home-cat-count {
+    display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px;
+    background: var(--color-bg); border: 1px solid var(--color-brand-border);
+    font-size: 12px; font-weight: 700; color: var(--color-primary-dark); white-space: nowrap;
+}
+body[data-page="home"] .home-cat-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+body[data-page="home"] .home-cat-info strong { font-size: 18px; color: var(--color-brand-dark); }
+body[data-page="home"] .home-cat-desc { font-size: 13px; color: var(--color-muted); line-height: 1.45; }
+body[data-page="home"] .home-cat-action { font-size: 13px; font-weight: 700; color: var(--color-primary-dark); }
+
+body[data-page="home"] .home-season-panel {
+    padding: 20px; border-radius: var(--radius); background: var(--color-surface);
+    border: 1px solid var(--color-border); display: flex; flex-direction: column; gap: 14px;
+}
+body[data-page="home"] .home-season-panel-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+body[data-page="home"] .home-season-panel-head h3 { font-size: 16px; color: var(--color-brand-dark); margin: 0; }
+body[data-page="home"] .home-season-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; flex: 1;
+}
+body[data-page="home"] .home-season-tile {
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px;
+    padding: 12px 14px; border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border); background: var(--color-bg);
+    cursor: pointer; font: inherit; text-align: left; min-height: 62px;
+    transition: border-color .15s, background .15s, color .15s;
+}
+body[data-page="home"] .home-season-tile:hover {
+    border-color: var(--color-primary); background: var(--color-brand-soft);
+}
+body[data-page="home"] .home-season-tile.active {
+    background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-brand);
+}
+body[data-page="home"] .home-season-tile.active .muted { color: var(--color-on-brand-muted); }
+body[data-page="home"] .home-season-top {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap; width: 100%;
+}
+body[data-page="home"] .home-season-top strong { font-size: 14px; }
+body[data-page="home"] .home-season-now {
+    padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: var(--color-primary-light); color: var(--color-primary-dark);
+}
+body[data-page="home"] .home-season-tile.active .home-season-now {
+    background: var(--color-on-brand); color: var(--color-primary-dark);
+}
+
+/* Bộ lọc & thẻ sản phẩm nổi bật */
+body[data-page="home"] .home-filter-tabs {
+    display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 20px;
+}
+body[data-page="home"] .home-filter-tab {
+    min-height: 40px; padding: 6px 16px; border-radius: 999px; flex: 0 0 auto;
+    border: 1px solid var(--color-brand-border); background: var(--color-bg);
+    color: var(--color-brand-dark); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+}
+body[data-page="home"] .home-filter-tab:hover { border-color: var(--color-primary); background: var(--color-primary-light); }
+body[data-page="home"] .home-filter-tab.active {
+    background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-brand);
+}
+
+/* Khối trái cây đúng vụ nền xanh đậm */
+body[data-page="home"] .home-spotlight-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px;
+}
+body[data-page="home"] .home-spotlight-card {
+    display: flex; gap: 14px; align-items: stretch; padding: 14px; text-decoration: none;
+    border-radius: var(--radius); background: var(--color-surface-glass);
+    border: 1px solid var(--color-surface-glass-border); color: var(--color-on-brand);
+    transition: background .15s, border-color .15s, transform .15s;
+    min-width: 0;
+}
+body[data-page="home"] .home-spotlight-card:hover {
+    background: var(--color-surface-glass-hover); border-color: var(--color-brand-highlight);
+    transform: translateY(-2px);
+}
+body[data-page="home"] .home-spotlight-thumb {
+    width: 104px; height: 104px; border-radius: var(--radius-sm); overflow: hidden; flex: 0 0 104px;
+    background: var(--color-bg);
+}
+body[data-page="home"] .home-spotlight-thumb img { width: 100%; height: 100%; object-fit: cover; }
+body[data-page="home"] .home-spotlight-thumb img[src$="/cherry-chile.jpg"],
+body[data-page="home"] .home-spotlight-thumb img[src$="/le.jpg"] { object-position: center bottom; }
+body[data-page="home"] .home-spotlight-body {
+    display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1;
+}
+body[data-page="home"] .home-spotlight-cat {
+    font-size: 12px; font-weight: 600; color: var(--color-brand-highlight);
+}
+body[data-page="home"] .home-spotlight-body h3 {
+    margin: 0; font-size: 16px; font-weight: 700; color: var(--color-on-brand);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+body[data-page="home"] .home-spotlight-desc {
+    margin: 0; font-size: 13px; color: var(--color-on-brand-muted); line-height: 1.45;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+body[data-page="home"] .home-spotlight-foot {
+    margin-top: auto; padding-top: 6px;
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+body[data-page="home"] .home-spotlight-price {
+    font-size: 15px; font-weight: 800; color: var(--color-accent-warm);
+}
+body[data-page="home"] .home-spotlight-link {
+    font-size: 13px; font-weight: 700; color: var(--color-on-brand); text-decoration: none;
+}
+body[data-page="home"] .home-spotlight-link:hover { text-decoration: underline; }
+
+/* Combo & Voucher */
+body[data-page="home"] .combo-card .badge { align-self: flex-start; }
+body[data-page="home"] .combo-card .combo-no-image { display: flex; align-items: center; justify-content: center; }
+body[data-page="home"] .combo-card p {
+    margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+body[data-page="home"] .home-status { grid-column: 1 / -1; margin: 0; }
+body[data-page="home"] .home-vouchers .voucher-card {
+    background: var(--color-bg); border: 1px dashed var(--color-accent-warm);
+}
+body[data-page="home"] .home-empty-inline {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; padding: 14px 16px;
+    border-radius: var(--radius-sm); background: var(--color-bg);
+}
+
+/* Hướng dẫn mua & giao hàng */
+body[data-page="home"] .home-guide-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px;
+}
+body[data-page="home"] .home-guide-card {
+    padding: 24px; border-radius: var(--radius); background: var(--color-brand-soft);
+    border: 1px solid var(--color-brand-border); display: flex; flex-direction: column; gap: 8px;
+}
+body[data-page="home"] .home-guide-num {
+    font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--color-primary);
+}
+body[data-page="home"] .home-guide-card h3 { font-size: 17px; font-weight: 700; color: var(--color-brand-dark); margin: 0; }
+body[data-page="home"] .home-guide-card p { margin: 0; line-height: 1.6; }
+
+/* Footer trang chủ sát khối hướng dẫn trắng */
+body[data-page="home"] .site-footer { margin-top: 0; }
+
+@media (max-width: 1100px) {
+    body[data-page="home"] .home-discover-grid { grid-template-columns: 1fr; }
+    body[data-page="home"] .home-spotlight-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1024px) {
+    body[data-page="home"] .home-hero-band { padding: 28px 0 32px; }
+    body[data-page="home"] .home-hero { gap: 28px; }
+    body[data-page="home"] .home-band { padding: 38px 0; }
+    body[data-page="home"] .home-guide-grid { grid-template-columns: 1fr; gap: 14px; }
+}
+@media (max-width: 768px) {
+    body[data-page="home"] .home-hero-band { padding: 22px 0 26px; }
+    body[data-page="home"] .home-hero { grid-template-columns: 1fr; gap: 20px; }
+    body[data-page="home"] .home-hero-actions { flex-direction: column; align-items: stretch; }
+    body[data-page="home"] .home-hero-cta,
+    body[data-page="home"] .home-hero-secondary { width: 100%; justify-content: center; }
+    body[data-page="home"] .home-band { padding: 28px 0; }
+    body[data-page="home"] .home-band .section-head h2 { font-size: 21px; }
+    body[data-page="home"] .home-category-grid { grid-template-columns: 1fr; gap: 12px; }
+    body[data-page="home"] .home-cat-card { padding: 16px; min-height: auto; }
+    body[data-page="home"] .home-cat-thumb { width: 56px; height: 56px; }
+    body[data-page="home"] .home-spotlight-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 440px) {
+    body[data-page="home"] .home-season-grid { grid-template-columns: 1fr; }
 }

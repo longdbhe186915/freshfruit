@@ -61,7 +61,10 @@ async function openProduct(description, selectedId = 1, detail = {}) {
         querySelectorAll() { return []; },
         querySelector(key) {
             if (!elements.has(key)) elements.set(key, {
-                hidden: false, value: 1, querySelectorAll: () => [],
+                hidden: false, value: 1, dataset: {}, querySelectorAll: () => [],
+                querySelector: (key) => document.querySelector(key),
+                classList: { add() {}, remove() {}, toggle() {} },
+                setAttribute() {},
                 addEventListener(event, handler) { this[event] = handler; },
                 removeAttribute() {}
             });
@@ -70,6 +73,7 @@ async function openProduct(description, selectedId = 1, detail = {}) {
     };
     const context = vm.createContext({
         document,
+        setInterval() {}, setTimeout() {}, clearTimeout() {}, location: new URL("https://shop.test/san-pham/" + selectedId), URLSearchParams,
         MutationObserver: class { observe() {} },
         postJson: async (url, data) => { elements.set('cartRequest', { url, ...data }); },
         fetch: async (url) => ({
@@ -104,7 +108,7 @@ for (const [fruit, group] of Object.entries({
         for (const id of group) {
             const elements = await openProduct('', id);
             const html = elements.get('#relatedGrid').innerHTML;
-            const ids = Array.from(html.matchAll(/data-add="(\d+)"/g), (match) => Number(match[1]));
+            const ids = Array.from(html.matchAll(/data-product-card="(\d+)"/g), (match) => Number(match[1]));
             assert.deepEqual(ids, group.filter((other) => other !== id));
             assert.equal(elements.get('#relatedProducts').hidden, false);
         }
@@ -134,7 +138,7 @@ test('Dùng giá, tồn, hạn và mã thêm giỏ của cùng SKU mà API chọ
     assert.equal(elements.get('#detailStock').textContent, 'Còn 64 gói · Hạn gần nhất: 18/4/2027');
     assert.equal(elements.get('#detailAdd').disabled, false);
     elements.get('#detailQty').value = 80;
-    elements.get('#detailAdd').click();
+    await elements.get('#detailAdd').click();
     assert.deepEqual(elements.get('cartRequest'), { url: '/api/gio-hang/dong', sku_id: 82, so_luong: 64 });
 });
 

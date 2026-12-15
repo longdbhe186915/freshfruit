@@ -1,6 +1,5 @@
 package com.group6.freshfruit.repository;
 
-import com.group6.freshfruit.util.TextSearch;
 import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -37,8 +36,8 @@ public class RewardPointRepository {
                 .param(userId).query(Integer.class).single();
     }
 
-    /** Tìm khách hoạt động và số dư; giới hạn 30 dòng để dùng trong ô chọn của Shop Owner. */
-    public List<KhachDiem> khachHang(String tuKhoa) {
+    /** Tìm một trang khách hoạt động và số dư cho màn Shop Owner. */
+    public List<KhachDiem> khachHang(String tuKhoa, int kichThuoc, int boQua) {
         return jdbc.sql("""
                         SELECT u.id, u.full_name, u.email, u.phone,
                                COALESCE((SELECT SUM(t.points) FROM loyalty_transactions t WHERE t.user_id = u.id), 0) AS so_du
@@ -46,13 +45,28 @@ public class RewardPointRepository {
                         WHERE u.status_code = 'active'
                           AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
                                       WHERE ur.user_id = u.id AND r.code = 'customer' AND r.is_active = 1)
-                        ORDER BY u.full_name, u.id""")
+                          AND (? IS NULL OR LOWER(CONCAT_WS(' ', u.full_name, u.email, u.phone))
+                               LIKE CONCAT('%', LOWER(?), '%'))
+                        ORDER BY u.full_name, u.id
+                        LIMIT ? OFFSET ?""")
+                .params(tuKhoa, tuKhoa, kichThuoc, boQua)
                 .query((rs, n) -> new KhachDiem(rs.getLong("id"), rs.getString("full_name"),
                         rs.getString("email"), rs.getString("phone"), rs.getInt("so_du")))
-                .list().stream()
-                .filter(k -> TextSearch.khopMotTrong(tuKhoa, k.hoTen(), k.email(), k.soDienThoai()))
-                .limit(30)
-                .toList();
+                .list();
+    }
+
+    /** Tổng khách hoạt động phù hợp từ khóa, dùng để tính số trang. */
+    public long demKhachHang(String tuKhoa) {
+        return jdbc.sql("""
+                        SELECT COUNT(*)
+                        FROM users u
+                        WHERE u.status_code = 'active'
+                          AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+                                      WHERE ur.user_id = u.id AND r.code = 'customer' AND r.is_active = 1)
+                          AND (? IS NULL OR LOWER(CONCAT_WS(' ', u.full_name, u.email, u.phone))
+                               LIKE CONCAT('%', LOWER(?), '%'))""")
+                .params(tuKhoa, tuKhoa)
+                .query(Long.class).single();
     }
 
     /** Khóa khách đang hoạt động để cộng/trừ và kiểm tra số dư trong một transaction. */

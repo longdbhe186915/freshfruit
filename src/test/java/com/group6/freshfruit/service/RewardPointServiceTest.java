@@ -187,4 +187,30 @@ class RewardPointServiceTest {
         assertEquals(HttpStatus.BAD_REQUEST, error.status());
         verify(soDiem, never()).ghi(anyLong(), isNull(), org.mockito.ArgumentMatchers.anyString(), anyInt());
     }
+
+    @Test
+    void danhSachDiemPhanTrangTheoTrangVaTimKiem() {
+        when(soDiem.khachHang("nga", 10, 10)).thenReturn(java.util.List.of());
+        when(soDiem.demKhachHang("nga")).thenReturn(21L);
+
+        var result = service.khachHang(" nga ", 2, 10);
+
+        assertEquals(21, result.tong());
+        assertEquals(2, result.trang());
+        assertEquals(10, result.kichThuoc());
+        verify(soDiem).khachHang("nga", 10, 10);
+        verify(soDiem).demKhachHang("nga");
+    }
+
+    @Test
+    void danhSachDiemGioiHanKichThuocTrang() {
+        when(soDiem.khachHang(null, 100, 0)).thenReturn(java.util.List.of());
+        when(soDiem.demKhachHang(null)).thenReturn(0L);
+
+        var result = service.khachHang(null, 0, 999);
+
+        assertEquals(1, result.trang());
+        assertEquals(100, result.kichThuoc());
+        verify(soDiem).khachHang(null, 100, 0);
+    }
 }

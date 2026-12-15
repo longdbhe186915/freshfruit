@@ -8,10 +8,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.group6.freshfruit.config.BaoMatConfig;
-import com.group6.freshfruit.config.LoiApiException;
-import com.group6.freshfruit.service.GiaoHangService;
-import com.group6.freshfruit.service.XuatKhoService;
+import com.group6.freshfruit.config.SecurityConfig;
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.service.DeliveryService;
+import com.group6.freshfruit.service.StockOutService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,9 +20,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(GiaoHangController.class)
-@Import(BaoMatConfig.class)
-class GiaoHangBanGiaoControllerTest {
+@WebMvcTest(DeliveryController.class)
+@Import(SecurityConfig.class)
+class DeliveryHandoverControllerTest {
     private static final Instant ASSIGNED = Instant.parse("2026-12-15T00:00:00Z");
 
     private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder handOver(long id) {
@@ -30,8 +30,8 @@ class GiaoHangBanGiaoControllerTest {
                 .content("{\"nhan_vien_id\":5,\"phan_cong_luc\":\"2026-12-15T00:00:00Z\"}");
     }
     @Autowired MockMvc mvc;
-    @MockitoBean GiaoHangService delivery;
-    @MockitoBean XuatKhoService export;
+    @MockitoBean DeliveryService delivery;
+    @MockitoBean StockOutService export;
 
     @Test
     void rescheduleRequiresWarehouseRoleCsrfAndValidBody() throws Exception {
@@ -103,8 +103,8 @@ class GiaoHangBanGiaoControllerTest {
 
     @Test
     void handOverMapsNotFoundAndConflictToHttpStatus() throws Exception {
-        doThrow(LoiApiException.notFound("Không có vận đơn này.")).when(delivery).handOver(99L, 5L, ASSIGNED);
-        doThrow(LoiApiException.conflict(null, "Vận đơn đã được bàn giao trước đó.")).when(delivery).handOver(15L, 5L, ASSIGNED);
+        doThrow(ApiException.notFound("Không có vận đơn này.")).when(delivery).handOver(99L, 5L, ASSIGNED);
+        doThrow(ApiException.conflict(null, "Vận đơn đã được bàn giao trước đó.")).when(delivery).handOver(15L, 5L, ASSIGNED);
 
         mvc.perform(handOver(99L).with(user("staff").roles("WAREHOUSE_STAFF")).with(csrf()))
                 .andExpect(status().isNotFound())
@@ -116,7 +116,7 @@ class GiaoHangBanGiaoControllerTest {
 
     @Test
     void startRequiresDeliveryRoleCsrfAndMapsConflict() throws Exception {
-        doThrow(LoiApiException.conflict(null, "Vận đơn chưa được kho xác nhận bàn giao."))
+        doThrow(ApiException.conflict(null, "Vận đơn chưa được kho xác nhận bàn giao."))
                 .when(delivery).start(7L, "driver@test");
 
         mvc.perform(post("/api/giao-hang/7/bat-dau").with(user("driver@test").roles("DELIVERY_STAFF")).with(csrf()))

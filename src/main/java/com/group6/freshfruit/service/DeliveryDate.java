@@ -8,9 +8,9 @@ import java.util.stream.Stream;
 
 /**
  * Quy tắc chọn ngày giao (SPEC feat-dat-hang 2.4). Thuần, không đọc DB: test bằng giờ cố định.
- * Giờ truyền vào là giờ Việt Nam. Sức chứa ngày do DonHangService kiểm riêng (cần khóa DB).
+ * Giờ truyền vào là giờ Việt Nam. Sức chứa ngày do OrderService kiểm riêng (cần khóa DB).
  */
-final class NgayGiao {
+final class DeliveryDate {
 
     /** Chọn được tới hôm nay + 7 ngày. */
     static final int SO_NGAY_TOI_DA = 7;
@@ -22,7 +22,7 @@ final class NgayGiao {
     static final String QUA_GIO_HOM_NAY = "qua_gio_hom_nay";
     static final String HET_CHO = "het_cho";
 
-    private NgayGiao() {
+    private DeliveryDate() {
     }
 
     /** Các ngày hiện cho khách: hôm nay tới hôm nay + 7. */

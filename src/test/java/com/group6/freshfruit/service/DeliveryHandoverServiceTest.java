@@ -4,10 +4,10 @@ import java.time.Instant;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.group6.freshfruit.config.LoiApiException;
-import com.group6.freshfruit.repository.DonHangRepository;
-import com.group6.freshfruit.repository.GiaoHangRepository;
-import com.group6.freshfruit.repository.NguoiDungRepository;
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.repository.OrderRepository;
+import com.group6.freshfruit.repository.DeliveryRepository;
+import com.group6.freshfruit.repository.UserRepository;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -23,13 +23,13 @@ import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.aop.framework.ProxyFactory;
 import tools.jackson.databind.ObjectMapper;
 
-class GiaoHangBanGiaoServiceTest {
+class DeliveryHandoverServiceTest {
     private static final Instant ASSIGNED = Instant.parse("2026-12-15T00:00:00Z");
 
-    final GiaoHangRepository shipping = mock(GiaoHangRepository.class);
-    final DonHangRepository orders = mock(DonHangRepository.class);
-    final NguoiDungRepository users = mock(NguoiDungRepository.class);
-    final GiaoHangService service = new GiaoHangService(shipping, orders, users, new ObjectMapper(), mock(ThongBaoService.class));
+    final DeliveryRepository shipping = mock(DeliveryRepository.class);
+    final OrderRepository orders = mock(OrderRepository.class);
+    final UserRepository users = mock(UserRepository.class);
+    final DeliveryService service = new DeliveryService(shipping, orders, users, new ObjectMapper(), mock(NotificationService.class));
 
     private static Map<String, Object> shipment(String status, Long staffId, String assignedAt, String handedOverAt) {
         var map = new LinkedHashMap<String, Object>();
@@ -45,23 +45,23 @@ class GiaoHangBanGiaoServiceTest {
     @Test
     void handOverRejectsMissingUnassignedDuplicateAndInvalidStates() {
         when(shipping.shipment(99L)).thenReturn(Optional.empty());
-        var notFound = assertThrows(LoiApiException.class, () -> service.handOver(99L, 5L, ASSIGNED));
+        var notFound = assertThrows(ApiException.class, () -> service.handOver(99L, 5L, ASSIGNED));
         assertEquals(HttpStatus.NOT_FOUND, notFound.status());
 
         when(shipping.shipment(1L)).thenReturn(Optional.of(shipment("created", null, null, null)));
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class, () -> service.handOver(1L, 5L, ASSIGNED)).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class, () -> service.handOver(1L, 5L, ASSIGNED)).status());
 
         when(shipping.shipment(2L)).thenReturn(Optional.of(shipment("assigned", null, "2026-12-15T00:00:00Z", null)));
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class, () -> service.handOver(2L, 5L, ASSIGNED)).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class, () -> service.handOver(2L, 5L, ASSIGNED)).status());
 
         when(shipping.shipment(3L)).thenReturn(Optional.of(shipment("handed_over", 5L, "2026-12-15T00:00:00Z", "2026-12-15T01:00:00Z")));
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class, () -> service.handOver(3L, 5L, ASSIGNED)).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class, () -> service.handOver(3L, 5L, ASSIGNED)).status());
 
         when(shipping.shipment(4L)).thenReturn(Optional.of(shipment("assigned", 5L, "2026-12-15T00:00:00Z", "2026-12-15T01:00:00Z")));
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class, () -> service.handOver(4L, 5L, ASSIGNED)).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class, () -> service.handOver(4L, 5L, ASSIGNED)).status());
 
         when(shipping.shipment(5L)).thenReturn(Optional.of(shipment("delivered", 5L, "2026-12-15T00:00:00Z", "2026-12-15T01:00:00Z")));
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class, () -> service.handOver(5L, 5L, ASSIGNED)).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class, () -> service.handOver(5L, 5L, ASSIGNED)).status());
 
         verify(shipping, never()).handOver(anyLong(), anyLong(), any(Instant.class));
     }
@@ -74,7 +74,7 @@ class GiaoHangBanGiaoServiceTest {
         service.handOver(1L, 5L, ASSIGNED);
         verify(shipping).handOver(1L, 5L, ASSIGNED);
 
-        var conflict = assertThrows(LoiApiException.class, () -> service.handOver(1L, 5L, ASSIGNED));
+        var conflict = assertThrows(ApiException.class, () -> service.handOver(1L, 5L, ASSIGNED));
         assertEquals(HttpStatus.CONFLICT, conflict.status());
     }
 
@@ -84,15 +84,15 @@ class GiaoHangBanGiaoServiceTest {
         when(users.userId("other@test")).thenReturn(Optional.of(6L));
 
         when(shipping.shipment(1L)).thenReturn(Optional.of(shipment("assigned", 5L, "2026-12-15T00:00:00Z", null)));
-        var assignedErr = assertThrows(LoiApiException.class, () -> service.start(1L, "driver@test"));
+        var assignedErr = assertThrows(ApiException.class, () -> service.start(1L, "driver@test"));
         assertEquals(HttpStatus.CONFLICT, assignedErr.status());
 
         when(shipping.shipment(2L)).thenReturn(Optional.of(shipment("handed_over", 5L, "2026-12-15T00:00:00Z", "2026-12-15T01:00:00Z")));
-        var otherErr = assertThrows(LoiApiException.class, () -> service.start(2L, "other@test"));
+        var otherErr = assertThrows(ApiException.class, () -> service.start(2L, "other@test"));
         assertEquals(HttpStatus.NOT_FOUND, otherErr.status());
 
         when(shipping.shipment(3L)).thenReturn(Optional.of(shipment("failed", 5L, "2026-12-15T00:00:00Z", null)));
-        var missingMark = assertThrows(LoiApiException.class, () -> service.start(3L, "driver@test"));
+        var missingMark = assertThrows(ApiException.class, () -> service.start(3L, "driver@test"));
         assertEquals(HttpStatus.CONFLICT, missingMark.status());
 
         verify(shipping, never()).startDelivery(anyLong(), anyLong(), anyString());
@@ -129,9 +129,9 @@ class GiaoHangBanGiaoServiceTest {
         var attempts = new AtomicInteger(0);
         var orderStatus = new AtomicReference<>("shipped_out");
 
-        GiaoHangRepository atomicRepo = mock(GiaoHangRepository.class);
-        DonHangRepository atomicOrders = mock(DonHangRepository.class);
-        NguoiDungRepository atomicUsers = mock(NguoiDungRepository.class);
+        DeliveryRepository atomicRepo = mock(DeliveryRepository.class);
+        OrderRepository atomicOrders = mock(OrderRepository.class);
+        UserRepository atomicUsers = mock(UserRepository.class);
         when(atomicUsers.userId("driver@test")).thenReturn(Optional.of(5L));
         when(atomicRepo.shipment(1L)).thenAnswer(inv -> Optional.of(shipment(status.get(), 5L, "2026-12-15T00:00:00Z", handedOverAt.get())));
         when(atomicRepo.handOver(1L, 5L, ASSIGNED)).thenAnswer(inv -> {
@@ -160,19 +160,19 @@ class GiaoHangBanGiaoServiceTest {
             return 1;
         });
 
-        GiaoHangService concurrentService = new GiaoHangService(atomicRepo, atomicOrders, atomicUsers, new ObjectMapper(), mock(ThongBaoService.class));
+        DeliveryService concurrentService = new DeliveryService(atomicRepo, atomicOrders, atomicUsers, new ObjectMapper(), mock(NotificationService.class));
 
         // Hai yêu cầu bàn giao đồng thời: chỉ 1 thành công, thời điểm không bị ghi đè.
         var results1 = raceTwo(() -> concurrentService.handOver(1L, 5L, ASSIGNED));
         assertEquals(1, results1.stream().filter(Objects::isNull).count());
-        assertEquals(1, results1.stream().filter(LoiApiException.class::isInstance).count());
+        assertEquals(1, results1.stream().filter(ApiException.class::isInstance).count());
         assertEquals("handed_over", status.get());
         assertEquals("2026-12-15T01:00:00Z", handedOverAt.get());
 
         // Hai yêu cầu bắt đầu giao đồng thời: chỉ 1 thành công, chỉ tạo 1 delivery_attempt.
         var results2 = raceTwo(() -> concurrentService.start(1L, "driver@test"));
         assertEquals(1, results2.stream().filter(Objects::isNull).count());
-        assertEquals(1, results2.stream().filter(LoiApiException.class::isInstance).count());
+        assertEquals(1, results2.stream().filter(ApiException.class::isInstance).count());
         assertEquals(1, attempts.get());
         assertEquals("in_transit", status.get());
     }
@@ -184,7 +184,7 @@ class GiaoHangBanGiaoServiceTest {
 
         var proxyFactory = new ProxyFactory(service);
         proxyFactory.addAdvice(new TransactionInterceptor(txManager, new AnnotationTransactionAttributeSource()));
-        var proxied = (GiaoHangService) proxyFactory.getProxy();
+        var proxied = (DeliveryService) proxyFactory.getProxy();
 
         when(users.userId("driver@test")).thenReturn(Optional.of(5L));
         when(shipping.shipment(1L)).thenReturn(Optional.of(shipment("handed_over", 5L, "2026-12-15T00:00:00Z", "2026-12-15T01:00:00Z")));
@@ -198,7 +198,7 @@ class GiaoHangBanGiaoServiceTest {
         doNothing().when(shipping).startAttempt(1L, 5L);
         when(orders.status(10L)).thenReturn(Optional.of("shipped_out"));
         when(orders.changeStatus(10L, "shipped_out", "delivering", null, 5L)).thenReturn(0);
-        assertThrows(LoiApiException.class, () -> proxied.start(1L, "driver@test"));
+        assertThrows(ApiException.class, () -> proxied.start(1L, "driver@test"));
         verify(txManager, times(2)).rollback(any(TransactionStatus.class));
         verify(txManager, never()).commit(any());
     }

@@ -80,8 +80,8 @@ class OrderMultiLotTest {
         long addr = addresses.create(new AddressRequest("Người nhận", "0912345678", "1 Phố Thử", zone), customer);
 
         // Đặt 6 gói 1 kg: lô gần hạn chỉ có 4 kg nên phải lấy hết 4 rồi lấy thêm 2 từ lô xa.
-        cart.add(new CartItemRequest(sku, 6), customer);
-        orders.place(new PlaceOrderRequest(addr, slot, today.plusDays(1), "cod", "m-" + suffix), customer);
+        cart.add(new CartItemRequest(sku, 6), customer, null);
+        orders.place(new PlaceOrderRequest(addr, today.plusDays(1), "cod", "m-" + suffix), customer);
 
         assertEquals(4L, packedFrom(nearLot, sku), "lô hết hạn sớm bị lấy hết trước");
         assertEquals(2L, packedFrom(farLot, sku), "phần còn lại lấy từ lô hạn xa");

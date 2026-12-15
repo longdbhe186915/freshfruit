@@ -1,23 +1,23 @@
 package com.group6.freshfruit.controller;
 
-import com.group6.freshfruit.dto.TrangTraiRequest.*;
-import com.group6.freshfruit.repository.TrangTraiRepository.DanhSach;
-import com.group6.freshfruit.service.TrangTraiService;
+import com.group6.freshfruit.dto.FarmRequest.*;
+import com.group6.freshfruit.repository.FarmRepository.DanhSach;
+import com.group6.freshfruit.service.FarmService;
 import jakarta.validation.Valid;
 import java.util.Map;
 import org.springframework.web.bind.annotation.*;
 
-/** API nhà kính, giống cây, quy trình. Gọi từ static/js/farm-owner. Quyền kiểm ở config/BaoMatConfig. */
+/** API nhà kính, giống cây, quy trình. Gọi từ static/js/farm-owner. Quyền kiểm ở config/SecurityConfig. */
 @RestController
 @RequestMapping("/api/quan-tri")
-class TrangTraiController {
+class FarmController {
 
     private static final Map<String, DanhSach> LISTS = Map.of(
             "nha-kinh", DanhSach.NHA_KINH, "giong-cay", DanhSach.GIONG_CAY, "quy-trinh-canh-tac", DanhSach.QUY_TRINH);
 
-    private final TrangTraiService service;
+    private final FarmService service;
 
-    TrangTraiController(TrangTraiService service) {
+    FarmController(FarmService service) {
         this.service = service;
     }
 

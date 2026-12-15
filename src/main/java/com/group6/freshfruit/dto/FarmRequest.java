@@ -6,9 +6,9 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /** Dữ liệu màn nhà kính, giống cây, quy trình gửi lên. Tên trường khớp cột DB và JS. */
-public final class TrangTraiRequest {
+public final class FarmRequest {
 
-    private TrangTraiRequest() {}
+    private FarmRequest() {}
 
     public record NhaKinh(
             @NotBlank @Size(max = 40) String code,

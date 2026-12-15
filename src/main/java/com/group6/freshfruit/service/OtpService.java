@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Mã OTP: sinh, lưu bản băm vào auth_tokens, gửi email, kiểm tra. Không ghi mã vào log.
  * Luồng đặt mật khẩu của lời mời Admin dùng mật khẩu ngẫu nhiên gửi trong email, KHÔNG dùng OTP.
  * OTP phục vụ đăng ký (`otp_activate`) và quên mật khẩu (`otp_reset`).
- * LUỒNG: AuthController / QuenMatKhauController -> AuthService -> OtpService -> UserRepository.
+ * LUỒNG: AuthController / ForgotPasswordController -> AuthService -> OtpService -> UserRepository.
  */
 @Service
 public class OtpService {

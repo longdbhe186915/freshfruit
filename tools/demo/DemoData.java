@@ -17,7 +17,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Import thủ công: không tự chạy cùng ứng dụng, không sửa schema, một transaction cho cả bộ. */
-class DuLieuDemo {
+class DemoData {
     static final String MARKER = "demo_dataset_20261214_v1";
     static final String PREFIX = "DEMO261214";
     final ConfigurableApplicationContext ctx;
@@ -30,7 +30,7 @@ class DuLieuDemo {
     final List<Long> customers = new ArrayList<>(), vouchers = new ArrayList<>(), combos = new ArrayList<>();
     final List<Long> delivered = new ArrayList<>(), completed = new ArrayList<>();
 
-    DuLieuDemo(ConfigurableApplicationContext ctx) { this.ctx = ctx; db = ctx.getBean(JdbcClient.class); }
+    DemoData(ConfigurableApplicationContext ctx) { this.ctx = ctx; db = ctx.getBean(JdbcClient.class); }
     long n(String sql, Object... args) { return db.sql(sql).params(args).query(Long.class).single(); }
     void exec(String sql, Object... args) { db.sql(sql).params(args).update(); }
     long insert(String table, String columns, Object... values) {
@@ -333,7 +333,7 @@ class DuLieuDemo {
         if(args.length!=1||!List.of("--import-demo","--import-promotions").contains(args[0])) throw new IllegalArgumentException("Cần --import-demo hoặc --import-promotions");
         try(var ctx=new SpringApplicationBuilder(FreshFruitApplication.class).run("--server.port=0","--spring.devtools.restart.enabled=false","--logging.level.root=ERROR")) {
             new TransactionTemplate(ctx.getBean(PlatformTransactionManager.class)).executeWithoutResult(status -> {
-                var seed=new DuLieuDemo(ctx);
+                var seed=new DemoData(ctx);
                 if(args[0].equals("--import-demo")) seed.run(); else seed.promotionOrders();
             });
             System.out.println("DEMO: COMMIT thành công.");

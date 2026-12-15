@@ -1,6 +1,6 @@
 package com.group6.freshfruit.controller;
 
-import com.group6.freshfruit.service.MuaVuService;
+import com.group6.freshfruit.service.CropSeasonService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -8,11 +8,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 
 /** Bản in hồ sơ canh tác; người dùng in ra PDF bằng trình duyệt (chưa thêm thư viện PDF). */
 @Controller
-class HoSoCanhTacController {
+class CultivationRecordController {
 
-    private final MuaVuService seasons;
+    private final CropSeasonService seasons;
 
-    HoSoCanhTacController(MuaVuService seasons) {
+    CultivationRecordController(CropSeasonService seasons) {
         this.seasons = seasons;
     }
 

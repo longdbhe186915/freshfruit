@@ -5,11 +5,11 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /** Chuẩn hóa tiếng Việt không dấu để tìm kiếm không phân biệt dấu và chữ hoa/thường. */
-public final class TimKiem {
+public final class TextSearch {
 
     private static final Pattern DAU = Pattern.compile("\\p{InCombiningDiacriticalMarks}+");
 
-    private TimKiem() {}
+    private TextSearch() {}
 
     public static String boDau(String text) {
         if (text == null) return "";

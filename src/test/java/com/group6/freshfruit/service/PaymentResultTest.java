@@ -1,25 +1,25 @@
 package com.group6.freshfruit.service;
 
-import static com.group6.freshfruit.service.KetQuaThanhToan.HanhDong.BO_QUA_DA_XU_LY;
-import static com.group6.freshfruit.service.KetQuaThanhToan.HanhDong.DANH_DAU_THAT_BAI;
-import static com.group6.freshfruit.service.KetQuaThanhToan.HanhDong.GHI_LATE_PAYMENT;
-import static com.group6.freshfruit.service.KetQuaThanhToan.HanhDong.GHI_PAID_AFTER_CANCEL;
-import static com.group6.freshfruit.service.KetQuaThanhToan.HanhDong.KHONG_HOP_LE;
-import static com.group6.freshfruit.service.KetQuaThanhToan.HanhDong.XAC_NHAN_DON;
+import static com.group6.freshfruit.service.PaymentResult.HanhDong.BO_QUA_DA_XU_LY;
+import static com.group6.freshfruit.service.PaymentResult.HanhDong.DANH_DAU_THAT_BAI;
+import static com.group6.freshfruit.service.PaymentResult.HanhDong.GHI_LATE_PAYMENT;
+import static com.group6.freshfruit.service.PaymentResult.HanhDong.GHI_PAID_AFTER_CANCEL;
+import static com.group6.freshfruit.service.PaymentResult.HanhDong.KHONG_HOP_LE;
+import static com.group6.freshfruit.service.PaymentResult.HanhDong.XAC_NHAN_DON;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 
 /** Mỗi tổ hợp trạng thái đơn, hạn, trạng thái giao dịch và kết quả cổng ra đúng một hành động. */
-class KetQuaThanhToanTest {
+class PaymentResultTest {
 
     private static final LocalDateTime HAN = LocalDateTime.of(2026, 12, 13, 10, 30);
     private static final LocalDateTime TRUOC_HAN = HAN.minusMinutes(1);
     private static final LocalDateTime SAU_HAN = HAN.plusSeconds(1);
 
-    private static KetQuaThanhToan.HanhDong q(String don, LocalDateTime han, String gd, boolean ok, LocalDateTime now) {
-        return KetQuaThanhToan.quyetDinh(don, han, gd, ok, now);
+    private static PaymentResult.HanhDong q(String don, LocalDateTime han, String gd, boolean ok, LocalDateTime now) {
+        return PaymentResult.quyetDinh(don, han, gd, ok, now);
     }
 
     @Test

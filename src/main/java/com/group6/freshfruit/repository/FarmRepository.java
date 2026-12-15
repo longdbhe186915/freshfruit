@@ -9,10 +9,10 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Nhà kính, giống cây, quy trình canh tác. Tên cột trả thẳng ra JSON (snake_case, khớp static/js/farm-owner).
- * LUỒNG: TrangTraiService -> TrangTraiRepository -> greenhouses, plant_varieties, cultivation_procedures, procedure_stages.
+ * LUỒNG: FarmService -> FarmRepository -> greenhouses, plant_varieties, cultivation_procedures, procedure_stages.
  */
 @Repository
-public class TrangTraiRepository {
+public class FarmRepository {
 
     /** Câu SELECT của một danh sách: cột, FROM ... WHERE, ORDER BY. Chỉ dùng hằng số bên dưới, không ghép input. */
     public enum DanhSach {
@@ -38,7 +38,7 @@ public class TrangTraiRepository {
 
     private final JdbcClient jdbc;
 
-    TrangTraiRepository(JdbcClient jdbc) {
+    FarmRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 

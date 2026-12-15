@@ -2,11 +2,11 @@ package com.group6.freshfruit.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.group6.freshfruit.config.LoiApiException;
-import com.group6.freshfruit.dto.HoanTatGiaoRequest;
-import com.group6.freshfruit.dto.HenGiaoLaiRequest;
-import com.group6.freshfruit.dto.YeuCauHoanKhoRequest;
-import com.group6.freshfruit.repository.GiaoHangRepository;
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.dto.CompleteDeliveryRequest;
+import com.group6.freshfruit.dto.RescheduleDeliveryRequest;
+import com.group6.freshfruit.dto.ReturnToStockRequest;
+import com.group6.freshfruit.repository.DeliveryRepository;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
@@ -25,13 +25,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Tag("db")
 @SpringBootTest
 @Transactional
-class GiaoHangBanGiaoDbTest {
+class DeliveryHandoverDbTest {
 
     @Autowired JdbcClient jdbc;
-    @Autowired GiaoHangService delivery;
-    @Autowired GiaoHangRepository shipping;
+    @Autowired DeliveryService delivery;
+    @Autowired DeliveryRepository shipping;
     @Autowired PlatformTransactionManager txManager;
-    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean ThongBaoService notifications;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean NotificationService notifications;
 
     private record Fixture(long orderId, long shipmentId, long driverId, String driverEmail, long otherId, String otherEmail) {}
 
@@ -77,7 +77,7 @@ class GiaoHangBanGiaoDbTest {
     void handOverSetsDbTimestampPreservesAssigneeAndBlocksDuplicate() {
         var f = createFixture();
         // Chưa phân công (created) không bàn giao được.
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class, () -> handOver(f)).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class, () -> handOver(f)).status());
         assertEquals(0, shipping.handOver(f.shipmentId(), f.driverId(), assignedAt(f.shipmentId())));
 
         delivery.assign(f.shipmentId(), f.driverId());
@@ -101,8 +101,8 @@ class GiaoHangBanGiaoDbTest {
         assertTrue(handedOverAt.compareTo(assignedAt) >= 0);
 
         // Đã bàn giao: không cho đổi người và không cho bàn giao trùng / ghi đè thời điểm.
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class, () -> delivery.assign(f.shipmentId(), f.otherId())).status());
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class, () -> handOver(f)).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class, () -> delivery.assign(f.shipmentId(), f.otherId())).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class, () -> handOver(f)).status());
         assertEquals(0, shipping.handOver(f.shipmentId(), f.driverId(), assignedAt(f.shipmentId())));
         assertEquals(handedOverAt, jdbc.sql("SELECT DATE_FORMAT(handed_over_at, '%Y-%m-%dT%H:%i:%s.%fZ') FROM shipments WHERE id = ?")
                 .param(f.shipmentId()).query(String.class).single());
@@ -118,7 +118,7 @@ class GiaoHangBanGiaoDbTest {
         Instant seenByWarehouse = assignedAt(f.shipmentId());
 
         delivery.assign(f.shipmentId(), f.otherId());
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class,
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
                 () -> delivery.handOver(f.shipmentId(), f.driverId(), seenByWarehouse)).status());
         var afterChange = shipping.shipment(f.shipmentId()).orElseThrow();
         assertEquals("assigned", afterChange.get("trang_thai"));
@@ -126,7 +126,7 @@ class GiaoHangBanGiaoDbTest {
         assertNull(afterChange.get("ban_giao_luc"));
 
         delivery.assign(f.shipmentId(), f.driverId());
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class,
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
                 () -> delivery.handOver(f.shipmentId(), f.driverId(), seenByWarehouse)).status());
         assertNull(shipping.shipment(f.shipmentId()).orElseThrow().get("ban_giao_luc"));
 
@@ -143,7 +143,7 @@ class GiaoHangBanGiaoDbTest {
         delivery.assign(f.shipmentId(), f.driverId());
 
         // Chưa bàn giao (assigned): chặn 409, không tạo lần giao, giữ đơn shipped_out.
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class,
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
                 () -> delivery.start(f.shipmentId(), f.driverEmail())).status());
         assertEquals(0L, jdbc.sql("SELECT COUNT(*) FROM delivery_attempts WHERE shipment_id = ?").param(f.shipmentId()).query(Long.class).single());
         assertEquals("shipped_out", jdbc.sql("SELECT status_code FROM orders WHERE id = ?").param(f.orderId()).query(String.class).single());
@@ -151,7 +151,7 @@ class GiaoHangBanGiaoDbTest {
         handOver(f);
 
         // Người khác không được bắt đầu.
-        assertEquals(HttpStatus.NOT_FOUND, assertThrows(LoiApiException.class,
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ApiException.class,
                 () -> delivery.start(f.shipmentId(), f.otherEmail())).status());
         assertEquals("handed_over", jdbc.sql("SELECT status_code FROM shipments WHERE id = ?").param(f.shipmentId()).query(String.class).single());
 
@@ -162,26 +162,26 @@ class GiaoHangBanGiaoDbTest {
         assertEquals("delivering", jdbc.sql("SELECT status_code FROM orders WHERE id = ?").param(f.orderId()).query(String.class).single());
 
         // Bắt đầu lần nữa khi đang in_transit -> 409, không tạo thêm lần giao.
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class,
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
                 () -> delivery.start(f.shipmentId(), f.driverEmail())).status());
         assertEquals(1L, jdbc.sql("SELECT COUNT(*) FROM delivery_attempts WHERE shipment_id = ?").param(f.shipmentId()).query(Long.class).single());
 
         // Giao thất bại -> failed -> giao lại tạo attempt thứ 2, giữ delivering.
-        delivery.finish(f.shipmentId(), new HoanTatGiaoRequest("failed", "customer_absent", null, "Khách bận", null), f.driverEmail());
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class,
+        delivery.finish(f.shipmentId(), new CompleteDeliveryRequest("failed", "customer_absent", null, "Khách bận", null), f.driverEmail());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
                 () -> delivery.start(f.shipmentId(), f.driverEmail())).status());
         var previous = shipping.attempts(f.shipmentId());
-        delivery.reschedule(f.shipmentId(), new HenGiaoLaiRequest(Instant.now().plusSeconds(3600), "Khách hẹn chiều", 1L), "staff@freshfruit.test");
+        delivery.reschedule(f.shipmentId(), new RescheduleDeliveryRequest(Instant.now().plusSeconds(3600), "Khách hẹn chiều", 1L), "staff@freshfruit.test");
         assertEquals("rescheduled", shipping.shipment(f.shipmentId()).orElseThrow().get("trang_thai"));
         assertEquals(previous, shipping.attempts(f.shipmentId()), "Không sửa ghi chú/lịch sử/COD cũ");
         assertEquals(1, shipping.schedulingHistory(f.shipmentId()).size());
         assertEquals("Khách hẹn chiều", shipping.schedulingHistory(f.shipmentId()).getFirst().get("ly_do"));
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class,
-                () -> delivery.reschedule(f.shipmentId(), new HenGiaoLaiRequest(Instant.now().plusSeconds(7200), "Trùng", 1L), "staff@test")).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
+                () -> delivery.reschedule(f.shipmentId(), new RescheduleDeliveryRequest(Instant.now().plusSeconds(7200), "Trùng", 1L), "staff@test")).status());
         assertEquals(0, shipping.startDelivery(f.shipmentId(), f.driverId(), "rescheduled"), "DB chặn trước giờ");
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class,
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
                 () -> delivery.start(f.shipmentId(), f.driverEmail())).status());
-        assertEquals(HttpStatus.NOT_FOUND, assertThrows(LoiApiException.class,
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ApiException.class,
                 () -> delivery.start(f.shipmentId(), f.otherEmail())).status());
         // Tiến giờ hẹn trên fixture rollback thay vì chờ thời gian thật.
         jdbc.sql("UPDATE shipments SET rescheduled_at=TIMESTAMPADD(SECOND,-1,NOW(3)) WHERE id=?").param(f.shipmentId()).update();
@@ -189,9 +189,9 @@ class GiaoHangBanGiaoDbTest {
         assertEquals("in_transit", jdbc.sql("SELECT status_code FROM shipments WHERE id = ?").param(f.shipmentId()).query(String.class).single());
         assertEquals(2L, jdbc.sql("SELECT COUNT(*) FROM delivery_attempts WHERE shipment_id = ?").param(f.shipmentId()).query(Long.class).single());
         assertEquals("delivering", jdbc.sql("SELECT status_code FROM orders WHERE id = ?").param(f.orderId()).query(String.class).single());
-        delivery.finish(f.shipmentId(), new HoanTatGiaoRequest("failed", "other", null, "Lần hai", null), f.driverEmail());
+        delivery.finish(f.shipmentId(), new CompleteDeliveryRequest("failed", "other", null, "Lần hai", null), f.driverEmail());
         assertEquals(0, shipping.reschedule(f.shipmentId(), 1L, Instant.now().plusSeconds(3600)), "Snapshot lần giao cũ không hẹn lại được");
-        delivery.reschedule(f.shipmentId(), new HenGiaoLaiRequest(Instant.now().plusSeconds(3600), "Hẹn lần ba", 2L), "staff@test");
+        delivery.reschedule(f.shipmentId(), new RescheduleDeliveryRequest(Instant.now().plusSeconds(3600), "Hẹn lần ba", 2L), "staff@test");
         assertEquals(2, shipping.schedulingHistory(f.shipmentId()).size());
     }
 
@@ -201,12 +201,12 @@ class GiaoHangBanGiaoDbTest {
         delivery.assign(f.shipmentId(), f.driverId());
         handOver(f);
         delivery.start(f.shipmentId(), f.driverEmail());
-        delivery.finish(f.shipmentId(), new HoanTatGiaoRequest("failed", "other", null, "Hẹn lại", null), f.driverEmail());
+        delivery.finish(f.shipmentId(), new CompleteDeliveryRequest("failed", "other", null, "Hẹn lại", null), f.driverEmail());
 
         // Xóa dấu bàn giao trên fixture test để kiểm tra rule giao lại bắt buộc có dấu bàn giao hợp lệ.
         jdbc.sql("UPDATE shipments SET handed_over_at = NULL WHERE id = ?").param(f.shipmentId()).update();
 
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class,
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
                 () -> delivery.start(f.shipmentId(), f.driverEmail())).status());
         assertEquals(0, shipping.startDelivery(f.shipmentId(), f.driverId(), "failed"));
         assertEquals(1L, jdbc.sql("SELECT COUNT(*) FROM delivery_attempts WHERE shipment_id = ?").param(f.shipmentId()).query(Long.class).single());
@@ -238,8 +238,8 @@ class GiaoHangBanGiaoDbTest {
                 .param(f.orderId()).query(Long.class).single();
         for (java.math.BigDecimal amount : java.util.Arrays.asList(null, new java.math.BigDecimal("-1"),
                 new java.math.BigDecimal("49999"), new java.math.BigDecimal("50001"))) {
-            assertEquals("cod_thu", assertThrows(LoiApiException.class, () -> delivery.finish(f.shipmentId(),
-                    new HoanTatGiaoRequest("success", null, java.util.List.of("/uploads/proof.webp"), null, amount), f.driverEmail())).field());
+            assertEquals("cod_thu", assertThrows(ApiException.class, () -> delivery.finish(f.shipmentId(),
+                    new CompleteDeliveryRequest("success", null, java.util.List.of("/uploads/proof.webp"), null, amount), f.driverEmail())).field());
             assertEquals("in_transit", shipping.shipment(f.shipmentId()).orElseThrow().get("trang_thai"));
             assertEquals("delivering", jdbc.sql("SELECT status_code FROM orders WHERE id=?").param(f.orderId()).query(String.class).single());
             assertEquals("unpaid", jdbc.sql("SELECT payment_status_code FROM orders WHERE id=?").param(f.orderId()).query(String.class).single());
@@ -248,12 +248,12 @@ class GiaoHangBanGiaoDbTest {
         }
         assertEquals(noticeCount, jdbc.sql("SELECT COUNT(*) FROM notifications WHERE user_id=(SELECT user_id FROM orders WHERE id=?)")
                 .param(f.orderId()).query(Long.class).single());
-        var good = new HoanTatGiaoRequest("success", null, java.util.List.of("/uploads/proof.webp"), "Đã thu đủ", new java.math.BigDecimal("50000.00"));
+        var good = new CompleteDeliveryRequest("success", null, java.util.List.of("/uploads/proof.webp"), "Đã thu đủ", new java.math.BigDecimal("50000.00"));
         delivery.finish(f.shipmentId(), good, f.driverEmail());
         assertEquals("delivered", shipping.shipment(f.shipmentId()).orElseThrow().get("trang_thai"));
         assertEquals("paid", jdbc.sql("SELECT payment_status_code FROM orders WHERE id=?").param(f.orderId()).query(String.class).single());
         assertEquals(0, ((java.math.BigDecimal) shipping.attempts(f.shipmentId()).getFirst().get("cod_thu")).compareTo(good.cod_thu()));
-        assertThrows(LoiApiException.class, () -> delivery.finish(f.shipmentId(), good, f.driverEmail()));
+        assertThrows(ApiException.class, () -> delivery.finish(f.shipmentId(), good, f.driverEmail()));
         assertEquals(1, shipping.attempts(f.shipmentId()).size());
         assertEquals(noticeCount + 1, jdbc.sql("SELECT COUNT(*) FROM notifications WHERE user_id=(SELECT user_id FROM orders WHERE id=?)")
                 .param(f.orderId()).query(Long.class).single());
@@ -268,12 +268,12 @@ class GiaoHangBanGiaoDbTest {
                     var f = createFixture(); shipmentId.set(f.shipmentId());
                     delivery.assign(f.shipmentId(), f.driverId()); handOver(f);
                     delivery.start(f.shipmentId(), f.driverEmail());
-                    delivery.finish(f.shipmentId(), new HoanTatGiaoRequest("failed", "other", null, "Không đổi ghi chú này", null), f.driverEmail());
+                    delivery.finish(f.shipmentId(), new CompleteDeliveryRequest("failed", "other", null, "Không đổi ghi chú này", null), f.driverEmail());
                     org.mockito.Mockito.doThrow(new IllegalStateException("notification unavailable"))
                             .when(notifications).gui(org.mockito.ArgumentMatchers.eq(f.driverId()), org.mockito.ArgumentMatchers.eq("order_status"),
                                     org.mockito.ArgumentMatchers.startsWith("Lịch giao lại"), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
                     assertThrows(IllegalStateException.class, () -> delivery.reschedule(f.shipmentId(),
-                            new HenGiaoLaiRequest(Instant.now().plusSeconds(3600), "Khách hẹn lại", 1L), "staff@test"));
+                            new RescheduleDeliveryRequest(Instant.now().plusSeconds(3600), "Khách hẹn lại", 1L), "staff@test"));
                     assertTrue(tx.isRollbackOnly());
                 }));
         assertTrue(shipmentId.get() > 0);
@@ -294,8 +294,8 @@ class GiaoHangBanGiaoDbTest {
                     handOver(f);
                     delivery.start(f.shipmentId(), f.driverEmail());
                     jdbc.sql("UPDATE orders SET status_code='completed' WHERE id=?").param(f.orderId()).update();
-                    var form = new HoanTatGiaoRequest("success", null, java.util.List.of("/uploads/proof.webp"), null, new java.math.BigDecimal("50000"));
-                    assertThrows(LoiApiException.class, () -> delivery.finish(f.shipmentId(), form, f.driverEmail()));
+                    var form = new CompleteDeliveryRequest("success", null, java.util.List.of("/uploads/proof.webp"), null, new java.math.BigDecimal("50000"));
+                    assertThrows(ApiException.class, () -> delivery.finish(f.shipmentId(), form, f.driverEmail()));
                     assertTrue(tx.isRollbackOnly());
                 }));
         assertTrue(orderId.get() > 0);
@@ -309,33 +309,33 @@ class GiaoHangBanGiaoDbTest {
         delivery.assign(f.shipmentId(), f.driverId());
         handOver(f);
         // Không thể yêu cầu hoàn khi chưa failed (handed_over).
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class,
-                () -> delivery.requestReturn(f.shipmentId(), new YeuCauHoanKhoRequest("Chưa giao", 1L), "staff@freshfruit.test")).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
+                () -> delivery.requestReturn(f.shipmentId(), new ReturnToStockRequest("Chưa giao", 1L), "staff@freshfruit.test")).status());
 
         delivery.start(f.shipmentId(), f.driverEmail());
         // Không thể yêu cầu hoàn khi đang giao (in_transit).
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class,
-                () -> delivery.requestReturn(f.shipmentId(), new YeuCauHoanKhoRequest("Đang giao", 1L), "staff@freshfruit.test")).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
+                () -> delivery.requestReturn(f.shipmentId(), new ReturnToStockRequest("Đang giao", 1L), "staff@freshfruit.test")).status());
 
-        delivery.finish(f.shipmentId(), new HoanTatGiaoRequest("failed", "customer_absent", null, "Lần 1 vắng", null), f.driverEmail());
-        delivery.reschedule(f.shipmentId(), new HenGiaoLaiRequest(Instant.now().plusSeconds(3600), "Hẹn chiều", 1L), "staff@freshfruit.test");
+        delivery.finish(f.shipmentId(), new CompleteDeliveryRequest("failed", "customer_absent", null, "Lần 1 vắng", null), f.driverEmail());
+        delivery.reschedule(f.shipmentId(), new RescheduleDeliveryRequest(Instant.now().plusSeconds(3600), "Hẹn chiều", 1L), "staff@freshfruit.test");
         // Không thể yêu cầu hoàn khi đang rescheduled.
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class,
-                () -> delivery.requestReturn(f.shipmentId(), new YeuCauHoanKhoRequest("Đang hẹn", 1L), "staff@freshfruit.test")).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
+                () -> delivery.requestReturn(f.shipmentId(), new ReturnToStockRequest("Đang hẹn", 1L), "staff@freshfruit.test")).status());
 
         jdbc.sql("UPDATE shipments SET rescheduled_at=TIMESTAMPADD(SECOND,-1,NOW(3)) WHERE id=?").param(f.shipmentId()).update();
         delivery.start(f.shipmentId(), f.driverEmail());
-        delivery.finish(f.shipmentId(), new HoanTatGiaoRequest("failed", "refused", null, "Khách từ chối lần 2", null), f.driverEmail());
+        delivery.finish(f.shipmentId(), new CompleteDeliveryRequest("failed", "refused", null, "Khách từ chối lần 2", null), f.driverEmail());
 
         // Snapshot lần giao cũ (1) phải bị chặn 409.
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class,
-                () -> delivery.requestReturn(f.shipmentId(), new YeuCauHoanKhoRequest("Snapshot cũ", 1L), "staff@freshfruit.test")).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
+                () -> delivery.requestReturn(f.shipmentId(), new ReturnToStockRequest("Snapshot cũ", 1L), "staff@freshfruit.test")).status());
         assertEquals(0, shipping.requestReturn(f.shipmentId(), 1L));
 
         var attemptsBefore = shipping.attempts(f.shipmentId());
         long driverNoticeBefore = jdbc.sql("SELECT COUNT(*) FROM notifications WHERE user_id=?").param(f.driverId()).query(Long.class).single();
 
-        delivery.requestReturn(f.shipmentId(), new YeuCauHoanKhoRequest("Khách từ chối hai lần", 2L), "staff@freshfruit.test");
+        delivery.requestReturn(f.shipmentId(), new ReturnToStockRequest("Khách từ chối hai lần", 2L), "staff@freshfruit.test");
 
         var row = jdbc.sql("SELECT status_code, delivery_staff_id, returned_at FROM shipments WHERE id=?")
                 .param(f.shipmentId()).query().singleRow();
@@ -360,13 +360,13 @@ class GiaoHangBanGiaoDbTest {
         }
 
         // Trùng yêu cầu hoàn, bắt đầu giao hoặc hẹn giao lại khi returning đều phải trả 409.
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class,
-                () -> delivery.requestReturn(f.shipmentId(), new YeuCauHoanKhoRequest("Trùng", 2L), "staff@freshfruit.test")).status());
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class,
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
+                () -> delivery.requestReturn(f.shipmentId(), new ReturnToStockRequest("Trùng", 2L), "staff@freshfruit.test")).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
                 () -> delivery.start(f.shipmentId(), f.driverEmail())).status());
         assertEquals(0, shipping.startDelivery(f.shipmentId(), f.driverId(), "returning"));
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class,
-                () -> delivery.reschedule(f.shipmentId(), new HenGiaoLaiRequest(Instant.now().plusSeconds(3600), "Hẹn lại", 2L), "staff@freshfruit.test")).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
+                () -> delivery.reschedule(f.shipmentId(), new RescheduleDeliveryRequest(Instant.now().plusSeconds(3600), "Hẹn lại", 2L), "staff@freshfruit.test")).status());
         assertEquals(0, shipping.reschedule(f.shipmentId(), 2L, Instant.now().plusSeconds(3600)));
     }
 
@@ -376,10 +376,10 @@ class GiaoHangBanGiaoDbTest {
         delivery.assign(f.shipmentId(), f.driverId());
         handOver(f);
         delivery.start(f.shipmentId(), f.driverEmail());
-        delivery.finish(f.shipmentId(), new HoanTatGiaoRequest("success", null, java.util.List.of("/uploads/proof.webp"), null, new java.math.BigDecimal("50000")), f.driverEmail());
+        delivery.finish(f.shipmentId(), new CompleteDeliveryRequest("success", null, java.util.List.of("/uploads/proof.webp"), null, new java.math.BigDecimal("50000")), f.driverEmail());
 
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class,
-                () -> delivery.requestReturn(f.shipmentId(), new YeuCauHoanKhoRequest("Đã giao", 1L), "staff@freshfruit.test")).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
+                () -> delivery.requestReturn(f.shipmentId(), new ReturnToStockRequest("Đã giao", 1L), "staff@freshfruit.test")).status());
         assertEquals(0, shipping.requestReturn(f.shipmentId(), 1L));
     }
 
@@ -396,12 +396,12 @@ class GiaoHangBanGiaoDbTest {
                     delivery.assign(f.shipmentId(), f.driverId());
                     handOver(f);
                     delivery.start(f.shipmentId(), f.driverEmail());
-                    delivery.finish(f.shipmentId(), new HoanTatGiaoRequest("failed", "refused", null, "Giữ nguyên ghi chú cũ", null), f.driverEmail());
+                    delivery.finish(f.shipmentId(), new CompleteDeliveryRequest("failed", "refused", null, "Giữ nguyên ghi chú cũ", null), f.driverEmail());
                     org.mockito.Mockito.doThrow(new IllegalStateException("notification failed"))
                             .when(notifications).gui(org.mockito.ArgumentMatchers.eq(f.driverId()), org.mockito.ArgumentMatchers.eq("order_status"),
                                     org.mockito.ArgumentMatchers.startsWith("Yêu cầu hoàn kho"), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
                     assertThrows(IllegalStateException.class, () -> delivery.requestReturn(f.shipmentId(),
-                            new YeuCauHoanKhoRequest("Hoàn hàng", 1L), "staff@freshfruit.test"));
+                            new ReturnToStockRequest("Hoàn hàng", 1L), "staff@freshfruit.test"));
                     assertTrue(tx.isRollbackOnly());
                 }));
         assertTrue(shipmentId.get() > 0);

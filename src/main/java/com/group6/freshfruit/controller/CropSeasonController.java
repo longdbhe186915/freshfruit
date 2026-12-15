@@ -1,20 +1,20 @@
 package com.group6.freshfruit.controller;
 
-import com.group6.freshfruit.dto.MuaVuRequest;
-import com.group6.freshfruit.service.MuaVuService;
+import com.group6.freshfruit.dto.CropSeasonRequest;
+import com.group6.freshfruit.service.CropSeasonService;
 import jakarta.validation.Valid;
 import java.security.Principal;
 import java.util.Map;
 import org.springframework.web.bind.annotation.*;
 
-/** API mùa vụ. Gọi từ static/js/farm-owner và field-staff. Quyền kiểm ở config/BaoMatConfig. */
+/** API mùa vụ. Gọi từ static/js/farm-owner và field-staff. Quyền kiểm ở config/SecurityConfig. */
 @RestController
 @RequestMapping("/api/quan-tri/mua-vu")
-class MuaVuController {
+class CropSeasonController {
 
-    private final MuaVuService service;
+    private final CropSeasonService service;
 
-    MuaVuController(MuaVuService service) {
+    CropSeasonController(CropSeasonService service) {
         this.service = service;
     }
 
@@ -30,17 +30,17 @@ class MuaVuController {
     }
 
     @PostMapping
-    Object create(@Valid @RequestBody MuaVuRequest form) {
+    Object create(@Valid @RequestBody CropSeasonRequest form) {
         return Map.of("data", Map.of("id", service.create(form)));
     }
 
     @PostMapping("/tao-nhieu")
-    Object createMany(@Valid @RequestBody MuaVuRequest.NhieuNhaKinh form) {
+    Object createMany(@Valid @RequestBody CropSeasonRequest.NhieuNhaKinh form) {
         return Map.of("data", service.createMany(form.plans()));
     }
 
     @PutMapping("/{id}")
-    Object update(@PathVariable long id, @Valid @RequestBody MuaVuRequest form) {
+    Object update(@PathVariable long id, @Valid @RequestBody CropSeasonRequest form) {
         service.update(id, form);
         return Map.of("data", Map.of("id", id));
     }

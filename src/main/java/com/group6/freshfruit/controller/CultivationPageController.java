@@ -11,7 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** Trang canh tác của Farm Owner và Field Staff. Chỉ trả khung trang; dữ liệu do JS gọi /api/quan-tri/**. */
 @Controller
-public class TrangCanhTacController {
+public class CultivationPageController {
 
     private static final Map<String, String> FARM_OWNER = Map.ofEntries(
             entry("tien-do", "farm-owner/season/tien-do"),

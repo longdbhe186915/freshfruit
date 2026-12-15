@@ -14,14 +14,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 
-import com.group6.freshfruit.config.BaoMatConfig;
+import com.group6.freshfruit.config.SecurityConfig;
 import com.group6.freshfruit.repository.ComboRepository;
-import com.group6.freshfruit.repository.GioHangRepository;
-import com.group6.freshfruit.repository.NguoiDungRepository;
-import com.group6.freshfruit.service.GioHangService;
+import com.group6.freshfruit.repository.CartRepository;
+import com.group6.freshfruit.repository.UserRepository;
+import com.group6.freshfruit.service.CartService;
 import com.group6.freshfruit.service.OtpService;
-import com.group6.freshfruit.service.XacThucService;
-import com.group6.freshfruit.util.GioKhachCookie;
+import com.group6.freshfruit.service.AuthService;
+import com.group6.freshfruit.util.GuestCartCookie;
 import jakarta.servlet.http.Cookie;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -46,12 +46,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * Đăng nhập thành công của khách (BaoMatConfig.dangNhapThanhCong): gộp giỏ tạm qua GioHangService thật, chỉ giả lập tầng DB.
+ * Đăng nhập thành công của khách (SecurityConfig.dangNhapThanhCong): gộp giỏ tạm qua CartService thật, chỉ giả lập tầng DB.
  * Giỏ tạm 100 (cookie ff_guest), giỏ tài khoản 200 của user 5.
  */
-@WebMvcTest(XacThucController.class)
-@Import({BaoMatConfig.class, XacThucService.class, OtpService.class, GioHangService.class, DangNhapGopGioTest.DongHo.class})
-class DangNhapGopGioTest {
+@WebMvcTest(AuthController.class)
+@Import({SecurityConfig.class, AuthService.class, OtpService.class, CartService.class, LoginCartMergeTest.DongHo.class})
+class LoginCartMergeTest {
 
     @TestConfiguration
     static class DongHo {
@@ -65,9 +65,9 @@ class DangNhapGopGioTest {
 
     @Autowired MockMvc mvc;
     @Autowired PasswordEncoder encoder;
-    @MockitoBean NguoiDungRepository users;
+    @MockitoBean UserRepository users;
     @MockitoBean JavaMailSender mail;
-    @MockitoBean GioHangRepository cart;
+    @MockitoBean CartRepository cart;
     @MockitoBean ComboRepository combos;
 
     @BeforeEach
@@ -80,7 +80,7 @@ class DangNhapGopGioTest {
     }
 
     private void khach(long id, String phone, String email) {
-        when(users.findByLogin(phone)).thenReturn(Optional.of(new NguoiDungRepository.Account(id, email, encoder.encode("matkhau123"), "active")));
+        when(users.findByLogin(phone)).thenReturn(Optional.of(new UserRepository.Account(id, email, encoder.encode("matkhau123"), "active")));
         when(users.roleCodes(id)).thenReturn(List.of("customer"));
         when(users.userId(email)).thenReturn(Optional.of(id));
     }
@@ -101,7 +101,7 @@ class DangNhapGopGioTest {
     }
 
     private MockHttpServletRequestBuilder dangNhap(String phone, MockHttpSession session) {
-        return post("/dang-nhap").with(csrf()).session(session).cookie(new Cookie(GioKhachCookie.TEN, TOKEN))
+        return post("/dang-nhap").with(csrf()).session(session).cookie(new Cookie(GuestCartCookie.TEN, TOKEN))
                 .param("username", phone).param("password", "matkhau123");
     }
 
@@ -117,7 +117,7 @@ class DangNhapGopGioTest {
         when(cart.userCartId(5)).thenReturn(Optional.empty());
         mvc.perform(dangNhap("0900000005", new MockHttpSession()))
                 .andExpect(redirectedUrl("/"))
-                .andExpect(header().string("Set-Cookie", containsString(GioKhachCookie.TEN + "=;")))
+                .andExpect(header().string("Set-Cookie", containsString(GuestCartCookie.TEN + "=;")))
                 .andExpect(header().string("Set-Cookie", containsString("Max-Age=0")));
         verify(cart).upsert(200L, 11L, 2, new BigDecimal("45000"));
         verify(cart).deleteGuestCart(100L);
@@ -128,7 +128,7 @@ class DangNhapGopGioTest {
         gioTaiKhoanCoHang();
         mvc.perform(dangNhap("0900000005", dinhVao("/thanh-toan")))
                 .andExpect(redirectedUrl("/thanh-toan"))
-                .andExpect(header().string("Set-Cookie", containsString(GioKhachCookie.TEN + "=;")));
+                .andExpect(header().string("Set-Cookie", containsString(GuestCartCookie.TEN + "=;")));
         verify(cart).upsert(200L, 11L, 3, new BigDecimal("40000"));
         verify(cart).deleteGuestCart(100L);
     }
@@ -156,7 +156,7 @@ class DangNhapGopGioTest {
         var stored = ArgumentCaptor.forClass(String.class);
         verify(users).insertOtp(anyLong(), stored.capture(), eq("otp_activate"));
         when(users.pendingId("moi@b.vn")).thenReturn(Optional.of(0L));
-        when(users.liveOtp(0, "otp_activate")).thenReturn(Optional.of(new NguoiDungRepository.Otp(9, stored.getValue())));
+        when(users.liveOtp(0, "otp_activate")).thenReturn(Optional.of(new UserRepository.Otp(9, stored.getValue())));
         when(users.takeAttempt(9)).thenReturn(true);
         when(users.consumeOtp(9)).thenReturn(true);
         mvc.perform(post("/xac-nhan-otp").with(csrf()).session(session).param("code", code))

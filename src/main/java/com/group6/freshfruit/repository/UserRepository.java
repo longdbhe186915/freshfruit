@@ -1,6 +1,6 @@
 package com.group6.freshfruit.repository;
 
-import com.group6.freshfruit.util.TimKiem;
+import com.group6.freshfruit.util.TextSearch;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -219,7 +219,7 @@ public class UserRepository {
      * Danh sách tài khoản có lọc. Điều kiện NULL = bỏ lọc nên một câu SQL dùng được cho mọi tổ hợp.
      * Không chọn password_hash hay token.
      */
-    public List<TaiKhoanQuanTri> search(String tuKhoa, String vaiTro, String trangThai, int limit, int offset) {
+    public List<AdminAccount> search(String tuKhoa, String vaiTro, String trangThai, int limit, int offset) {
         if (tuKhoa == null) {
             return jdbc.sql("""
                             SELECT u.id, u.full_name, u.email, u.phone, u.status_code,
@@ -238,7 +238,7 @@ public class UserRepository {
                     .list();
         }
         return searchByRoleAndStatus(vaiTro, trangThai).stream()
-                .filter(u -> TimKiem.khopMotTrong(tuKhoa, u.hoTen(), u.email(), u.soDienThoai()))
+                .filter(u -> TextSearch.khopMotTrong(tuKhoa, u.hoTen(), u.email(), u.soDienThoai()))
                 .skip(offset)
                 .limit(limit)
                 .toList();
@@ -255,11 +255,11 @@ public class UserRepository {
                     .query(Long.class).single();
         }
         return searchByRoleAndStatus(vaiTro, trangThai).stream()
-                .filter(u -> TimKiem.khopMotTrong(tuKhoa, u.hoTen(), u.email(), u.soDienThoai()))
+                .filter(u -> TextSearch.khopMotTrong(tuKhoa, u.hoTen(), u.email(), u.soDienThoai()))
                 .count();
     }
 
-    private List<TaiKhoanQuanTri> searchByRoleAndStatus(String vaiTro, String trangThai) {
+    private List<AdminAccount> searchByRoleAndStatus(String vaiTro, String trangThai) {
         return jdbc.sql("""
                         SELECT u.id, u.full_name, u.email, u.phone, u.status_code,
                                u.email_verified_at IS NOT NULL AS da_xac_minh,
@@ -276,8 +276,8 @@ public class UserRepository {
                 .list();
     }
 
-    private static TaiKhoanQuanTri mapAdmin(ResultSet rs, int rowNum) throws SQLException {
-        return new TaiKhoanQuanTri(rs.getLong("id"), rs.getString("full_name"), rs.getString("email"),
+    private static AdminAccount mapAdmin(ResultSet rs, int rowNum) throws SQLException {
+        return new AdminAccount(rs.getLong("id"), rs.getString("full_name"), rs.getString("email"),
                 rs.getString("phone"), rs.getString("vai_tro"), rs.getString("status_code"),
                 rs.getBoolean("da_xac_minh"), rs.getString("ngay_tao"));
     }

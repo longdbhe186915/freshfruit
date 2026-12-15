@@ -11,11 +11,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.group6.freshfruit.config.BaoMatConfig;
-import com.group6.freshfruit.config.XuLyLoiApi;
-import com.group6.freshfruit.repository.NguoiDungRepository;
+import com.group6.freshfruit.config.SecurityConfig;
+import com.group6.freshfruit.config.ApiExceptionHandler;
+import com.group6.freshfruit.repository.UserRepository;
 import com.group6.freshfruit.service.OtpService;
-import com.group6.freshfruit.service.XacThucService;
+import com.group6.freshfruit.service.AuthService;
 import java.util.Optional;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -30,19 +30,19 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(QuenMatKhauController.class)
-@Import({BaoMatConfig.class, XacThucService.class, OtpService.class, XuLyLoiApi.class})
-class QuenMatKhauControllerTest {
+@WebMvcTest(ForgotPasswordController.class)
+@Import({SecurityConfig.class, AuthService.class, OtpService.class, ApiExceptionHandler.class})
+class ForgotPasswordControllerTest {
 
     @Autowired MockMvc mvc;
     @Autowired PasswordEncoder encoder;
-    @MockitoBean NguoiDungRepository users;
+    @MockitoBean UserRepository users;
     @MockitoBean JavaMailSender mail;
 
     @Test
     void guiOtpSendsMailForActiveAccount() throws Exception {
         when(users.findByLogin("a@b.vn"))
-                .thenReturn(Optional.of(new NguoiDungRepository.Account(3, "a@b.vn", encoder.encode("cu123456"), "active")));
+                .thenReturn(Optional.of(new UserRepository.Account(3, "a@b.vn", encoder.encode("cu123456"), "active")));
         when(users.otpSentWithin60s(3, "otp_reset")).thenReturn(false);
 
         mvc.perform(post("/api/quen-mat-khau/gui-otp").with(csrf())
@@ -81,7 +81,7 @@ class QuenMatKhauControllerTest {
     @Test
     void datLaiChangesPasswordWhenOtpMatches() throws Exception {
         when(users.findByLogin("a@b.vn"))
-                .thenReturn(Optional.of(new NguoiDungRepository.Account(3, "a@b.vn", encoder.encode("cu123456"), "active")));
+                .thenReturn(Optional.of(new UserRepository.Account(3, "a@b.vn", encoder.encode("cu123456"), "active")));
         when(users.otpSentWithin60s(3, "otp_reset")).thenReturn(false);
         when(users.takeAttempt(9)).thenReturn(true);
         when(users.consumeOtp(9)).thenReturn(true);
@@ -97,7 +97,7 @@ class QuenMatKhauControllerTest {
         String code = message.getValue().getText().replaceAll("(?s)^.*?(\\d{6}).*$", "$1");
         var stored = ArgumentCaptor.forClass(String.class);
         verify(users).insertOtp(eq(3L), stored.capture(), eq("otp_reset"));
-        when(users.liveOtp(3, "otp_reset")).thenReturn(Optional.of(new NguoiDungRepository.Otp(9, stored.getValue())));
+        when(users.liveOtp(3, "otp_reset")).thenReturn(Optional.of(new UserRepository.Otp(9, stored.getValue())));
 
         mvc.perform(post("/api/quen-mat-khau/dat-lai").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)

@@ -1,7 +1,7 @@
 'use strict';
 /**
  * Combo đang mở bán trên trang chủ và trang sản phẩm khách.
- * LUỒNG: GET /api/combo/cong-khai -> ComboKhachController -> ComboService.dangBan -> ComboRepository.dangBan.
+ * LUỒNG: GET /api/combo/cong-khai -> CustomerComboController -> ComboService.dangBan -> ComboRepository.dangBan.
  *        Bấm "Thêm vào giỏ" -> POST /api/gio-hang/dong/combo {combo_id, so_luong}; chưa đăng nhập thì vào giỏ tạm (cookie ff_guest).
  */
 (() => {

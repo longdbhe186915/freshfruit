@@ -13,9 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Tag("db")
 @SpringBootTest
 @Transactional
-class GiaoHangChiTietRepositoryTest {
+class DeliveryDetailRepositoryTest {
     @Autowired JdbcClient jdbc;
-    @Autowired GiaoHangRepository shipping;
+    @Autowired DeliveryRepository shipping;
     long insert(String sql, Object... args) {
         var key = new GeneratedKeyHolder();
         jdbc.sql(sql).params(args).update(key);

@@ -63,7 +63,7 @@ public class CartRepository {
         return key.getKey().longValue();
     }
 
-    /** Dòng giỏ của tài khoản (DonHangService dùng khi tính tiền, đặt đơn). */
+    /** Dòng giỏ của tài khoản (OrderService dùng khi tính tiền, đặt đơn). */
     public List<Map<String, Object>> items(long userId) {
         return jdbc.sql(itemsSql("c.user_id = ?")).param(userId).query().listOfRows();
     }

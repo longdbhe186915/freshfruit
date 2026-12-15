@@ -1,6 +1,6 @@
 package com.group6.freshfruit.controller;
 
-import com.group6.freshfruit.service.ThongBaoService;
+import com.group6.freshfruit.service.NotificationService;
 import java.security.Principal;
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,11 +12,11 @@ import org.springframework.web.bind.annotation.RestController;
 /** API hộp thông báo dùng chung cho mọi actor đã đăng nhập. JS: static/js/shared/thong-bao.js. */
 @RestController
 @RequestMapping("/api/thong-bao")
-class ThongBaoController {
+class NotificationController {
 
-    private final ThongBaoService service;
+    private final NotificationService service;
 
-    ThongBaoController(ThongBaoService service) {
+    NotificationController(NotificationService service) {
         this.service = service;
     }
 

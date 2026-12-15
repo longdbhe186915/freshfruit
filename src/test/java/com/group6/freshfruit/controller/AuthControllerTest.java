@@ -82,7 +82,7 @@ class AuthControllerTest {
                 .andExpect(content().string(containsString("href=\"/\"")));
         mvc.perform(get("/dang-ky")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("href=\"/\"")));
-        mvc.perform(get("/xac-nhan-otp").sessionAttr(XacThucController.PENDING_EMAIL, "moi@b.vn"))
+        mvc.perform(get("/xac-nhan-otp").sessionAttr(AuthController.PENDING_EMAIL, "moi@b.vn"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("href=\"/dang-ky\"")));
     }

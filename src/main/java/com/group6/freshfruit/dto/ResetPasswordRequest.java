@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /** Xác nhận OTP và đặt mật khẩu mới khi quên mật khẩu. */
-public record DatLaiMatKhauRequest(
+public record ResetPasswordRequest(
         @NotBlank(message = "Nhập email.")
         @Email(message = "Email không hợp lệ.")
         @Size(max = 255, message = "Email quá dài.")

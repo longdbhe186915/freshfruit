@@ -1,12 +1,12 @@
 package com.group6.freshfruit.service;
 
-import static com.group6.freshfruit.repository.TrangTraiRepository.DanhSach.*;
+import static com.group6.freshfruit.repository.FarmRepository.DanhSach.*;
 
-import com.group6.freshfruit.config.LoiApiException;
-import com.group6.freshfruit.dto.TrangTraiRequest.*;
-import com.group6.freshfruit.repository.SanPhamRepository;
-import com.group6.freshfruit.repository.TrangTraiRepository;
-import com.group6.freshfruit.repository.TrangTraiRepository.DanhSach;
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.dto.FarmRequest.*;
+import com.group6.freshfruit.repository.ProductRepository;
+import com.group6.freshfruit.repository.FarmRepository;
+import com.group6.freshfruit.repository.FarmRepository.DanhSach;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -15,16 +15,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Quy tắc: mã nhà kính không trùng; quy trình đã dùng cho mùa vụ thì không sửa, chỉ tạo phiên bản mới.
- * LUỒNG: farm-owner/*.js -> TrangTraiController -> TrangTraiService -> TrangTraiRepository.
+ * LUỒNG: farm-owner/*.js -> FarmController -> FarmService -> FarmRepository.
  */
 @Service
 @Transactional
-public class TrangTraiService {
+public class FarmService {
 
-    private final TrangTraiRepository farm;
-    private final SanPhamRepository products;
+    private final FarmRepository farm;
+    private final ProductRepository products;
 
-    TrangTraiService(TrangTraiRepository farm, SanPhamRepository products) {
+    FarmService(FarmRepository farm, ProductRepository products) {
         this.farm = farm;
         this.products = products;
     }
@@ -61,14 +61,14 @@ public class TrangTraiService {
 
     private void requireGreenhouse(long id) {
         if (!farm.exists("SELECT COUNT(*) FROM greenhouses WHERE id = ? AND shop_id = ?", id, products.shopId())) {
-            throw LoiApiException.notFound("Không có nhà kính này.");
+            throw ApiException.notFound("Không có nhà kính này.");
         }
     }
 
     private void checkCode(String code, long exceptId) {
         if (farm.exists("SELECT COUNT(*) FROM greenhouses WHERE shop_id = ? AND code = ? AND id <> ?",
                 products.shopId(), code, exceptId)) {
-            throw LoiApiException.conflict("code", "Mã nhà kính đã tồn tại.");
+            throw ApiException.conflict("code", "Mã nhà kính đã tồn tại.");
         }
     }
 
@@ -94,7 +94,7 @@ public class TrangTraiService {
 
     private void requireVariety(long id) {
         if (!farm.exists("SELECT COUNT(*) FROM plant_varieties WHERE id = ?", id)) {
-            throw LoiApiException.notFound("Không có giống cây này.");
+            throw ApiException.notFound("Không có giống cây này.");
         }
     }
 
@@ -102,13 +102,13 @@ public class TrangTraiService {
         requirePlantType(f.plant_type_id());
         if (farm.exists("SELECT COUNT(*) FROM plant_varieties WHERE plant_type_id = ? AND name = ? AND id <> ?",
                 f.plant_type_id(), f.name().trim(), exceptId)) {
-            throw LoiApiException.conflict("name", "Giống cây đã có trong loại cây này.");
+            throw ApiException.conflict("name", "Giống cây đã có trong loại cây này.");
         }
     }
 
     private void requirePlantType(long id) {
         if (!farm.exists("SELECT COUNT(*) FROM plant_types WHERE id = ?", id)) {
-            throw LoiApiException.invalid("plant_type_id", "Loại cây không tồn tại.");
+            throw ApiException.invalid("plant_type_id", "Loại cây không tồn tại.");
         }
     }
 
@@ -117,7 +117,7 @@ public class TrangTraiService {
     @Transactional(readOnly = true)
     public Map<String, Object> procedure(long id) {
         var found = farm.rows("SELECT id, plant_type_id, name, version, standards_note, status_code FROM cultivation_procedures WHERE id = ?", id);
-        if (found.isEmpty()) throw LoiApiException.notFound("Không có quy trình này.");
+        if (found.isEmpty()) throw ApiException.notFound("Không có quy trình này.");
         var result = new java.util.LinkedHashMap<>(found.get(0));
         result.put("stages", farm.rows("SELECT id, seq, name, expected_days, watering_guide, fertilizing_guide, pest_guide, environment_guide "
                 + "FROM procedure_stages WHERE procedure_id = ? ORDER BY seq", id));
@@ -135,7 +135,7 @@ public class TrangTraiService {
         } else {
             requirePlantType(plantType);
             if (farm.exists("SELECT COUNT(*) FROM cultivation_procedures WHERE plant_type_id = ? AND name = ?", plantType, name)) {
-                throw LoiApiException.conflict("name", "Quy trình đã tồn tại.");
+                throw ApiException.conflict("name", "Quy trình đã tồn tại.");
             }
         }
         // Hai người cùng tạo một phiên bản: UNIQUE (plant_type_id, name, version) chặn, API trả 409.
@@ -149,14 +149,14 @@ public class TrangTraiService {
     public void updateProcedure(long id, QuyTrinh f) {
         var current = procedure(id);
         if (farm.exists("SELECT COUNT(*) FROM crop_cycles WHERE procedure_id = ?", id)) {
-            throw LoiApiException.conflict(null, "Quy trình đã dùng cho mùa vụ, hãy tạo phiên bản mới.");
+            throw ApiException.conflict(null, "Quy trình đã dùng cho mùa vụ, hãy tạo phiên bản mới.");
         }
         requirePlantType(f.plant_type_id());
         boolean renamed = !Objects.equals(current.get("name"), f.name().trim())
                 || ((Number) current.get("plant_type_id")).longValue() != f.plant_type_id();
         if (renamed && farm.exists("SELECT COUNT(*) FROM cultivation_procedures WHERE plant_type_id = ? AND name = ?",
                 f.plant_type_id(), f.name().trim())) {
-            throw LoiApiException.conflict("name", "Quy trình đã tồn tại.");
+            throw ApiException.conflict("name", "Quy trình đã tồn tại.");
         }
         farm.update("UPDATE cultivation_procedures SET plant_type_id = ?, name = ?, standards_note = ? WHERE id = ?",
                 f.plant_type_id(), f.name().trim(), text(f.standards_note()), id);

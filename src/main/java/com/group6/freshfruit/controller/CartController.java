@@ -3,7 +3,7 @@ package com.group6.freshfruit.controller;
 import com.group6.freshfruit.dto.CartItemRequest;
 import com.group6.freshfruit.dto.AddComboToCartRequest;
 import com.group6.freshfruit.service.CartService;
-import com.group6.freshfruit.util.GioKhachCookie;
+import com.group6.freshfruit.util.GuestCartCookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * API giỏ hàng. Chưa đăng nhập: dùng giỏ tạm theo cookie ff_guest (util/GioKhachCookie); đã đăng nhập: giỏ tài khoản.
+ * API giỏ hàng. Chưa đăng nhập: dùng giỏ tạm theo cookie ff_guest (util/GuestCartCookie); đã đăng nhập: giỏ tài khoản.
  * Quyền ở config/SecurityConfig: mọi API giỏ mở cho khách, riêng /gop cần đăng nhập.
  */
 @RestController
@@ -79,7 +79,7 @@ class CartController {
     @PostMapping("/gop")
     Object gop(@RequestBody Map<String, String> body, Principal user, HttpServletRequest req, HttpServletResponse res) {
         service.chonGop(body.get("lua_chon"), user.getName(), token(req));
-        GioKhachCookie.xoa(res);
+        GuestCartCookie.xoa(res);
         return Map.of("ok", true);
     }
 
@@ -88,14 +88,14 @@ class CartController {
     }
 
     private static String token(HttpServletRequest req) {
-        return GioKhachCookie.doc(req).orElse(null);
+        return GuestCartCookie.doc(req).orElse(null);
     }
 
     /** Khách chưa đăng nhập thêm hàng lần đầu: sinh mã và đặt cookie. Mỗi lần thêm đều gia hạn cookie 7 ngày. */
     private static String tokenDeThem(Principal user, HttpServletRequest req, HttpServletResponse res) {
         if (user != null) return null;
-        String ma = GioKhachCookie.doc(req).orElseGet(GioKhachCookie::taoMa);
-        GioKhachCookie.dat(res, ma);
+        String ma = GuestCartCookie.doc(req).orElseGet(GuestCartCookie::taoMa);
+        GuestCartCookie.dat(res, ma);
         return ma;
     }
 }

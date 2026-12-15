@@ -1,10 +1,10 @@
 package com.group6.freshfruit.service;
 
-import com.group6.freshfruit.config.LoiApiException;
-import com.group6.freshfruit.dto.MuaVuRequest;
-import com.group6.freshfruit.dto.ThuHoachRequest.QuyetDinh;
-import com.group6.freshfruit.repository.SanPhamRepository;
-import com.group6.freshfruit.repository.TrangTraiRepository;
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.dto.CropSeasonRequest;
+import com.group6.freshfruit.dto.HarvestRequest.QuyetDinh;
+import com.group6.freshfruit.repository.ProductRepository;
+import com.group6.freshfruit.repository.FarmRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -20,7 +20,7 @@ import org.springframework.transaction.interceptor.TransactionInterceptor;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-class MuaVuServiceTest {
+class CropSeasonServiceTest {
     private static final LocalDate START = LocalDate.of(2026, 12, 1);
     private static final List<Map<String, Object>> STAGES = List.of(
             Map.of("id", 1L, "name", "Ươm", "expected_days", 2),
@@ -35,7 +35,7 @@ class MuaVuServiceTest {
             row.put("stage_id", stage);
             row.put("last_record", START.plusDays(day - age).toString());
         }
-        return MuaVuService.withProgress(row, STAGES, START.plusDays(day));
+        return CropSeasonService.withProgress(row, STAGES, START.plusDays(day));
     }
 
     @Test
@@ -58,13 +58,13 @@ class MuaVuServiceTest {
         assertEquals("late", progress(11, 5, 1).get("progress_status"));
     }
 
-    private MuaVuRequest plan(long house) {
-        return new MuaVuRequest(house, 1L, 2L, BigDecimal.TEN, 30, START, START.plusDays(10));
+    private CropSeasonRequest plan(long house) {
+        return new CropSeasonRequest(house, 1L, 2L, BigDecimal.TEN, 30, START, START.plusDays(10));
     }
 
     @Test
     void khoaTheoIdTraTheoThuTuChon() {
-        var service = spy(new MuaVuService(null, null, null, null));
+        var service = spy(new CropSeasonService(null, null, null, null));
         var a = plan(1);
         var b = plan(2);
         doReturn(11L).when(service).create(a);
@@ -83,13 +83,13 @@ class MuaVuServiceTest {
         var advice = new TransactionInterceptor();
         advice.setTransactionManager(manager);
         advice.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
-        var target = spy(new MuaVuService(null, null, null, null));
+        var target = spy(new CropSeasonService(null, null, null, null));
         doReturn(11L).when(target).create(plan(1));
-        doThrow(LoiApiException.conflict("greenhouse_id", "Nhà kính đang bận.")).when(target).create(plan(2));
+        doThrow(ApiException.conflict("greenhouse_id", "Nhà kính đang bận.")).when(target).create(plan(2));
         var proxy = new ProxyFactory(target);
         proxy.addAdvice(advice);
-        var service = (MuaVuService) proxy.getProxy();
-        assertThrows(LoiApiException.class, () -> service.createMany(List.of(plan(1), plan(2))));
+        var service = (CropSeasonService) proxy.getProxy();
+        assertThrows(ApiException.class, () -> service.createMany(List.of(plan(1), plan(2))));
         var order = inOrder(manager, target);
         order.verify(manager).getTransaction(any());
         order.verify(target).create(plan(1));
@@ -100,19 +100,19 @@ class MuaVuServiceTest {
 
     @Test
     void tuChoiNhaKinhTrungTruocKhiGhi() {
-        var service = spy(new MuaVuService(null, null, null, null));
-        assertThrows(LoiApiException.class, () -> service.createMany(List.of(plan(1), plan(1))));
+        var service = spy(new CropSeasonService(null, null, null, null));
+        assertThrows(ApiException.class, () -> service.createMany(List.of(plan(1), plan(1))));
         verify(service, never()).create(any());
     }
 
     @Test
     void khongDuyetKhiConSuCo() {
-        var farm = mock(TrangTraiRepository.class);
-        var products = mock(SanPhamRepository.class);
-        var service = new ThuHoachService(farm, products, null, null);
+        var farm = mock(FarmRepository.class);
+        var products = mock(ProductRepository.class);
+        var service = new HarvestService(farm, products, null, null);
         when(farm.rows(startsWith("SELECT c.id"), eq(2L), eq(0L))).thenReturn(List.of(Map.of("id", 5L)));
         when(farm.rows(startsWith("SELECT id FROM farm_records"), eq(5L))).thenReturn(List.of(Map.of("id", 9L)));
-        var error = assertThrows(LoiApiException.class, () -> service.decide(2, new QuyetDinh("approved", null), "user"));
+        var error = assertThrows(ApiException.class, () -> service.decide(2, new QuyetDinh("approved", null), "user"));
         assertTrue(error.getMessage().contains("sự cố"));
         verify(farm, never()).update(anyString(), any(Object[].class));
     }

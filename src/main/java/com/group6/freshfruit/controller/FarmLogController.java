@@ -1,20 +1,20 @@
 package com.group6.freshfruit.controller;
 
-import com.group6.freshfruit.dto.GhiNhanRequest;
-import com.group6.freshfruit.service.GhiNhanService;
+import com.group6.freshfruit.dto.FarmLogRequest;
+import com.group6.freshfruit.service.FarmLogService;
 import jakarta.validation.Valid;
 import java.security.Principal;
 import java.util.Map;
 import org.springframework.web.bind.annotation.*;
 
-/** API nhật ký, tình trạng, sự cố. Quyền kiểm ở config/BaoMatConfig. */
+/** API nhật ký, tình trạng, sự cố. Quyền kiểm ở config/SecurityConfig. */
 @RestController
 @RequestMapping("/api/quan-tri")
-class GhiNhanController {
+class FarmLogController {
 
-    private final GhiNhanService service;
+    private final FarmLogService service;
 
-    GhiNhanController(GhiNhanService service) {
+    FarmLogController(FarmLogService service) {
         this.service = service;
     }
 
@@ -25,17 +25,17 @@ class GhiNhanController {
     }
 
     @PostMapping("/mua-vu/{id}/nhat-ky")
-    Object diary(@PathVariable long id, @Valid @RequestBody GhiNhanRequest form, Principal user) {
+    Object diary(@PathVariable long id, @Valid @RequestBody FarmLogRequest form, Principal user) {
         return Map.of("data", Map.of("id", service.diary(id, form, user.getName())));
     }
 
     @PostMapping("/mua-vu/{id}/tinh-trang")
-    Object condition(@PathVariable long id, @Valid @RequestBody GhiNhanRequest form, Principal user) {
+    Object condition(@PathVariable long id, @Valid @RequestBody FarmLogRequest form, Principal user) {
         return Map.of("data", Map.of("id", service.condition(id, form, user.getName())));
     }
 
     @PostMapping("/mua-vu/{id}/su-co")
-    Object report(@PathVariable long id, @Valid @RequestBody GhiNhanRequest form, Principal user) {
+    Object report(@PathVariable long id, @Valid @RequestBody FarmLogRequest form, Principal user) {
         return Map.of("data", Map.of("id", service.report(id, form, user.getName())));
     }
 
@@ -51,13 +51,13 @@ class GhiNhanController {
     }
 
     @PatchMapping("/su-co/{id}/xu-ly")
-    Object handle(@PathVariable long id, @Valid @RequestBody GhiNhanRequest form, Principal user) {
+    Object handle(@PathVariable long id, @Valid @RequestBody FarmLogRequest form, Principal user) {
         service.handle(id, form, user.getName());
         return Map.of("data", Map.of("id", id));
     }
 
     @PostMapping("/su-co/{id}/{kind:yeu-cau-bo-sung|phan-hoi}")
-    Object comment(@PathVariable long id, @PathVariable String kind, @Valid @RequestBody GhiNhanRequest form, Principal user) {
+    Object comment(@PathVariable long id, @PathVariable String kind, @Valid @RequestBody FarmLogRequest form, Principal user) {
         service.comment(id, "phan-hoi".equals(kind) ? "[Hướng xử lý] " : "[Yêu cầu bổ sung] ", form, user.getName());
         return Map.of("data", Map.of("id", id));
     }

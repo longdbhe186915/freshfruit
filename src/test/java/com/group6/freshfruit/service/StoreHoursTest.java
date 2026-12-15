@@ -8,10 +8,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.group6.freshfruit.config.LoiApiException;
-import com.group6.freshfruit.repository.CauHinhBanHangRepository;
-import com.group6.freshfruit.repository.NguoiDungRepository;
-import com.group6.freshfruit.util.ThoiGian;
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.repository.SalesSettingsRepository;
+import com.group6.freshfruit.repository.UserRepository;
+import com.group6.freshfruit.util.TimeUtil;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -19,13 +19,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
 /** Giờ mở cửa 07:00–21:00 giờ Việt Nam: mở trong [mở, đóng), giờ mở lại, và kiểm dữ liệu nhập. */
-class GioMoCuaTest {
+class StoreHoursTest {
 
-    private static final GioMoCua GIO = new GioMoCua(LocalTime.of(7, 0), LocalTime.of(21, 0));
+    private static final StoreHours GIO = new StoreHours(LocalTime.of(7, 0), LocalTime.of(21, 0));
 
     /** Đồng hồ cố định ở giờ Việt Nam cho ngày 13/12/2026. */
     private static Clock luc(int gio, int phut) {
-        var vn = LocalDateTime.of(2026, 12, 13, gio, phut).atZone(ThoiGian.VN);
+        var vn = LocalDateTime.of(2026, 12, 13, gio, phut).atZone(TimeUtil.VN);
         return Clock.fixed(vn.toInstant(), java.time.ZoneOffset.UTC); // máy chủ chạy UTC vẫn phải tính theo VN
     }
 
@@ -46,31 +46,31 @@ class GioMoCuaTest {
 
     @Test
     void tuChuoiHopLe() {
-        assertEquals(GIO, GioMoCua.tuChuoi("07:00", "21:00"));
+        assertEquals(GIO, StoreHours.tuChuoi("07:00", "21:00"));
     }
 
     @Test
     void tuChuoiSaiBaoDungO() {
-        assertEquals("gio_mo", assertThrows(LoiApiException.class, () -> GioMoCua.tuChuoi("7:00", "21:00")).field());
-        assertEquals("gio_mo", assertThrows(LoiApiException.class, () -> GioMoCua.tuChuoi(null, "21:00")).field());
-        assertEquals("gio_mo", assertThrows(LoiApiException.class, () -> GioMoCua.tuChuoi("24:00", "23:00")).field());
-        assertEquals("gio_dong", assertThrows(LoiApiException.class, () -> GioMoCua.tuChuoi("07:00", "21:00:00")).field());
-        var bangNhau = assertThrows(LoiApiException.class, () -> GioMoCua.tuChuoi("09:00", "09:00"));
+        assertEquals("gio_mo", assertThrows(ApiException.class, () -> StoreHours.tuChuoi("7:00", "21:00")).field());
+        assertEquals("gio_mo", assertThrows(ApiException.class, () -> StoreHours.tuChuoi(null, "21:00")).field());
+        assertEquals("gio_mo", assertThrows(ApiException.class, () -> StoreHours.tuChuoi("24:00", "23:00")).field());
+        assertEquals("gio_dong", assertThrows(ApiException.class, () -> StoreHours.tuChuoi("07:00", "21:00:00")).field());
+        var bangNhau = assertThrows(ApiException.class, () -> StoreHours.tuChuoi("09:00", "09:00"));
         assertEquals(HttpStatus.BAD_REQUEST, bangNhau.status());
         assertEquals("gio_dong", bangNhau.field());
-        assertEquals("gio_dong", assertThrows(LoiApiException.class, () -> GioMoCua.tuChuoi("22:00", "06:00")).field());
+        assertEquals("gio_dong", assertThrows(ApiException.class, () -> StoreHours.tuChuoi("22:00", "06:00")).field());
     }
 
     @Test
     void ngoaiGioNem409StoreClosed() {
-        var repo = mock(CauHinhBanHangRepository.class);
-        var people = mock(NguoiDungRepository.class);
+        var repo = mock(SalesSettingsRepository.class);
+        var people = mock(UserRepository.class);
         when(people.shopId()).thenReturn(1L);
         when(repo.gioMoCua(1L)).thenReturn(GIO);
 
-        new GioMoCuaService(repo, people, luc(10, 0)).kiemTraDangMo();
+        new StoreHoursService(repo, people, luc(10, 0)).kiemTraDangMo();
 
-        var e = assertThrows(LoiApiException.class, () -> new GioMoCuaService(repo, people, luc(22, 0)).kiemTraDangMo());
+        var e = assertThrows(ApiException.class, () -> new StoreHoursService(repo, people, luc(22, 0)).kiemTraDangMo());
         assertEquals(HttpStatus.CONFLICT, e.status());
         assertEquals("STORE_CLOSED", e.code());
         assertTrue(e.getMessage().contains("07:00 ngày 14/12/2026"), e.getMessage());
@@ -78,14 +78,14 @@ class GioMoCuaTest {
 
     @Test
     void luuSaiKhongGhiDb() {
-        var repo = mock(CauHinhBanHangRepository.class);
-        var people = mock(NguoiDungRepository.class);
-        var service = new GioMoCuaService(repo, people, luc(10, 0));
-        assertThrows(LoiApiException.class, () -> service.luu("21:00", "07:00"));
+        var repo = mock(SalesSettingsRepository.class);
+        var people = mock(UserRepository.class);
+        var service = new StoreHoursService(repo, people, luc(10, 0));
+        assertThrows(ApiException.class, () -> service.luu("21:00", "07:00"));
         org.mockito.Mockito.verifyNoInteractions(repo);
 
         when(people.shopId()).thenReturn(1L);
         service.luu("06:30", "22:00");
-        verify(repo).luuGioMoCua(1L, new GioMoCua(LocalTime.of(6, 30), LocalTime.of(22, 0)));
+        verify(repo).luuGioMoCua(1L, new StoreHours(LocalTime.of(6, 30), LocalTime.of(22, 0)));
     }
 }

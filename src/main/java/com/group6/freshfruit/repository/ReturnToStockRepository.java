@@ -4,9 +4,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 @Repository
-public class HoanKhoRepository {
+public class ReturnToStockRepository {
     private final JdbcClient jdbc;
-    HoanKhoRepository(JdbcClient jdbc){this.jdbc=jdbc;}
+    ReturnToStockRepository(JdbcClient jdbc){this.jdbc=jdbc;}
     public Optional<Long> orderId(long id){return jdbc.sql("SELECT order_id FROM shipments WHERE id=?").param(id).query(Long.class).optional();}
     public Map<String,Object> lockShipment(long id){return jdbc.sql("SELECT id,order_id,status_code,delivery_staff_id FROM shipments WHERE id=? FOR UPDATE").param(id).query().singleRow();}
     public void lockOrder(long id){jdbc.sql("SELECT id FROM orders WHERE id=? FOR UPDATE").param(id).query(Long.class).single();}

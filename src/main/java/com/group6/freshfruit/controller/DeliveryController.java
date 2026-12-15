@@ -1,11 +1,11 @@
 package com.group6.freshfruit.controller;
 
 import com.group6.freshfruit.dto.CompleteDeliveryRequest;
-import com.group6.freshfruit.dto.BanGiaoRequest;
-import com.group6.freshfruit.dto.HenGiaoLaiRequest;
+import com.group6.freshfruit.dto.HandoverRequest;
+import com.group6.freshfruit.dto.RescheduleDeliveryRequest;
 import com.group6.freshfruit.dto.AssignRequest;
 import com.group6.freshfruit.dto.StockOutRequest;
-import com.group6.freshfruit.dto.YeuCauHoanKhoRequest;
+import com.group6.freshfruit.dto.ReturnToStockRequest;
 import com.group6.freshfruit.service.DeliveryService;
 import com.group6.freshfruit.service.StockOutService;
 import jakarta.validation.Valid;
@@ -65,19 +65,19 @@ class DeliveryController {
     }
 
     @PostMapping("/api/quan-tri/van-don/{id}/ban-giao")
-    Object handOver(@PathVariable Long id, @Valid @RequestBody BanGiaoRequest form) {
+    Object handOver(@PathVariable Long id, @Valid @RequestBody HandoverRequest form) {
         delivery.handOver(id, form.nhan_vien_id(), form.phan_cong_luc());
         return Map.of("ok", true);
     }
 
     @PostMapping("/api/quan-tri/van-don/{id}/giao-lai")
-    Object reschedule(@PathVariable Long id, @Valid @RequestBody HenGiaoLaiRequest form, Principal user) {
+    Object reschedule(@PathVariable Long id, @Valid @RequestBody RescheduleDeliveryRequest form, Principal user) {
         delivery.reschedule(id, form, user.getName());
         return Map.of("ok", true);
     }
 
     @PostMapping("/api/quan-tri/van-don/{id}/hoan-kho")
-    Object requestReturn(@PathVariable Long id, @Valid @RequestBody YeuCauHoanKhoRequest form, Principal user) {
+    Object requestReturn(@PathVariable Long id, @Valid @RequestBody ReturnToStockRequest form, Principal user) {
         delivery.requestReturn(id, form, user.getName());
         return Map.of("ok", true);
     }

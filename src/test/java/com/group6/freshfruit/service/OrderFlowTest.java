@@ -190,11 +190,11 @@ class OrderFlowTest {
         variants.setPrice(sku5, new BigDecimal("240000"), owner);
         variants.setSelling(sku5, true);
         em.flush();
-        cart.add(new CartItemRequest(sku5, 1), customer);
-        long big = orders.place(new PlaceOrderRequest(addr, slot, date, "cod", "k5-" + suffix), customer);
+        cart.add(new CartItemRequest(sku5, 1), customer, null);
+        long big = orders.place(new PlaceOrderRequest(addr, date, "cod", "k5-" + suffix), customer);
         assertEquals(0, new BigDecimal("2").compareTo(jdbc.sql("SELECT fn_lot_raw_kg(?)").param(lot).query(BigDecimal.class).single()), "7 kg - 5 kg của gói 5 kg");
         assertEquals(1L, jdbc.sql("SELECT reserved FROM v_stock_by_lot_variant WHERE lot_id = ? AND variant_id = ?").params(lot, sku5).query(Long.class).single());
-        assertThrows(ApiException.class, () -> cart.add(new CartItemRequest(sku5, 1), customer), "còn 2 kg thô, không đủ thêm gói 5 kg");
+        assertThrows(ApiException.class, () -> cart.add(new CartItemRequest(sku5, 1), customer, null), "còn 2 kg thô, không đủ thêm gói 5 kg");
         orders.cancel(big, "thử", customer);
         assertThrows(ApiException.class, () -> orders.approve(order, owner), "đơn đã hủy không duyệt được");
 
@@ -261,18 +261,17 @@ class OrderFlowTest {
         Long category = categories.create("DM " + suffix, null);
         long plant = jdbc.sql("SELECT id FROM plant_types ORDER BY id LIMIT 1").query(Long.class).single();
         Long product = products.save(null, new ProductRequest("SP " + suffix, "", category, plant, List.of()));
-        Long sku = variants.create(product, BigDecimal.ONE, "kg");
+        Long sku = variants.create(product, BigDecimal.ONE, "kg", null, null);
         variants.setPrice(sku, new BigDecimal("50000"), owner);
         variants.setSelling(sku, true);
         products.setSelling(product, true);
         em.flush();
         var today = DocumentCode.homNay();
         Long receipt = receipts.create(new PurchaseReceiptRequest(supplier,
-                List.of(new PurchaseReceiptLineRequest(product, new BigDecimal("10"), new BigDecimal("20000"), today.minusDays(1), today.plusDays(9), ""))), staff);
+                List.of(new PurchaseReceiptLineRequest(product, new BigDecimal("10"), new BigDecimal("20000"), today.minusDays(1), today.plusDays(9)))), staff);
         long lineId = ((Number) ((List<Map<String, Object>>) receipts.get(receipt).get("dong")).get(0).get("id")).longValue();
         receipts.check(lineId, new LineCheckRequest(new BigDecimal("10"), BigDecimal.ZERO, null), staff);
         long lot = ((Number) ((List<Map<String, Object>>) receipts.get(receipt).get("dong")).get(0).get("lo_id")).longValue();
-        kho.create(new StockSlipRequest("dong_goi", lot, sku, 5, null, null, null), staff);
 
         long shop = jdbc.sql("SELECT shop_id FROM users WHERE email = ?").param(owner).query(Long.class).single();
         var zoneKey = new GeneratedKeyHolder();
@@ -311,7 +310,7 @@ class OrderFlowTest {
         }
         assertEquals(LocalDateTime.ofInstant(han, ZoneOffset.UTC), jdbc.sql("SELECT payment_due_at FROM orders WHERE id = ?")
                 .param(paid).query(LocalDateTime.class).single());
-        assertEquals(3L, jdbc.sql(conBan).params(lot, sku).query(Long.class).single(), "5 gói - 2 giữ cho đơn");
+        assertEquals(0L, jdbc.sql(conBan).params(lot, sku).query(Long.class).single(), "gói chỉ được đóng khi đặt đơn: đóng 2, giữ cả 2");
         assertEquals(0, dongGio(customer).size(), "giỏ được xóa sau khi đặt");
         String ma = payments.taoLink(paid, customer).get("ma_giao_dich");
         assertEquals("created", jdbc.sql("SELECT status_code FROM payment_transactions WHERE gateway_txn_ref = ?")
@@ -329,7 +328,7 @@ class OrderFlowTest {
         assertTrue(diem > 0, "cấu hình điểm phải cho dùng điểm");
         cart.add(new CartItemRequest(sku, 1), customer, null);
         long overdue = orders.place(new PlaceOrderRequest(addr, date, "online", "o2-" + suffix, null, diem), customer);
-        assertEquals(2L, jdbc.sql(conBan).params(lot, sku).query(Long.class).single());
+        assertEquals(0L, jdbc.sql(conBan).params(lot, sku).query(Long.class).single());
 
         // 4. Đúng mốc hạn: chưa quá hạn, job không hủy.
         datGio(han);
@@ -341,7 +340,7 @@ class OrderFlowTest {
         job.chay();
         assertEquals("cancelled", orders.detail(overdue).get("trang_thai"));
         assertEquals("pending_confirm", orders.detail(paid).get("trang_thai"), "đơn đã trả không bị hủy");
-        assertEquals(3L, jdbc.sql(conBan).params(lot, sku).query(Long.class).single(), "nhả 1 gói của đơn quá hạn");
+        assertEquals(1L, jdbc.sql(conBan).params(lot, sku).query(Long.class).single(), "nhả 1 gói của đơn quá hạn: đã đóng 3, còn giữ 2");
         assertEquals(customerId, jdbc.sql("SELECT created_by FROM stock_documents WHERE order_id = ? AND doc_type_code = 'release'")
                 .param(overdue).query(Long.class).single());
         assertEquals(diem, jdbc.sql("""
@@ -366,18 +365,17 @@ class OrderFlowTest {
         Long category = categories.create("DM " + suffix, null);
         long plant = jdbc.sql("SELECT id FROM plant_types ORDER BY id LIMIT 1").query(Long.class).single();
         Long product = products.save(null, new ProductRequest("SP " + suffix, "", category, plant, List.of()));
-        Long sku = variants.create(product, BigDecimal.ONE, "kg");
+        Long sku = variants.create(product, BigDecimal.ONE, "kg", null, null);
         variants.setPrice(sku, new BigDecimal("20000"), owner);
         variants.setSelling(sku, true);
         products.setSelling(product, true);
         em.flush();
         var today = DocumentCode.homNay();
         Long receipt = receipts.create(new PurchaseReceiptRequest(supplier,
-                List.of(new PurchaseReceiptLineRequest(product, new BigDecimal("20"), new BigDecimal("10000"), today.minusDays(1), today.plusDays(9), ""))), staff);
+                List.of(new PurchaseReceiptLineRequest(product, new BigDecimal("20"), new BigDecimal("10000"), today.minusDays(1), today.plusDays(9)))), staff);
         long lineId = ((Number) ((List<Map<String, Object>>) receipts.get(receipt).get("dong")).get(0).get("id")).longValue();
         receipts.check(lineId, new LineCheckRequest(new BigDecimal("20"), BigDecimal.ZERO, null), staff);
         long lot = ((Number) ((List<Map<String, Object>>) receipts.get(receipt).get("dong")).get(0).get("lo_id")).longValue();
-        kho.create(new StockSlipRequest("dong_goi", lot, sku, 15, null, null, null), staff);
 
         // Vùng phí 25.000, miễn phí từ 500.000. Sức chứa ngày = 1 khung thử, còn đúng 2 chỗ cho ngày giao (hoàn tác sau test).
         long shop = jdbc.sql("SELECT shop_id FROM users WHERE email = ?").param(owner).query(Long.class).single();

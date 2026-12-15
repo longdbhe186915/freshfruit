@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.ObjectMapper;
 
 /** Cong cu thu cong; chi --apply moi thay schema, khong chay seed/job cua ung dung. */
-class CapNhatChungTu {
+class UpdateSupplierDocuments {
     @Configuration(proxyBeanMethods = false)
     @ImportAutoConfiguration(DataSourceAutoConfiguration.class)
     static class KetNoi {}

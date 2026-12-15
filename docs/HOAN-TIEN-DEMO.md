@@ -21,10 +21,10 @@ Trên DB khác, chạy migration trước ứng dụng mới (DB Railway dùng c
 ```powershell
 mvn -DskipTests compile dependency:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/db-migration-classpath.txt
 $refundClasspath = 'target/classes;' + (Get-Content -Raw target/db-migration-classpath.txt).Trim()
-java --class-path $refundClasspath tools/db/CapNhatHoanTien.java --apply railway C:\Backups\freshfruit-refunds-v1
+java --class-path $refundClasspath tools/db/UpdateRefunds.java --apply railway C:\Backups\freshfruit-refunds-v1
 ```
 Thư mục backup phải mới và nằm ngoài repo. Tool lưu snapshot các bảng đơn/vận đơn/khiếu nại/sổ kho trước CREATE TABLE IF NOT EXISTS. DDL tự commit; không có DROP/DELETE. Không đưa backup/bằng chứng thật vào Git.
 
-Hợp đồng mới được người dùng giao triển khai: `KhoService.nhanHoan(orderId, lines, reason, email)` ghi phiếu return_in cho dòng đạt cùng transaction của HoanKhoService; `DonHangService.markReturned(orderId, reason, email)` chuyển delivering -> delivery_failed qua cách đổi trạng thái có điều kiện đang có. Không thay hợp đồng/spec khóa trước đó; tài liệu này là phần mở rộng cho luồng demo được chấp thuận trong phiên.
+Hợp đồng mới được người dùng giao triển khai: `KhoService.nhanHoan(orderId, lines, reason, email)` ghi phiếu return_in cho dòng đạt cùng transaction của ReturnToStockService; `DonHangService.markReturned(orderId, reason, email)` chuyển delivering -> delivery_failed qua cách đổi trạng thái có điều kiện đang có. Không thay hợp đồng/spec khóa trước đó; tài liệu này là phần mở rộng cho luồng demo được chấp thuận trong phiên.
 
 Kết quả kiểm tra: Maven verify 208 test qua; sau đó lọc chặt các dòng khiếu nại đúng đơn và chạy lại 11 test HoanTien (gồm 2 unit mới) qua. Node 20 test qua; git diff --check qua. DB kiểm nhận đủ/thiếu/hỏng, không cộng tồn hai lần, lô khóa bị chặn, COD chưa thu và online thiếu chữ ký bị chặn, hoàn vượt tiền hàng bị chặn, xác nhận trùng bị chặn, COD giữ nguyên và hoàn một phần vẫn paid; rollback khi đổi trạng thái đơn thất bại và khi gửi thông báo hoàn tiền lỗi. HTTP thật kiểm chủ shop 200/staff và khách 403, tiền âm 400. Chưa kiểm trực quan mobile. Khiếu nại tạo mới của khách vẫn là luồng demo cũ; trang hoàn tiền dùng các khiếu nại thực trong DB, không lấy từ localStorage.

@@ -8,7 +8,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** Chia giảm voucher + điểm xuống dòng đơn: tổng khớp, không dòng nào âm hay vượt thành tiền. */
-class ChiaGiamTest {
+class DiscountSplitTest {
 
     private static List<BigDecimal> bd(long... v) {
         return java.util.Arrays.stream(v).mapToObj(BigDecimal::valueOf).toList();
@@ -27,7 +27,7 @@ class ChiaGiamTest {
     @Test
     void chiaTheoTyLeVaDonPhanLe() {
         var thanhTien = bd(90000, 120000);
-        var giam = DonHangService.chiaGiam(thanhTien, BigDecimal.valueOf(26000));
+        var giam = OrderService.chiaGiam(thanhTien, BigDecimal.valueOf(26000));
         assertHopLe(thanhTien, BigDecimal.valueOf(26000), giam);
         assertEquals(0, giam.get(0).compareTo(BigDecimal.valueOf(11143)));
         assertEquals(0, giam.get(1).compareTo(BigDecimal.valueOf(14857)));
@@ -37,21 +37,21 @@ class ChiaGiamTest {
     void phanLeKhongDonVaoDongCuoiKhiDongCuoiNho() {
         // Dòng cuối chỉ 1 đồng: phần lẻ phải rải sang dòng khác, không làm dòng cuối âm.
         var thanhTien = bd(99999, 1);
-        var giam = DonHangService.chiaGiam(thanhTien, BigDecimal.valueOf(100000));
+        var giam = OrderService.chiaGiam(thanhTien, BigDecimal.valueOf(100000));
         assertHopLe(thanhTien, BigDecimal.valueOf(100000), giam);
     }
 
     @Test
     void khongGiamThiMoiDongBangKhong() {
         var thanhTien = bd(50000, 30000);
-        var giam = DonHangService.chiaGiam(thanhTien, BigDecimal.ZERO);
+        var giam = OrderService.chiaGiam(thanhTien, BigDecimal.ZERO);
         assertHopLe(thanhTien, BigDecimal.ZERO, giam);
     }
 
     @Test
     void baDongLamTronXuong() {
         var thanhTien = bd(33333, 33333, 33334);
-        var giam = DonHangService.chiaGiam(thanhTien, BigDecimal.valueOf(10001));
+        var giam = OrderService.chiaGiam(thanhTien, BigDecimal.valueOf(10001));
         assertHopLe(thanhTien, BigDecimal.valueOf(10001), giam);
     }
 }

@@ -9,9 +9,9 @@ import java.util.Objects;
 
 /**
  * Gộp giỏ tạm (khách chưa đăng nhập) vào giỏ tài khoản (SPEC feat-dat-hang 2.2). Thuần, không đọc DB, để test.
- * GioHangService đọc hai giỏ, gọi quyetDinh() rồi gop(), sau đó ghi kết quả.
+ * CartService đọc hai giỏ, gọi quyetDinh() rồi gop(), sau đó ghi kết quả.
  */
-public final class GopGio {
+public final class CartMerge {
 
     /** Tối đa mỗi dòng giỏ, như khi thêm vào giỏ. */
     public static final int TOI_DA = 99;
@@ -30,7 +30,7 @@ public final class GopGio {
         HOI
     }
 
-    private GopGio() {}
+    private CartMerge() {}
 
     public static QuyetDinh quyetDinh(boolean tamCoHang, boolean taiKhoanCoHang, boolean tuThanhToan) {
         if (!tamCoHang) return QuyetDinh.KHONG_LAM_GI;
@@ -44,8 +44,8 @@ public final class GopGio {
      */
     public static List<Dong> gop(List<Dong> taiKhoan, List<Dong> tam) {
         Map<String, Dong> ketQua = new LinkedHashMap<>();
-        for (Dong d : taiKhoan) ketQua.merge(khoa(d), d, GopGio::cong);
-        for (Dong d : tam) ketQua.merge(khoa(d), d, GopGio::cong);
+        for (Dong d : taiKhoan) ketQua.merge(khoa(d), d, CartMerge::cong);
+        for (Dong d : tam) ketQua.merge(khoa(d), d, CartMerge::cong);
         return new ArrayList<>(ketQua.values());
     }
 

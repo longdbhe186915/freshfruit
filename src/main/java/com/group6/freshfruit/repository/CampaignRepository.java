@@ -1,6 +1,6 @@
 package com.group6.freshfruit.repository;
 
-import com.group6.freshfruit.util.TimKiem;
+import com.group6.freshfruit.util.TextSearch;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -44,19 +44,19 @@ public class CampaignRepository {
         this.jdbc = jdbc;
     }
 
-    public List<ChienDich> cuaShop(long shopId, String trangThai, String tuKhoa) {
+    public List<Campaign> cuaShop(long shopId, String trangThai, String tuKhoa) {
         return jdbc.sql("SELECT " + COT + """
                         FROM campaigns c
                         WHERE c.shop_id = ?
                           AND (? IS NULL OR c.status_code = ?)
                         ORDER BY c.starts_at DESC, c.id DESC""")
                 .params(shopId, trangThai, trangThai)
-                .query((rs, n) -> new ChienDich(rs.getLong("id"), rs.getString("name"), rs.getString("banner_url"),
+                .query((rs, n) -> new Campaign(rs.getLong("id"), rs.getString("name"), rs.getString("banner_url"),
                         rs.getString("description"), rs.getTimestamp("starts_at").toLocalDateTime(),
                         rs.getTimestamp("ends_at").toLocalDateTime(), rs.getString("status_code"),
                         rs.getInt("so_san_pham")))
                 .list().stream()
-                .filter(c -> TimKiem.khop(c.ten(), tuKhoa))
+                .filter(c -> TextSearch.khop(c.ten(), tuKhoa))
                 .toList();
     }
 

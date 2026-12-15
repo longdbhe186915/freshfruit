@@ -11,7 +11,7 @@ import org.springframework.stereotype.Repository;
 
 /** Hộp thông báo (`notifications`) của từng người dùng. */
 @Repository
-public class ThongBaoRepository {
+public class NotificationRepository {
 
     /** Một thông báo trả cho API danh sách và chi tiết. */
     public record ThongBao(long id, String loai, String tieu_de, String noi_dung, String du_lieu,
@@ -23,14 +23,14 @@ public class ThongBaoRepository {
 
     private final JdbcClient jdbc;
 
-    ThongBaoRepository(JdbcClient jdbc) {
+    NotificationRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 
     public List<ThongBao> list(long userId) {
         return jdbc.sql("SELECT " + COT + " FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 100")
                 .param(userId)
-                .query(ThongBaoRepository::map)
+                .query(NotificationRepository::map)
                 .list();
     }
 
@@ -44,7 +44,7 @@ public class ThongBaoRepository {
     public Optional<ThongBao> find(long userId, long id) {
         return jdbc.sql("SELECT " + COT + " FROM notifications WHERE id = ? AND user_id = ?")
                 .params(id, userId)
-                .query(ThongBaoRepository::map)
+                .query(NotificationRepository::map)
                 .optional();
     }
 

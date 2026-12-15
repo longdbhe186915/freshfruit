@@ -5,9 +5,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 @Repository
-public class HoanTienRepository {
+public class RefundRepository {
     private final JdbcClient jdbc;
-    HoanTienRepository(JdbcClient jdbc){this.jdbc=jdbc;}
+    RefundRepository(JdbcClient jdbc){this.jdbc=jdbc;}
     private static final String ORDER="""
         SELECT o.id AS order_id,o.order_no AS ma_don,o.user_id,o.status_code,o.payment_status_code,o.payment_method_code,
                t.total AS tong_tien,s.status_code AS van_don,
@@ -17,7 +17,7 @@ public class HoanTienRepository {
         FROM orders o JOIN v_order_totals t ON t.order_id=o.id LEFT JOIN shipments s ON s.order_id=o.id
         """;
     public Optional<Map<String,Object>> order(long id){return jdbc.sql(ORDER+" WHERE o.id=?").param(id).query().listOfRows().stream().findFirst();}
-    public void lockOrder(long id){jdbc.sql("SELECT id FROM orders WHERE id=? FOR UPDATE").param(id).query(Long.class).optional().orElseThrow(()->com.group6.freshfruit.config.LoiApiException.notFound("Không có đơn."));}
+    public void lockOrder(long id){jdbc.sql("SELECT id FROM orders WHERE id=? FOR UPDATE").param(id).query(Long.class).optional().orElseThrow(()->com.group6.freshfruit.config.ApiException.notFound("Không có đơn."));}
     public List<Map<String,Object>> candidates(){return jdbc.sql(ORDER+" WHERE o.payment_status_code='paid' AND NOT EXISTS(SELECT 1 FROM order_refunds r WHERE r.order_id=o.id) ORDER BY o.id DESC").query().listOfRows();}
     public List<Map<String,Object>> complaints(long order){return jdbc.sql("""
         SELECT c.id,c.order_id,c.user_id,c.status_code,c.resolution_type_code,c.refund_amount,

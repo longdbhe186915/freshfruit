@@ -1,8 +1,8 @@
 package com.group6.freshfruit.controller;
 
-import com.group6.freshfruit.config.BaoMatConfig;
-import com.group6.freshfruit.service.ThuHoachService;
-import com.group6.freshfruit.service.TruyXuatService;
+import com.group6.freshfruit.config.SecurityConfig;
+import com.group6.freshfruit.service.HarvestService;
+import com.group6.freshfruit.service.TraceabilityService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -22,12 +22,12 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest({ThuHoachController.class, TruyXuatController.class})
-@Import(BaoMatConfig.class)
-class TruyXuatTest {
+@WebMvcTest({HarvestController.class, TraceabilityController.class})
+@Import(SecurityConfig.class)
+class TraceabilityTest {
     @Autowired MockMvc mvc;
-    @MockitoBean ThuHoachService harvest;
-    @MockitoBean TruyXuatService trace;
+    @MockitoBean HarvestService harvest;
+    @MockitoBean TraceabilityService trace;
     static final String RECEIVE = "/api/quan-tri/ban-giao/5/nhan-kho";
 
     @Test

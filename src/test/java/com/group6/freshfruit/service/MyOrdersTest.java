@@ -11,12 +11,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.group6.freshfruit.config.LoiApiException;
+import com.group6.freshfruit.config.ApiException;
 import com.group6.freshfruit.repository.ComboRepository;
-import com.group6.freshfruit.repository.DiaChiRepository;
-import com.group6.freshfruit.repository.DonHangRepository;
-import com.group6.freshfruit.repository.GioHangRepository;
-import com.group6.freshfruit.repository.NguoiDungRepository;
+import com.group6.freshfruit.repository.AddressRepository;
+import com.group6.freshfruit.repository.OrderRepository;
+import com.group6.freshfruit.repository.CartRepository;
+import com.group6.freshfruit.repository.UserRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -31,24 +31,24 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
 /** Đơn của tôi: khách chỉ thao tác đơn của mình; đơn guest cùng SĐT chỉ lộ vài cột tóm tắt. */
-class DonHangCuaToiTest {
+class MyOrdersTest {
 
     private static final String EMAIL = "khach@x.vn";
 
-    DonHangRepository orders;
-    NguoiDungRepository people;
+    OrderRepository orders;
+    UserRepository people;
     ComboRepository combos;
-    DonHangService service;
+    OrderService service;
 
     @BeforeEach
     void setUp() {
-        orders = mock(DonHangRepository.class);
-        people = mock(NguoiDungRepository.class);
+        orders = mock(OrderRepository.class);
+        people = mock(UserRepository.class);
         combos = mock(ComboRepository.class);
         when(people.userId(EMAIL)).thenReturn(Optional.of(7L));
-        service = new DonHangService(orders, mock(GioHangRepository.class), mock(DiaChiRepository.class), people,
-                mock(VoucherService.class), mock(DiemThuongService.class), combos,
-                mock(GioMoCuaService.class), Clock.systemUTC(), mock(ThongBaoService.class),
+        service = new OrderService(orders, mock(CartRepository.class), mock(AddressRepository.class), people,
+                mock(VoucherService.class), mock(RewardPointService.class), combos,
+                mock(StoreHoursService.class), Clock.systemUTC(), mock(NotificationService.class),
                 BigDecimal.TEN, BigDecimal.valueOf(20000));
     }
 
@@ -124,9 +124,9 @@ class DonHangCuaToiTest {
     void donNguoiKhacTra404() {
         when(orders.ownerOf(5L)).thenReturn(Optional.of(9L));
 
-        assertEquals(HttpStatus.NOT_FOUND, assertThrows(LoiApiException.class, () -> service.detailForCustomer(5L, EMAIL)).status());
-        assertEquals(HttpStatus.NOT_FOUND, assertThrows(LoiApiException.class, () -> service.cancel(5L, "đổi ý", EMAIL)).status());
-        assertEquals(HttpStatus.NOT_FOUND, assertThrows(LoiApiException.class, () -> service.confirmReceived(5L, EMAIL)).status());
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ApiException.class, () -> service.detailForCustomer(5L, EMAIL)).status());
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ApiException.class, () -> service.cancel(5L, "đổi ý", EMAIL)).status());
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ApiException.class, () -> service.confirmReceived(5L, EMAIL)).status());
         verify(orders, never()).find(anyLong());
         verify(orders, never()).changeStatus(anyLong(), anyString(), anyString(), any(), anyLong());
     }

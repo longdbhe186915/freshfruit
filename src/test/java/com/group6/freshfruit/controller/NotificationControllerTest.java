@@ -9,9 +9,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.group6.freshfruit.config.BaoMatConfig;
-import com.group6.freshfruit.repository.ThongBaoRepository.ThongBao;
-import com.group6.freshfruit.service.ThongBaoService;
+import com.group6.freshfruit.config.SecurityConfig;
+import com.group6.freshfruit.repository.NotificationRepository.ThongBao;
+import com.group6.freshfruit.service.NotificationService;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -22,12 +22,12 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(ThongBaoController.class)
-@Import(BaoMatConfig.class)
-class ThongBaoControllerTest {
+@WebMvcTest(NotificationController.class)
+@Import(SecurityConfig.class)
+class NotificationControllerTest {
 
     @Autowired MockMvc mvc;
-    @MockitoBean ThongBaoService service;
+    @MockitoBean NotificationService service;
 
     @Test
     void guestCannotReadNotifications() throws Exception {

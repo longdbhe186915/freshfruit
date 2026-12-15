@@ -26,7 +26,7 @@ class ShopControllerTest {
 
     @Test
     void guestCanSearchStorefrontProducts() throws Exception {
-        when(products.storefront("tao")).thenReturn(List.of(new SanPhamCuaHangDto(
+        when(products.storefront("tao")).thenReturn(List.of(new ShopProductDto(
                 1L, "Táo", "Táo giòn", 2L, "Trái cây", "/images/tao.jpg",
                 new BigDecimal("35000"), "1 kg", 9L, List.of("autumn"))));
         mvc.perform(get("/api/san-pham").param("tuKhoa", "tao")).andExpect(status().isOk())

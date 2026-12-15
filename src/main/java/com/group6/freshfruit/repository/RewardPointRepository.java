@@ -1,6 +1,6 @@
 package com.group6.freshfruit.repository;
 
-import com.group6.freshfruit.util.TimKiem;
+import com.group6.freshfruit.util.TextSearch;
 import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -50,7 +50,7 @@ public class RewardPointRepository {
                 .query((rs, n) -> new KhachDiem(rs.getLong("id"), rs.getString("full_name"),
                         rs.getString("email"), rs.getString("phone"), rs.getInt("so_du")))
                 .list().stream()
-                .filter(k -> TimKiem.khopMotTrong(tuKhoa, k.hoTen(), k.email(), k.soDienThoai()))
+                .filter(k -> TextSearch.khopMotTrong(tuKhoa, k.hoTen(), k.email(), k.soDienThoai()))
                 .limit(30)
                 .toList();
     }

@@ -1,20 +1,20 @@
 package com.group6.freshfruit.controller;
 
-import com.group6.freshfruit.dto.ThuHoachRequest.*;
-import com.group6.freshfruit.service.ThuHoachService;
+import com.group6.freshfruit.dto.HarvestRequest.*;
+import com.group6.freshfruit.service.HarvestService;
 import jakarta.validation.Valid;
 import java.security.Principal;
 import java.util.Map;
 import org.springframework.web.bind.annotation.*;
 
-/** API đề xuất, thu hoạch, bàn giao, truy xuất của trang trại. GET /lo (kho) vẫn thuộc LoController. */
+/** API đề xuất, thu hoạch, bàn giao, truy xuất của trang trại. GET /lo (kho) vẫn thuộc BatchController. */
 @RestController
 @RequestMapping("/api/quan-tri")
-class ThuHoachController {
+class HarvestController {
 
-    private final ThuHoachService service;
+    private final HarvestService service;
 
-    ThuHoachController(ThuHoachService service) {
+    HarvestController(HarvestService service) {
         this.service = service;
     }
 

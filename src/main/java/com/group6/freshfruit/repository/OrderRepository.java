@@ -298,7 +298,7 @@ public class OrderRepository {
 
     /**
      * Hủy đơn quá hạn: một UPDATE có điều kiện còn `pending_payment` và đã quá hạn, nên đơn vừa được thanh toán
-     * (ThanhToanService khóa đơn trước) không bị hủy. `status_changed_by` = NULL (hệ thống). Trả 0 nếu không hủy.
+     * (PaymentService khóa đơn trước) không bị hủy. `status_changed_by` = NULL (hệ thống). Trả 0 nếu không hủy.
      */
     public int cancelOverdue(long orderId, LocalDateTime now) {
         return jdbc.sql("""

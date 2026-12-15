@@ -4,9 +4,9 @@ import java.time.LocalDateTime;
 
 /**
  * Quyết định khi cổng thanh toán báo kết quả (SPEC feat-dat-hang 2.5). Thuần, không đọc DB, để test đủ nhánh.
- * Cổng mô phỏng FreshFruit Pay và IPN cổng thật sau này đi qua cùng hàm này (ThanhToanService.xuLy).
+ * Cổng mô phỏng FreshFruit Pay và IPN cổng thật sau này đi qua cùng hàm này (PaymentService.xuLy).
  */
-public final class KetQuaThanhToan {
+public final class PaymentResult {
 
     public enum HanhDong {
         /** Giao dịch `success`, đơn `pending_payment → pending_confirm`, `payment_status` = `paid`. */
@@ -23,7 +23,7 @@ public final class KetQuaThanhToan {
         KHONG_HOP_LE
     }
 
-    private KetQuaThanhToan() {}
+    private PaymentResult() {}
 
     /**
      * @param trangThaiDon  `orders.status_code`

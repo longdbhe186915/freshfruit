@@ -7,20 +7,20 @@ import org.springframework.boot.test.context.ConfigDataApplicationContextInitial
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 /** Job theo lịch bật khi chạy app, tắt khi chạy test (nhờ src/test/resources/config/application.yml). */
-class LichChayConfigTest {
+class SchedulingConfigTest {
 
     @Test
     void tatKhiChayTest() {
         new ApplicationContextRunner()
                 .withInitializer(new ConfigDataApplicationContextInitializer())
-                .withUserConfiguration(LichChayConfig.class)
-                .run(ctx -> assertThat(ctx).doesNotHaveBean(LichChayConfig.class));
+                .withUserConfiguration(SchedulingConfig.class)
+                .run(ctx -> assertThat(ctx).doesNotHaveBean(SchedulingConfig.class));
     }
 
     @Test
     void batMacDinhKhiChayApp() {
         new ApplicationContextRunner()
-                .withUserConfiguration(LichChayConfig.class)
-                .run(ctx -> assertThat(ctx).hasSingleBean(LichChayConfig.class));
+                .withUserConfiguration(SchedulingConfig.class)
+                .run(ctx -> assertThat(ctx).hasSingleBean(SchedulingConfig.class));
     }
 }

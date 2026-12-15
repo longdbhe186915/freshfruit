@@ -84,21 +84,21 @@ public class AuthService implements UserDetailsService {
     public void resetPassword(String email, String code, String newPassword, String confirm) {
         String neu = newPassword == null ? "" : newPassword;
         if (neu.length() < 8 || neu.length() > 72) {
-            throw LoiApiException.invalid("mat_khau_moi", "Mật khẩu từ 8 đến 72 ký tự.");
+            throw ApiException.invalid("mat_khau_moi", "Mật khẩu từ 8 đến 72 ký tự.");
         }
         if (!neu.equals(confirm)) {
-            throw LoiApiException.invalid("xac_nhan", "Mật khẩu nhập lại không khớp.");
+            throw ApiException.invalid("xac_nhan", "Mật khẩu nhập lại không khớp.");
         }
         var account = users.findByLogin(email.trim())
-                .orElseThrow(() -> LoiApiException.invalid("ma_otp", "Mã không đúng hoặc đã hết hiệu lực."));
+                .orElseThrow(() -> ApiException.invalid("ma_otp", "Mã không đúng hoặc đã hết hiệu lực."));
         if (!"active".equals(account.status())) {
-            throw LoiApiException.invalid("ma_otp", "Mã không đúng hoặc đã hết hiệu lực.");
+            throw ApiException.invalid("ma_otp", "Mã không đúng hoặc đã hết hiệu lực.");
         }
         if (!otp.verifyReset(account.id(), code.trim())) {
-            throw LoiApiException.invalid("ma_otp", "Mã không đúng hoặc đã hết hiệu lực. Sau 5 lần sai, hãy gửi lại mã mới.");
+            throw ApiException.invalid("ma_otp", "Mã không đúng hoặc đã hết hiệu lực. Sau 5 lần sai, hãy gửi lại mã mới.");
         }
         if (users.changePassword(account.id(), encoder.encode(neu)) != 1) {
-            throw LoiApiException.conflict(null, "Không đổi được mật khẩu, hãy thử lại.");
+            throw ApiException.conflict(null, "Không đổi được mật khẩu, hãy thử lại.");
         }
     }
 

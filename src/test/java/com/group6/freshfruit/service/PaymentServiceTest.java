@@ -13,11 +13,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.group6.freshfruit.config.LoiApiException;
-import com.group6.freshfruit.repository.DonHangRepository;
-import com.group6.freshfruit.repository.NguoiDungRepository;
-import com.group6.freshfruit.repository.ThanhToanRepository;
-import com.group6.freshfruit.repository.ThanhToanRepository.GiaoDich;
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.repository.OrderRepository;
+import com.group6.freshfruit.repository.UserRepository;
+import com.group6.freshfruit.repository.PaymentRepository;
+import com.group6.freshfruit.repository.PaymentRepository.GiaoDich;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -30,26 +30,26 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
 /** Tạo link, cổng giả lập báo kết quả và ghi đúng bảng theo từng hành động; khách chỉ chạm đơn của mình. */
-class ThanhToanServiceTest {
+class PaymentServiceTest {
 
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 13, 3, 0);
     private static final LocalDateTime HAN = NOW.plusMinutes(20);
     private static final String EMAIL = "khach@x.vn";
 
-    ThanhToanRepository repo;
-    DonHangRepository orders;
-    ThanhToanService service;
-    DonHangService donHang;
+    PaymentRepository repo;
+    OrderRepository orders;
+    PaymentService service;
+    OrderService donHang;
 
     @BeforeEach
     void setUp() {
-        repo = mock(ThanhToanRepository.class);
-        orders = mock(DonHangRepository.class);
-        var people = mock(NguoiDungRepository.class);
+        repo = mock(PaymentRepository.class);
+        orders = mock(OrderRepository.class);
+        var people = mock(UserRepository.class);
         when(people.userId(EMAIL)).thenReturn(Optional.of(7L));
         // Bean Clock chạy múi VN; service tự đổi sang UTC để so với cột datetime.
-        donHang = mock(DonHangService.class);
-        service = new ThanhToanService(repo, orders, people, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), com.group6.freshfruit.util.ThoiGian.VN),
+        donHang = mock(OrderService.class);
+        service = new PaymentService(repo, orders, people, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), com.group6.freshfruit.util.TimeUtil.VN),
                 donHang);
     }
 
@@ -64,7 +64,7 @@ class ThanhToanServiceTest {
     }
 
     private static HttpStatus status(Runnable r) {
-        return assertThrows(LoiApiException.class, r::run).status();
+        return assertThrows(ApiException.class, r::run).status();
     }
 
     // ---------- taoLink ----------
@@ -112,7 +112,7 @@ class ThanhToanServiceTest {
     void thanhCongXacNhanDon() {
         giaoDich(7L, "created", "pending_payment");
         when(orders.xacNhanDaThanhToan(5L)).thenReturn(1);
-        assertEquals(KetQuaThanhToan.HanhDong.XAC_NHAN_DON, service.giaLap("TT-1", "thanh_cong", EMAIL));
+        assertEquals(PaymentResult.HanhDong.XAC_NHAN_DON, service.giaLap("TT-1", "thanh_cong", EMAIL));
         verify(repo).ghiKetQua(eq(3L), eq("success"), isNull(), anyString());
         verify(orders).xacNhanDaThanhToan(5L);
         verify(donHang).baoDaThanhToan(5L, 7L);
@@ -121,7 +121,7 @@ class ThanhToanServiceTest {
     @Test
     void thatBaiChiDanhDauGiaoDich() {
         giaoDich(7L, "created", "pending_payment");
-        assertEquals(KetQuaThanhToan.HanhDong.DANH_DAU_THAT_BAI, service.giaLap("TT-1", "that_bai", EMAIL));
+        assertEquals(PaymentResult.HanhDong.DANH_DAU_THAT_BAI, service.giaLap("TT-1", "that_bai", EMAIL));
         verify(repo).ghiKetQua(eq(3L), eq("failed"), isNull(), anyString());
         verify(orders, never()).xacNhanDaThanhToan(anyLong());
         verify(donHang).baoThanhToanThatBai(5L, 7L, HAN);
@@ -133,14 +133,14 @@ class ThanhToanServiceTest {
         // Đúng mốc hạn taoLink đã từ chối, khách không trả lại được; job hủy quá hạn sẽ báo.
         when(repo.khoaGiaoDich("TT-1")).thenReturn(Optional.of(new GiaoDich(3L, 5L, 7L, "created", "pending_payment", NOW)));
         when(repo.ghiKetQua(eq(3L), anyString(), any(), anyString())).thenReturn(1);
-        assertEquals(KetQuaThanhToan.HanhDong.DANH_DAU_THAT_BAI, service.giaLap("TT-1", "that_bai", EMAIL));
+        assertEquals(PaymentResult.HanhDong.DANH_DAU_THAT_BAI, service.giaLap("TT-1", "that_bai", EMAIL));
         verify(donHang, never()).baoThanhToanThatBai(anyLong(), anyLong(), any());
     }
 
     @Test
     void donDaHuyRoiCongBaoThatBaiThiKhongBaoThanhToanLai() {
         giaoDich(7L, "created", "cancelled");
-        assertEquals(KetQuaThanhToan.HanhDong.DANH_DAU_THAT_BAI, service.giaLap("TT-1", "that_bai", EMAIL));
+        assertEquals(PaymentResult.HanhDong.DANH_DAU_THAT_BAI, service.giaLap("TT-1", "that_bai", EMAIL));
         verify(donHang, never()).baoThanhToanThatBai(anyLong(), anyLong(), any());
     }
 
@@ -157,14 +157,14 @@ class ThanhToanServiceTest {
         when(repo.khoaGiaoDich("TT-1")).thenReturn(Optional.of(new GiaoDich(3L, 5L, 7L, "created", "pending_payment", NOW)));
         when(repo.ghiKetQua(eq(3L), anyString(), any(), anyString())).thenReturn(1);
         when(orders.xacNhanDaThanhToan(5L)).thenReturn(1);
-        assertEquals(KetQuaThanhToan.HanhDong.XAC_NHAN_DON, service.giaLap("TT-1", "thanh_cong", EMAIL));
+        assertEquals(PaymentResult.HanhDong.XAC_NHAN_DON, service.giaLap("TT-1", "thanh_cong", EMAIL));
     }
 
     @Test
     void tienVeSauHanGhiLatePaymentKhongMoLaiDon() {
         when(repo.khoaGiaoDich("TT-1")).thenReturn(Optional.of(new GiaoDich(3L, 5L, 7L, "created", "pending_payment", NOW.minusSeconds(1))));
         when(repo.ghiKetQua(eq(3L), anyString(), any(), anyString())).thenReturn(1);
-        assertEquals(KetQuaThanhToan.HanhDong.GHI_LATE_PAYMENT, service.giaLap("TT-1", "thanh_cong", EMAIL));
+        assertEquals(PaymentResult.HanhDong.GHI_LATE_PAYMENT, service.giaLap("TT-1", "thanh_cong", EMAIL));
         verify(repo).ghiKetQua(eq(3L), eq("success"), eq("late_payment"), anyString());
         verify(orders, never()).xacNhanDaThanhToan(anyLong());
     }
@@ -180,13 +180,13 @@ class ThanhToanServiceTest {
     @Test
     void baoLaiKhongXuLyLanHai() {
         giaoDich(7L, "success", "pending_confirm");
-        assertEquals(KetQuaThanhToan.HanhDong.BO_QUA_DA_XU_LY, service.giaLap("TT-1", "thanh_cong", EMAIL));
+        assertEquals(PaymentResult.HanhDong.BO_QUA_DA_XU_LY, service.giaLap("TT-1", "thanh_cong", EMAIL));
         verify(repo, never()).ghiKetQua(anyLong(), anyString(), any(), anyString());
     }
 
     @Test
     void giaLapTuChoiKetQuaSaiVaGiaoDichNguoiKhac() {
-        var sai = assertThrows(LoiApiException.class, () -> service.giaLap("TT-1", "ok", EMAIL));
+        var sai = assertThrows(ApiException.class, () -> service.giaLap("TT-1", "ok", EMAIL));
         assertEquals(HttpStatus.BAD_REQUEST, sai.status());
         assertEquals("ket_qua", sai.field());
         giaoDich(8L, "created", "pending_payment");

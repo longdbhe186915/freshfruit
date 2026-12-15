@@ -4,10 +4,10 @@ import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-import com.group6.freshfruit.config.BaoMatConfig;
-import com.group6.freshfruit.config.LoiApiException;
-import com.group6.freshfruit.service.GiaoHangService;
-import com.group6.freshfruit.service.XuatKhoService;
+import com.group6.freshfruit.config.SecurityConfig;
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.service.DeliveryService;
+import com.group6.freshfruit.service.StockOutService;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,12 +16,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(GiaoHangController.class)
-@Import(BaoMatConfig.class)
-class GiaoHangChiTietControllerTest {
+@WebMvcTest(DeliveryController.class)
+@Import(SecurityConfig.class)
+class DeliveryDetailControllerTest {
     @Autowired MockMvc mvc;
-    @MockitoBean GiaoHangService delivery;
-    @MockitoBean XuatKhoService export;
+    @MockitoBean DeliveryService delivery;
+    @MockitoBean StockOutService export;
 
     @Test void onlyWarehouseRolesCanReadManagementDetail() throws Exception {
         when(delivery.detailForShop(1L)).thenReturn(Map.of("van_don", Map.of("id", 1L), "lich_su", List.of()));
@@ -33,7 +33,7 @@ class GiaoHangChiTietControllerTest {
     }
 
     @Test void deliveryEndpointUsesAuthenticatedIdentityAndReturnsNotFound() throws Exception {
-        when(delivery.detailForStaff(2L, "driver@test")).thenThrow(LoiApiException.notFound("Không có vận đơn này."));
+        when(delivery.detailForStaff(2L, "driver@test")).thenThrow(ApiException.notFound("Không có vận đơn này."));
         mvc.perform(get("/api/giao-hang/2").with(user("driver@test").roles("DELIVERY_STAFF")))
                 .andExpect(status().isNotFound());
         verify(delivery).detailForStaff(2L, "driver@test");

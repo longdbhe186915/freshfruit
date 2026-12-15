@@ -12,12 +12,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.group6.freshfruit.repository.ComboRepository;
-import com.group6.freshfruit.repository.DiaChiRepository;
-import com.group6.freshfruit.repository.DonHangRepository;
-import com.group6.freshfruit.repository.DonHangRepository.Giu;
-import com.group6.freshfruit.repository.GioHangRepository;
-import com.group6.freshfruit.repository.NguoiDungRepository;
-import com.group6.freshfruit.util.ThoiGian;
+import com.group6.freshfruit.repository.AddressRepository;
+import com.group6.freshfruit.repository.OrderRepository;
+import com.group6.freshfruit.repository.OrderRepository.Giu;
+import com.group6.freshfruit.repository.CartRepository;
+import com.group6.freshfruit.repository.UserRepository;
+import com.group6.freshfruit.util.TimeUtil;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -28,26 +28,26 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** Chuỗi hủy đơn quá hạn: chỉ khi UPDATE có điều kiện hủy được thì mới nhả hàng và hoàn điểm. */
-class HuyQuaHanTest {
+class OverdueCancelTest {
 
     /** 10:00 giờ Việt Nam = 03:00 UTC; cột datetime lưu UTC. */
     private static final LocalDateTime BAY_GIO_UTC = LocalDateTime.of(2026, 12, 13, 3, 0);
-    private static final Clock CLOCK = Clock.fixed(BAY_GIO_UTC.toInstant(ZoneOffset.UTC), ThoiGian.VN);
+    private static final Clock CLOCK = Clock.fixed(BAY_GIO_UTC.toInstant(ZoneOffset.UTC), TimeUtil.VN);
 
-    DonHangRepository orders;
-    NguoiDungRepository people;
-    DiemThuongService points;
-    DonHangService service;
-    ThongBaoService notifications;
+    OrderRepository orders;
+    UserRepository people;
+    RewardPointService points;
+    OrderService service;
+    NotificationService notifications;
 
     @BeforeEach
     void setUp() {
-        orders = mock(DonHangRepository.class);
-        people = mock(NguoiDungRepository.class);
-        points = mock(DiemThuongService.class);
-        service = new DonHangService(orders, mock(GioHangRepository.class), mock(DiaChiRepository.class), people,
-                mock(VoucherService.class), points, mock(ComboRepository.class), mock(GioMoCuaService.class), CLOCK,
-                notifications = mock(ThongBaoService.class), BigDecimal.TEN, BigDecimal.valueOf(20000));
+        orders = mock(OrderRepository.class);
+        people = mock(UserRepository.class);
+        points = mock(RewardPointService.class);
+        service = new OrderService(orders, mock(CartRepository.class), mock(AddressRepository.class), people,
+                mock(VoucherService.class), points, mock(ComboRepository.class), mock(StoreHoursService.class), CLOCK,
+                notifications = mock(NotificationService.class), BigDecimal.TEN, BigDecimal.valueOf(20000));
     }
 
     @Test

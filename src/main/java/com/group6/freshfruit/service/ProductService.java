@@ -16,7 +16,7 @@ import com.group6.freshfruit.repository.ProductRepository;
 import com.group6.freshfruit.repository.VariantPriceRepository;
 import com.group6.freshfruit.repository.ProductVariantRepository;
 import com.group6.freshfruit.util.ImageStorage;
-import com.group6.freshfruit.util.TimKiem;
+import com.group6.freshfruit.util.TextSearch;
 import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.Map;
@@ -99,7 +99,7 @@ public class ProductService {
                     variant.getQuantity().stripTrailingZeros().toPlainString() + " " + variant.getUnit().getCode(),
                     variant.getId(), List.copyOf(product.getSeasons() == null ? Set.of() : product.getSeasons()));
         }).filter(Objects::nonNull)
-                .filter(p -> TimKiem.khopMotTrong(tuKhoa, p.ten(), p.ten_danh_muc()))
+                .filter(p -> TextSearch.khopMotTrong(tuKhoa, p.ten(), p.ten_danh_muc()))
                 .toList();
     }
 

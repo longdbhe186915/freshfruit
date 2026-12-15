@@ -12,16 +12,16 @@ import org.springframework.http.ResponseCookie;
 
 /**
  * Cookie `ff_guest` giữ mã giỏ tạm của khách chưa đăng nhập (`carts.guest_token`, char(64)). HttpOnly, 7 ngày.
- * LUỒNG: GioHangController đọc/đặt; sau đăng nhập, nơi gọi GioHangService.sauDangNhap() xóa cookie khi
+ * LUỒNG: CartController đọc/đặt; sau đăng nhập, nơi gọi CartService.sauDangNhap() xóa cookie khi
  * kết quả là CHUYEN_HET hoặc GOP_VA_THANH_TOAN (giữ lại khi HOI để trang giỏ hỏi lại).
  */
-public final class GioKhachCookie {
+public final class GuestCartCookie {
 
     public static final String TEN = "ff_guest";
     public static final Duration HAN = Duration.ofDays(7);
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private GioKhachCookie() {}
+    private GuestCartCookie() {}
 
     /** Mã giỏ tạm trong cookie; bỏ qua giá trị không đúng 64 ký tự hex để không truy vấn DB với rác. */
     public static Optional<String> doc(HttpServletRequest request) {

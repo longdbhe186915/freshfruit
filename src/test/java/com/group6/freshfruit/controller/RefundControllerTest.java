@@ -3,7 +3,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
-import com.group6.freshfruit.config.BaoMatConfig;
+import com.group6.freshfruit.config.SecurityConfig;
 import com.group6.freshfruit.service.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -13,10 +13,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest({HoanTienController.class,GiaoHangDemoController.class}) @Import(BaoMatConfig.class)
-class HoanTienControllerTest {
+@WebMvcTest({RefundController.class,DeliveryDemoController.class}) @Import(SecurityConfig.class)
+class RefundControllerTest {
     @Autowired MockMvc mvc;
-    @MockitoBean HoanTienService refunds; @MockitoBean HoanKhoService returns;
+    @MockitoBean RefundService refunds; @MockitoBean ReturnToStockService returns;
     @Test void ownerPageAndFinancialEndpointsAreOwnerOnly()throws Exception{
         mvc.perform(get("/shop-owner/hoan-tien").with(user("owner").roles("SHOP_OWNER"))).andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("/js/shop-owner/hoan-tien.js")));
         mvc.perform(get("/api/quan-tri/hoan-tien").with(user("owner").roles("SHOP_OWNER"))).andExpect(status().isOk());

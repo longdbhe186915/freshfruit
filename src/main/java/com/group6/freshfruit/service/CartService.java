@@ -6,7 +6,7 @@ import com.group6.freshfruit.dto.AddComboToCartRequest;
 import com.group6.freshfruit.repository.UserRepository;
 import com.group6.freshfruit.repository.ComboRepository;
 import com.group6.freshfruit.repository.CartRepository;
-import com.group6.freshfruit.util.GioKhachCookie;
+import com.group6.freshfruit.util.GuestCartCookie;
 import com.group6.freshfruit.util.TimeUtil;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -25,8 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
  * LƯU Ý KHI SỬA:
  * - Mọi hàm public nhận `email` (null nếu chưa đăng nhập) và `guestToken` (null nếu chưa có cookie):
  *   có email thì luôn dùng giỏ tài khoản; giỏ tạm chỉ được gộp qua chonGop() hoặc sauDangNhap().
- * - Gộp giỏ: quyết định và phép cộng nằm ở GopGio (thuần, có test). Gộp không kiểm tồn (giỏ không giữ hàng).
- * - sauDangNhap() do SecurityConfig (đăng nhập thành công, vai trò khách) gọi; nơi gọi tự xóa cookie (util/GioKhachCookie) khi kết quả
+ * - Gộp giỏ: quyết định và phép cộng nằm ở CartMerge (thuần, có test). Gộp không kiểm tồn (giỏ không giữ hàng).
+ * - sauDangNhap() do SecurityConfig (đăng nhập thành công, vai trò khách) gọi; nơi gọi tự xóa cookie (util/GuestCartCookie) khi kết quả
  *   là CHUYEN_HET hoặc GOP_VA_THANH_TOAN, và mở /thanh-toan khi đi từ nút thanh toán.
  * - business.md ghi giỏ không kiểm tồn, code hiện kiểm khi thêm và đổi số lượng (câu hỏi Q1 trong feat-dat-hang).
  */
@@ -131,33 +131,33 @@ public class CartService {
      * Hai giỏ có hàng: đi từ nút thanh toán thì gộp, ngược lại để nguyên cho trang giỏ hỏi (HOI).
      * Nơi gọi xóa cookie ff_guest khi kết quả là CHUYEN_HET hoặc GOP_VA_THANH_TOAN.
      */
-    public GopGio.QuyetDinh sauDangNhap(String guestToken, String email, boolean tuThanhToan) {
+    public CartMerge.QuyetDinh sauDangNhap(String guestToken, String email, boolean tuThanhToan) {
         return sauDangNhap(guestToken, user(email), tuThanhToan);
     }
 
-    public GopGio.QuyetDinh sauDangNhap(String guestToken, long userId, boolean tuThanhToan) {
+    public CartMerge.QuyetDinh sauDangNhap(String guestToken, long userId, boolean tuThanhToan) {
         var tam = gioTam(guestToken);
         boolean tamCoHang = tam.map(cart::countLines).orElse(0) > 0;
         boolean taiKhoanCoHang = cart.userCartId(userId).map(cart::countLines).orElse(0) > 0;
-        var quyetDinh = GopGio.quyetDinh(tamCoHang, taiKhoanCoHang, tuThanhToan);
-        if (quyetDinh == GopGio.QuyetDinh.CHUYEN_HET || quyetDinh == GopGio.QuyetDinh.GOP_VA_THANH_TOAN) {
+        var quyetDinh = CartMerge.quyetDinh(tamCoHang, taiKhoanCoHang, tuThanhToan);
+        if (quyetDinh == CartMerge.QuyetDinh.CHUYEN_HET || quyetDinh == CartMerge.QuyetDinh.GOP_VA_THANH_TOAN) {
             ghiGop(userId, tam.get());
             cart.deleteGuestCart(tam.get());
         }
         return quyetDinh;
     }
 
-    /** Ghi kết quả GopGio.gop() vào giỏ tài khoản: upsert đổi số lượng dòng có sẵn, thêm dòng mới với giá lúc thêm của giỏ tạm. */
+    /** Ghi kết quả CartMerge.gop() vào giỏ tài khoản: upsert đổi số lượng dòng có sẵn, thêm dòng mới với giá lúc thêm của giỏ tạm. */
     private void ghiGop(long userId, long gioTamId) {
         long cartId = cart.cartId(userId);
-        for (var d : GopGio.gop(dong(cartId), dong(gioTamId))) {
+        for (var d : CartMerge.gop(dong(cartId), dong(gioTamId))) {
             if (d.comboId() != null) cart.upsertCombo(cartId, d.comboId(), d.soLuong(), d.gia());
             else cart.upsert(cartId, d.variantId(), d.soLuong(), d.gia());
         }
     }
 
-    private List<GopGio.Dong> dong(long cartId) {
-        return cart.lines(cartId).stream().map(r -> new GopGio.Dong(
+    private List<CartMerge.Dong> dong(long cartId) {
+        return cart.lines(cartId).stream().map(r -> new CartMerge.Dong(
                 r.get("variant_id") == null ? null : ((Number) r.get("variant_id")).longValue(),
                 r.get("combo_id") == null ? null : ((Number) r.get("combo_id")).longValue(),
                 ((Number) r.get("quantity")).intValue(), (BigDecimal) r.get("unit_price_when_added"))).toList();
@@ -173,7 +173,7 @@ public class CartService {
     private long taoHoacLayGio(String email, String guestToken) {
         if (email != null) return cart.cartId(user(email));
         if (guestToken == null) throw ApiException.invalid(null, "Thiếu mã giỏ tạm.");
-        return cart.guestCart(guestToken, TimeUtil.utc(clock).plus(GioKhachCookie.HAN));
+        return cart.guestCart(guestToken, TimeUtil.utc(clock).plus(GuestCartCookie.HAN));
     }
 
     /** Giỏ đang có để sửa/xóa; chưa có thì 404. */

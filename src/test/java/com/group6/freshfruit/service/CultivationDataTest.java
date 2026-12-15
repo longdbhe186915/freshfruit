@@ -1,8 +1,8 @@
 package com.group6.freshfruit.service;
 
-import com.group6.freshfruit.config.LoiApiException;
-import com.group6.freshfruit.dto.ThuHoachRequest.QuyetDinh;
-import com.group6.freshfruit.repository.TrangTraiRepository.DanhSach;
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.dto.HarvestRequest.QuyetDinh;
+import com.group6.freshfruit.repository.FarmRepository.DanhSach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,19 +17,19 @@ import static org.junit.jupiter.api.Assertions.*;
 @Tag("db")
 @SpringBootTest
 @Transactional(readOnly = true)
-class CanhTacDuLieuTest {
-    @Autowired TrangTraiService farm;
-    @Autowired MuaVuService seasons;
-    @Autowired GhiNhanService records;
-    @Autowired ThuHoachService harvest;
-    @Autowired TruyXuatService trace;
+class CultivationDataTest {
+    @Autowired FarmService farm;
+    @Autowired CropSeasonService seasons;
+    @Autowired FarmLogService records;
+    @Autowired HarvestService harvest;
+    @Autowired TraceabilityService trace;
 
     @Test
     @Transactional
     void maVaBanGiaoKhongTonTai() {
         assertTrue(trace.find("missing-" + java.util.UUID.randomUUID()).isEmpty());
-        assertThrows(LoiApiException.class, () -> harvest.receive(-1, java.math.BigDecimal.ONE, "test"));
-        assertThrows(LoiApiException.class, () -> harvest.publicTrace(-1, true));
+        assertThrows(ApiException.class, () -> harvest.receive(-1, java.math.BigDecimal.ONE, "test"));
+        assertThrows(ApiException.class, () -> harvest.publicTrace(-1, true));
     }
 
     @Test
@@ -51,13 +51,13 @@ class CanhTacDuLieuTest {
 
     @Test
     void tuChoiPhaiCoLyDo() {
-        assertThrows(LoiApiException.class, () ->
+        assertThrows(ApiException.class, () ->
                 harvest.decide(0, new QuyetDinh("rejected", "  "), null));
     }
 
     @Test
     void khongTaoQrChoLoKhongTonTai() {
-        assertThrows(LoiApiException.class, () -> harvest.createQr(-1));
+        assertThrows(ApiException.class, () -> harvest.createQr(-1));
     }
 
     private void checkPage(Map<String, Object> page) {

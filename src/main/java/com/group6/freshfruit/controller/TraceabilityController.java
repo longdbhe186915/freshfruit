@@ -1,6 +1,6 @@
 package com.group6.freshfruit.controller;
 
-import com.group6.freshfruit.service.TruyXuatService;
+import com.group6.freshfruit.service.TraceabilityService;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -12,10 +12,10 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 
 @Controller
-public class TruyXuatController {
-    private final TruyXuatService service;
+public class TraceabilityController {
+    private final TraceabilityService service;
 
-    TruyXuatController(TruyXuatService service) {
+    TraceabilityController(TraceabilityService service) {
         this.service = service;
     }
 

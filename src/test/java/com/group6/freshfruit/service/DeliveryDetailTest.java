@@ -2,17 +2,17 @@ package com.group6.freshfruit.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import com.group6.freshfruit.config.LoiApiException;
-import com.group6.freshfruit.repository.GiaoHangRepository;
-import com.group6.freshfruit.repository.NguoiDungRepository;
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.repository.DeliveryRepository;
+import com.group6.freshfruit.repository.UserRepository;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
-class GiaoHangChiTietTest {
-    final GiaoHangRepository shipping = mock(GiaoHangRepository.class);
-    final NguoiDungRepository users = mock(NguoiDungRepository.class);
-    final GiaoHangService service = new GiaoHangService(shipping, null, users, new ObjectMapper(), mock(ThongBaoService.class));
+class DeliveryDetailTest {
+    final DeliveryRepository shipping = mock(DeliveryRepository.class);
+    final UserRepository users = mock(UserRepository.class);
+    final DeliveryService service = new DeliveryService(shipping, null, users, new ObjectMapper(), mock(NotificationService.class));
 
     void history() {
         when(shipping.milestones(1L)).thenReturn(Map.of("trang_thai_don", "delivered"));
@@ -34,7 +34,7 @@ class GiaoHangChiTietTest {
     @Test void anotherOrMissingShipmentDoesNotReadHistoryOrItems() {
         when(users.userId("other@test")).thenReturn(Optional.of(20L));
         when(shipping.shipmentForStaff(1L, 20L)).thenReturn(Optional.empty());
-        assertThrows(LoiApiException.class, () -> service.detailForStaff(1L, "other@test"));
+        assertThrows(ApiException.class, () -> service.detailForStaff(1L, "other@test"));
         verify(shipping, never()).attempts(anyLong());
         verify(shipping, never()).shipmentItems(anyLong());
         verify(shipping, never()).milestones(anyLong());
@@ -51,7 +51,7 @@ class GiaoHangChiTietTest {
 
     @Test void missingShipmentDoesNotReadHistoryForManager() {
         when(shipping.shipment(99L)).thenReturn(Optional.empty());
-        assertThrows(LoiApiException.class, () -> service.detailForShop(99L));
+        assertThrows(ApiException.class, () -> service.detailForShop(99L));
         verify(shipping, never()).attempts(anyLong());
     }
 }

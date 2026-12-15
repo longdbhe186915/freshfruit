@@ -29,9 +29,9 @@ public class StockOutService {
     private final OrderRepository orders;
     private final DeliveryRepository shipping;
     private final UserRepository users;
-    private final ThongBaoService notifications;
+    private final NotificationService notifications;
 
-    StockOutService(OrderRepository orders, DeliveryRepository shipping, UserRepository users, ThongBaoService notifications) {
+    StockOutService(OrderRepository orders, DeliveryRepository shipping, UserRepository users, NotificationService notifications) {
         this.orders = orders;
         this.shipping = shipping;
         this.users = users;

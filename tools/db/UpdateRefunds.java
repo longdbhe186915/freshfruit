@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.ObjectMapper;
 
 /** Migration thu cong, khong seed/job, khong in cau hinh ket noi. */
-class CapNhatHoanTien {
+class UpdateRefunds {
  @Configuration(proxyBeanMethods=false) @ImportAutoConfiguration(DataSourceAutoConfiguration.class) static class KetNoi {}
  public static void main(String[] args)throws Exception {
   System.setProperty("spring.devtools.restart.enabled","false");

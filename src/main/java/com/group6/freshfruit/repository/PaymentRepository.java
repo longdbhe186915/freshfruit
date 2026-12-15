@@ -10,15 +10,15 @@ import org.springframework.stereotype.Repository;
 /**
  * Giao dịch thanh toán online (`payment_transactions`). Cổng hiện là FreshFruit Pay (mô phỏng); `gateway_code` vẫn ghi `vnpay`
  * vì FK lookup `payment_gateway` chỉ có `vnpay`, `momo` (mã kỹ thuật, giao diện không hiện).
- * LUỒNG: ThanhToanService -> ThanhToanRepository -> payment_transactions (+ đọc orders, v_order_totals).
+ * LUỒNG: PaymentService -> PaymentRepository -> payment_transactions (+ đọc orders, v_order_totals).
  * LƯU Ý KHI SỬA:
  * - khoaDon() và khoaGiaoDich() khóa dòng (FOR UPDATE) tới hết transaction: hai lần bấm "thanh toán" hoặc hai lần
  *   báo kết quả cùng lúc phải chờ nhau. Chỉ gọi trong transaction của service.
  * - ghiKetQua() có điều kiện trạng thái cũ (`created`/`expired`): báo lại kết quả không ghi đè lần hai.
- * - Mọi mốc giờ là UTC như các cột datetime khác (xem util/ThoiGian).
+ * - Mọi mốc giờ là UTC như các cột datetime khác (xem util/TimeUtil).
  */
 @Repository
-public class ThanhToanRepository {
+public class PaymentRepository {
 
     static final String CONG = "vnpay";
 
@@ -28,7 +28,7 @@ public class ThanhToanRepository {
 
     private final JdbcClient jdbc;
 
-    ThanhToanRepository(JdbcClient jdbc) {
+    PaymentRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 

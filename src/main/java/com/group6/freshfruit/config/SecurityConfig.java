@@ -1,8 +1,8 @@
 package com.group6.freshfruit.config;
 
 import com.group6.freshfruit.service.CartService;
-import com.group6.freshfruit.service.GopGio;
-import com.group6.freshfruit.util.GioKhachCookie;
+import com.group6.freshfruit.service.CartMerge;
+import com.group6.freshfruit.util.GuestCartCookie;
 import java.net.URI;
 import java.util.Arrays;
 import java.util.stream.Collectors;
@@ -129,11 +129,11 @@ public class SecurityConfig {
             if (dich.startsWith(request.getContextPath() + "/api/")) dich = request.getContextPath() + "/";
             boolean tuThanhToan = dich.equals(request.getContextPath() + "/thanh-toan");
             var service = gioHang.getIfAvailable();
-            var token = GioKhachCookie.doc(request);
+            var token = GuestCartCookie.doc(request);
             if (service != null && token.isPresent()) {
                 var quyetDinh = service.sauDangNhap(token.get(), authentication.getName(), tuThanhToan);
-                if (quyetDinh == GopGio.QuyetDinh.CHUYEN_HET || quyetDinh == GopGio.QuyetDinh.GOP_VA_THANH_TOAN) {
-                    GioKhachCookie.xoa(response);
+                if (quyetDinh == CartMerge.QuyetDinh.CHUYEN_HET || quyetDinh == CartMerge.QuyetDinh.GOP_VA_THANH_TOAN) {
+                    GuestCartCookie.xoa(response);
                 }
             }
             response.sendRedirect(dich);

@@ -10,10 +10,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
-import com.group6.freshfruit.config.BaoMatConfig;
-import com.group6.freshfruit.repository.NguoiDungRepository;
+import com.group6.freshfruit.config.SecurityConfig;
+import com.group6.freshfruit.repository.UserRepository;
 import com.group6.freshfruit.service.OtpService;
-import com.group6.freshfruit.service.XacThucService;
+import com.group6.freshfruit.service.AuthService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -23,12 +23,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** POST /dang-ky thiếu trường mật khẩu (gọi thẳng, không qua form): báo lỗi trên form, không 500, không tạo tài khoản. */
-@WebMvcTest(XacThucController.class)
-@Import({BaoMatConfig.class, XacThucService.class, OtpService.class})
-class DangKyThieuMatKhauTest {
+@WebMvcTest(AuthController.class)
+@Import({SecurityConfig.class, AuthService.class, OtpService.class})
+class RegisterMissingPasswordTest {
 
     @Autowired MockMvc mvc;
-    @MockitoBean NguoiDungRepository users;
+    @MockitoBean UserRepository users;
     @MockitoBean JavaMailSender mail;
 
     @Test

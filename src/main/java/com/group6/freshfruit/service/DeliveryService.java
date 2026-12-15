@@ -2,8 +2,8 @@ package com.group6.freshfruit.service;
 
 import com.group6.freshfruit.config.ApiException;
 import com.group6.freshfruit.dto.CompleteDeliveryRequest;
-import com.group6.freshfruit.dto.HenGiaoLaiRequest;
-import com.group6.freshfruit.dto.YeuCauHoanKhoRequest;
+import com.group6.freshfruit.dto.RescheduleDeliveryRequest;
+import com.group6.freshfruit.dto.ReturnToStockRequest;
 import com.group6.freshfruit.repository.UserRepository;
 import com.group6.freshfruit.repository.OrderRepository;
 import com.group6.freshfruit.repository.DeliveryRepository;
@@ -37,10 +37,10 @@ public class DeliveryService {
     private final OrderRepository orders;
     private final UserRepository users;
     private final ObjectMapper json;
-    private final ThongBaoService notifications;
+    private final NotificationService notifications;
 
     DeliveryService(DeliveryRepository shipping, OrderRepository orders, UserRepository users,
-            ObjectMapper json, ThongBaoService notifications) {
+            ObjectMapper json, NotificationService notifications) {
         this.shipping = shipping;
         this.orders = orders;
         this.users = users;
@@ -135,7 +135,7 @@ public class DeliveryService {
         }
     }
 
-    public void reschedule(long shipmentId, HenGiaoLaiRequest form, String email) {
+    public void reschedule(long shipmentId, RescheduleDeliveryRequest form, String email) {
         if (form.hen_lai_luc() == null || !form.hen_lai_luc().isAfter(Instant.now())
                 || form.hen_lai_luc().isAfter(Instant.parse("9999-12-31T23:59:59Z"))) {
             throw ApiException.invalid("hen_lai_luc", "Chọn thời gian giao lại trong tương lai.");
@@ -159,7 +159,7 @@ public class DeliveryService {
     }
 
     /** Kho/chủ shop yêu cầu hoàn kho cho vận đơn giao thất bại; giữ người giao, lịch sử và COD. */
-    public void requestReturn(long shipmentId, YeuCauHoanKhoRequest form, String email) {
+    public void requestReturn(long shipmentId, ReturnToStockRequest form, String email) {
         if (form == null || blank(form.ly_do()) || form.ly_do().length() > 500) {
             throw ApiException.invalid("ly_do", "Nhập lý do hoàn kho tối đa 500 ký tự.");
         }

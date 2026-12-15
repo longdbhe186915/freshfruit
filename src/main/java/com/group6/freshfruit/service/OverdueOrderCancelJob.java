@@ -7,21 +7,21 @@ import org.springframework.stereotype.Component;
 
 /**
  * Mỗi phút hủy đơn online quá `payment_due_at` vẫn `pending_payment` (SPEC feat-dat-hang 2.6).
- * LUỒNG: @Scheduled -> DonHangService.donQuaHan() -> DonHangService.huyQuaHan(id) từng đơn.
+ * LUỒNG: @Scheduled -> OrderService.donQuaHan() -> OrderService.huyQuaHan(id) từng đơn.
  * LƯU Ý KHI SỬA:
- * - Mỗi đơn một transaction (gọi qua proxy của DonHangService): một đơn lỗi không làm hoàn tác các đơn khác.
+ * - Mỗi đơn một transaction (gọi qua proxy của OrderService): một đơn lỗi không làm hoàn tác các đơn khác.
  * - Chạy nhiều instance cùng lúc vẫn an toàn: UPDATE có điều kiện chỉ để một bên hủy được, bên kia nhận 0 dòng.
  */
 @Component
-class HuyDonQuaHanJob {
+class OverdueOrderCancelJob {
 
-    private static final Logger log = LoggerFactory.getLogger(HuyDonQuaHanJob.class);
+    private static final Logger log = LoggerFactory.getLogger(OverdueOrderCancelJob.class);
     /** Mỗi lượt tối đa; còn thừa thì lượt sau (1 phút) làm tiếp. */
     static final int MOI_LUOT = 100;
 
-    private final DonHangService orders;
+    private final OrderService orders;
 
-    HuyDonQuaHanJob(DonHangService orders) {
+    OverdueOrderCancelJob(OrderService orders) {
         this.orders = orders;
     }
 

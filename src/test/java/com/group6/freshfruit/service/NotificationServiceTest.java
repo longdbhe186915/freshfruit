@@ -6,9 +6,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.group6.freshfruit.config.LoiApiException;
-import com.group6.freshfruit.repository.NguoiDungRepository;
-import com.group6.freshfruit.repository.ThongBaoRepository;
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.repository.UserRepository;
+import com.group6.freshfruit.repository.NotificationRepository;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -19,18 +19,18 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 
 @ExtendWith(MockitoExtension.class)
-class ThongBaoServiceTest {
+class NotificationServiceTest {
 
-    @Mock ThongBaoRepository notifications;
-    @Mock NguoiDungRepository users;
-    @InjectMocks ThongBaoService service;
+    @Mock NotificationRepository notifications;
+    @Mock UserRepository users;
+    @InjectMocks NotificationService service;
 
     @Test
     void markReadThrowsNotFoundForForeignNotification() {
         when(users.userId("khach@a.vn")).thenReturn(Optional.of(10L));
         when(notifications.exists(10L, 99L)).thenReturn(false);
 
-        var err = assertThrows(LoiApiException.class, () -> service.markRead(99L, "khach@a.vn"));
+        var err = assertThrows(ApiException.class, () -> service.markRead(99L, "khach@a.vn"));
         assertEquals(HttpStatus.NOT_FOUND, err.status());
         verify(notifications, never()).markRead(10L, 99L);
     }

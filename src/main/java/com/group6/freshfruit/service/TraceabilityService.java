@@ -1,7 +1,7 @@
 package com.group6.freshfruit.service;
 
-import com.group6.freshfruit.repository.TrangTraiRepository;
-import com.group6.freshfruit.util.MaChungTu;
+import com.group6.freshfruit.repository.FarmRepository;
+import com.group6.freshfruit.util.DocumentCode;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -12,10 +12,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public class TruyXuatService {
-    private final TrangTraiRepository farm;
+public class TraceabilityService {
+    private final FarmRepository farm;
 
-    public TruyXuatService(TrangTraiRepository farm) {
+    public TraceabilityService(FarmRepository farm) {
         this.farm = farm;
     }
 
@@ -31,7 +31,7 @@ public class TruyXuatService {
                 JOIN app_settings a ON a.shop_id = l.shop_id AND a.setting_key = 'public_trace_fields'
                 WHERE l.qr_code = ? AND l.is_public_trace = 1 AND l.accepted_kg > 0
                   AND l.status_code IN ('passed','depleted') AND l.expires_on >= ?
-                """, code, MaChungTu.homNay());
+                """, code, DocumentCode.homNay());
         if (rows.isEmpty() || rows.getFirst().get("handed") == null) return Optional.empty();
         var lot = rows.getFirst();
         var allowed = Arrays.stream(String.valueOf(lot.get("fields")).split(",")).map(String::trim).toList();
@@ -51,7 +51,7 @@ public class TruyXuatService {
                   AND DATE(r.recorded_at + INTERVAL 7 HOUR) BETWEEN ? AND ?
                 ORDER BY r.recorded_at, r.id
                 """, lot.get("cycle_id"), lot.get("handed"), lot.get("start_date"), lot.get("harvested_on"));
-        result.put("journal", records.stream().map(TruyXuatService::publicLog).toList());
+        result.put("journal", records.stream().map(TraceabilityService::publicLog).toList());
         return Optional.of(result);
     }
 
@@ -60,7 +60,7 @@ public class TruyXuatService {
         String line = String.valueOf(row.get("first_line"));
         String prefix = "[Chăm sóc] ";
         var actions = line.startsWith(prefix) ? Arrays.stream(line.substring(prefix.length()).split(", "))
-                .filter(GhiNhanService.ACTIVITIES::contains).distinct().toList() : List.<String>of();
+                .filter(FarmLogService.ACTIVITIES::contains).distinct().toList() : List.<String>of();
         return Map.of("day", LocalDate.parse(row.get("log_day").toString()), "stage", row.get("stage") == null ? "" : row.get("stage"),
                 "activities", String.join(", ", actions));
     }

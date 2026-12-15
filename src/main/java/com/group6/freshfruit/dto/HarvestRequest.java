@@ -6,9 +6,9 @@ import java.time.LocalDate;
 import java.util.List;
 
 /** Dữ liệu đề xuất, quyết định, thu hoạch, bàn giao, truy xuất. */
-public final class ThuHoachRequest {
+public final class HarvestRequest {
 
-    private ThuHoachRequest() {}
+    private HarvestRequest() {}
 
     public record DeXuat(@NotBlank @Size(max = 1000) String note) {}
 

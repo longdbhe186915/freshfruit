@@ -1,11 +1,11 @@
 package com.group6.freshfruit.service;
 
-import com.group6.freshfruit.config.LoiApiException;
-import com.group6.freshfruit.dto.MuaVuRequest;
-import com.group6.freshfruit.repository.NguoiDungRepository;
-import com.group6.freshfruit.repository.SanPhamRepository;
-import com.group6.freshfruit.repository.TrangTraiRepository;
-import com.group6.freshfruit.util.ThoiGian;
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.dto.CropSeasonRequest;
+import com.group6.freshfruit.repository.UserRepository;
+import com.group6.freshfruit.repository.ProductRepository;
+import com.group6.freshfruit.repository.FarmRepository;
+import com.group6.freshfruit.util.TimeUtil;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
@@ -24,7 +24,7 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Service
 @Transactional
-public class MuaVuService {
+public class CropSeasonService {
 
     private static final int STALE_DAYS = 3;
 
@@ -39,12 +39,12 @@ public class MuaVuService {
             + "AND l.recorded_at >= c.start_date - INTERVAL 7 HOUR AND l.recorded_at <= UTC_TIMESTAMP(3) "
             + "ORDER BY l.recorded_at DESC, l.id DESC LIMIT 1) WHERE c.shop_id = ? ";
 
-    private final TrangTraiRepository farm;
-    private final SanPhamRepository products;
-    private final NguoiDungRepository users;
+    private final FarmRepository farm;
+    private final ProductRepository products;
+    private final UserRepository users;
     private final ObjectMapper json;
 
-    MuaVuService(TrangTraiRepository farm, SanPhamRepository products, NguoiDungRepository users, ObjectMapper json) {
+    CropSeasonService(FarmRepository farm, ProductRepository products, UserRepository users, ObjectMapper json) {
         this.farm = farm;
         this.products = products;
         this.users = users;
@@ -58,7 +58,7 @@ public class MuaVuService {
         String q = keyword.trim();
         String filter = "AND (? = '' OR LOCATE(?, g.name) > 0 OR LOCATE(?, v.name) > 0 OR CAST(c.id AS CHAR) = ?) ";
         long shop = products.shopId();
-        LocalDate today = LocalDate.now(ThoiGian.VN);
+        LocalDate today = LocalDate.now(TimeUtil.VN);
         var procedures = new HashMap<Object, List<Map<String, Object>>>();
         var data = farm.rows(SELECT + FROM + filter + "ORDER BY c.id DESC LIMIT ? OFFSET ?", shop, q, q, q, q, limit, offset)
                 .stream().map(row -> withProgress(row, procedures.computeIfAbsent(row.get("procedure_id"), this::stages), today)).toList();
@@ -69,13 +69,13 @@ public class MuaVuService {
     @Transactional(readOnly = true)
     public Map<String, Object> detail(long id) {
         var found = farm.rows(SELECT + FROM + "AND c.id = ?", products.shopId(), id);
-        if (found.isEmpty()) throw LoiApiException.notFound("Không có mùa vụ này.");
+        if (found.isEmpty()) throw ApiException.notFound("Không có mùa vụ này.");
         var row = found.get(0);
-        var result = withProgress(row, stages(row.get("procedure_id")), LocalDate.now(ThoiGian.VN));
+        var result = withProgress(row, stages(row.get("procedure_id")), LocalDate.now(TimeUtil.VN));
         var records = farm.rows("SELECT r.id, r.stage_id, r.record_type_code, r.recorded_at, r.health_note, r.soil_moisture, r.pest_note, r.environment_note, "
                 + "r.inputs_used, r.incident_status_code, r.note, r.photos, s.name AS stage_name "
                 + "FROM farm_records r LEFT JOIN procedure_stages s ON s.id = r.stage_id WHERE r.crop_cycle_id = ? ORDER BY r.recorded_at DESC, r.id DESC", id);
-        result.put("care_activities", GhiNhanService.ACTIVITIES);
+        result.put("care_activities", FarmLogService.ACTIVITIES);
         result.put("records", records.stream().map(this::withPhotos).toList());
         var proposals = farm.rows("SELECT note FROM harvest_proposals WHERE crop_cycle_id = ? ORDER BY proposed_at DESC LIMIT 1", id);
         result.put("proposal_note", proposals.isEmpty() ? null : proposals.get(0).get("note"));
@@ -83,22 +83,22 @@ public class MuaVuService {
     }
 
     /** Cùng transaction, khóa theo ID để hai yêu cầu chọn ngược thứ tự không chờ lẫn nhau. */
-    public List<Long> createMany(List<MuaVuRequest> plans) {
-        var ordered = new TreeMap<Long, MuaVuRequest>();
+    public List<Long> createMany(List<CropSeasonRequest> plans) {
+        var ordered = new TreeMap<Long, CropSeasonRequest>();
         for (var plan : plans) {
             if (ordered.put(plan.greenhouse_id(), plan) != null) {
-                throw LoiApiException.invalid("plans", "Mỗi nhà kính chỉ được chọn một lần.");
+                throw ApiException.invalid("plans", "Mỗi nhà kính chỉ được chọn một lần.");
             }
         }
         var ids = new HashMap<Long, Long>();
         ordered.forEach((id, plan) -> {
             try {
                 ids.put(id, create(plan));
-            } catch (LoiApiException error) {
+            } catch (ApiException error) {
                 String message = "Nhà kính #" + id + " · " + error.getMessage();
                 throw switch (error.status()) {
-                    case CONFLICT -> LoiApiException.conflict(error.field(), message);
-                    case BAD_REQUEST -> LoiApiException.invalid(error.field(), message);
+                    case CONFLICT -> ApiException.conflict(error.field(), message);
+                    case BAD_REQUEST -> ApiException.invalid(error.field(), message);
                     default -> error;
                 };
             }
@@ -106,7 +106,7 @@ public class MuaVuService {
         return plans.stream().map(plan -> ids.get(plan.greenhouse_id())).toList();
     }
 
-    public long create(MuaVuRequest f) {
+    public long create(CropSeasonRequest f) {
         check(f);
         return farm.insert("INSERT INTO crop_cycles (shop_id, greenhouse_id, variety_id, procedure_id, area_m2, planned_plants, "
                         + "start_date, expected_harvest_date, status_code, occupies_greenhouse) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'planned', 0)",
@@ -115,7 +115,7 @@ public class MuaVuService {
     }
 
     /** Chỉ sửa được kế hoạch chưa duyệt. */
-    public void update(long id, MuaVuRequest f) {
+    public void update(long id, CropSeasonRequest f) {
         requirePlanned(id);
         check(f);
         farm.update("UPDATE crop_cycles SET greenhouse_id = ?, variety_id = ?, procedure_id = ?, area_m2 = ?, planned_plants = ?, "
@@ -127,16 +127,16 @@ public class MuaVuService {
     public void approve(long id, String email) {
         long greenhouse = ((Number) requirePlanned(id).get("greenhouse_id")).longValue();
         requireFree(greenhouse);
-        long userId = users.userId(email).orElseThrow(() -> LoiApiException.invalid(null, "Không xác định được người dùng."));
+        long userId = users.userId(email).orElseThrow(() -> ApiException.invalid(null, "Không xác định được người dùng."));
         farm.update("UPDATE crop_cycles SET status_code = 'approved', occupies_greenhouse = 1, approved_by = ?, approved_at = ? WHERE id = ?",
-                userId, ThoiGian.nowUtc(), id);
+                userId, TimeUtil.nowUtc(), id);
     }
 
     private Map<String, Object> requirePlanned(long id) {
         var found = farm.rows("SELECT greenhouse_id, status_code FROM crop_cycles WHERE id = ? AND shop_id = ? FOR UPDATE", id, products.shopId());
-        if (found.isEmpty()) throw LoiApiException.notFound("Không có mùa vụ này.");
+        if (found.isEmpty()) throw ApiException.notFound("Không có mùa vụ này.");
         if (!"planned".equals(found.get(0).get("status_code"))) {
-            throw LoiApiException.conflict(null, "Chỉ kế hoạch chờ duyệt mới thao tác được.");
+            throw ApiException.conflict(null, "Chỉ kế hoạch chờ duyệt mới thao tác được.");
         }
         return found.get(0);
     }
@@ -144,27 +144,27 @@ public class MuaVuService {
     /** Khóa dòng nhà kính để hai người không chiếm cùng lúc. */
     private Map<String, Object> requireFree(long greenhouseId) {
         var found = farm.rows("SELECT area_m2, status_code FROM greenhouses WHERE id = ? AND shop_id = ? FOR UPDATE", greenhouseId, products.shopId());
-        if (found.isEmpty()) throw LoiApiException.invalid("greenhouse_id", "Nhà kính không tồn tại.");
+        if (found.isEmpty()) throw ApiException.invalid("greenhouse_id", "Nhà kính không tồn tại.");
         if (!"active".equals(found.get(0).get("status_code"))) {
-            throw LoiApiException.conflict("greenhouse_id", "Nhà kính đang không hoạt động.");
+            throw ApiException.conflict("greenhouse_id", "Nhà kính đang không hoạt động.");
         }
         if (farm.exists("SELECT COUNT(*) FROM crop_cycles WHERE greenhouse_id = ? AND occupies_greenhouse = 1", greenhouseId)) {
-            throw LoiApiException.conflict("greenhouse_id", "Nhà kính đang có mùa vụ khác.");
+            throw ApiException.conflict("greenhouse_id", "Nhà kính đang có mùa vụ khác.");
         }
         return found.get(0);
     }
 
-    private void check(MuaVuRequest f) {
+    private void check(CropSeasonRequest f) {
         if (!f.expected_harvest_date().isAfter(f.start_date())) {
-            throw LoiApiException.invalid("expected_harvest_date", "Ngày thu dự kiến phải sau ngày bắt đầu.");
+            throw ApiException.invalid("expected_harvest_date", "Ngày thu dự kiến phải sau ngày bắt đầu.");
         }
         var greenhouse = requireFree(f.greenhouse_id());
         if (f.area_m2().compareTo((java.math.BigDecimal) greenhouse.get("area_m2")) > 0) {
-            throw LoiApiException.invalid("area_m2", "Diện tích trồng lớn hơn diện tích nhà kính.");
+            throw ApiException.invalid("area_m2", "Diện tích trồng lớn hơn diện tích nhà kính.");
         }
         if (!farm.exists("SELECT COUNT(*) FROM plant_varieties v JOIN cultivation_procedures p ON p.plant_type_id = v.plant_type_id "
                 + "WHERE v.id = ? AND p.id = ? AND v.is_active = 1 AND p.status_code = 'active'", f.variety_id(), f.procedure_id())) {
-            throw LoiApiException.invalid("procedure_id", "Giống cây và quy trình phải đang dùng và cùng loại cây.");
+            throw ApiException.invalid("procedure_id", "Giống cây và quy trình phải đang dùng và cùng loại cây.");
         }
     }
 
@@ -219,7 +219,7 @@ public class MuaVuService {
         var result = new LinkedHashMap<>(row);
         Object photos = row.get("photos");
         result.put("photos", photos == null ? List.of() : json.readValue(photos.toString(), List.class));
-        if (row.get("recorded_at") instanceof java.time.LocalDateTime utc) result.put("recorded_at", ThoiGian.sangVn(utc));
+        if (row.get("recorded_at") instanceof java.time.LocalDateTime utc) result.put("recorded_at", TimeUtil.sangVn(utc));
         return result;
     }
 }

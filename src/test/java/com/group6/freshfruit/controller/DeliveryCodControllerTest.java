@@ -4,9 +4,9 @@ import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-import com.group6.freshfruit.config.BaoMatConfig;
-import com.group6.freshfruit.service.GiaoHangService;
-import com.group6.freshfruit.service.XuatKhoService;
+import com.group6.freshfruit.config.SecurityConfig;
+import com.group6.freshfruit.service.DeliveryService;
+import com.group6.freshfruit.service.StockOutService;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -16,12 +16,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(GiaoHangController.class)
-@Import(BaoMatConfig.class)
-class GiaoHangCodControllerTest {
+@WebMvcTest(DeliveryController.class)
+@Import(SecurityConfig.class)
+class DeliveryCodControllerTest {
     @Autowired MockMvc mvc;
-    @MockitoBean GiaoHangService delivery;
-    @MockitoBean XuatKhoService export;
+    @MockitoBean DeliveryService delivery;
+    @MockitoBean StockOutService export;
     final String url = "/api/giao-hang/1/hoan-tat";
     String body(String amount) {
         return "{\"ket_qua\":\"success\",\"anh\":[\"/uploads/proof.webp\"],\"cod_thu\":" + amount + "}";

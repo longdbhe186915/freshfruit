@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /** Một bản ghi canh tác (nhật ký, tình trạng, sự cố, xử lý sự cố). Tên trường khớp bảng farm_records. */
-public record GhiNhanRequest(
+public record FarmLogRequest(
         Long stage_id,
         @Size(max = 10) List<@NotBlank String> activities,
         @Size(max = 1000) String health_note,

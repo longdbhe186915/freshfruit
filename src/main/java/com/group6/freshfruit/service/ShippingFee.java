@@ -7,7 +7,7 @@ import java.util.List;
  * Phí giao hàng lẻ/lô (SPEC feat-dat-hang 2.8). Thuần, không đọc DB.
  * Phí = (tạm tính ≥ ngưỡng miễn phí ? 0 : phí vùng) + (đơn lô ? phụ phí lô : 0). Phụ phí lô không được miễn.
  */
-final class PhiShip {
+final class ShippingFee {
 
     static final String LE = "le";
     static final String LO = "lo";
@@ -26,7 +26,7 @@ final class PhiShip {
             BigDecimal tong, String giaiThich) {
     }
 
-    private PhiShip() {
+    private ShippingFee() {
     }
 
     /** Tổng khối lượng (kg) của giỏ; g đã quy về kg qua `heSoKg`. */

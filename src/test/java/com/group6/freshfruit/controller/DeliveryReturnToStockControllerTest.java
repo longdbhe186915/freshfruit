@@ -13,11 +13,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.group6.freshfruit.config.BaoMatConfig;
-import com.group6.freshfruit.config.LoiApiException;
-import com.group6.freshfruit.dto.YeuCauHoanKhoRequest;
-import com.group6.freshfruit.service.GiaoHangService;
-import com.group6.freshfruit.service.XuatKhoService;
+import com.group6.freshfruit.config.SecurityConfig;
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.dto.ReturnToStockRequest;
+import com.group6.freshfruit.service.DeliveryService;
+import com.group6.freshfruit.service.StockOutService;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -27,13 +27,13 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(GiaoHangController.class)
-@Import(BaoMatConfig.class)
-class GiaoHangHoanKhoControllerTest {
+@WebMvcTest(DeliveryController.class)
+@Import(SecurityConfig.class)
+class DeliveryReturnToStockControllerTest {
 
     @Autowired MockMvc mvc;
-    @MockitoBean GiaoHangService delivery;
-    @MockitoBean XuatKhoService export;
+    @MockitoBean DeliveryService delivery;
+    @MockitoBean StockOutService export;
 
     private static final String VALID_BODY = "{\"ly_do\":\"Khách từ chối nhận nhiều lần\",\"lan_giao\":2}";
 
@@ -45,7 +45,7 @@ class GiaoHangHoanKhoControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.ok").value(true));
         }
-        verify(delivery, times(3)).requestReturn(eq(12L), eq(new YeuCauHoanKhoRequest("Khách từ chối nhận nhiều lần", 2L)), eq("staff@test"));
+        verify(delivery, times(3)).requestReturn(eq(12L), eq(new ReturnToStockRequest("Khách từ chối nhận nhiều lần", 2L)), eq("staff@test"));
     }
 
     @Test
@@ -81,8 +81,8 @@ class GiaoHangHoanKhoControllerTest {
 
     @Test
     void mapsNotFoundAndConflictToHttpStatus() throws Exception {
-        doThrow(LoiApiException.notFound("Không có vận đơn này.")).when(delivery).requestReturn(eq(99L), any(), eq("staff@test"));
-        doThrow(LoiApiException.conflict(null, "Vận đơn hoặc lần giao đã thay đổi, hãy tải lại danh sách."))
+        doThrow(ApiException.notFound("Không có vận đơn này.")).when(delivery).requestReturn(eq(99L), any(), eq("staff@test"));
+        doThrow(ApiException.conflict(null, "Vận đơn hoặc lần giao đã thay đổi, hãy tải lại danh sách."))
                 .when(delivery).requestReturn(eq(15L), any(), eq("staff@test"));
 
         mvc.perform(post("/api/quan-tri/van-don/99/hoan-kho").with(user("staff@test").roles("WAREHOUSE_STAFF")).with(csrf())

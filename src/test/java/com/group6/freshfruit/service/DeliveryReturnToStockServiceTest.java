@@ -7,12 +7,12 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-import com.group6.freshfruit.config.LoiApiException;
-import com.group6.freshfruit.dto.HenGiaoLaiRequest;
-import com.group6.freshfruit.dto.YeuCauHoanKhoRequest;
-import com.group6.freshfruit.repository.DonHangRepository;
-import com.group6.freshfruit.repository.GiaoHangRepository;
-import com.group6.freshfruit.repository.NguoiDungRepository;
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.dto.RescheduleDeliveryRequest;
+import com.group6.freshfruit.dto.ReturnToStockRequest;
+import com.group6.freshfruit.repository.OrderRepository;
+import com.group6.freshfruit.repository.DeliveryRepository;
+import com.group6.freshfruit.repository.UserRepository;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
@@ -30,13 +30,13 @@ import org.springframework.transaction.interceptor.TransactionInterceptor;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import tools.jackson.databind.ObjectMapper;
 
-class GiaoHangHoanKhoServiceTest {
+class DeliveryReturnToStockServiceTest {
 
-    final GiaoHangRepository shipping = mock(GiaoHangRepository.class);
-    final DonHangRepository orders = mock(DonHangRepository.class);
-    final NguoiDungRepository users = mock(NguoiDungRepository.class);
-    final ThongBaoService notices = mock(ThongBaoService.class);
-    final GiaoHangService service = new GiaoHangService(shipping, orders, users, new ObjectMapper(), notices);
+    final DeliveryRepository shipping = mock(DeliveryRepository.class);
+    final OrderRepository orders = mock(OrderRepository.class);
+    final UserRepository users = mock(UserRepository.class);
+    final NotificationService notices = mock(NotificationService.class);
+    final DeliveryService service = new DeliveryService(shipping, orders, users, new ObjectMapper(), notices);
 
     private static Map<String, Object> shipment(String status) {
         var map = new LinkedHashMap<String, Object>();
@@ -53,21 +53,21 @@ class GiaoHangHoanKhoServiceTest {
 
     @Test
     void rejectsInvalidReasonSnapshotMissingShipmentAndInvalidStates() {
-        for (var bad : List.of(new YeuCauHoanKhoRequest("   ", 1L),
-                new YeuCauHoanKhoRequest("a".repeat(501), 1L),
-                new YeuCauHoanKhoRequest("Hàng hỏng", 0L))) {
+        for (var bad : List.of(new ReturnToStockRequest("   ", 1L),
+                new ReturnToStockRequest("a".repeat(501), 1L),
+                new ReturnToStockRequest("Hàng hỏng", 0L))) {
             assertEquals(HttpStatus.BAD_REQUEST,
-                    assertThrows(LoiApiException.class, () -> service.requestReturn(1L, bad, "staff@test")).status());
+                    assertThrows(ApiException.class, () -> service.requestReturn(1L, bad, "staff@test")).status());
         }
 
         when(shipping.shipment(99L)).thenReturn(Optional.empty());
         assertEquals(HttpStatus.NOT_FOUND,
-                assertThrows(LoiApiException.class, () -> service.requestReturn(99L, new YeuCauHoanKhoRequest("Hoàn", 1L), "staff@test")).status());
+                assertThrows(ApiException.class, () -> service.requestReturn(99L, new ReturnToStockRequest("Hoàn", 1L), "staff@test")).status());
 
         for (String status : List.of("created", "assigned", "handed_over", "in_transit", "rescheduled", "delivered", "returning", "returned")) {
             when(shipping.shipment(1L)).thenReturn(Optional.of(shipment(status)));
             assertEquals(HttpStatus.CONFLICT,
-                    assertThrows(LoiApiException.class, () -> service.requestReturn(1L, new YeuCauHoanKhoRequest("Hoàn", 1L), "staff@test")).status());
+                    assertThrows(ApiException.class, () -> service.requestReturn(1L, new ReturnToStockRequest("Hoàn", 1L), "staff@test")).status());
         }
         verify(shipping, never()).requestReturn(anyLong(), anyLong());
         verifyNoInteractions(notices);
@@ -75,7 +75,7 @@ class GiaoHangHoanKhoServiceTest {
 
     @Test
     void requestReturnPersistsEscapedPayloadAndRejectsStaleSnapshotOrReturningActions() {
-        var form = new YeuCauHoanKhoRequest("  Khách từ chối <script>alert(1)</script>  ", 2L);
+        var form = new ReturnToStockRequest("  Khách từ chối <script>alert(1)</script>  ", 2L);
         when(shipping.shipment(1L)).thenReturn(Optional.of(shipment("failed")));
         when(shipping.requestReturn(1L, 2L)).thenReturn(1).thenReturn(0);
 
@@ -91,23 +91,23 @@ class GiaoHangHoanKhoServiceTest {
 
         // Snapshot cũ / cập nhật 0 dòng -> 409, không ghi thêm thông báo.
         assertEquals(HttpStatus.CONFLICT,
-                assertThrows(LoiApiException.class, () -> service.requestReturn(1L, form, "staff@test")).status());
+                assertThrows(ApiException.class, () -> service.requestReturn(1L, form, "staff@test")).status());
         verifyNoMoreInteractions(notices);
 
         // Khi đang returning: không thể bắt đầu giao hoặc hẹn giao lại.
         when(users.userId("driver@test")).thenReturn(Optional.of(5L));
         when(shipping.shipment(1L)).thenReturn(Optional.of(shipment("returning")));
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class, () -> service.start(1L, "driver@test")).status());
-        assertEquals(HttpStatus.CONFLICT, assertThrows(LoiApiException.class,
-                () -> service.reschedule(1L, new HenGiaoLaiRequest(Instant.now().plusSeconds(3600), "Hẹn lại", 2L), "staff@test")).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class, () -> service.start(1L, "driver@test")).status());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
+                () -> service.reschedule(1L, new RescheduleDeliveryRequest(Instant.now().plusSeconds(3600), "Hẹn lại", 2L), "staff@test")).status());
     }
 
     @Test
     void concurrentRequestReturnAllowsOnlyOneWinnerAndOneNotification() throws Exception {
         var status = new AtomicReference<>("failed");
         var noticeCount = new AtomicInteger(0);
-        GiaoHangRepository atomicRepo = mock(GiaoHangRepository.class);
-        ThongBaoService atomicNotices = mock(ThongBaoService.class);
+        DeliveryRepository atomicRepo = mock(DeliveryRepository.class);
+        NotificationService atomicNotices = mock(NotificationService.class);
         when(atomicRepo.shipment(1L)).thenAnswer(inv -> Optional.of(shipment(status.get())));
         when(atomicRepo.requestReturn(1L, 2L)).thenAnswer(inv -> {
             synchronized (status) {
@@ -121,7 +121,7 @@ class GiaoHangHoanKhoServiceTest {
             return null;
         }).when(atomicNotices).gui(eq(5L), eq("order_status"), anyString(), anyString(), anyString());
 
-        GiaoHangService concurrent = new GiaoHangService(atomicRepo, orders, users, new ObjectMapper(), atomicNotices);
+        DeliveryService concurrent = new DeliveryService(atomicRepo, orders, users, new ObjectMapper(), atomicNotices);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
             var ready = new CountDownLatch(2);
@@ -130,7 +130,7 @@ class GiaoHangHoanKhoServiceTest {
                 ready.countDown();
                 assertTrue(go.await(5, TimeUnit.SECONDS));
                 try {
-                    concurrent.requestReturn(1L, new YeuCauHoanKhoRequest("Khách không nhận", 2L), "staff@test");
+                    concurrent.requestReturn(1L, new ReturnToStockRequest("Khách không nhận", 2L), "staff@test");
                     return null;
                 } catch (Throwable t) {
                     return t;
@@ -142,7 +142,7 @@ class GiaoHangHoanKhoServiceTest {
             go.countDown();
             var results = List.of(Optional.ofNullable(f1.get(5, TimeUnit.SECONDS)), Optional.ofNullable(f2.get(5, TimeUnit.SECONDS)));
             assertEquals(1, results.stream().filter(Optional::isEmpty).count());
-            assertEquals(1, results.stream().filter(o -> o.isPresent() && o.get() instanceof LoiApiException).count());
+            assertEquals(1, results.stream().filter(o -> o.isPresent() && o.get() instanceof ApiException).count());
             assertEquals("returning", status.get());
             assertEquals(1, noticeCount.get());
         } finally {
@@ -156,7 +156,7 @@ class GiaoHangHoanKhoServiceTest {
         when(txManager.getTransaction(any(TransactionDefinition.class))).thenAnswer(inv -> new SimpleTransactionStatus());
         var proxyFactory = new ProxyFactory(service);
         proxyFactory.addAdvice(new TransactionInterceptor(txManager, new AnnotationTransactionAttributeSource()));
-        var proxied = (GiaoHangService) proxyFactory.getProxy();
+        var proxied = (DeliveryService) proxyFactory.getProxy();
 
         when(shipping.shipment(1L)).thenReturn(Optional.of(shipment("failed")));
         when(shipping.requestReturn(1L, 2L)).thenReturn(1);
@@ -164,7 +164,7 @@ class GiaoHangHoanKhoServiceTest {
                 .gui(eq(5L), eq("order_status"), anyString(), anyString(), anyString());
 
         assertThrows(IllegalStateException.class,
-                () -> proxied.requestReturn(1L, new YeuCauHoanKhoRequest("Khách bom hàng", 2L), "staff@test"));
+                () -> proxied.requestReturn(1L, new ReturnToStockRequest("Khách bom hàng", 2L), "staff@test"));
         verify(txManager, times(1)).rollback(any(TransactionStatus.class));
         verify(txManager, never()).commit(any());
     }

@@ -38,14 +38,14 @@ import org.springframework.transaction.annotation.Transactional;
  * - Trạng thái đơn đổi bằng UPDATE có điều kiện "WHERE status_code = trạng thái cũ"; mỗi hàm tự cố định trạng thái đi và đến vì DB không chặn cạnh sai. Trigger DB tự ghi order_status_history, đừng INSERT lịch sử.
  * - Đặt đơn và hủy/từ chối phải ghi phiếu kho giữ/nhả trong CÙNG transaction. Quên nhả hàng khi thêm đường hủy mới sẽ làm hàng bị giữ mãi.
  * - Đơn online: place() ghi `pending_payment`, payment_due_at = bean Clock (UTC) + order_hold_minutes; khách trả qua
- *   ThanhToanService (cổng giả lập). Đơn quá hạn phải có job hủy và nhả hàng (SPEC 2.6), thiếu job thì hàng bị giữ mãi.
+ *   PaymentService (cổng giả lập). Đơn quá hạn phải có job hủy và nhả hàng (SPEC 2.6), thiếu job thì hàng bị giữ mãi.
  * - Thông báo đơn online: lúc đặt chỉ báo khách hạn trả; shop chỉ được báo "đơn mới" khi đã trả (baoDaThanhToan).
  * - Tiền giảm voucher/điểm ghi vào orders.voucher_discount, points_discount, points_used NGAY LÚC INSERT; đơn và dòng đơn không sửa được sau đó. Tiền giảm được CHIA xuống order_items.net_paid_snapshot (tiền thực trả của dòng); discount_snapshot = 0, nếu ghi giảm vào đó thì v_order_totals trừ hai lần.
  * - Thứ tự khóa khi đặt đơn: voucher -> khung giờ -> người dùng (trừ điểm) -> lô hàng. Thêm khóa mới phải giữ thứ tự này để tránh deadlock.
  * - Ngày giao (SPEC 2.4): khách chọn ngày, không chọn giờ; đơn mới slot_id = NULL. Sức chứa ngày = tổng sức chứa các khung đang bật;
- *   place() khóa các khung đó (theo id) rồi mới đếm đơn của ngày. Quy tắc chọn ngày nằm ở NgayGiao, phí ship lẻ/lô ở PhiShip.
+ *   place() khóa các khung đó (theo id) rồi mới đếm đơn của ngày. Quy tắc chọn ngày nằm ở DeliveryDate, phí ship lẻ/lô ở ShippingFee.
  * - Điểm: trừ điểm khi đặt, cộng điểm khi completed, hoàn điểm khi cancelled — cả ba đi qua RewardPointService, không ghi thẳng sổ.
- * - Ngoài giờ mở cửa: tinhTam() và place() ném 409 STORE_CLOSED qua GioMoCuaService; giỏ vẫn sửa được.
+ * - Ngoài giờ mở cửa: tinhTam() và place() ném 409 STORE_CLOSED qua StoreHoursService; giỏ vẫn sửa được.
  * - Spec: .sdd/specs/feat-dat-hang/SPEC.md. Đổi hành vi thì cập nhật spec và docs/api/CRMS-API.md.
  */
 @Service
@@ -59,15 +59,15 @@ public class OrderService {
     private final VoucherService vouchers;
     private final RewardPointService points;
     private final ComboRepository combos;
-    private final GioMoCuaService gioMoCua;
+    private final StoreHoursService gioMoCua;
     private final Clock clock;
-    private final ThongBaoService notifications;
+    private final NotificationService notifications;
     private final BigDecimal nguongLoKg;
     private final BigDecimal phuPhiLo;
 
     OrderService(OrderRepository orders, CartRepository cart, AddressRepository addresses, UserRepository people,
-            VoucherService vouchers, RewardPointService points, ComboRepository combos, GioMoCuaService gioMoCua, Clock clock,
-            ThongBaoService notifications, @Value("${freshfruit.ship.nguong-lo-kg:10}") BigDecimal nguongLoKg,
+            VoucherService vouchers, RewardPointService points, ComboRepository combos, StoreHoursService gioMoCua, Clock clock,
+            NotificationService notifications, @Value("${freshfruit.ship.nguong-lo-kg:10}") BigDecimal nguongLoKg,
             @Value("${freshfruit.ship.phu-phi-lo:20000}") BigDecimal phuPhiLo) {
         this.orders = orders;
         this.cart = cart;
@@ -122,13 +122,13 @@ public class OrderService {
         long shopId = people.shopId();
         LocalDateTime bayGio = bayGioVn();
         LocalTime dong = gioMoCua.doc().dong();
-        var ngay = NgayGiao.cacNgay(bayGio.toLocalDate());
+        var ngay = DeliveryDate.cacNgay(bayGio.toLocalDate());
         int sucChua = orders.sucChuaNgay(shopId, false);
         var daNhan = orders.soDonTheoNgay(shopId, ngay.getFirst(), ngay.getLast());
         List<Map<String, Object>> rows = new ArrayList<>();
         for (LocalDate d : ngay) {
-            String lyDo = NgayGiao.lyDoKhongChon(d, bayGio, dong, soNgayChuanBi(zone));
-            if (lyDo == null && daNhan.getOrDefault(d, 0) >= sucChua) lyDo = NgayGiao.HET_CHO;
+            String lyDo = DeliveryDate.lyDoKhongChon(d, bayGio, dong, soNgayChuanBi(zone));
+            if (lyDo == null && daNhan.getOrDefault(d, 0) >= sucChua) lyDo = DeliveryDate.HET_CHO;
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("ngay", d);
             row.put("chon_duoc", lyDo == null);
@@ -166,7 +166,7 @@ public class OrderService {
 
         boolean online = "online".equals(form.phuong_thuc());
         long shopId = people.shopId();
-        // Hạn tính từ bean Clock (UTC khi ghi), cùng đồng hồ với ThanhToanService và job hủy quá hạn.
+        // Hạn tính từ bean Clock (UTC khi ghi), cùng đồng hồ với PaymentService và job hủy quá hạn.
         LocalDateTime hanThanhToan = online ? TimeUtil.utc(clock).plusMinutes(orders.holdMinutes(shopId)) : null;
         String orderNo = DocumentCode.tao("DH");
         long orderId = orders.insertOrder(shopId, orderNo, userId, address, zoneId,
@@ -190,7 +190,7 @@ public class OrderService {
                 "Hãy thanh toán trước " + gioVn(hanThanhToan) + ", quá hạn đơn sẽ tự hủy.", orderPayload(orderId));
     }
 
-    /** Đơn online vừa thanh toán xong (ThanhToanService gọi): giờ mới vào hàng chờ cửa hàng xác nhận. */
+    /** Đơn online vừa thanh toán xong (PaymentService gọi): giờ mới vào hàng chờ cửa hàng xác nhận. */
     public void baoDaThanhToan(long orderId, long userId) {
         baoChoXacNhan(orderId, orderNo(orderId), userId);
     }
@@ -264,7 +264,7 @@ public class OrderService {
         }
     }
 
-    // ---------- Job hủy đơn quá hạn (HuyDonQuaHanJob) ----------
+    // ---------- Job hủy đơn quá hạn (OverdueOrderCancelJob) ----------
 
     /** Id đơn online quá hạn còn `pending_payment`, tối đa `toiDa` đơn mỗi lượt. */
     @Transactional(readOnly = true)
@@ -388,7 +388,7 @@ public class OrderService {
      * Tính toàn bộ con số của đơn. Voucher kiểm trước, điểm tính trên tiền hàng SAU voucher để trần %
      * không cho khách dùng điểm nhiều hơn giá trị còn lại.
      */
-    private TienDon tinhTien(long userId, List<Map<String, Object>> items, BigDecimal subtotal, PhiShip.KetQua ship,
+    private TienDon tinhTien(long userId, List<Map<String, Object>> items, BigDecimal subtotal, ShippingFee.KetQua ship,
             Long voucherId, int diemMuonDung) {
         var voucher = vouchers.kiemTra(userId, voucherId, subtotal);
         BigDecimal giamVoucher = voucher == null ? BigDecimal.ZERO : voucher.tienGiam();
@@ -472,13 +472,13 @@ public class OrderService {
     }
 
     /** Phí ship lẻ/lô theo giỏ hiện tại (SPEC 2.8). Ngưỡng miễn phí: của vùng, không có thì app_settings. */
-    private PhiShip.KetQua phiShip(Map<String, Object> zone, BigDecimal subtotal, long userId) {
+    private ShippingFee.KetQua phiShip(Map<String, Object> zone, BigDecimal subtotal, long userId) {
         BigDecimal nguong = zone.get("mien_phi_tu") != null ? (BigDecimal) zone.get("mien_phi_tu")
                 : orders.nguongMienPhiMacDinh(people.shopId()).orElse(null);
-        var kg = PhiShip.tongKg(orders.khoiLuongGio(userId).stream().map(r -> new PhiShip.DongKg(
+        var kg = ShippingFee.tongKg(orders.khoiLuongGio(userId).stream().map(r -> new ShippingFee.DongKg(
                 ((Number) r.get("so_luong_gio")).intValue(), ((Number) r.get("so_luong_moi_phan")).intValue(),
                 (BigDecimal) r.get("quy_cach"), (BigDecimal) r.get("he_so_kg"))).toList());
-        return PhiShip.tinh(subtotal, kg, (BigDecimal) zone.get("phi_ship"), nguong, nguongLoKg, phuPhiLo);
+        return ShippingFee.tinh(subtotal, kg, (BigDecimal) zone.get("phi_ship"), nguong, nguongLoKg, phuPhiLo);
     }
 
     /**
@@ -488,8 +488,8 @@ public class OrderService {
     private void kiemTraNgay(Map<String, Object> zone, LocalDate ngay, boolean khoa) {
         if (ngay == null) throw ApiException.invalid("ngay_giao", "Chọn ngày giao.");
         LocalTime dong = gioMoCua.doc().dong();
-        String lyDo = NgayGiao.lyDoKhongChon(ngay, bayGioVn(), dong, soNgayChuanBi(zone));
-        if (lyDo != null) throw ApiException.invalid("ngay_giao", NgayGiao.loiChoKhach(lyDo, ngay, dong));
+        String lyDo = DeliveryDate.lyDoKhongChon(ngay, bayGioVn(), dong, soNgayChuanBi(zone));
+        if (lyDo != null) throw ApiException.invalid("ngay_giao", DeliveryDate.loiChoKhach(lyDo, ngay, dong));
         long shopId = people.shopId();
         int sucChua = orders.sucChuaNgay(shopId, khoa);
         if (orders.soDonTheoNgay(shopId, ngay, ngay).getOrDefault(ngay, 0) >= sucChua) {

@@ -1,6 +1,6 @@
 package com.group6.freshfruit.config;
 
-import com.group6.freshfruit.controller.TrangCanhTacController;
+import com.group6.freshfruit.controller.CultivationPageController;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -18,14 +18,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(TrangCanhTacController.class)
-@Import(BaoMatConfig.class)
-class CanhTacTest {
+@WebMvcTest(CultivationPageController.class)
+@Import(SecurityConfig.class)
+class CultivationTest {
     @Autowired MockMvc mvc;
 
     private void checkHome(String url) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        assertEquals(url, BaoMatConfig.home(auth));
+        assertEquals(url, SecurityConfig.home(auth));
     }
 
     @Test

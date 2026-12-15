@@ -6,10 +6,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.group6.freshfruit.config.BaoMatConfig;
-import com.group6.freshfruit.config.LoiApiException;
-import com.group6.freshfruit.service.GioMoCua;
-import com.group6.freshfruit.service.GioMoCuaService;
+import com.group6.freshfruit.config.SecurityConfig;
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.service.StoreHours;
+import com.group6.freshfruit.service.StoreHoursService;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,12 +20,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Giờ mở cửa: chỉ chủ shop đọc và ghi; lỗi kiểm dữ liệu trả 400 kèm field. */
-@WebMvcTest(GioMoCuaController.class)
-@Import(BaoMatConfig.class)
-class QuyenApiGioMoCuaTest {
+@WebMvcTest(StoreHoursController.class)
+@Import(SecurityConfig.class)
+class StoreHoursApiPermissionTest {
 
     @Autowired MockMvc mvc;
-    @MockitoBean GioMoCuaService service;
+    @MockitoBean StoreHoursService service;
 
     @Test
     @WithMockUser(roles = {"STAFF", "WAREHOUSE_STAFF", "ADMIN", "CUSTOMER"})
@@ -38,11 +38,11 @@ class QuyenApiGioMoCuaTest {
     @Test
     @WithMockUser(roles = "SHOP_OWNER")
     void chuShopDocVaGhi() throws Exception {
-        Mockito.when(service.doc()).thenReturn(GioMoCua.MAC_DINH);
+        Mockito.when(service.doc()).thenReturn(StoreHours.MAC_DINH);
         mvc.perform(get("/api/quan-tri/cau-hinh/gio-mo-cua"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.gio_mo").value("07:00")).andExpect(jsonPath("$.gio_dong").value("21:00"));
 
-        Mockito.when(service.luu("21:00", "07:00")).thenCallRealMethod(); // dùng kiểm tra thật trong GioMoCua.tuChuoi
+        Mockito.when(service.luu("21:00", "07:00")).thenCallRealMethod(); // dùng kiểm tra thật trong StoreHours.tuChuoi
         mvc.perform(put("/api/quan-tri/cau-hinh/gio-mo-cua").with(csrf()).contentType("application/json")
                 .content("{\"gio_mo\":\"21:00\",\"gio_dong\":\"07:00\"}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("gio_dong"));
@@ -51,7 +51,7 @@ class QuyenApiGioMoCuaTest {
     @Test
     @WithMockUser(roles = "SHOP_OWNER")
     void maLoiNghiepVuDiVaoErrorCode() throws Exception {
-        Mockito.when(service.doc()).thenThrow(LoiApiException.conflictCode("STORE_CLOSED", "Cửa hàng đang đóng cửa."));
+        Mockito.when(service.doc()).thenThrow(ApiException.conflictCode("STORE_CLOSED", "Cửa hàng đang đóng cửa."));
         mvc.perform(get("/api/quan-tri/cau-hinh/gio-mo-cua"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("STORE_CLOSED"));
     }

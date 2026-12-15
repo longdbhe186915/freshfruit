@@ -1,6 +1,6 @@
 package com.group6.freshfruit.service;
 import static org.junit.jupiter.api.Assertions.*;
-import com.group6.freshfruit.config.LoiApiException;
+import com.group6.freshfruit.config.ApiException;
 import com.group6.freshfruit.dto.*;
 import com.group6.freshfruit.repository.*;
 import java.math.BigDecimal;
@@ -14,9 +14,9 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest @Tag("db") @Transactional
-class HoanTienLuongTest {
-    @Autowired JdbcClient db;@Autowired HoanTienService refunds;@Autowired HoanKhoService returns;
-    @Autowired GiaoHangService shipping;@Autowired HoanTienRepository ledger;
+class RefundFlowTest {
+    @Autowired JdbcClient db;@Autowired RefundService refunds;@Autowired ReturnToStockService returns;
+    @Autowired DeliveryService shipping;@Autowired RefundRepository ledger;
     @Autowired org.springframework.transaction.PlatformTransactionManager txManager;
     static final String OWNER="shopowner@freshfruit.test",STAFF="staff@freshfruit.test",DRIVER="giaohang@freshfruit.test";
     long n(String sql,Object...a){return db.sql(sql).params(a).query(Long.class).single();}
@@ -42,27 +42,27 @@ class HoanTienLuongTest {
         if(online){exec("UPDATE orders SET payment_status_code='paid' WHERE id=?",order);insert("INSERT INTO payment_transactions(order_id,gateway_code,gateway_txn_ref,amount,status_code,signature_valid,expires_at) VALUES(?,'vnpay',?,160000,'success',1,DATE_ADD(NOW(),INTERVAL 1 DAY))",order,"TEST-PAY-"+key);}
         return new Fixture(order,shipment,lot,sku,driver);
     }
-    void failAndReturn(Fixture f){shipping.finish(f.shipment,new HoanTatGiaoRequest("failed","refused",null,"Không nhận",null),DRIVER);shipping.requestReturn(f.shipment,new YeuCauHoanKhoRequest("Mang về kho",1L),STAFF);}
-    NhanHoanRequest receipt(Fixture f,int actual,int good){return new NhanHoanRequest(List.of(new NhanHoanRequest.Dong(f.lot,f.sku,actual,good)),"Kiểm nhận thực tế");}
+    void failAndReturn(Fixture f){shipping.finish(f.shipment,new CompleteDeliveryRequest("failed","refused",null,"Không nhận",null),DRIVER);shipping.requestReturn(f.shipment,new ReturnToStockRequest("Mang về kho",1L),STAFF);}
+    ReceiveReturnRequest receipt(Fixture f,int actual,int good){return new ReceiveReturnRequest(List.of(new ReceiveReturnRequest.Dong(f.lot,f.sku,actual,good)),"Kiểm nhận thực tế");}
     @Test void fullRefundOnlyAfterReceiptWithMoneyProofAndNoDuplicate(){
         var f=fixture(true);failAndReturn(f);
-        assertThrows(LoiApiException.class,()->refunds.approve(new DuyetHoanTienRequest(f.order,null,null,"Hoàn đơn"),OWNER));
+        assertThrows(ApiException.class,()->refunds.approve(new ApproveRefundRequest(f.order,null,null,"Hoàn đơn"),OWNER));
         long before=n("SELECT on_hand FROM v_stock_by_lot_variant WHERE lot_id=? AND variant_id=?",f.lot,f.sku);
         returns.receive(f.shipment,receipt(f,2,1),STAFF);
         assertEquals(before+1,n("SELECT on_hand FROM v_stock_by_lot_variant WHERE lot_id=? AND variant_id=?",f.lot,f.sku));
         assertEquals("returned",db.sql("SELECT status_code FROM shipments WHERE id=?").param(f.shipment).query(String.class).single());
-        assertThrows(LoiApiException.class,()->returns.receive(f.shipment,receipt(f,2,1),STAFF));
-        assertThrows(LoiApiException.class,()->refunds.approve(new DuyetHoanTienRequest(f.order,null,new BigDecimal("160001"),"Hoàn"),OWNER));
-        long refund=refunds.approve(new DuyetHoanTienRequest(f.order,null,null,"Không giao được"),OWNER);
+        assertThrows(ApiException.class,()->returns.receive(f.shipment,receipt(f,2,1),STAFF));
+        assertThrows(ApiException.class,()->refunds.approve(new ApproveRefundRequest(f.order,null,new BigDecimal("160001"),"Hoàn"),OWNER));
+        long refund=refunds.approve(new ApproveRefundRequest(f.order,null,null,"Không giao được"),OWNER);
         assertEquals(new BigDecimal("160000.00"),ledger.find(refund).orElseThrow().get("amount"));
-        assertThrows(LoiApiException.class,()->refunds.approve(new DuyetHoanTienRequest(f.order,null,null,"Trùng"),OWNER));
-        assertThrows(LoiApiException.class,()->refunds.complete(refund,new XacNhanHoanTienRequest("FT1","javascript:bad"),OWNER));
+        assertThrows(ApiException.class,()->refunds.approve(new ApproveRefundRequest(f.order,null,null,"Trùng"),OWNER));
+        assertThrows(ApiException.class,()->refunds.complete(refund,new ConfirmRefundRequest("FT1","javascript:bad"),OWNER));
         assertEquals("approved",ledger.find(refund).orElseThrow().get("status_code"));
-        refunds.complete(refund,new XacNhanHoanTienRequest("FT1","https://example.test/proof.png"),OWNER);
+        refunds.complete(refund,new ConfirmRefundRequest("FT1","https://example.test/proof.png"),OWNER);
         assertEquals("refunded_outside",db.sql("SELECT payment_status_code FROM orders WHERE id=?").param(f.order).query(String.class).single());
-        assertThrows(LoiApiException.class,()->refunds.complete(refund,new XacNhanHoanTienRequest("FT2","https://example.test/proof.png"),OWNER));
+        assertThrows(ApiException.class,()->refunds.complete(refund,new ConfirmRefundRequest("FT2","https://example.test/proof.png"),OWNER));
         assertEquals(refund,((Number)refunds.forCustomer(f.order,"khach@freshfruit.test").get("id")).longValue());
-        assertThrows(LoiApiException.class,()->refunds.forCustomer(f.order,DRIVER));
+        assertThrows(ApiException.class,()->refunds.forCustomer(f.order,DRIVER));
     }
     @Test void unpaidCodAllDamagedDoesNotIncreaseStockOrAllowRefund(){
         var f=fixture(false);failAndReturn(f);long before=n("SELECT on_hand FROM v_stock_by_lot_variant WHERE lot_id=? AND variant_id=?",f.lot,f.sku);
@@ -70,33 +70,33 @@ class HoanTienLuongTest {
         assertEquals(before,n("SELECT on_hand FROM v_stock_by_lot_variant WHERE lot_id=? AND variant_id=?",f.lot,f.sku));
         assertEquals(0,n("SELECT COUNT(*) FROM stock_documents WHERE order_id=? AND doc_type_code='return_in'",f.order));
         assertEquals(1,n("SELECT COUNT(*) FROM shipment_returns WHERE shipment_id=?",f.shipment));
-        assertThrows(LoiApiException.class,()->refunds.approve(new DuyetHoanTienRequest(f.order,null,null,"COD chưa thu"),OWNER));
+        assertThrows(ApiException.class,()->refunds.approve(new ApproveRefundRequest(f.order,null,null,"COD chưa thu"),OWNER));
     }
     @Test void codComplaintRefundIsCappedByNetPaidQuantityAndResolvedWithProof(){
-        var f=fixture(false);shipping.finish(f.shipment,new HoanTatGiaoRequest("success",null,List.of("/uploads/proof.webp"),null,new BigDecimal("160000")),DRIVER);
+        var f=fixture(false);shipping.finish(f.shipment,new CompleteDeliveryRequest("success",null,List.of("/uploads/proof.webp"),null,new BigDecimal("160000")),DRIVER);
         long customer=n("SELECT user_id FROM orders WHERE id=?",f.order);
         long complaint=insert("INSERT INTO complaints(order_id,user_id,reason_code,description,status_code,photos) VALUES(?,?,'other','Hỏng một hộp','submitted','[\"https://example.test/item.jpg\"]')",f.order,customer);
         exec("INSERT INTO complaint_items(complaint_id,order_item_id,quantity) SELECT ?,id,1 FROM order_items WHERE order_id=?",complaint,f.order);
-        assertThrows(LoiApiException.class,()->refunds.approve(new DuyetHoanTienRequest(f.order,complaint,new BigDecimal("50001"),"Vượt"),OWNER));
-        long refund=refunds.approve(new DuyetHoanTienRequest(f.order,complaint,new BigDecimal("50000"),"Hỏng một hộp"),OWNER);
-        refunds.complete(refund,new XacNhanHoanTienRequest("FT-CLAIM","https://example.test/transfer.jpg"),OWNER);
+        assertThrows(ApiException.class,()->refunds.approve(new ApproveRefundRequest(f.order,complaint,new BigDecimal("50001"),"Vượt"),OWNER));
+        long refund=refunds.approve(new ApproveRefundRequest(f.order,complaint,new BigDecimal("50000"),"Hỏng một hộp"),OWNER);
+        refunds.complete(refund,new ConfirmRefundRequest("FT-CLAIM","https://example.test/transfer.jpg"),OWNER);
         assertEquals("resolved",db.sql("SELECT status_code FROM complaints WHERE id=?").param(complaint).query(String.class).single());
         assertEquals("paid",db.sql("SELECT payment_status_code FROM orders WHERE id=?").param(f.order).query(String.class).single());
         assertEquals(new BigDecimal("160000.00"),db.sql("SELECT cod_collected FROM delivery_attempts WHERE shipment_id=? AND result_code='success'").param(f.shipment).query(BigDecimal.class).single());
     }
     @Test void returnValidationDoesNotWriteForWrongQuantitiesOrLockedLot(){
         var f=fixture(false);failAndReturn(f);
-        assertThrows(LoiApiException.class,()->returns.receive(f.shipment,receipt(f,4,1),STAFF));
-        assertThrows(LoiApiException.class,()->returns.receive(f.shipment,receipt(f,1,2),STAFF));
+        assertThrows(ApiException.class,()->returns.receive(f.shipment,receipt(f,4,1),STAFF));
+        assertThrows(ApiException.class,()->returns.receive(f.shipment,receipt(f,1,2),STAFF));
         exec("UPDATE lots SET status_code='locked' WHERE id=?",f.lot);
-        assertThrows(LoiApiException.class,()->returns.receive(f.shipment,receipt(f,3,1),STAFF));
+        assertThrows(ApiException.class,()->returns.receive(f.shipment,receipt(f,3,1),STAFF));
         assertEquals(0,n("SELECT COUNT(*) FROM shipment_returns WHERE shipment_id=?",f.shipment));
         assertEquals(0,n("SELECT COUNT(*) FROM stock_documents WHERE order_id=? AND doc_type_code='return_in'",f.order));
     }
     @Test void paidFlagWithoutVerifiedPaymentCannotBeRefunded(){
         var f=fixture(true);failAndReturn(f);returns.receive(f.shipment,receipt(f,3,0),STAFF);
         exec("UPDATE payment_transactions SET signature_valid=0 WHERE order_id=?",f.order);
-        assertThrows(LoiApiException.class,()->refunds.approve(new DuyetHoanTienRequest(f.order,null,null,"Chưa đối soát"),OWNER));
+        assertThrows(ApiException.class,()->refunds.approve(new ApproveRefundRequest(f.order,null,null,"Chưa đối soát"),OWNER));
         assertTrue(ledger.forOrder(f.order).isEmpty());
     }
     @Test @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
@@ -105,7 +105,7 @@ class HoanTienLuongTest {
         assertThrows(org.springframework.transaction.UnexpectedRollbackException.class,()->new org.springframework.transaction.support.TransactionTemplate(txManager).executeWithoutResult(tx->{
             var f=fixture(false);orderId.set(f.order);shipmentId.set(f.shipment);failAndReturn(f);
             exec("UPDATE orders SET status_code='completed' WHERE id=?",f.order);
-            assertThrows(LoiApiException.class,()->returns.receive(f.shipment,receipt(f,3,3),STAFF));
+            assertThrows(ApiException.class,()->returns.receive(f.shipment,receipt(f,3,3),STAFF));
             assertTrue(tx.isRollbackOnly());
         }));
         assertEquals(0,n("SELECT COUNT(*) FROM shipment_returns WHERE shipment_id=?",shipmentId.get()));

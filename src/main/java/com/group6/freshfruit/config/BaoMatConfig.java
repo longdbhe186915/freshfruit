@@ -38,13 +38,24 @@ public class BaoMatConfig {
                                  "/api/quen-mat-khau/**",
                                  "/css/**", "/js/**", "/images/**", "/uploads/**", "/error").permitAll()
                 // PUBLIC ENDPOINT: khách chưa đăng nhập được xem trang chủ và sản phẩm.
-                .requestMatchers(HttpMethod.GET, "/", "/san-pham", "/san-pham/*", "/api/san-pham",
+                .requestMatchers(HttpMethod.GET, "/truy-xuat/*", "/api/truy-xuat/*", "/", "/san-pham", "/san-pham/*", "/api/san-pham",
                                  "/api/san-pham/*", "/api/voucher/cong-khai", "/api/combo/cong-khai").permitAll()
                 // Quản trị tài khoản: chỉ Admin. Đứng trước luật GET /api/quan-tri/** bên dưới.
                 .requestMatchers(ADMIN_ACCOUNT_APIS).hasRole("ADMIN")
                 // Số dư thành viên chỉ Shop Owner; không để Staff đọc qua luật GET quản trị chung.
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/diem/**").hasRole("SHOP_OWNER")
                 // API quản lý danh mục: Staff chỉ đọc, ghi là việc của Shop Owner.
+                // Canh tác (module Farm Owner / Field Staff). Đứng trước các luật chung /api/quan-tri/**.
+                .requestMatchers(HttpMethod.GET, "/api/quan-tri/loai-cay").hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF", "FARM_OWNER")
+                .requestMatchers("/api/quan-tri/nha-kinh/**", "/api/quan-tri/giong-cay/**", "/api/quan-tri/quy-trinh-canh-tac/**", "/api/quan-tri/lo/*/qr").hasRole("FARM_OWNER")
+                .requestMatchers(HttpMethod.GET, "/api/quan-tri/mua-vu/**", "/api/quan-tri/su-co/**", "/api/quan-tri/de-xuat-thu-hoach/**").hasAnyRole("FARM_OWNER", "FIELD_STAFF")
+                .requestMatchers(HttpMethod.POST, "/api/quan-tri/mua-vu/*/nhat-ky", "/api/quan-tri/mua-vu/*/tinh-trang", "/api/quan-tri/mua-vu/*/su-co", "/api/quan-tri/mua-vu/*/de-xuat-thu-hoach", "/api/quan-tri/mua-vu/*/thu-hoach", "/api/quan-tri/lo/*/ban-giao",
+                        "/api/quan-tri/ban-giao/*/nhan-kho")
+                    .hasRole("FIELD_STAFF")
+                .requestMatchers(HttpMethod.PATCH, "/api/quan-tri/su-co/*/xu-ly").hasRole("FIELD_STAFF")
+                .requestMatchers("/api/quan-tri/mua-vu/**", "/api/quan-tri/su-co/**", "/api/quan-tri/de-xuat-thu-hoach/**").hasRole("FARM_OWNER")
+                .requestMatchers(HttpMethod.GET, "/api/quan-tri/lo-thu-hoach/**").hasAnyRole("FARM_OWNER", "FIELD_STAFF")
+                .requestMatchers("/api/tep").hasAnyRole("FARM_OWNER", "FIELD_STAFF")
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/**").hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF")
                 // Kho: nhân viên lập phiếu mua, kiểm chất lượng và lập phiếu kho; chủ shop cũng được.
                 .requestMatchers(HttpMethod.POST, "/api/quan-tri/phieu-mua", "/api/quan-tri/phieu-kho")
@@ -54,11 +65,14 @@ public class BaoMatConfig {
                 .requestMatchers(HttpMethod.POST, "/api/quan-tri/don-hang/*/xuat-kho", "/api/quan-tri/van-don/*/phan-cong")
                     .hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF")
                 .requestMatchers("/api/quan-tri/**").hasRole("SHOP_OWNER")
-                .requestMatchers("/api/giao-hang/**").hasAnyRole("DELIVERY_STAFF", "FIELD_STAFF")
+                .requestMatchers("/api/giao-hang/**").hasRole("DELIVERY_STAFF")
+                .requestMatchers("/farm-owner/**").hasRole("FARM_OWNER")
+                .requestMatchers("/field-staff/tien-do", "/field-staff/mua-vu", "/field-staff/nhat-ky", "/field-staff/tinh-trang",
+                        "/field-staff/su-co", "/field-staff/de-xuat", "/field-staff/lo-thu-hoach").hasRole("FIELD_STAFF")
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 .requestMatchers("/shop-owner/**").hasRole("SHOP_OWNER")
                 .requestMatchers("/staff/**").hasAnyRole("STAFF", "WAREHOUSE_STAFF")
-                .requestMatchers("/field-staff/**").hasAnyRole("DELIVERY_STAFF", "FIELD_STAFF")
+                .requestMatchers("/field-staff/**").hasRole("DELIVERY_STAFF")
                 .anyRequest().authenticated())
             .sessionManagement(session -> session.maximumSessions(-1).sessionRegistry(sessions))
             .formLogin(form -> form
@@ -78,7 +92,9 @@ public class BaoMatConfig {
         if (roles.contains("ROLE_ADMIN")) return "/admin/tai-khoan";
         if (roles.contains("ROLE_SHOP_OWNER")) return "/shop-owner/tong-quan";
         if (roles.contains("ROLE_STAFF") || roles.contains("ROLE_WAREHOUSE_STAFF")) return "/staff/tong-quan";
-        if (roles.contains("ROLE_DELIVERY_STAFF") || roles.contains("ROLE_FIELD_STAFF")) return "/field-staff/giao-hang";
+        if (roles.contains("ROLE_FARM_OWNER")) return "/farm-owner/tien-do";
+        if (roles.contains("ROLE_FIELD_STAFF")) return "/field-staff/tien-do";
+        if (roles.contains("ROLE_DELIVERY_STAFF")) return "/field-staff/giao-hang";
         return "/";
     }
 

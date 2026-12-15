@@ -18,6 +18,7 @@ class DaDangNhapAdvice {
     @ModelAttribute("notificationUrl")
     String notificationUrl(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
+        if (request.isUserInRole("FIELD_STAFF") && path.startsWith("/field-staff/")) return "/thong-bao";
         for (String area : new String[] {"/admin", "/shop-owner", "/staff", "/field-staff"}) {
             if (path.startsWith(area + "/")) return area + "/thong-bao";
         }

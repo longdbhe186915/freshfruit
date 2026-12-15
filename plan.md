@@ -103,7 +103,7 @@ Agent cập nhật sau mỗi bước.
 - [ ] 5. Khiếu nại, đánh giá, thông báo.
 - [ ] 6. Tài khoản, địa chỉ, cấu hình, báo cáo.
 - [ ] 7. Thanh toán VNPay (cần khóa sandbox).
-- [ ] 8. Mùa vụ, canh tác, thu hoạch, truy xuất (chưa có màn hình).
+- [x] 8. Thay demo bằng module canh tác ZIP (4), dùng API và MySQL, tách quyền hai vai trò. Rà soát Ponytail Review, kiểm tra cú pháp 16 file JS và mvn verify đạt 151 test.
 
 ## Bỏ dữ liệu demo sản phẩm, cửa hàng đọc DB (TanPTH, theo yêu cầu trực tiếp)
 
@@ -229,3 +229,12 @@ Agent cập nhật sau mỗi bước.
 ## Gộp origin/develop vào Hieu (14/12/2026)
 - [x] Giữ API danh sách theo lô từ develop và route chi tiết sản phẩm Hiếu; ghép UI tải lại khi lỗi với mapping dữ liệu mùa vụ.
 - [x] Gộp test tối ưu danh sách và kiểm tra sản phẩm ẩn; rà conflict và route.
+
+## Cải tiến canh tác
+- [x] Thay tỷ lệ bằng giai đoạn thực tế và dự kiến, khôi phục cảnh báo và chặn duyệt khi còn sự cố. Cải tiến nhập giống và tạo kế hoạch nhiều nhà kính.
+- [x] Rà soát Ponytail Review. Maven đạt 157 test, Node đạt 2 test. Kiểm tra rollback bằng transaction manager giả lập, chưa thao tác tạo nhiều nhà kính trên trình duyệt.
+
+## Từ canh tác đến kho và QR
+- [x] Giảm nhập liệu quy trình, nhật ký và sự cố. Hiển thị nhà kính bằng biểu tượng trạng thái. Bỏ sản lượng dự kiến. Kiểm soát tiếp nhận lô, phát hành QR và trang truy xuất công khai.
+- [x] Field Staff xác nhận kg đạt từng lần bàn giao. Farm Owner bật/tắt QR. Khách xem quy trình thực tế từ giống tới bàn giao.
+- [x] Rà soát Ponytail Review. mvn verify đạt 164 test, Node đạt 4 test. Chưa in và quét tem bằng điện thoại thật.

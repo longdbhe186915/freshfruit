@@ -833,3 +833,10 @@ body[data-page="home"] .home-empty-inline {
     body[data-page="home"] .home-cat-card { padding: 10px; gap: 10px; }
     body[data-page="home"] .home-cat-card img { width: 44px; height: 44px; }
 }
+
+.trace-label { display: grid; justify-items: center; gap: 6px; padding: 12px; text-align: center; }
+@media print {
+    body[data-page="farm-lo-thu-hoach"]:has(.trace-label) > :not(#boModal),
+    #boModal:has(.trace-label) .modal-header, #boModal:has(.trace-label) .modal-body > :not(.trace-label) { display: none; }
+    #boModal.open:has(.trace-label), #boModal:has(.trace-label) .modal { position: static; display: block; background: white; box-shadow: none; max-height: none; }
+}

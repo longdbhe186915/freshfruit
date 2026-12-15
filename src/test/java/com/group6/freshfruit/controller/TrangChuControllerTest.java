@@ -44,9 +44,15 @@ class TrangChuControllerTest {
 
     @Test
     void anonymousMustLogInFirst() throws Exception {
-        for (String url : new String[] {"/gio-hang", "/admin/tai-khoan", "/field-staff/giao-hang"}) {
+        for (String url : new String[] {"/thanh-toan", "/admin/tai-khoan", "/field-staff/giao-hang"}) {
             mvc.perform(get(url)).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/?required"));
         }
+    }
+
+    /** SPEC feat-dat-hang 2.2: khách chưa đăng nhập dùng giỏ tạm, nên mở được trang giỏ. */
+    @Test
+    void anonymousCanOpenCart() throws Exception {
+        mvc.perform(get("/gio-hang")).andExpect(status().isOk());
     }
 
     @Test

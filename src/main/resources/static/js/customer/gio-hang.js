@@ -4,14 +4,22 @@
  * LUỒNG: trang tải -> GET /api/gio-hang (GioHangController -> GioHangService -> GioHangRepository) -> vẽ bảng.
  * Đổi số lượng: PATCH /api/gio-hang/dong/{id}; xóa: DELETE /api/gio-hang/dong/{id}; chấp nhận giá mới: POST /api/gio-hang/chap-nhan-gia-moi.
  * Lỗi server (hết hàng, ngừng bán) hiện bằng toast, giỏ được tải lại từ DB.
+ * Chưa đăng nhập: cùng các API trên, server dùng giỏ tạm theo cookie ff_guest.
+ * Hỏi gộp: GET trả {dong, can_hoi_gop, so_dong_gio_tam}; can_hoi_gop thì mở #mergeModal,
+ *   chọn -> POST /api/gio-hang/gop {lua_chon: 'gop' | 'bo'} rồi tải lại giỏ. Bấm "Để sau": lần sau mở giỏ hỏi lại.
  */
 (() => {
     let items = [];
 
     async function load() {
-        items = await (await fetch('/api/gio-hang')).json();
+        const gio = await (await fetch('/api/gio-hang')).json();
+        items = gio.dong;
         draw();
         updateCartBadge();
+        if (gio.can_hoi_gop) {
+            $('#mergeText').textContent = `Giỏ tạm lúc chưa đăng nhập có ${gio.so_dong_gio_tam} sản phẩm. Gộp vào giỏ của bạn (cộng số lượng sản phẩm trùng, tối đa 99) hay bỏ giỏ tạm?`;
+            openModal('mergeModal');
+        }
     }
 
     function draw() {
@@ -73,6 +81,12 @@
         } else if (remove) {
             run(() => postJson(`/api/gio-hang/dong/${remove.dataset.remove}`, undefined, 'DELETE'));
         }
+    });
+    $('#mergeModal').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-merge]');
+        if (!b) return;
+        closeModalFrom(b);
+        run(() => postJson('/api/gio-hang/gop', { lua_chon: b.dataset.merge }));
     });
     $('#acceptPrices').addEventListener('click', () => run(() => postJson('/api/gio-hang/chap-nhan-gia-moi')));
     $('#goCheckout').addEventListener('click', () => { location.href = '/thanh-toan'; });

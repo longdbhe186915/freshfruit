@@ -1,0 +1,4 @@
+# Chỉ có ở classpath test. Spring Boot đọc thêm classpath:/config/application.yml và ghi đè lên
+# src/main/resources/application.yml (file chính vẫn được đọc). Tắt job theo lịch để test không chạm DB ngoài ý muốn.
+freshfruit:
+  lich-chay: false

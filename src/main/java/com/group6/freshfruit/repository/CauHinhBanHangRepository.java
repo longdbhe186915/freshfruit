@@ -1,0 +1,55 @@
+package com.group6.freshfruit.repository;
+
+import com.group6.freshfruit.service.GioMoCua;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
+import java.util.HashMap;
+import java.util.Map;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/**
+ * Giờ mở/đóng cửa trong `app_settings` (`store_open_time`, `store_close_time`, `value_text` dạng `HH:mm`).
+ * LUỒNG: GioMoCuaService -> CauHinhBanHangRepository -> app_settings.
+ * LƯU Ý KHI SỬA: thiếu hoặc hỏng thì dùng mặc định 07:00–21:00 (docs/DB/database.md §10), không ném lỗi.
+ */
+@Repository
+public class CauHinhBanHangRepository {
+
+    static final String MO = "store_open_time";
+    static final String DONG = "store_close_time";
+
+    private final JdbcClient jdbc;
+
+    CauHinhBanHangRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public GioMoCua gioMoCua(long shopId) {
+        Map<String, String> v = new HashMap<>();
+        jdbc.sql("SELECT setting_key, value_text FROM app_settings WHERE shop_id = ? AND setting_key IN (?, ?)")
+                .params(shopId, MO, DONG)
+                .query(rs -> { v.put(rs.getString(1), rs.getString(2)); });
+        try {
+            var gio = new GioMoCua(LocalTime.parse(v.getOrDefault(MO, "07:00").trim()),
+                    LocalTime.parse(v.getOrDefault(DONG, "21:00").trim()));
+            return gio.mo().isBefore(gio.dong()) ? gio : GioMoCua.MAC_DINH;
+        } catch (DateTimeParseException e) {
+            return GioMoCua.MAC_DINH;
+        }
+    }
+
+    /** Ghi hai khóa; (shop_id, setting_key) là UNIQUE nên chưa có dòng thì tạo. Gọi trong transaction của service. */
+    public void luuGioMoCua(long shopId, GioMoCua gio) {
+        ghi(shopId, MO, gio.mo().toString(), "Giờ mở cửa nhận đơn");
+        ghi(shopId, DONG, gio.dong().toString(), "Giờ đóng cửa nhận đơn");
+    }
+
+    private void ghi(long shopId, String key, String value, String moTa) {
+        jdbc.sql("""
+                INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description)
+                VALUES (?, ?, ?, 'time', ?)
+                ON DUPLICATE KEY UPDATE value_text = ?""")
+                .params(shopId, key, value, moTa, value).update();
+    }
+}

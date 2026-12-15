@@ -249,6 +249,14 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [ ] Đặt online → `pending_payment`, hạn = giờ Clock + `order_hold_minutes`, giữ kho, xóa giỏ; `taoLink` → giao dịch `created`; giả lập thành công → `pending_confirm` + `paid`.
 - [ ] Đơn online thứ hai (dùng điểm nếu cấu hình cho phép): đúng mốc hạn job không hủy; hạn + 1 giây job hủy, nhả kho (`created_by` = khách), hoàn điểm.
 
+### 7. Thông báo đơn online (Long chốt 15/12)
+- [ ] `DonHangService.place`: online chỉ báo khách "chờ thanh toán, hạn <giờ VN>"; COD giữ hai thông báo cũ (tách `baoDatDon`, `baoChoXacNhan`).
+- [ ] `ThanhToanService`: thành công (`XAC_NHAN_DON`) gọi `baoDaThanhToan` (khách + shop); thất bại còn hạn chỉ báo khách "thanh toán lại trước <hạn>" (SPEC 2.5: thất bại không hủy đơn), quá hạn thì không báo vì job sẽ báo hủy.
+- [ ] `huyQuaHan`: hủy được thì báo khách "đã hủy vì quá hạn thanh toán", không báo shop.
+- [ ] Test Mockito: `ThanhToanServiceTest`, `HuyQuaHanTest`, test `baoDatDon` online/COD.
+- [ ] Sau review: thất bại chỉ báo "thanh toán lại" khi đơn còn `pending_payment`; test DB kiểm shop chưa được báo lúc đặt online, được báo sau khi trả.
+- [ ] `DonHangService.cancel`: sửa điều kiện báo shop trong cancel (dòng Hiếu thêm), cần báo Hiếu trong PR. Chỉ báo shop khi hủy từ `pending_confirm`; đơn online chưa trả thì shop chưa từng được báo.
+
 ## Tối ưu tốc độ danh sách sản phẩm công khai (14/12/2026)
 - [x] Đưa lọc sản phẩm đang bán/danh mục hiển thị xuống DB; gom truy vấn biến thể, giá hiện hành, ảnh theo danh sách ID để tránh N+1 qua DB từ xa.
 - [x] Kiểm tra giữ nguyên giá, SKU, ảnh đại diện: test `QuyTacDanhMucTest` (3/3) qua; API trả 35 sản phẩm trong 0,6–1,1 giây qua 4 lần đo (trước đó 6,4–18,4 giây). Homepage và ảnh WebP trả 200.

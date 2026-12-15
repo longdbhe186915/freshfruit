@@ -39,6 +39,7 @@ class ThanhToanServiceTest {
     ThanhToanRepository repo;
     DonHangRepository orders;
     ThanhToanService service;
+    DonHangService donHang;
 
     @BeforeEach
     void setUp() {
@@ -47,7 +48,9 @@ class ThanhToanServiceTest {
         var people = mock(NguoiDungRepository.class);
         when(people.userId(EMAIL)).thenReturn(Optional.of(7L));
         // Bean Clock chạy múi VN; service tự đổi sang UTC để so với cột datetime.
-        service = new ThanhToanService(repo, orders, people, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), com.group6.freshfruit.util.ThoiGian.VN));
+        donHang = mock(DonHangService.class);
+        service = new ThanhToanService(repo, orders, people, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), com.group6.freshfruit.util.ThoiGian.VN),
+                donHang);
     }
 
     private void don(long userId, String phuongThuc, String trangThai, LocalDateTime han) {
@@ -112,6 +115,7 @@ class ThanhToanServiceTest {
         assertEquals(KetQuaThanhToan.HanhDong.XAC_NHAN_DON, service.giaLap("TT-1", "thanh_cong", EMAIL));
         verify(repo).ghiKetQua(eq(3L), eq("success"), isNull(), anyString());
         verify(orders).xacNhanDaThanhToan(5L);
+        verify(donHang).baoDaThanhToan(5L, 7L);
     }
 
     @Test
@@ -120,6 +124,24 @@ class ThanhToanServiceTest {
         assertEquals(KetQuaThanhToan.HanhDong.DANH_DAU_THAT_BAI, service.giaLap("TT-1", "that_bai", EMAIL));
         verify(repo).ghiKetQua(eq(3L), eq("failed"), isNull(), anyString());
         verify(orders, never()).xacNhanDaThanhToan(anyLong());
+        verify(donHang).baoThanhToanThatBai(5L, 7L, HAN);
+        verify(donHang, never()).baoDaThanhToan(anyLong(), anyLong());
+    }
+
+    @Test
+    void thatBaiKhiHetHanKhongBaoTraLai() {
+        // Đúng mốc hạn taoLink đã từ chối, khách không trả lại được; job hủy quá hạn sẽ báo.
+        when(repo.khoaGiaoDich("TT-1")).thenReturn(Optional.of(new GiaoDich(3L, 5L, 7L, "created", "pending_payment", NOW)));
+        when(repo.ghiKetQua(eq(3L), anyString(), any(), anyString())).thenReturn(1);
+        assertEquals(KetQuaThanhToan.HanhDong.DANH_DAU_THAT_BAI, service.giaLap("TT-1", "that_bai", EMAIL));
+        verify(donHang, never()).baoThanhToanThatBai(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    void donDaHuyRoiCongBaoThatBaiThiKhongBaoThanhToanLai() {
+        giaoDich(7L, "created", "cancelled");
+        assertEquals(KetQuaThanhToan.HanhDong.DANH_DAU_THAT_BAI, service.giaLap("TT-1", "that_bai", EMAIL));
+        verify(donHang, never()).baoThanhToanThatBai(anyLong(), anyLong(), any());
     }
 
     @Test

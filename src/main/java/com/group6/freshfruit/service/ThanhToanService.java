@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
  * - Khóa: taoLink khóa đơn; xuLy khóa giao dịch + đơn. Báo lại kết quả không xử lý lần hai.
  * - Ngoại lệ `late_payment`, `paid_after_cancel` không mở lại đơn; shop xử lý ngoài hệ thống.
  * - Không còn `amount_mismatch`: cổng giả lập trả đúng `amount` của giao dịch.
+ * - Thông báo đi qua DonHangService: trả xong mới báo shop có đơn mới; thất bại còn hạn chỉ báo khách.
  */
 @Service
 @Transactional
@@ -37,13 +38,16 @@ public class ThanhToanService {
     private final DonHangRepository orders;
     private final NguoiDungRepository people;
     private final Clock clock;
+    private final DonHangService donHang;
 
     /** `clock`: bean ở config/DongHoConfig; so với cột datetime qua ThoiGian.utc(clock). Test truyền Clock.fixed. */
-    ThanhToanService(ThanhToanRepository giaoDich, DonHangRepository orders, NguoiDungRepository people, Clock clock) {
+    ThanhToanService(ThanhToanRepository giaoDich, DonHangRepository orders, NguoiDungRepository people, Clock clock,
+            DonHangService donHang) {
         this.giaoDich = giaoDich;
         this.orders = orders;
         this.people = people;
         this.clock = clock;
+        this.donHang = donHang;
     }
 
     /**
@@ -90,8 +94,16 @@ public class ThanhToanService {
                 if (orders.xacNhanDaThanhToan(gd.orderId()) == 0) {
                     throw LoiApiException.conflict(null, "Đơn không còn chờ thanh toán, hãy tải lại.");
                 }
+                donHang.baoDaThanhToan(gd.orderId(), gd.userId());
             }
-            case DANH_DAU_THAT_BAI -> ghi(gd, "failed", null, payload);
+            case DANH_DAU_THAT_BAI -> {
+                ghi(gd, "failed", null, payload);
+                // Chỉ đơn còn chờ trả và còn hạn mới trả lại được (taoLink); đơn đã hủy hoặc hết hạn thì không báo.
+                if ("pending_payment".equals(gd.trangThaiDon()) && gd.hanThanhToan() != null
+                        && ThoiGian.utc(clock).isBefore(gd.hanThanhToan())) {
+                    donHang.baoThanhToanThatBai(gd.orderId(), gd.userId(), gd.hanThanhToan());
+                }
+            }
             case GHI_LATE_PAYMENT -> ghi(gd, "success", "late_payment", payload);
             case GHI_PAID_AFTER_CANCEL -> ghi(gd, "success", "paid_after_cancel", payload);
             case BO_QUA_DA_XU_LY -> { }

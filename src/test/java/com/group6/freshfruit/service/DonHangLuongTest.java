@@ -242,6 +242,9 @@ class DonHangLuongTest {
         // 1. Đặt online: chờ thanh toán, hạn = giờ Clock + order_hold_minutes, giữ kho, xóa giỏ; tạo link -> giao dịch created.
         cart.add(new DongGioHangRequest(sku, 2), customer, null);
         long paid = orders.place(new DatHangRequest(addr, null, date, "online", "o1-" + suffix), customer);
+        long ownerId = jdbc.sql("SELECT id FROM users WHERE phone = '0900000002'").query(Long.class).single();
+        String baoShop = "SELECT COUNT(*) FROM notifications WHERE user_id = ? AND JSON_EXTRACT(payload, '$.order_id') = ?";
+        assertEquals(0L, jdbc.sql(baoShop).params(ownerId, paid).query(Long.class).single(), "chưa trả thì shop chưa được báo");
         assertEquals("pending_payment", orders.detail(paid).get("trang_thai"));
         assertEquals(LocalDateTime.ofInstant(han, ZoneOffset.UTC), jdbc.sql("SELECT payment_due_at FROM orders WHERE id = ?")
                 .param(paid).query(LocalDateTime.class).single());
@@ -255,6 +258,7 @@ class DonHangLuongTest {
         assertEquals(KetQuaThanhToan.HanhDong.XAC_NHAN_DON, payments.giaLap(ma, "thanh_cong", customer));
         assertEquals("pending_confirm", orders.detail(paid).get("trang_thai"));
         assertEquals("paid", orders.detail(paid).get("thanh_toan"));
+        assertTrue(jdbc.sql(baoShop).params(ownerId, paid).query(Long.class).single() > 0, "trả xong thì shop được báo đơn mới");
 
         // Đơn online thứ hai, dùng điểm nếu cấu hình cho phép.
         points.dieuChinhDiem(customerId, 1);

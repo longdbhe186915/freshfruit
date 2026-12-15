@@ -37,6 +37,7 @@ class HuyQuaHanTest {
     NguoiDungRepository people;
     DiemThuongService points;
     DonHangService service;
+    ThongBaoService notifications;
 
     @BeforeEach
     void setUp() {
@@ -45,7 +46,7 @@ class HuyQuaHanTest {
         points = mock(DiemThuongService.class);
         service = new DonHangService(orders, mock(GioHangRepository.class), mock(DiaChiRepository.class), people,
                 mock(VoucherService.class), points, mock(ComboRepository.class), mock(GioMoCuaService.class), CLOCK,
-                mock(ThongBaoService.class));
+                notifications = mock(ThongBaoService.class));
     }
 
     @Test
@@ -61,6 +62,48 @@ class HuyQuaHanTest {
         verify(orders).insertDocLine(50L, 11L, 21L, -2, 9L);
         verify(orders).insertDocLine(50L, 12L, 22L, -1, 9L);
         verify(points).hoanDiemKhiHuy(9L);
+        verify(notifications).gui(eq(7L), eq("order_status"), anyString(), eq("Đơn đã hủy vì quá hạn thanh toán."), anyString());
+        verify(notifications, never()).guiChoVaiTro(anyString(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void khachHuyDonChuaTraThiKhongBaoShop() {
+        when(people.userId("khach@x.vn")).thenReturn(Optional.of(7L));
+        when(orders.ownerOf(9L)).thenReturn(Optional.of(7L));
+        when(orders.status(9L)).thenReturn(Optional.of("pending_payment"));
+        when(orders.changeStatus(9L, "pending_payment", "cancelled", "Khách hủy đơn", 7L)).thenReturn(1);
+
+        service.cancel(9L, null, "khach@x.vn");
+
+        verify(notifications, never()).guiChoVaiTro(anyString(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void khachHuyDonChoXacNhanThiBaoShop() {
+        when(people.userId("khach@x.vn")).thenReturn(Optional.of(7L));
+        when(orders.ownerOf(9L)).thenReturn(Optional.of(7L));
+        when(orders.status(9L)).thenReturn(Optional.of("pending_confirm"));
+        when(orders.changeStatus(9L, "pending_confirm", "cancelled", "Khách hủy đơn", 7L)).thenReturn(1);
+
+        service.cancel(9L, null, "khach@x.vn");
+
+        verify(notifications).guiChoVaiTro(eq("shop_owner"), eq("order_status"), anyString(), eq("Lý do: Khách hủy đơn"), anyString());
+    }
+
+    @Test
+    void datOnlineChiBaoKhachHanThanhToan() {
+        // Hạn 03:20 UTC = 10:20 giờ Việt Nam.
+        service.baoDatDon(9L, "DH-1", 7L, BAY_GIO_UTC.plusMinutes(20));
+        verify(notifications).gui(eq(7L), eq("order_status"), eq("Đơn DH-1 chờ thanh toán"),
+                eq("Hãy thanh toán trước 10:20 13/12/2026, quá hạn đơn sẽ tự hủy."), anyString());
+        verify(notifications, never()).guiChoVaiTro(anyString(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void datCodBaoKhachVaShopNgay() {
+        service.baoDatDon(9L, "DH-1", 7L, null);
+        verify(notifications).gui(eq(7L), eq("order_status"), eq("Đặt đơn DH-1 thành công"), anyString(), anyString());
+        verify(notifications).guiChoVaiTro(eq("shop_owner"), eq("order_status"), eq("Đơn hàng mới DH-1"), anyString(), anyString());
     }
 
     @Test
@@ -81,5 +124,6 @@ class HuyQuaHanTest {
         verify(orders, never()).insertDoc(anyLong(), anyString(), anyString(), anyLong(), anyLong());
         verify(orders, never()).insertDocLine(anyLong(), anyLong(), anyLong(), anyInt(), anyLong());
         verify(points, never()).hoanDiemKhiHuy(anyLong());
+        verify(notifications, never()).gui(anyLong(), anyString(), anyString(), anyString(), anyString());
     }
 }

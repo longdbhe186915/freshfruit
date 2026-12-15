@@ -15,6 +15,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
  * - Đặt đơn và hủy/từ chối phải ghi phiếu kho giữ/nhả trong CÙNG transaction. Quên nhả hàng khi thêm đường hủy mới sẽ làm hàng bị giữ mãi.
  * - Đơn online: place() ghi `pending_payment`, payment_due_at = bean Clock (UTC) + order_hold_minutes; khách trả qua
  *   ThanhToanService (cổng giả lập). Đơn quá hạn phải có job hủy và nhả hàng (SPEC 2.6), thiếu job thì hàng bị giữ mãi.
+ * - Thông báo đơn online: lúc đặt chỉ báo khách hạn trả; shop chỉ được báo "đơn mới" khi đã trả (baoDaThanhToan).
  * - Tiền giảm voucher/điểm ghi vào orders.voucher_discount, points_discount, points_used NGAY LÚC INSERT; đơn và dòng đơn không sửa được sau đó. Tiền giảm được CHIA xuống order_items.net_paid_snapshot (tiền thực trả của dòng); discount_snapshot = 0, nếu ghi giảm vào đó thì v_order_totals trừ hai lần.
  * - Thứ tự khóa khi đặt đơn: voucher -> khung giờ -> người dùng (trừ điểm) -> lô hàng. Thêm khóa mới phải giữ thứ tự này để tránh deadlock.
  * - Điểm: trừ điểm khi đặt, cộng điểm khi completed, hoàn điểm khi cancelled — cả ba đi qua DiemThuongService, không ghi thẳng sổ.
@@ -136,11 +139,36 @@ public class DonHangService {
         points.truDiemKhiDat(userId, orderId, tien.diemSuDung());
         reserve(orderId, items, form, shopId, userId);
         cart.clear(cart.cartId(userId));
+        baoDatDon(orderId, orderNo, userId, hanThanhToan);
+        return orderId;
+    }
+
+    /** Online (có hạn): chỉ báo khách hạn thanh toán; shop chỉ biết khi khách đã trả. COD: vào hàng chờ duyệt ngay. */
+    void baoDatDon(long orderId, String orderNo, long userId, LocalDateTime hanThanhToan) {
+        if (hanThanhToan == null) {
+            baoChoXacNhan(orderId, orderNo, userId);
+            return;
+        }
+        notifications.gui(userId, "order_status", "Đơn " + orderNo + " chờ thanh toán",
+                "Hãy thanh toán trước " + gioVn(hanThanhToan) + ", quá hạn đơn sẽ tự hủy.", orderPayload(orderId));
+    }
+
+    /** Đơn online vừa thanh toán xong (ThanhToanService gọi): giờ mới vào hàng chờ cửa hàng xác nhận. */
+    public void baoDaThanhToan(long orderId, long userId) {
+        baoChoXacNhan(orderId, orderNo(orderId), userId);
+    }
+
+    /** Thanh toán thất bại khi còn hạn: đơn giữ nguyên (SPEC 2.5), khách trả lại được. Không báo shop. */
+    public void baoThanhToanThatBai(long orderId, long userId, LocalDateTime hanThanhToan) {
+        notifications.gui(userId, "order_status", "Thanh toán đơn " + orderNo(orderId) + " không thành công",
+                "Bạn có thể thanh toán lại trước " + gioVn(hanThanhToan) + ".", orderPayload(orderId));
+    }
+
+    private void baoChoXacNhan(long orderId, String orderNo, long userId) {
         notifications.gui(userId, "order_status", "Đặt đơn " + orderNo + " thành công",
                 "Đơn hàng đã được ghi nhận và đang chờ cửa hàng xác nhận.", orderPayload(orderId));
         notifications.guiChoVaiTro("shop_owner", "order_status", "Đơn hàng mới " + orderNo,
                 "Khách hàng vừa đặt đơn " + orderNo + ", đang chờ xác nhận.", orderPayload(orderId));
-        return orderId;
     }
 
     @Transactional(readOnly = true)
@@ -183,9 +211,11 @@ public class DonHangService {
         change(id, from, "cancelled", lyDo, userId);
         release(id, userId);
         points.hoanDiemKhiHuy(id);
-        String ma = orderNo(id);
-        notifications.guiChoVaiTro("shop_owner", "order_status", "Khách đã hủy đơn " + ma,
-                "Lý do: " + lyDo, orderPayload(id));
+        // Đơn online chưa trả thì shop chưa từng được báo (xem baoDatDon), nên không báo hủy.
+        if ("pending_confirm".equals(from)) {
+            notifications.guiChoVaiTro("shop_owner", "order_status", "Khách đã hủy đơn " + orderNo(id),
+                    "Lý do: " + lyDo, orderPayload(id));
+        }
     }
 
     // ---------- Job hủy đơn quá hạn (HuyDonQuaHanJob) ----------
@@ -203,8 +233,12 @@ public class DonHangService {
      */
     public boolean huyQuaHan(long id) {
         if (orders.cancelOverdue(id, ThoiGian.utc(clock)) == 0) return false;
-        release(id, orders.ownerOf(id).orElseThrow());
+        long owner = orders.ownerOf(id).orElseThrow();
+        release(id, owner);
         points.hoanDiemKhiHuy(id);
+        // Shop chưa từng được báo đơn này (chưa trả tiền), nên chỉ báo khách.
+        notifications.gui(owner, "order_status", "Đơn " + orderNo(id) + " đã hủy",
+                "Đơn đã hủy vì quá hạn thanh toán.", orderPayload(id));
         return true;
     }
 
@@ -425,6 +459,11 @@ public class DonHangService {
 
     private String orderNo(long orderId) {
         return orders.find(orderId).map(o -> String.valueOf(o.get("ma"))).orElse("#" + orderId);
+    }
+
+    /** Hạn lưu UTC; thông báo hiện giờ Việt Nam dạng "10:20 13/12/2026". */
+    private static String gioVn(LocalDateTime utc) {
+        return utc.atZone(ZoneOffset.UTC).withZoneSameInstant(ThoiGian.VN).format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"));
     }
 
     private static String orderPayload(long orderId) {

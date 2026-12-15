@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.group6.freshfruit.config.SecurityConfig;
 import com.group6.freshfruit.service.PointConfigService;
@@ -123,9 +124,13 @@ class PromotionApiPermissionTest {
     @Test
     @WithMockUser(roles = "SHOP_OWNER")
     void chuShopTimVaDieuChinhDiemCoCsrf() throws Exception {
-        org.mockito.Mockito.when(loyalty.khachHang(null)).thenReturn(java.util.List.of());
+        org.mockito.Mockito.when(loyalty.khachHang(null, 1, 10))
+                .thenReturn(new RewardPointService.TrangKhachDiem(java.util.List.of(), 0, 1, 10));
         org.mockito.Mockito.when(loyalty.dieuChinhDiem(5, 10)).thenReturn(20);
-        mvc.perform(get("/api/quan-tri/diem/khach")).andExpect(status().isOk());
+        mvc.perform(get("/api/quan-tri/diem/khach"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isArray())
+                .andExpect(jsonPath("$.meta.tong").value(0));
         mvc.perform(post("/api/quan-tri/diem/khach/5/dieu-chinh").with(csrf())
                 .contentType("application/json").content("{\"diem\":10}"))
                 .andExpect(status().isOk());

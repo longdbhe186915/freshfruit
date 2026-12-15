@@ -52,6 +52,7 @@ class ActorPathTest {
         mvc.perform(get("/shop-owner/don-hang"))
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString("ngoai-le-thanh-toan"))));
         mvc.perform(get("/shop-owner/ngoai-le-thanh-toan")).andExpect(status().isNotFound());
+        mvc.perform(get("/shop-owner/diem-thuong")).andExpect(status().isNotFound());
     }
 
     @Test

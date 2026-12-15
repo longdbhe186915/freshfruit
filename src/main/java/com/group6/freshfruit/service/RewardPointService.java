@@ -65,11 +65,17 @@ public class RewardPointService {
         return soDiem.lichSu(userId);
     }
 
-    /** Danh sách khách hoạt động để chủ shop tìm và chọn tài khoản cần điều chỉnh điểm. */
+    /** Một trang khách hoạt động để chủ shop xem số dư hoặc chọn tài khoản điều chỉnh điểm. */
+    public record TrangKhachDiem(List<RewardPointRepository.KhachDiem> dong, long tong, int trang,
+                                 int kichThuoc) {}
+
     @Transactional(readOnly = true)
-    public List<RewardPointRepository.KhachDiem> khachHang(String tuKhoa) {
+    public TrangKhachDiem khachHang(String tuKhoa, int trang, int kichThuoc) {
+        int size = Math.min(Math.max(kichThuoc, 1), 100);
+        int page = Math.max(trang, 1);
         String query = tuKhoa == null || tuKhoa.isBlank() ? null : tuKhoa.trim();
-        return soDiem.khachHang(query);
+        List<RewardPointRepository.KhachDiem> rows = soDiem.khachHang(query, size, (page - 1) * size);
+        return new TrangKhachDiem(rows, soDiem.demKhachHang(query), page, size);
     }
 
     /** Ghi điều chỉnh điểm có dấu vào sổ bất biến; không cho khách bị âm điểm. */

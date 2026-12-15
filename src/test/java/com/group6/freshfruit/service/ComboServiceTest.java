@@ -13,6 +13,7 @@ import com.group6.freshfruit.config.ApiException;
 import com.group6.freshfruit.dto.ComboRequest;
 import com.group6.freshfruit.repository.ComboRepository;
 import com.group6.freshfruit.repository.ComboRepository.Combo;
+import com.group6.freshfruit.repository.ComboRepository.LuaChonBienThe;
 import com.group6.freshfruit.repository.ComboRepository.ThanhPhan;
 import com.group6.freshfruit.repository.ProductVariantRepository;
 import com.group6.freshfruit.repository.UserRepository;
@@ -69,6 +70,16 @@ class ComboServiceTest {
         assertEquals(true, card.het_hang());
         assertEquals(0, detail.so_luong_con_ban());
         assertEquals(2, detail.thanh_phan().getFirst().so_luong_trong_combo());
+    }
+
+    @Test
+    void bienTheChoComboTraGiaHienHanh() {
+        when(combos.bienTheDangBan(1)).thenReturn(List.of(
+                new LuaChonBienThe(10, "CAM-1KG", "Cam", "kg", new BigDecimal("45000"))));
+
+        var result = service.bienThe().getFirst();
+
+        assertEquals(new BigDecimal("45000"), result.gia());
     }
 
     @Test

@@ -1,8 +1,8 @@
 # plan.md — Việc đang làm
 
 ## Gộp và đẩy code lên future/ngoc (16/12/2026)
-- [ ] Lưu toàn bộ thay đổi nhận đơn 24/24, báo cáo doanh thu và đối soát giá vốn; kiểm tra cập nhật origin/future/ngoc và origin/develop, gộp phần mới nếu có.
-- [ ] Kiểm tra bản cuối, commit và push lên future/ngoc theo yêu cầu; không push develop/main.
+- [x] Lưu toàn bộ thay đổi nhận đơn 24/24, báo cáo doanh thu và đối soát giá vốn tại commit 90f5c1c. Gộp develop e223d99 (12 commit mới) vào future/ngoc; chỉ xung đột plan.md, giữ ghi nhận của cả hai phía. Có stash dự phòng trước khi gộp.
+- [x] Chốt bản gộp để đẩy lên future/ngoc: Maven verify loại nhóm DB qua 336 test Java, toàn bộ 68 test JS qua, không còn xung đột/diff lỗi. API thật báo cáo (lãi gộp 4.276.850đ), trang chủ 24/24, phân trang điểm thưởng và combo công khai đều qua. Giữ stash dự phòng; chưa kiểm thủ công toàn bộ giao diện hoặc chạy lại toàn bộ nhóm DB sau gộp.
 
 ## Đối soát giá vốn để báo cáo phản ánh đúng số tiền (16/12/2026)
 - [x] Theo yêu cầu làm rõ của người dùng: sửa số liệu báo cáo, giữ nguyên chứng từ và trigger DB. Đã xác minh cả 32 dòng sai x1000 đều có phiếu packing trước đó cùng lô/SKU ghi giá vốn chuẩn.
@@ -31,6 +31,10 @@
 ## Áp dụng migration ảnh combo trên DB dùng chung (15/12/2026)
 - [x] Người dùng yêu cầu sửa lỗi thiếu combos.image_url. Kiểm tra đúng DB railway: 4 combo, chưa có cột image_url.
 - [x] Chạy UpdateComboImage bằng java.exe với devtools restart tắt: APPLIED database=railway. Sau sửa vẫn 4 combo, cột varchar(500) NULL=YES; chạy lại trả ALREADY_APPLIED. SalesListRepositoryTest + ComboServiceTest: 11 test qua. API /api/combo/cong-khai (3 combo công khai) và /api/combo/{id} đều 200. Không sửa dữ liệu combo; chỉ cập nhật ghi nhận trong plan.md, chưa commit/push tài liệu. Chưa kiểm trực quan thao tác tải ảnh combo trên trình duyệt.
+
+## Sửa gợi ý tìm kiếm chính (16/12/2026, Hiếu)
+- [x] Dùng `#headerSearchResults` trong header, gợi ý tối đa 5 sản phẩm ngẫu nhiên khi ô trống và lọc từ ký tự đầu tiên, ưu tiên tên bắt đầu bằng từ khóa. Dùng lại danh sách từ `/api/san-pham`.
+- [x] Kiểm tra mở, gõ tiếng Việt, xóa, đóng và thử lại khi tải lỗi. 63 test JavaScript và 311 test Java qua (`mvn -o verify -DexcludedGroups=db`). Thử trên Chrome với header thật và dữ liệu mẫu, gõ `d` hiện Dâu tây, `da` thu hẹp kết quả, Xóa và Escape hoạt động.
 
 ## Gộp cập nhật voucher/tìm kiếm phát sinh trong lúc bàn giao (15/12/2026)
 - [x] Gộp develop 1ffbf12 (PR #28), giữ thiết kế header/hero/footer, tích hợp gợi ý tìm kiếm và voucher công khai. Toàn bộ JS: 59 test qua.

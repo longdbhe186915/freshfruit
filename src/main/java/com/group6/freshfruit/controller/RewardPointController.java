@@ -39,10 +39,15 @@ class RewardPointController {
         return Map.of("soDu", tomTat.get("soDu"), "lichSu", service.lichSu(userId));
     }
 
-    /** Tìm khách hoạt động để điều chỉnh điểm; Shop Owner only. */
+    /** Danh sách khách hoạt động và số dư theo trang; Shop Owner only. */
     @GetMapping("/api/quan-tri/diem/khach")
-    Object khachHang(@RequestParam(required = false) String tuKhoa) {
-        return service.khachHang(tuKhoa);
+    Object khachHang(@RequestParam(required = false) String tuKhoa,
+                     @RequestParam(defaultValue = "1") int trang,
+                     @RequestParam(defaultValue = "10") int kichThuoc) {
+        var result = service.khachHang(tuKhoa, trang, kichThuoc);
+        return Map.of(
+                "data", result.dong(),
+                "meta", Map.of("trang", result.trang(), "kichThuoc", result.kichThuoc(), "tong", result.tong()));
     }
 
     /** Cộng/trừ điểm có dấu, ghi `adjust` và trả số dư mới. */

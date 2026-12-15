@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
  * - Mọi hàm public nhận `email` (null nếu chưa đăng nhập) và `guestToken` (null nếu chưa có cookie):
  *   có email thì luôn dùng giỏ tài khoản; giỏ tạm chỉ được gộp qua chonGop() hoặc sauDangNhap().
  * - Gộp giỏ: quyết định và phép cộng nằm ở GopGio (thuần, có test). Gộp không kiểm tồn (giỏ không giữ hàng).
- * - sauDangNhap() do luồng đăng nhập của Hiếu gọi; nơi gọi tự xóa cookie (util/GioKhachCookie) khi kết quả
+ * - sauDangNhap() do BaoMatConfig (đăng nhập thành công, vai trò khách) gọi; nơi gọi tự xóa cookie (util/GioKhachCookie) khi kết quả
  *   là CHUYEN_HET hoặc GOP_VA_THANH_TOAN, và mở /thanh-toan khi đi từ nút thanh toán.
  * - business.md ghi giỏ không kiểm tồn, code hiện kiểm khi thêm và đổi số lượng (câu hỏi Q1 trong feat-dat-hang).
  */
@@ -131,6 +131,10 @@ public class GioHangService {
      * Hai giỏ có hàng: đi từ nút thanh toán thì gộp, ngược lại để nguyên cho trang giỏ hỏi (HOI).
      * Nơi gọi xóa cookie ff_guest khi kết quả là CHUYEN_HET hoặc GOP_VA_THANH_TOAN.
      */
+    public GopGio.QuyetDinh sauDangNhap(String guestToken, String email, boolean tuThanhToan) {
+        return sauDangNhap(guestToken, user(email), tuThanhToan);
+    }
+
     public GopGio.QuyetDinh sauDangNhap(String guestToken, long userId, boolean tuThanhToan) {
         var tam = gioTam(guestToken);
         boolean tamCoHang = tam.map(cart::countLines).orElse(0) > 0;

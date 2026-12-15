@@ -35,11 +35,11 @@
             <section class="card">
                 <div class="card-header"><h3>2. Ngày giao hàng</h3></div>
                 <div class="card-body">
-                    <div class="field">
-                        <label for="ckDate">Ngày giao</label>
-                        <select class="select" id="ckDate"></select>
-                    </div>
-                    <p class="small muted mt-16">Giao trong ngày đã chọn, không chọn giờ.</p>
+                    <fieldset class="pay-option-flat">
+                        <legend class="small muted">Chọn ngày giao (giao trong ngày, không chọn giờ)</legend>
+                        <div class="category-chips mt-16" id="ckDates" role="radiogroup"></div>
+                    </fieldset>
+                    <div class="notice notice-warning mt-16" id="ckDateNotice" role="alert" hidden></div>
                 </div>
             </section>
 
@@ -84,9 +84,11 @@
             <div class="card-body">
                 <div class="summary-list" id="ckItems"></div>
                 <div class="summary-list mt-16">
-                    <div class="summary-row"><span>Tạm tính</span><strong id="ckSubtotal">0 đ</strong></div>
+                    <div class="summary-row"><span>Tiền hàng</span><strong id="ckSubtotal">0 đ</strong></div>
                     <div class="summary-row"><span>Phí giao hàng</span><strong id="ckShipping">0 đ</strong></div>
+                    <div class="summary-row" id="ckLotRow" hidden><span>Phụ phí hàng lô</span><strong id="ckLotFee">0 đ</strong></div>
                     <p class="small muted" id="ckShipNote"></p>
+                    <p class="small" id="ckFreeHint" hidden></p>
                     <div class="summary-row" id="ckVoucherRow" hidden><span>Giảm giá voucher</span><strong id="ckVoucherDiscount">0 đ</strong></div>
                     <div class="summary-row" id="ckPointsRow" hidden><span>Giảm bằng điểm</span><strong id="ckPointsDiscount">0 đ</strong></div>
                     <div class="summary-row total"><span>Tổng thanh toán</span><span id="ckTotal">0 đ</span></div>

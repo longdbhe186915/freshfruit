@@ -150,8 +150,8 @@ class DonHangLuongTest {
         cart.add(new DongGioHangRequest(sku, 1), customer, null);
         assertEquals(3, ((Number) dongGio(customer).get(0).get("so_luong")).intValue());
 
-        long order = orders.place(new DatHangRequest(addr, slot, date, "cod", "k-" + suffix), customer);
-        assertEquals(order, orders.place(new DatHangRequest(addr, slot, date, "cod", "k-" + suffix), customer), "cùng khóa thì cùng đơn");
+        long order = orders.place(new DatHangRequest(addr, date, "cod", "k-" + suffix), customer);
+        assertEquals(order, orders.place(new DatHangRequest(addr, date, "cod", "k-" + suffix), customer), "cùng khóa thì cùng đơn");
         assertEquals("pending_confirm", orders.detail(order).get("trang_thai"));
         assertEquals(0, new BigDecimal("150000").compareTo(jdbc.sql(
                 "SELECT SUM(net_paid_snapshot) FROM order_items WHERE order_id = ?")
@@ -168,7 +168,7 @@ class DonHangLuongTest {
 
         // Duyệt đơn mới.
         cart.add(new DongGioHangRequest(sku, 2), customer, null);
-        long second = orders.place(new DatHangRequest(addr, slot, date, "cod", "k2-" + suffix), customer);
+        long second = orders.place(new DatHangRequest(addr, date, "cod", "k2-" + suffix), customer);
         orders.approve(second, owner);
         assertEquals("confirmed", orders.detail(second).get("trang_thai"));
         assertThrows(LoiApiException.class, () -> orders.cancel(second, null, customer), "đã duyệt thì khách không hủy");
@@ -251,7 +251,7 @@ class DonHangLuongTest {
 
         // 1. Đặt online: chờ thanh toán, hạn = giờ Clock + order_hold_minutes, giữ kho, xóa giỏ; tạo link -> giao dịch created.
         cart.add(new DongGioHangRequest(sku, 2), customer, null);
-        long paid = orders.place(new DatHangRequest(addr, null, date, "online", "o1-" + suffix), customer);
+        long paid = orders.place(new DatHangRequest(addr, date, "online", "o1-" + suffix), customer);
         long ownerId = jdbc.sql("SELECT id FROM users WHERE phone = '0900000002'").query(Long.class).single();
         String baoShop = "SELECT COUNT(*) FROM notifications WHERE user_id = ? AND JSON_EXTRACT(payload, '$.order_id') = ?";
         assertEquals(0L, jdbc.sql(baoShop).params(ownerId, paid).query(Long.class).single(), "chưa trả thì shop chưa được báo");
@@ -275,7 +275,7 @@ class DonHangLuongTest {
         int diem = Math.min(1, points.tranDiemToiDa(new BigDecimal("50000")));
         assertTrue(diem > 0, "cấu hình điểm phải cho dùng điểm");
         cart.add(new DongGioHangRequest(sku, 1), customer, null);
-        long overdue = orders.place(new DatHangRequest(addr, null, date, "online", "o2-" + suffix, null, diem), customer);
+        long overdue = orders.place(new DatHangRequest(addr, date, "online", "o2-" + suffix, null, diem), customer);
         assertEquals(2L, jdbc.sql(conBan).params(lot, sku).query(Long.class).single());
 
         // 4. Đúng mốc hạn: chưa quá hạn, job không hủy.
@@ -371,7 +371,7 @@ class DonHangLuongTest {
         var macDinh = orders.tinhTam(new TinhTamRequest(addr2, date, null, 0), customer);
         assertEquals(0, new BigDecimal("25000").compareTo(macDinh.phiCoBan()));
         assertEquals(0, BigDecimal.valueOf(nguongShop - 60000L).compareTo(macDinh.conThieuDeMienPhi()));
-        long donLe = orders.place(new DatHangRequest(addr, null, date, "cod", "n1-" + suffix), customer);
+        long donLe = orders.place(new DatHangRequest(addr, date, "cod", "n1-" + suffix), customer);
         assertEquals(0, new BigDecimal("25000").compareTo(jdbc.sql(phi).param(donLe).query(BigDecimal.class).single()));
 
         // Đơn lô 10 kg: phí vùng + phụ phí lô 20.000.
@@ -379,14 +379,14 @@ class DonHangLuongTest {
         var lo = orders.tinhTam(new TinhTamRequest(addr, date, null, 0), customer);
         assertEquals(PhiShip.LO, lo.loaiDon());
         assertEquals(0, new BigDecimal("45000").compareTo(lo.phiShip()));
-        long donLo = orders.place(new DatHangRequest(addr, null, date, "cod", "n2-" + suffix), customer);
+        long donLo = orders.place(new DatHangRequest(addr, date, "cod", "n2-" + suffix), customer);
         assertEquals(0, new BigDecimal("45000").compareTo(jdbc.sql(phi).param(donLo).query(BigDecimal.class).single()));
 
         // Ngày đã đủ: tính tạm và đặt đều bị từ chối, danh sách ngày báo hết chỗ.
         assertEquals("het_cho", ngay.apply(date).get("ly_do"));
         cart.add(new DongGioHangRequest(sku, 1), customer, null);
         var full = assertThrows(LoiApiException.class,
-                () -> orders.place(new DatHangRequest(addr, null, date, "cod", "n3-" + suffix), customer));
+                () -> orders.place(new DatHangRequest(addr, date, "cod", "n3-" + suffix), customer));
         assertTrue(full.getMessage().contains("đã đủ đơn"), full.getMessage());
         assertThrows(LoiApiException.class, () -> orders.tinhTam(new TinhTamRequest(addr, date, null, 0), customer));
     }

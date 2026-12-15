@@ -1,5 +1,10 @@
 # plan.md — Việc đang làm
 
+## Hiển thị voucher công khai và gợi ý tìm kiếm chính trang khách (15/12/2026)
+- [x] `VoucherRepository.congKhai` và `apDungDuoc`: sửa điều kiện lọc voucher công khai (`v.total_quantity > 1` hoặc chưa có / có nhiều người lưu trong `customer_vouchers`) để voucher đang phát không bị biến mất sau khi có khách đầu tiên lưu và khách khác vẫn lưu/dùng được, vẫn giữ tách biệt voucher riêng (`total_quantity = 1` gắn 1 khách).
+- [x] Tìm kiếm chính (`main.css`, `cua-hang.js`) và hiển thị voucher (`voucher-cong-khai.js`, `san-pham.html`): bỏ `overflow: hidden` trên `.site-header .header-search` đang cắt mất `#headerSuggestions`, bật gợi ý dropdown sản phẩm trên mọi trang khách có thanh tìm kiếm chính (ưu tiên sản phẩm bắt đầu bằng từ khóa, giữ focus khi bấm link gợi ý), bổ sung tương phản thẻ voucher trang chủ và chuẩn hóa hạn dùng UTC sang giờ Việt Nam.
+- [x] Kiểm thử: `mvn -o verify -DexcludedGroups=db` qua 301 test Java (gồm `CustomerVoucherControllerTest` mới); `SalesListRepositoryTest#voucherCongKhaiVanHienSauKhiCoKhachLuuVaKhachKhacVanLuuDuoc` (test DB rollback) qua (lưu ý ca `listVoucherComboChienDichChayDuocSqlThat` trong cùng lớp lỗi ở `ComboRepository.cuaShop` do DB đang chạy thiếu cột `combos.image_url`); `node --check` và 52 test Node (`node --test src/test/js/*.test.*`) qua. Chưa kiểm tra trực quan trên trình duyệt.
+
 ## Đồng bộ và đẩy future/ngoc (15/12/2026)
 - [x] Fetch, fast-forward thêm 2 commit từ develop tới 413865c; giữ bản stash dự phòng, gộp plan.md giữ cả hai phần.
 - [x] Bản gộp qua Maven verify loại nhóm DB: 282 test Java; Node: 35 test JS. Không còn xung đột, kiểm tra file riêng/khóa bí mật và diff --check qua. Toàn bộ thay đổi được đưa vào commit bàn giao trên future/ngoc theo yêu cầu push; giữ stash dự phòng. Chưa chạy lại toàn bộ test DB/kiểm thử giao diện trong lượt đồng bộ này.

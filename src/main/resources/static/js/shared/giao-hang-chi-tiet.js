@@ -23,7 +23,7 @@
     };
     $('#ngocToolbar').hidden = true;
     $('#ngocStats').hidden = true;
-    $('#ngocActions').innerHTML = `<a class="btn btn-outline" href="${esc(location.pathname)}">Quay lại danh sách</a>`;
+    $('#ngocActions').innerHTML = `<a class="btn btn-outline" href="${esc(location.pathname)}${new URLSearchParams(location.search).get('tab') === 'history' ? '?tab=history' : ''}">Quay lại danh sách</a>`;
     document.querySelector('.page-head h1').textContent = 'Chi tiết vận đơn';
     document.querySelector('.page-head p').textContent = 'Thông tin giao hàng và lịch sử các lần giao.';
 

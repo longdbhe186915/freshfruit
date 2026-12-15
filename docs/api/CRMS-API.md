@@ -1,5 +1,13 @@
 # API dự án CRMS
 
+Thời gian đơn hàng: `ngay_dat` và `lich_su[].thoi_diem` là ISO UTC có `Z`; giao diện đổi sang `Asia/Ho_Chi_Minh`. `ngay_giao` vẫn là ngày lịch, không cộng giờ.
+
+Cập nhật 15/12: `GET /api/giao-hang?gomLichSu=true` trả cả vận đơn đã giao/đã hoàn kho của chính nhân viên đăng nhập để chia tab Đang xử lý/Lịch sử. Không truyền tham số vẫn chỉ trả đơn đang xử lý. Lịch sử chỉ xem, các API bắt đầu/ghi kết quả vẫn kiểm trạng thái.
+
+Hoàn tiền online nhận xác nhận FreshFruit Pay mô phỏng do server ghi và giao dịch cũ có chữ ký hợp lệ, chỉ giao dịch success không có ngoại lệ; vẫn yêu cầu đơn paid, đủ tiền và đúng điều kiện hoàn. Không đổi endpoint; chi tiết tại [HOAN-TIEN-DEMO.md](../HOAN-TIEN-DEMO.md).
+
+Khiếu nại khách/chủ shop đã nối DB: hợp đồng chi tiết tại [NGOC-COMPLAINTS.md](../NGOC-COMPLAINTS.md). Khách chỉ truy cập dữ liệu của mình; API quản lý khiếu nại chỉ SHOP_OWNER; CSRF cho mọi thao tác ghi. Tạo, bổ sung, rút và lịch sử cùng transaction; hoàn tiền dùng lại luồng hiện có.
+
 Luồng nhận hàng hoàn và hoàn tiền thủ công mới: [HOAN-TIEN-DEMO.md](../HOAN-TIEN-DEMO.md). API, quyền, dữ liệu và giới hạn mô tả trong tài liệu này; chỉ chủ shop được duyệt/xác nhận hoàn tiền. Nhận hoàn cho kho/chủ shop, khách chỉ đọc phiếu thuộc đơn của mình. Chạy migration `tools/db/20261215-manual-refunds.sql` trước khi chạy phiên bản mới.
 
 Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết một lần, phần khác gọi lại.
@@ -124,7 +132,6 @@ Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết m�
 | GET `/api/quan-tri/phieu-kho/{id}`                      | Chi tiết phiếu kho                            |
 | GET `/api/quan-tri/hang-doi-xuat`                       | Đơn đã duyệt chờ xuất                         |
 | GET `/api/quan-tri/hang-doi-xuat/{donHangId}`           | Hàng cần lấy theo đơn (SKU, lô, SL)           |
-| POST `/api/quan-tri/hang-doi-xuat/{donHangId}/quet-qr`  | Đối chiếu SKU + lô                            |
 | POST `/api/quan-tri/hang-doi-xuat/{donHangId}/doi-lo`   | Đổi lô hợp lệ                                 |
 | POST `/api/quan-tri/hang-doi-xuat/{donHangId}/hoan-tat` | Lập phiếu xuất, trừ tồn, đơn Đã xuất kho      |
 | POST `/api/quan-tri/phieu-kho/hoan-ve`                  | Nhận hàng hoàn, nhập lại hàng đạt             |
@@ -213,6 +220,7 @@ Bộ chọn địa chỉ trong hồ sơ và thanh toán
 | GET `/api/quan-tri/combo/{id}`                   | Chi tiết combo                                   |
 | POST `/api/quan-tri/combo`                       | Tạo combo                                        |
 | PUT `/api/quan-tri/combo/{id}`                   | Sửa combo                                        |
+| POST `/api/quan-tri/combo/{id}/anh`              | Tải ảnh đại diện combo (`multipart/form-data`, field `file`) |
 | PATCH `/api/quan-tri/combo/{id}/trang-thai`      | Ngừng / mở bán combo                             |
 | GET `/api/quan-tri/chien-dich`                   | Danh sách chiến dịch                             |
 | GET `/api/quan-tri/chien-dich/{id}`              | Chi tiết chiến dịch                              |
@@ -388,7 +396,7 @@ Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng 
 | GET `/api/quan-tri/don-hang?trangThai=`, `/{id}` | shop, kho | Danh sách, chi tiết |
 | POST `/api/quan-tri/don-hang/{id}/duyet`, `/tu-choi` `{ly_do}` | chủ shop | Từ chối nhả hàng đang giữ |
 | GET `/api/quan-tri/hang-doi-xuat`, `/don-hang/{id}/phieu-nhat` | kho | Đơn chờ xuất; dòng cần nhặt theo lô |
-| POST `/api/quan-tri/don-hang/{id}/xuat-kho` | kho | `{quet:[{lo_id, ma_qr}]}` mã QR phải khớp từng lô; ghi phiếu xuất, đơn sang đã xuất kho, tạo vận đơn |
+| POST `/api/quan-tri/don-hang/{id}/xuat-kho` | kho | `{}` xác nhận xuất các lô/số lượng đang giữ trong DB, không quét QR; ghi phiếu xuất, đơn sang đã xuất kho, tạo vận đơn |
 | GET `/api/quan-tri/van-don?trangThai=`, `/nhan-vien-giao-hang` | kho | Vận đơn (kèm `phan_cong_luc`, `ban_giao_luc`, `hen_lai_luc`, `yeu_cau_hoan_ly_do`, `yeu_cau_hoan_boi`, `yeu_cau_hoan_luc`); nhân viên giao đang hoạt động |
 | POST `/api/quan-tri/van-don/{id}/phan-cong` | kho | `{nhan_vien_id}` |
 | POST `/api/quan-tri/van-don/{id}/ban-giao` | shop, kho | `{nhan_vien_id, phan_cong_luc}` chụp từ hộp xác nhận (mốc ISO UTC đầy đủ); UPDATE chỉ khi người giao và mốc phân công còn khớp. Chuyển `assigned -> handed_over`, ghi `handed_over_at`; trả `{ok: true}`, thiếu/sai payload 400, thiếu vận đơn 404, đã đổi phân công/sai trạng thái/trùng 409 |

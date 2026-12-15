@@ -1,5 +1,39 @@
 # plan.md — Việc đang làm
 
+## Đồng bộ và đẩy future/ngoc (15/12/2026)
+- [x] Fetch, fast-forward thêm 2 commit từ develop tới 413865c; giữ bản stash dự phòng, gộp plan.md giữ cả hai phần.
+- [x] Bản gộp qua Maven verify loại nhóm DB: 282 test Java; Node: 35 test JS. Không còn xung đột, kiểm tra file riêng/khóa bí mật và diff --check qua. Toàn bộ thay đổi được đưa vào commit bàn giao trên future/ngoc theo yêu cầu push; giữ stash dự phòng. Chưa chạy lại toàn bộ test DB/kiểm thử giao diện trong lượt đồng bộ này.
+
+## Ảnh combo (15/12/2026)
+- [x] Thêm cột `combos.image_url`, migration idempotent và kiểm tra schema.
+- [x] Nối tải ảnh vào form combo, hiển thị ảnh trong danh sách chủ shop và trang khách.
+- [x] Bổ sung test service, cập nhật API/database docs và chạy kiểm tra; bộ không `db` qua 276 test.
+
+## Thông báo sau nhận hoàn trên trang đặt hàng (15/12/2026)
+- [x] Thay lời nhắc chờ xác nhận cố định bằng nội dung theo trạng thái/thanh toán; đơn 507 có biên bản nhận 3, đạt 2, hỏng 1, chưa thu COD. Kiểm tra hiển thị mà không sửa dữ liệu đơn.
+- [x] Test JS cho hướng dẫn theo trạng thái và múi giờ: 2/2 qua; node --check qua. Đã đọc API xác nhận vận đơn returned, biên bản nhận 3/đạt 2/hỏng 1, đơn delivery_failed/unpaid. Chưa kiểm trực quan hoặc đối soát riêng sổ tồn trong lượt này; chưa commit/push.
+
+## Giờ Việt Nam cho đơn hàng (15/12/2026)
+- [x] API ngay_dat/thoi_diem trả ISO UTC có Z; UI đơn hàng và thông báo cố định Asia/Ho_Chi_Minh. Không đổi dữ liệu đã lưu hay cộng giờ vào DB. Kiểm tra giờ và ngày qua nửa đêm.
+- [x] 8 test Java + 20 test JS qua (TZ America/Los_Angeles). API đang chạy của đơn 497 trả ngay_dat 07:34:23.729000Z, lịch sử có Z; UI đổi thành 14:34 giờ VN. Chưa kiểm trực quan trên trình duyệt; chưa commit/push.
+
+## Lịch sử giao hàng của nhân viên (15/12/2026)
+- [x] Thêm hai nhóm Đang xử lý/Lịch sử, giữ tìm kiếm và bộ lọc; API chỉ trả vận đơn của người đăng nhập, lịch sử chỉ xem. Thống kê COD không tính đơn đã giao/hoàn kho. Kiểm tra UI và quyền API.
+- [x] 22 test Java + 19 test JS qua; kiểm cú pháp và git diff --check qua. Chi tiết quay lại đúng tab lịch sử; đơn hoàn tất không có nút bắt đầu/kết quả. Chưa kiểm trực quan trên trình duyệt hoặc khởi động lại ứng dụng; chưa commit/push.
+
+## Thiết kế lại giao diện nhân viên giao hàng (/field-staff/giao-hang) (15/12/2026)
+- [x] Tách header/footer riêng cho nhân viên giao hàng (`templates/layout/delivery.html`), áp dụng cho `/field-staff/giao-hang` và `/field-staff/thong-bao` (bỏ thanh tìm sản phẩm, giỏ hàng, menu mua sắm).
+- [x] Cập nhật `static/css/customer/customer.css` và `static/js/field-staff/giao-hang.js`: bổ sung 4 thẻ thống kê, thanh lọc trạng thái + tìm kiếm, nút `Làm mới`, thẻ đơn hàng 2 cột có phân cấp nút rõ ràng (`btn-neutral` Xem chi tiết, `btn-primary` Bắt đầu giao / Giao thành công, `btn-danger-outline` Giao thất bại, nút gọi `tel:` và modal footer chuẩn). Không dùng icon/emoji/mã màu cứng.
+- [x] `mvn -o test -Dtest=DeliveryDemoControllerTest,ActorPathTest` và 18 test Node (`giao-hang-ui.test.cjs` + `giao-hang-chi-tiet.test.cjs`) qua; trước đó `mvn -o verify -DexcludedGroups=db` qua 279 test. Chưa kiểm tra trực quan trên trình duyệt đang chạy ở localhost:8080.
+
+## Bo quet QR khi xuat kho (15/12/2026)
+- [x] Kho xem phieu nhat va xac nhan xuat, khong nhap QR; server lay lo/so luong da giu tu DB, giu transaction, quyen va CSRF. Cap nhat API va kiem tra chong xuat lap/sai trang thai.
+- [x] 6 test OrderFlowTest + OrderApiPermissionTest qua (3 test DB rollback), gom xuat khong QR, chan xuat trung, tru ton va tao van don. Node --check va git diff --check qua. Chua thu giao dien hoac khoi dong lai ung dung; chua commit/push.
+
+## Cap nhat develop af3e3fc (15/12/2026)
+- [x] Fast-forward future/ngoc them 8 commit tu origin/develop. Giu stash du phong cho code khieu nai/hoan tien chua commit; gop 5 xung dot va doi tham chieu lop theo ten moi cua upstream.
+- [x] Maven test-compile thanh cong (bo qua chay test). Chua kiem thu giao dien/DB sau cap nhat; chua commit/push.
+
 ## Tồn kho: chủ shop chỉ xem (15/12/2026)
 - [x] Chủ shop có màn `/shop-owner/phieu-kho` (lịch sử phiếu kho, chỉ đọc): `shared/phieu-kho.js` (chuyển từ `staff/`), template `shop-owner/inventory/phieu-kho.html`, route trong `ManagementPageController`, mục menu "Phiếu kho". Sửa nhãn cột "Batchại" thành "Loại".
 - [x] Chủ shop có khối "Theo sản phẩm" ở `shared/ton-kho.js`: số biến thể, từng lô (ngày nhập, hạn sử dụng, kg nhập, kg thô còn), lấy từ `GET /bien-the` và `GET /lo`, không đổi backend. Chưa xem trên trình duyệt.
@@ -57,6 +91,21 @@
 
 ## Đổi font giao diện sang Inter (14/12/2026)
 - [x] Thêm Inter v4.1 (OFL) tại `static/css/fonts/`, khai báo `@font-face` và `--font` trong `main.css`, cập nhật `docs/ui/STYLE-GUIDE.md`.
+
+## Sửa hoàn tiền online cho FreshFruit Pay mô phỏng (15/12/2026)
+- [x] HoanTienRepository chỉ tính giao dịch success không có ngoại lệ: chữ ký hợp lệ của dữ liệu cũ, hoặc dấu xác nhận mô phỏng do ThanhToanService ghi (gateway vnpay, signature NULL, gia_lap boolean true và ket_qua thanh_cong). Giữ kiểm paid/đủ tiền, điều kiện đơn/khiếu nại, chứng từ và chống hoàn trùng.
+- [x] 28 test thanh toán/hoàn tiền qua (10 DB rollback, gồm 4 test mới). Qua cổng mô phỏng thật tới hoàn đơn hủy và hoàn khiếu nại; chặn thất bại/thiếu dấu mô phỏng/chữ ký sai/ngoại lệ/thiếu tiền và gửi trùng. Maven verify loại nhóm DB qua 274 test; git diff --check qua. Tài liệu đã cập nhật, không sửa schema/commit/push. Chưa thử thao tác trực quan trên trình duyệt hoặc chạy toàn bộ nhóm DB khác.
+
+## Lấy develop mới nhất, giữ code khiếu nại (15/12/2026)
+- [x] Fetch origin và fast-forward future/ngoc thêm 23 commit tới origin/develop `38cd2ea`. Giữ bản stash dự phòng `a5d2eba`; khôi phục đầy đủ code khiếu nại chưa commit và file mới.
+- [x] Gộp xung đột customer/don-hang.js: giữ nút tiếp tục thanh toán từ develop và nút khiếu nại của Ngọc. Không push hoặc sửa DB.
+- [x] Maven verify loại nhóm DB: 274 test qua; Node: 31 test qua; kiểm cú pháp JS và git diff --check qua. HEAD khớp origin/develop, không còn conflict; 10 file mới khôi phục khớp stash. Code khiếu nại vẫn chưa commit, không push. Chưa chạy lại nhóm DB sau cập nhật.
+
+## Ngọc: khiếu nại thật từ khách (15/12/2026)
+- [x] Thay màn localStorage bằng API tạo/danh sách/chi tiết khiếu nại; khóa đơn và dòng, kiểm sở hữu, thời hạn cấu hình DB, số lượng, chống trùng và ảnh hàng hỏng/thối. Không sửa schema; lưu complaints + complaint_items + complaint_events cùng transaction.
+- [x] Khách bổ sung/rút theo trạng thái; ảnh upload theo người dùng. Chủ shop đọc/tiếp nhận/yêu cầu bổ sung/từ chối, duyệt bồi thường dùng lại trang hoàn tiền đã có. Giữ màn đánh giá demo tách biệt.
+- [x] Maven verify: 220 test Java qua; Node: 27 test qua; git diff --check qua. Test DB tạo fixture và rollback, kiểm sở hữu/ảnh/số lượng/trùng/thời hạn/lịch sử bồi thường và lỗi thông báo. HTTP thật: trang/API khách và chủ shop 200, sai quyền/CSRF 403, không tồn tại 404, form sai 400. README/API/tài liệu đã cập nhật. Chưa kiểm trực quan mobile; ảnh form hủy chưa tự dọn, danh sách giới hạn 100 yêu cầu mới nhất. Chưa commit/push; không tắt máy trong lượt này.
+
 ## Hoàn tiền thủ công và nhận hoàn tối giản (15/12/2026)
 - [x] Người dùng giao quyền chốt luồng demo, code, kiểm tra và push future/ngoc, sau cùng tắt máy. Đã thêm shipment_returns/order_refunds trên DB chung, backup riêng ngoài Git trước migration; không thay dữ liệu cũ.
 - [x] Kho nhận hàng returning: kiểm đúng số xuất, chỉ nhập lại hàng đạt/lô còn bán được, toàn bộ hỏng vẫn lưu biên bản; đổi returned và đơn delivery_failed cùng transaction với return_in. Chủ shop duyệt hoàn cho đơn đã thu tiền, đủ điều kiện trả hàng/hủy hoặc khiếu nại; xác nhận chuyển khoản bên ngoài có bằng chứng, chống trùng, mỗi đơn một lần.
@@ -433,3 +482,4 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [x] Bỏ bộ chọn quy cách, hiển thị giá, tồn và hạn theo SKU của API chi tiết. 10 test Node trong `chi-tiet-san-pham.test.js` và 9 test Java liên quan qua, gồm đối chiếu chỉ đọc sản phẩm 44 với DB.
 - [x] Hồ sơ khách hàng đã bỏ menu bên cạnh, chuyển Xóa vào hộp sửa có xác nhận và kiểm tra địa chỉ chi tiết ở cả giao diện và API. Đã rà luồng dùng chung với thanh toán. Maven verify qua 290 test ngoài nhóm DB, Node qua 13 test, gồm 3 test hồ sơ.
 - [x] Mở chi tiết combo từ trang chủ cho cả khách và người đã đăng nhập. Dùng chung form địa chỉ giữa hồ sơ và thanh toán, tự chọn địa chỉ mới và tính lại phí giao. Qua 291 test Java ngoài nhóm DB, 15 test JS và kiểm tra Chrome với dữ liệu mô phỏng.
+- [x] Merge origin/develop (3676ca8) vào Hieu, giữ route hai nhánh và ghép ảnh combo với tồn, hạn dùng. Maven verify qua 299 test ngoài nhóm DB và Node qua 50 test.

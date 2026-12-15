@@ -32,7 +32,7 @@ public class OrderRepository {
                    o.ship_to_name AS nguoi_nhan, o.ship_to_phone AS sdt, o.ship_to_line AS dia_chi, z.name AS ten_vung,
                    o.delivery_date AS ngay_giao, CONCAT(TIME_FORMAT(s.start_time, '%H:%i'), '-', TIME_FORMAT(s.end_time, '%H:%i')) AS khung_gio,
                    t.subtotal AS tam_tinh, t.ship_fee_snapshot AS phi_ship, t.voucher_discount AS giam_voucher,
-                   t.points_discount AS giam_diem, t.total AS tong_tien, o.voucher_id, o.points_used, o.created_at AS ngay_dat,
+                   t.points_discount AS giam_diem, t.total AS tong_tien, o.voucher_id, o.points_used, DATE_FORMAT(o.created_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS ngay_dat,
                    u.full_name AS khach, u.phone AS sdt_khach
             FROM orders o
             JOIN v_order_totals t ON t.order_id = o.id
@@ -103,7 +103,7 @@ public class OrderRepository {
 
     public List<Map<String, Object>> timeline(long orderId) {
         return jdbc.sql("""
-                SELECT h.to_code AS trang_thai, h.reason AS ly_do, h.changed_at AS thoi_diem, u.full_name AS nguoi_doi
+                SELECT h.to_code AS trang_thai, h.reason AS ly_do, DATE_FORMAT(h.changed_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS thoi_diem, u.full_name AS nguoi_doi
                 FROM order_status_history h LEFT JOIN users u ON u.id = h.changed_by
                 WHERE h.order_id = ? ORDER BY h.id""").param(orderId).query().listOfRows();
     }

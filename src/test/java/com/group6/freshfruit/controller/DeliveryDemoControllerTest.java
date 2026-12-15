@@ -21,15 +21,15 @@ class DeliveryDemoControllerTest {
     @Autowired MockMvc mvc;
 
     @Test
-    @WithMockUser(roles = {"ADMIN", "SHOP_OWNER", "STAFF", "DELIVERY_STAFF"})
+    @WithMockUser(roles = {"ADMIN", "SHOP_OWNER", "STAFF", "DELIVERY_STAFF", "CUSTOMER"})
     void demoPagesRenderWithSharedStyleAndFeatureScript() throws Exception {
         String[][] routes = {
             {"/field-staff/giao-hang", "field-staff/delivery/giao-hang", "/js/field-staff/giao-hang.js"},
-            {"/khieu-nai", "customer/complaint/khieu-nai", "/js/demo/khieu-nai-danh-gia.js"},
+            {"/khieu-nai", "customer/complaint/khieu-nai", "/js/shared/khieu-nai.js"},
             {"/danh-gia", "customer/review/danh-gia", "/js/demo/khieu-nai-danh-gia.js"},
             {"/staff/giao-hang", "staff/delivery/giao-hang", "/js/shared/giao-hang-quan-ly.js"},
             {"/shop-owner/giao-hang", "shop-owner/delivery/giao-hang", "/js/shared/giao-hang-quan-ly.js"},
-            {"/shop-owner/khieu-nai", "shop-owner/complaint/khieu-nai", "/js/demo/khieu-nai-danh-gia.js"},
+            {"/shop-owner/khieu-nai", "shop-owner/complaint/khieu-nai", "/js/shared/khieu-nai.js"},
             {"/shop-owner/danh-gia", "shop-owner/review/danh-gia", "/js/demo/khieu-nai-danh-gia.js"}
         };
         for (String[] route : routes) {
@@ -42,6 +42,10 @@ class DeliveryDemoControllerTest {
         }
         mvc.perform(get("/khieu-nai")).andExpect(content().string(containsString("href=\"/don-hang-cua-toi\"")));
         mvc.perform(get("/danh-gia")).andExpect(content().string(containsString("href=\"/don-hang-cua-toi\"")));
+        mvc.perform(get("/field-staff/giao-hang"))
+                .andExpect(content().string(containsString("href=\"/field-staff/thong-bao\"")))
+                .andExpect(content().string(containsString("action=\"/dang-xuat\"")))
+                .andExpect(content().string(not(containsString("href=\"/gio-hang\""))));
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.group6.freshfruit.repository.ComboRepository;
 import com.group6.freshfruit.repository.ProductVariantRepository;
 import com.group6.freshfruit.repository.ProductVariantRepository.SellableLot;
 import com.group6.freshfruit.repository.UserRepository;
+import com.group6.freshfruit.util.ImageStorage;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Combo phía shop: danh sách, tạo, sửa, ngừng bán.
@@ -55,7 +57,7 @@ public class ComboService {
         return publicCombos(combos.dangBan(people.shopId()), false);
     }
 
-    public record PublicCombo(long id, String ten, String mo_ta, java.math.BigDecimal gia, String trang_thai,
+    public record PublicCombo(long id, String ten, String mo_ta, java.math.BigDecimal gia, String anh, String trang_thai,
                               int so_thanh_phan, long so_luong_con_ban, LocalDate han_gan_nhat, boolean het_hang,
                               List<ComboDto.ThanhPhanDto> thanh_phan) {}
 
@@ -77,7 +79,7 @@ public class ComboService {
             var required = new LinkedHashMap<Long, Integer>();
             items.forEach(item -> required.merge(item.variantId(), item.soLuongTrongCombo(), Integer::sum));
             var availability = StorefrontStock.combo(required, stock);
-            return new PublicCombo(c.id(), c.ten(), c.moTa(), c.gia(), c.trangThai(), c.soThanhPhan(),
+            return new PublicCombo(c.id(), c.ten(), c.moTa(), c.gia(), c.anh(), c.trangThai(), c.soThanhPhan(),
                     availability.quantity(), availability.expiry(), availability.quantity() == 0,
                     detail ? items.stream().map(ComboDto.ThanhPhanDto::tu).toList() : List.of());
         }).toList();
@@ -130,6 +132,16 @@ public class ComboService {
             throw ApiException.conflict(null, "Combo vừa thay đổi trạng thái, hãy tải lại.");
         }
         if (doiThanhPhan) combos.thayThanhPhan(id, form.thanh_phan());
+    }
+
+    /** Tải ảnh đại diện; combo không thuộc shop hoặc đã ngừng bán không được ghi. */
+    public void addImage(long id, MultipartFile file) {
+        long shopId = people.shopId();
+        combos.motCuaShop(shopId, id).orElseThrow(() -> ApiException.notFound("Không có combo này."));
+        String url = ImageStorage.luu(file);
+        if (combos.updateImage(shopId, id, url) == 0) {
+            throw ApiException.conflict(null, "Combo đã ngừng bán, không sửa được.");
+        }
     }
 
     /** Ngừng bán hoặc mở bán lại; `draft` chỉ dùng khi tạo. */

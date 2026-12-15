@@ -384,3 +384,53 @@ test('driver screen shows returning notice, escapes return reason, and hides act
     assert.ok(!html.includes('data-done="21"'));
     assert.ok(!html.includes('data-fail="21"'));
 });
+
+test('driver screen computes stats and filters by status chip and search keyword', async () => {
+    const base = { sdt: '0901234567', dia_chi: 'Cầu Giấy', ten_vung: 'Hà Nội', ngay_giao: '2026-12-15' };
+    const rows = [
+        { ...base, id: 1, ma_van_don: 'VD-1', ma_don: 'DH-1', nguoi_nhan: 'Nguyễn An', trang_thai: 'handed_over', phuong_thuc: 'cod', tong_tien: 120000 },
+        { ...base, id: 2, ma_van_don: 'VD-2', ma_don: 'DH-2', nguoi_nhan: 'Trần Bình', trang_thai: 'in_transit', phuong_thuc: 'online', tong_tien: 200000 },
+        { ...base, id: 3, ma_van_don: 'VD-3', ma_don: 'DH-3', nguoi_nhan: 'Lê Chi', trang_thai: 'failed', phuong_thuc: 'cod', tong_tien: 50000 }
+    ];
+    const ui = await runDriver({ shipments: rows });
+    const statsHtml = ui.node('#ngocStats').innerHTML;
+    assert.match(statsHtml, /120000 đ/);
+    assert.ok(!statsHtml.includes('170000 đ'));
+
+    // Lọc theo trạng thái "Đang giao"
+    const transitChip = { dataset: { filter: 'in_transit' } };
+    await ui.docListeners.click[0]({ target: { closest: (s) => (s === '[data-filter]' ? transitChip : null) } });
+    assert.match(ui.html(), /VD-2/);
+    assert.ok(!ui.html().includes('VD-1'));
+
+    // Đặt lại tất cả và tìm không dấu theo tên người nhận
+    const allChip = { dataset: { filter: 'all' } };
+    await ui.docListeners.click[0]({ target: { closest: (s) => (s === '[data-filter]' ? allChip : null) } });
+    ui.docListeners.input[0]({ target: { id: 'driverSearch', value: 'nguyen an' } });
+    assert.match(ui.html(), /VD-1/);
+    assert.ok(!ui.html().includes('VD-2'));
+});
+
+
+test('driver history separates completed shipments, searches and exposes read-only details', async () => {
+    const base = { nguoi_nhan: 'Khách', sdt: '090', dia_chi: 'HN', ten_vung: 'CG', phuong_thuc: 'cod', tong_tien: 90000 };
+    const ui = await runDriver({ shipments: [
+        { ...base, id: 20, ma_van_don: 'VD-ACTIVE', ma_don: 'DH-ACTIVE', trang_thai: 'in_transit' },
+        { ...base, id: 21, ma_van_don: 'VD-DONE', ma_don: 'DH-DONE', trang_thai: 'delivered' },
+        { ...base, id: 22, ma_van_don: 'VD-RETURN', ma_don: 'DH-RETURN', trang_thai: 'returned' }
+    ] });
+    assert.match(ui.html(), /DH-ACTIVE/);
+    assert.doesNotMatch(ui.html(), /DH-DONE|DH-RETURN/);
+    assert.match(ui.node('#ngocTabs').innerHTML, /Lịch sử/);
+    await ui.docListeners.click[0]({ target: { closest: sel => sel === '[data-delivery-tab]' ? { dataset: { deliveryTab: 'history' } } : null } });
+    assert.match(ui.html(), /DH-DONE/);
+    assert.match(ui.html(), /DH-RETURN/);
+    assert.doesNotMatch(ui.html(), /DH-ACTIVE|data-start|data-done|data-fail/);
+    assert.match(ui.html(), /id=21&tab=history/);
+    assert.match(ui.html(), /COD đã thu/);
+    assert.match(ui.node('#ngocToolbar').innerHTML, /Đã giao|Đã hoàn kho/);
+    assert.match(ui.node('#ngocStats').innerHTML, /COD cần thu<\/span><strong class="value">90000 đ/);
+    await ui.docListeners.click[0]({ target: { closest: sel => sel === '[data-filter]' ? { dataset: { filter: 'returned' } } : null } });
+    assert.match(ui.html(), /DH-RETURN/);
+    assert.doesNotMatch(ui.html(), /DH-DONE/);
+});

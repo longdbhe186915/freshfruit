@@ -53,6 +53,7 @@ public class RefundService {
             if(repo.approveComplaint(form.khieu_nai_id(),amount,form.ly_do().trim())!=1)throw ApiException.conflict(null,"Khiếu nại đã thay đổi.");
         }
         long result=repo.insert(form.don_id(),form.khieu_nai_id(),amount,form.ly_do().trim(),actor(email));
+        if(form.khieu_nai_id()!=null)repo.complaintEvent(form.khieu_nai_id(),actor(email),"response","Shop duyệt hoàn "+amount.toPlainString()+" đ, đang chờ chuyển khoản.");
         notices.gui(id(o.get("user_id")),"order_status","Đã duyệt hoàn tiền đơn "+o.get("ma_don"),"Cửa hàng đã duyệt hoàn "+amount.toPlainString()+" đ. Đang chờ chuyển khoản.","{\"order_id\":"+form.don_id()+"}");return result;
     }
     public static boolean validProof(String value){
@@ -70,6 +71,7 @@ public class RefundService {
         if(complaint!=null && repo.resolveComplaint(complaint,amount,form.bang_chung(),actor)!=1)throw ApiException.conflict(null,"Khiếu nại đã thay đổi, chưa thể xác nhận hoàn.");
         if(repo.complete(id,form.ma_giao_dich().trim(),form.bang_chung(),actor)!=1)throw ApiException.conflict(null,"Phiếu đã được xử lý.");
         if(amount.compareTo(total)==0 && repo.markRefunded(order)!=1)throw ApiException.conflict(null,"Trạng thái thanh toán đã đổi.");
+        if(complaint!=null)repo.complaintEvent(complaint,actor,"compensation","Shop xác nhận đã chuyển khoản "+amount.toPlainString()+" đ. Mã giao dịch: "+form.ma_giao_dich().trim());
         notices.gui(id(o.get("user_id")),"order_status","Đã hoàn tiền đơn "+o.get("ma_don"),"Cửa hàng xác nhận đã chuyển khoản "+amount.toPlainString()+" đ. Mã giao dịch: "+form.ma_giao_dich().trim(),"{\"order_id\":"+order+"}");
     }
     @Transactional(readOnly=true) public Map<String,Object> forCustomer(long order,String email){var o=order(order);if(id(o.get("user_id"))!=actor(email))throw ApiException.notFound("Không có đơn.");return repo.forOrder(order).orElseGet(Map::of);}

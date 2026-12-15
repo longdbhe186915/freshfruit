@@ -45,4 +45,14 @@ class DeliveryDetailControllerTest {
         mvc.perform(get("/api/giao-hang/1")).andExpect(status().is3xxRedirection());
         verifyNoInteractions(delivery);
     }
+
+    @Test void historyListUsesAuthenticatedDriverAndCannotBeReadByCustomer() throws Exception {
+        when(delivery.mine("driver@test", true)).thenReturn(List.of(Map.of("id", 21L, "trang_thai", "delivered")));
+        mvc.perform(get("/api/giao-hang?gomLichSu=true").with(user("driver@test").roles("DELIVERY_STAFF")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].trang_thai").value("delivered"));
+        verify(delivery).mine("driver@test", true);
+        mvc.perform(get("/api/giao-hang?gomLichSu=true").with(user("customer@test").roles("CUSTOMER")))
+                .andExpect(status().isForbidden());
+        verify(delivery, never()).mine("customer@test", true);
+    }
 }

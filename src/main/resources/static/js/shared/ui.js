@@ -23,7 +23,7 @@ const num = (n) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 }).
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const boDau = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 const khopTuKhoa = (text, q) => !q || !String(q).trim() || boDau(text).includes(boDau(q).trim());
-const fmtDate = (d) => new Date(d).toLocaleDateString('vi-VN');
+const fmtDate = (d) => new Date(d).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
 function toast(message, type = 'success') {

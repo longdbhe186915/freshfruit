@@ -1,19 +1,19 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /khieu-nai
-    -> DeliveryDemoController (chỉ trả view, chưa có service / repository)
+    -> DeliveryDemoController trả view, KhieuNaiController xử lý API
     -> templates/customer/complaint/khieu-nai.html
-    -> JS: demo/khieu-nai-danh-gia.js (kèm demo/cua-hang.js từ layout), chạy theo data-page="ngoc-complaint"
-  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+    -> JS: shared/khieu-nai.js (kèm demo/cua-hang.js từ layout), chạy theo data-page="ngoc-complaint"
+  Dữ liệu thật qua KhieuNaiController và KhieuNaiService, lưu DB.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Khiếu nại của tôi')}"></head>
 <body data-page="ngoc-complaint" data-admin="false">
-<header th:replace="~{layout/customer :: header('orders')}"></header><main class="container section"><div class="page-head"><div><h1>Khiếu nại của tôi</h1><p class="muted">Giao diện demo · dữ liệu mô phỏng lưu trong trình duyệt</p></div><div class="row row-wrap"><a th:href="@{/don-hang-cua-toi}" class="btn btn-ghost">Về đơn hàng của tôi</a><div id="ngocActions"></div></div></div>
+<header th:replace="~{layout/customer :: header('orders')}"></header><main class="container section"><div class="page-head"><div><h1>Khiếu nại của tôi</h1><p class="muted">Theo dõi khiếu nại, bổ sung minh chứng và kết quả xử lý.</p></div><div class="row row-wrap"><a th:href="@{/don-hang-cua-toi}" class="btn btn-ghost">Về đơn hàng của tôi</a><div id="ngocActions"></div></div></div>
 <div id="ngocStats" class="stat-grid"></div>
 <div id="ngocToolbar" class="toolbar"></div>
 <div id="ngocContent" aria-live="polite"></div></main><footer th:replace="~{layout/customer :: footer}"></footer>
 <div class="modal-backdrop" id="ngocModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ngocTitle"><div class="modal-header"><h3 id="ngocTitle"></h3><button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button></div><div class="modal-body" id="ngocBody"></div></div></div>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
-<script th:src="@{/js/demo/khieu-nai-danh-gia.js}"></script>
+<script th:src="@{/js/shared/khieu-nai.js}"></script>
 </body></html>

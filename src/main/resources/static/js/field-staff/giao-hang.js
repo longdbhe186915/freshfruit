@@ -14,90 +14,223 @@
         in_transit: ['Đang giao', 'info'],
         failed: ['Giao thất bại', 'danger'],
         rescheduled: ['Hẹn giao lại', 'warning'],
-        returning: ['Chờ hoàn kho', 'warning']
+        returning: ['Chờ hoàn kho', 'warning'],
+        delivered: ['Đã giao', 'success'],
+        returned: ['Đã hoàn kho', 'info']
+    };
+    const FILTERS = [
+        ['all', 'Tất cả'],
+        ['in_transit', 'Đang giao'],
+        ['ready', 'Sẵn sàng giao'],
+        ['waiting', 'Chờ kho']
+    ];
+    const HISTORY_FILTERS = [['all', 'Tất cả'], ['delivered', 'Đã giao'], ['returned', 'Đã hoàn kho']];
+    const isHistory = (s) => ['delivered', 'returned'].includes(s.trang_thai);
+    const scopeRows = () => rows.filter(s => isHistory(s) === (activeTab === 'history'));
+    const norm = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+    const isReadyAppointment = (s) => s.trang_thai === 'rescheduled' && Boolean(s.hen_lai_luc) && new Date(s.hen_lai_luc).getTime() <= Date.now();
+    const inGroup = (s, group) => {
+        if (group === 'all') return true;
+        if (['delivered', 'returned'].includes(group)) return s.trang_thai === group;
+        if (group === 'in_transit') return s.trang_thai === 'in_transit';
+        if (group === 'ready') return s.trang_thai === 'handed_over' || s.trang_thai === 'rescheduled';
+        if (group === 'waiting') return ['assigned', 'failed', 'returning'].includes(s.trang_thai);
+        return true;
     };
     const stateBadge = (status) => {
         const [label, tone] = STATE[status] || [status, 'info'];
         return `<span class="badge badge-${tone}">${esc(label)}</span>`;
     };
-    const actions = (s) => {
-        const detail = `<a class="btn btn-outline" href="?id=${encodeURIComponent(s.id)}">Xem chi tiết</a>`;
-        if (s.trang_thai === 'in_transit') {
-            return `${detail}<button class="btn btn-primary" type="button" data-done="${s.id}">Giao thành công</button><button class="btn btn-danger" type="button" data-fail="${s.id}">Giao thất bại</button>`;
-        }
-        if (s.trang_thai === 'handed_over') {
-            return `${detail}<button class="btn btn-primary" type="button" data-start="${s.id}">Bắt đầu giao</button>`;
-        }
-        if (s.trang_thai === 'failed') {
-            return `${detail}<span class="small muted">Chờ kho hẹn lịch giao lại</span>`;
-        }
-        if (s.trang_thai === 'rescheduled') {
-            const ready = s.hen_lai_luc && new Date(s.hen_lai_luc).getTime() <= Date.now();
-            return `${detail}<button class="btn btn-primary" type="button" data-start="${s.id}" ${ready ? '' : 'disabled'}>Bắt đầu giao lại</button>${ready ? '' : '<span class="small muted">Chưa đến giờ hẹn</span>'}`;
-        }
-        if (s.trang_thai === 'assigned') {
-            return `${detail}<span class="small muted">Chờ kho bàn giao</span>`;
+    const cardTone = (s) => {
+        if (s.trang_thai === 'in_transit') return ' delivery-card-active';
+        if (s.trang_thai === 'handed_over' || isReadyAppointment(s)) return ' delivery-card-ready';
+        return '';
+    };
+    const statusNotice = (s) => {
+        const blocks = [];
+        if (s.hen_lai_luc) {
+            blocks.push(`<div class="notice notice-info">Lịch giao lại (giờ Việt Nam): <strong>${esc(new Date(s.hen_lai_luc).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }))}</strong></div>`);
         }
         if (s.trang_thai === 'returning') {
-            return `${detail}<span class="small muted">Chờ hoàn kho</span>`;
+            blocks.push(`<div class="notice notice-warning"><strong>Chờ hoàn kho:</strong> mang hàng về kho để bàn giao lại.${s.yeu_cau_hoan_ly_do ? `<br>Lý do: ${esc(s.yeu_cau_hoan_ly_do)}` : ''}</div>`);
+        } else if (s.trang_thai === 'assigned') {
+            blocks.push('<div class="delivery-hint">Chờ kho bàn giao hàng trước khi bắt đầu giao.</div>');
+        } else if (s.trang_thai === 'failed') {
+            blocks.push('<div class="delivery-hint">Chờ kho hẹn lịch giao lại hoặc yêu cầu hoàn kho.</div>');
+        } else if (s.trang_thai === 'rescheduled' && !isReadyAppointment(s)) {
+            blocks.push('<div class="delivery-hint">Chưa đến giờ hẹn giao lại. Nút bắt đầu sẽ tự mở khi tới giờ.</div>');
+        }
+        return blocks.join('');
+    };
+    const actions = (s) => {
+        const detail = `<a class="btn btn-neutral" href="?id=${encodeURIComponent(s.id)}${isHistory(s) ? '&tab=history' : ''}">Xem chi tiết</a>`;
+        if (s.trang_thai === 'in_transit') {
+            return `${detail}<div class="delivery-actions-main has-two"><button class="btn btn-danger-outline" type="button" data-fail="${s.id}">Giao thất bại</button><button class="btn btn-primary" type="button" data-done="${s.id}">Giao thành công</button></div>`;
+        }
+        if (s.trang_thai === 'handed_over') {
+            return `${detail}<div class="delivery-actions-main"><button class="btn btn-primary" type="button" data-start="${s.id}">Bắt đầu giao</button></div>`;
+        }
+        if (s.trang_thai === 'rescheduled') {
+            const ready = isReadyAppointment(s);
+            return `${detail}<div class="delivery-actions-main"><button class="btn btn-primary" type="button" data-start="${s.id}" ${ready ? '' : 'disabled'}>Bắt đầu giao lại</button></div>`;
         }
         return detail;
     };
+
     let rows = [];
+    let activeTab = new URLSearchParams(location.search).get('tab') === 'history' ? 'history' : 'active';
+    let activeFilter = 'all';
+    let searchQuery = '';
     let appointmentTimer;
+
+    $('#ngocActions').innerHTML = '<button class="btn btn-neutral" type="button" data-refresh-assigned>Làm mới</button>';
+
+    function renderStats() {
+        const readyCount = rows.filter(s => s.trang_thai === 'handed_over' || isReadyAppointment(s)).length;
+        const transitCount = rows.filter(s => s.trang_thai === 'in_transit').length;
+        const codTotal = rows
+            .filter(s => s.phuong_thuc === 'cod' && ['assigned', 'handed_over', 'in_transit', 'rescheduled'].includes(s.trang_thai))
+            .reduce((sum, s) => sum + Number(s.tong_tien || 0), 0);
+        $('#ngocStats').innerHTML = `
+            <div class="card stat-card delivery-stat-card"><span class="label">Đơn đang xử lý</span><strong class="value">${rows.filter(s => !isHistory(s)).length}</strong></div>
+            <div class="card stat-card delivery-stat-card${readyCount ? ' is-highlight' : ''}"><span class="label">Sẵn sàng đi giao</span><strong class="value">${readyCount}</strong></div>
+            <div class="card stat-card delivery-stat-card${transitCount ? ' is-highlight' : ''}"><span class="label">Đang giao</span><strong class="value">${transitCount}</strong></div>
+            <div class="card stat-card delivery-stat-card"><span class="label">COD cần thu</span><strong class="value">${money(codTotal)}</strong></div>`;
+    }
+
+    function renderToolbar() {
+        $('#ngocTabs').innerHTML = [['active', 'Đang xử lý'], ['history', 'Lịch sử']].map(([key, label]) =>
+            `<button class="chip${activeTab === key ? ' active' : ''}" type="button" data-delivery-tab="${key}" aria-pressed="${activeTab === key}">${label} <span class="chip-count">${rows.filter(s => isHistory(s) === (key === 'history')).length}</span></button>`).join('');
+        const scoped = scopeRows();
+        $('#ngocToolbar').innerHTML = `
+            <div class="delivery-filters" role="group" aria-label="Lọc theo trạng thái">
+                ${(activeTab === 'history' ? HISTORY_FILTERS : FILTERS).map(([key, label]) => {
+                    const count = scoped.filter(s => inGroup(s, key)).length;
+                    return `<button class="chip${activeFilter === key ? ' active' : ''}" type="button" data-filter="${key}" aria-pressed="${activeFilter === key}">${label} <span class="chip-count">${count}</span></button>`;
+                }).join('')}
+            </div>
+            <div class="search">
+                <label class="sr-only" for="driverSearch">Tìm kiếm vận đơn</label>
+                <input class="input" id="driverSearch" type="search" placeholder="Tìm mã vận đơn, đơn hàng, khách, SĐT..." value="${esc(searchQuery)}">
+            </div>
+            <span class="spacer"></span>
+            <span class="muted small" id="driverCount"></span>`;
+    }
+
+    function filteredRows() {
+        const q = norm(searchQuery).trim();
+        return scopeRows().filter((s) => {
+            if (!inGroup(s, activeFilter)) return false;
+            if (!q) return true;
+            return norm(`${s.ma_van_don} ${s.ma_don} ${s.nguoi_nhan} ${s.sdt} ${s.dia_chi} ${s.ten_vung}`).includes(q);
+        });
+    }
 
     async function load() {
         clearTimeout(appointmentTimer);
-        $('#ngocStats').innerHTML = '';
+        const refreshBtn = $('[data-refresh-assigned]');
+        if (refreshBtn) {
+            refreshBtn.disabled = true;
+            refreshBtn.textContent = 'Đang tải...';
+        }
         try {
-            const res = await fetch('/api/giao-hang', { headers: { Accept: 'application/json' } });
+            const res = await fetch('/api/giao-hang?gomLichSu=true', { headers: { Accept: 'application/json' } });
             if (res.redirected) throw new Error('Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.');
             const data = res.headers.get('Content-Type')?.includes('application/json') ? await res.json() : null;
             if (!res.ok) throw new Error(data?.message || 'Không tải được danh sách giao hàng.');
             if (!Array.isArray(data)) throw new Error('Không tải được danh sách giao hàng.');
             rows = data;
         } catch (err) {
+            $('#ngocStats').innerHTML = '';
+            $('#ngocToolbar').innerHTML = '';
+            $('#ngocTabs').innerHTML = '';
             $('#ngocContent').innerHTML = `<div class="card empty-state"><p role="alert">${esc(err.message || 'Không tải được đơn được phân công.')}</p>
                 <button class="btn btn-outline mt-16" type="button" data-retry-assigned>Thử lại</button></div>`;
             return;
+        } finally {
+            if (refreshBtn) {
+                refreshBtn.disabled = false;
+                refreshBtn.textContent = 'Làm mới';
+            }
         }
+        renderToolbar();
         render();
     }
 
     function render() {
         clearTimeout(appointmentTimer);
-        $('#ngocContent').innerHTML = rows.length ? rows.map((s) => `<article class="card"><div class="card-body">
-            <div class="row row-between"><strong>${esc(s.ma_van_don)} · ${esc(s.ma_don)}</strong>
-                ${stateBadge(s.trang_thai)}</div>
-            <p>${esc(s.nguoi_nhan)} · <a href="tel:${esc(s.sdt)}">${esc(s.sdt)}</a><br>${esc(s.dia_chi)}, ${esc(s.ten_vung)}</p>
-            <p class="small muted">Giao ngày ${fmtDate(s.ngay_giao)} · ${s.phuong_thuc === 'cod' ? `Thu COD <strong>${money(s.tong_tien)}</strong>` : 'Đã thanh toán online'}</p>
-            ${s.hen_lai_luc ? `<p>Lịch giao lại (giờ Việt Nam): <strong>${esc(new Date(s.hen_lai_luc).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }))}</strong></p>` : ''}
-            ${s.trang_thai === 'returning' ? `<div class="notice notice-warning"><strong>Chờ hoàn kho:</strong> mang hàng về kho để bàn giao lại.${s.yeu_cau_hoan_ly_do ? `<br>Lý do: ${esc(s.yeu_cau_hoan_ly_do)}` : ''}</div>` : ''}
-            <div class="row row-wrap">${actions(s)}</div>
-            </div></article>`).join('') : '<div class="card empty-state">Chưa có đơn nào được phân công cho bạn.</div>';
+        renderStats();
+        const visible = filteredRows();
+        const countEl = $('#driverCount');
+        if (countEl) countEl.textContent = `${visible.length} / ${scopeRows().length} đơn`;
+
+        if (!scopeRows().length) {
+            $('#ngocContent').innerHTML = `<div class="card empty-state">${activeTab === 'history' ? 'Chưa có đơn đã giao hoặc đã hoàn kho.' : 'Không có đơn đang xử lý.'}</div>`;
+        } else if (!visible.length) {
+            $('#ngocContent').innerHTML = `<div class="card empty-state"><p>Không có vận đơn nào khớp bộ lọc hiện tại.</p>
+                <button class="btn btn-outline mt-16" type="button" data-reset-filter>Xem tất cả đơn</button></div>`;
+        } else {
+            $('#ngocContent').innerHTML = `<div class="delivery-grid">${visible.map((s) => `<article class="card delivery-card${cardTone(s)}">
+                <div class="delivery-card-head">
+                    <div>
+                        <div class="delivery-code">${esc(s.ma_van_don)}</div>
+                        <div class="delivery-order-ref">Đơn ${esc(s.ma_don)}</div>
+                    </div>
+                    ${stateBadge(s.trang_thai)}
+                </div>
+                <div class="delivery-card-body">
+                    <div class="delivery-recipient">
+                        <div class="delivery-recipient-top">
+                            <span class="delivery-recipient-name">${esc(s.nguoi_nhan)}</span>
+                            <a class="delivery-phone" href="tel:${esc(s.sdt)}">Gọi ${esc(s.sdt)}</a>
+                        </div>
+                        <div class="delivery-address">${esc(s.dia_chi)}, ${esc(s.ten_vung)}</div>
+                    </div>
+                    <div class="delivery-meta">
+                        <div class="delivery-meta-item">
+                            <span class="delivery-meta-label">Ngày giao</span>
+                            <span class="delivery-meta-value">${fmtDate(s.ngay_giao)}</span>
+                        </div>
+                        <div class="delivery-meta-item">
+                            <span class="delivery-meta-label">${s.phuong_thuc === 'cod' ? (s.trang_thai === 'delivered' ? 'COD đã thu' : s.trang_thai === 'returned' ? 'Giá trị COD của đơn' : 'Thu hộ (COD)') : 'Thanh toán'}</span>
+                            <span class="delivery-meta-value ${s.phuong_thuc === 'cod' ? 'is-cod' : 'is-paid'}">${s.phuong_thuc === 'cod' ? money(s.tong_tien) : 'Đã trả online'}</span>
+                        </div>
+                    </div>
+                    ${statusNotice(s)}
+                </div>
+                <div class="delivery-card-actions">${actions(s)}</div>
+            </article>`).join('')}</div>`;
+        }
+
         const upcoming = rows.filter(s => s.trang_thai === 'rescheduled').map(s => new Date(s.hen_lai_luc).getTime())
             .filter(t => t > Date.now());
         if (upcoming.length) appointmentTimer = setTimeout(render, Math.min(Math.min(...upcoming) - Date.now() + 50, 2147483647));
     }
 
-    const modal = (title, body, onSubmit) => {
+    const modal = (title, body, onSubmit, { submitLabel = 'Xác nhận', submitClass = 'btn-primary' } = {}) => {
         $('#ngocTitle').textContent = title;
-        $('#ngocBody').innerHTML = `<form id="ngocForm" novalidate>${body}<div class="row mt-16"><button class="btn btn-outline" type="button" data-modal-close>Hủy</button><button class="btn btn-primary" type="submit" id="ngocSubmitBtn">Xác nhận</button></div></form>`;
+        $('#ngocBody').innerHTML = `<form id="ngocForm" novalidate>${body}
+            <div class="modal-footer delivery-modal-footer">
+                <button class="btn btn-neutral" type="button" data-modal-close>Hủy</button>
+                <button class="btn ${submitClass}" type="submit" id="ngocSubmitBtn">${esc(submitLabel)}</button>
+            </div></form>`;
         $('#ngocForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const submitBtn = $('#ngocSubmitBtn');
             if (submitBtn.disabled) return;
             submitBtn.disabled = true;
+            submitBtn.textContent = 'Đang xử lý...';
             try {
                 await onSubmit($('#ngocForm'));
                 closeModalFrom($('#ngocForm'));
                 toast('Đã ghi kết quả');
+                await load();
             } catch (err) {
                 toast(err.message || 'Không ghi được kết quả.', 'error');
             } finally {
                 submitBtn.disabled = false;
+                submitBtn.textContent = submitLabel;
             }
-            await load();
         });
         openModal('ngocModal');
     };
@@ -114,34 +247,69 @@
         return data.url;
     }
 
+    document.addEventListener('input', (e) => {
+        if (e.target.id !== 'driverSearch') return;
+        searchQuery = e.target.value;
+        render();
+    });
+
     document.addEventListener('click', async (e) => {
+        const refresh = e.target.closest('[data-refresh-assigned]');
+        if (refresh) { await load(); return; }
         const retry = e.target.closest('[data-retry-assigned]');
         if (retry) { await load(); return; }
+        const tabBtn = e.target.closest('[data-delivery-tab]');
+        if (tabBtn) {
+            activeTab = tabBtn.dataset.deliveryTab === 'history' ? 'history' : 'active';
+            activeFilter = 'all';
+            renderToolbar();
+            render();
+            return;
+        }
+        const filterBtn = e.target.closest('[data-filter]');
+        if (filterBtn) {
+            activeFilter = filterBtn.dataset.filter || 'all';
+            renderToolbar();
+            render();
+            return;
+        }
+        const resetBtn = e.target.closest('[data-reset-filter]');
+        if (resetBtn) {
+            activeFilter = 'all';
+            searchQuery = '';
+            renderToolbar();
+            render();
+            return;
+        }
         const start = e.target.closest('[data-start]');
         const done = e.target.closest('[data-done]');
         const fail = e.target.closest('[data-fail]');
         if (start) {
             if (start.disabled) return;
+            const prevText = start.textContent;
             start.disabled = true;
+            start.textContent = 'Đang bắt đầu...';
             try {
                 await postJson(`/api/giao-hang/${encodeURIComponent(start.dataset.start)}/bat-dau`);
                 toast('Đã bắt đầu giao');
+                await load();
             } catch (err) {
                 toast(err.message || 'Không thể bắt đầu giao.', 'error');
             } finally {
                 start.disabled = false;
+                start.textContent = prevText;
             }
-            await load();
         } else if (done) {
             const shipment = rows.find(s => String(s.id) === String(done.dataset.done));
             if (!shipment) { toast('Không tìm thấy vận đơn. Vui lòng tải lại.', 'error'); return; }
             const cod = shipment.phuong_thuc === 'cod';
             modal('Giao thành công', `${cod ? `<div class="notice notice-info">Số tiền COD cần thu: <strong>${money(shipment.tong_tien)}</strong></div>
                 <div class="field"><label for="codCollected">Số tiền COD thực tế đã thu (đ)</label>
-                <input class="input" id="codCollected" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Nhập số tiền đã nhận" required></div>` : '<p class="muted">Đơn thanh toán online, không thu COD.</p>'}
-                <div class="field"><label for="proof">Ảnh bằng chứng giao hàng</label>
-                <input class="input" id="proof" type="file" accept="image/jpeg,image/png,image/webp" multiple required></div>
-                <div class="field"><label for="note">Ghi chú</label><input class="input" id="note" maxlength="500"></div>`,
+                <input class="input" id="codCollected" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Nhập số tiền đã nhận" required></div>` : '<div class="notice notice-info">Đơn thanh toán online, không thu COD.</div>'}
+                <div class="field mt-16"><label for="proof">Ảnh bằng chứng giao hàng</label>
+                <input class="input" id="proof" type="file" accept="image/jpeg,image/png,image/webp" multiple required>
+                <small>Chọn ít nhất 1 ảnh (JPG, PNG hoặc WEBP).</small></div>
+                <div class="field mt-16"><label for="note">Ghi chú</label><input class="input" id="note" maxlength="500" placeholder="Ghi chú thêm nếu có"></div>`,
             async (form) => {
                 let collected;
                 if (cod) {
@@ -160,12 +328,13 @@
                     ket_qua: 'success', anh, ghi_chu: $('#note', form).value.trim() || null,
                     ...(cod ? { cod_thu: collected } : {})
                 });
-            });
+            }, { submitLabel: 'Xác nhận giao thành công', submitClass: 'btn-primary' });
         } else if (fail) {
-            modal('Giao thất bại', `<div class="field"><label for="why">Lý do</label><select class="select" id="why">
+            modal('Giao thất bại', `<div class="field"><label for="why">Lý do thất bại</label><select class="select" id="why">
                 ${Object.entries(FAIL).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
-                <div class="field"><label for="note">Ghi chú</label><input class="input" id="note" maxlength="500"></div>`,
-            (form) => postJson(`/api/giao-hang/${encodeURIComponent(fail.dataset.fail)}/hoan-tat`, { ket_qua: 'failed', ly_do_that_bai: $('#why', form).value, ghi_chu: $('#note', form).value.trim() || null }));
+                <div class="field mt-16"><label for="note">Ghi chú</label><input class="input" id="note" maxlength="500" placeholder="Mô tả chi tiết tình trạng giao hàng"></div>`,
+            (form) => postJson(`/api/giao-hang/${encodeURIComponent(fail.dataset.fail)}/hoan-tat`, { ket_qua: 'failed', ly_do_that_bai: $('#why', form).value, ghi_chu: $('#note', form).value.trim() || null }),
+            { submitLabel: 'Xác nhận giao thất bại', submitClass: 'btn-danger' });
         }
     });
 

@@ -95,8 +95,8 @@ class DeliveryController {
     }
 
     @GetMapping("/api/giao-hang")
-    Object mine(Principal user) {
-        return delivery.mine(user.getName());
+    Object mine(@RequestParam(defaultValue = "false") boolean gomLichSu, Principal user) {
+        return gomLichSu ? delivery.mine(user.getName(), true) : delivery.mine(user.getName());
     }
 
     @PostMapping("/api/giao-hang/{id}/bat-dau")

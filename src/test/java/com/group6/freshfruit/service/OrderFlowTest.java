@@ -205,11 +205,10 @@ class OrderFlowTest {
         assertEquals("confirmed", orders.detail(second).get("trang_thai"));
         assertThrows(ApiException.class, () -> orders.cancel(second, null, customer), "đã duyệt thì khách không hủy");
 
-        // Xuất kho: quét sai QR bị chặn, quét đúng thì đơn sang đã xuất kho và có vận đơn.
+        // Xuất kho không cần QR; server dùng hàng đã giữ theo đơn.
         assertEquals(1, export.queue().stream().filter(q -> ((Number) q.get("don_id")).longValue() == second).count());
-        String lotCode = jdbc.sql("SELECT lot_code FROM lots WHERE id = ?").param(lot).query(String.class).single();
-        assertThrows(ApiException.class, () -> export.export(second, new StockOutRequest(List.of(new StockOutRequest.Quet(lot, "sai"))), staff));
-        long shipment = export.export(second, new StockOutRequest(List.of(new StockOutRequest.Quet(lot, "FF-" + lotCode))), staff);
+        long shipment = export.export(second, new StockOutRequest(), staff);
+        assertThrows(ApiException.class, () -> export.export(second, new StockOutRequest(), staff), "không xuất trùng");
         assertEquals("shipped_out", orders.detail(second).get("trang_thai"));
         assertEquals(1L, jdbc.sql("SELECT on_hand FROM v_stock_by_lot_variant WHERE lot_id = ? AND variant_id = ?").params(lot, sku).query(Long.class).single(), "3 gói đã đóng, xuất 2, còn 1");
 

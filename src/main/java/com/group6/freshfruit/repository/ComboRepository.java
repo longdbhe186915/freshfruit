@@ -2,6 +2,8 @@ package com.group6.freshfruit.repository;
 
 import com.group6.freshfruit.util.TextSearch;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -115,6 +117,25 @@ public class ComboRepository {
                         rs.getString("ten_san_pham"), rs.getBigDecimal("quantity"), rs.getString("don_vi"),
                         rs.getInt("so_luong_trong_combo")))
                 .list();
+    }
+
+    public Map<Long, List<ThanhPhan>> publicComponents(List<Long> comboIds) {
+        if (comboIds.isEmpty()) return Map.of();
+        var items = new HashMap<Long, List<ThanhPhan>>();
+        jdbc.sql("""
+                SELECT ci.combo_id, v.id, v.sku, p.name, v.quantity, wu.name AS unit, ci.quantity AS amount
+                FROM combo_items ci
+                JOIN product_variants v ON v.id = ci.variant_id
+                JOIN products p ON p.id = v.product_id
+                JOIN weight_units wu ON wu.id = v.weight_unit_id
+                WHERE ci.combo_id IN (:ids)
+                ORDER BY ci.combo_id, p.name, v.sku
+                """).param("ids", comboIds).query(rs -> {
+            items.computeIfAbsent(rs.getLong("combo_id"), id -> new ArrayList<>())
+                    .add(new ThanhPhan(rs.getLong("id"), rs.getString("sku"), rs.getString("name"),
+                            rs.getBigDecimal("quantity"), rs.getString("unit"), rs.getInt("amount")));
+        });
+        return items;
     }
 
     /** Biến thể đang bán (chưa ngừng) để chọn thành phần. */

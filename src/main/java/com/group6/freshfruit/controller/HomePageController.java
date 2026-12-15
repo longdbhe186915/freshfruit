@@ -28,6 +28,12 @@ class HomePageController {
         return "guest/product/san-pham-chi-tiet";
     }
 
+    @GetMapping("/combo/{id}")
+    String comboDetail(@PathVariable long id, Model model) {
+        model.addAttribute("comboId", id);
+        return "guest/product/combo-chi-tiet";
+    }
+
     @GetMapping("/gio-hang")
     String cart() {
         return "customer/cart/gio-hang";

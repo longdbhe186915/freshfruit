@@ -30,6 +30,7 @@
                 <label class="sr-only" for="headerSearchInput">Tìm sản phẩm</label>
                 <input id="headerSearchInput" type="search" name="q" placeholder="Tìm hoa quả theo tên..." autocomplete="off">
                 <button class="btn btn-primary" type="submit">Tìm</button>
+                <div id="headerSuggestions" class="header-suggestions card" aria-live="polite" hidden></div>
             </form>
             <div class="header-actions">
                 <a th:unless="${signedIn}" th:href="@{/dang-nhap}" class="header-btn header-auth-btn">Đăng nhập</a>

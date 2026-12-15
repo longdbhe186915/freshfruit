@@ -1,15 +1,5 @@
 'use strict';
 
-/* =====================================================================
-   DEMO: dữ liệu MOCK và tương tác giả, không gọi API.
-   Khi backend xong: xóa thư mục js/demo/ và các thẻ <script> trỏ tới /js/demo/.
-   Tiện ích chung nằm ở js/shared/ui.js (giữ lại).
-   Mỗi trang khai báo <body data-page="..."> và chỉ chạy phần init của mình.
-   ===================================================================== */
-
-/* =====================================================================
-   DỮ LIỆU MOCK
-   ===================================================================== */
 /* Sản phẩm thật, nạp từ GET /api/san-pham (đang bán). Danh mục suy ra từ chính danh sách này. */
 const CATEGORIES = [];
 const PRODUCTS = [];
@@ -24,6 +14,8 @@ function mapStore(x) {
         image: x.anh,
         desc: x.mo_ta || '',
         seasons: x.mua || [],
+        soldOut: x.het_hang,
+        offer: x.bien_the?.find((v) => v.sku_id === x.sku_id),
         status: 'active'
     };
 }
@@ -36,7 +28,7 @@ async function loadProducts() {
     PRODUCTS.length = 0;
     productsError = false;
     try {
-        const res = await fetch('/api/san-pham');
+        const res = await fetch('/api/san-pham', { cache: 'no-store' });
         if (!res.ok) throw new Error(res.status);
         const list = await res.json();
         list.forEach((x) => {
@@ -114,11 +106,15 @@ async function updateCartBadge() {
 async function addToCart(id, qty = 1) {
     // Chưa đăng nhập vẫn thêm được: server dùng giỏ tạm theo cookie ff_guest (SPEC feat-dat-hang 2.2).
     const p = productById(id);
-    if (!p) return;
+    if (!p || p.soldOut) return;
+    await addProductSku(p.sku, qty, p.name);
+}
+
+async function addProductSku(sku, qty, name) {
     try {
-        await postJson('/api/gio-hang/dong', { sku_id: p.sku, so_luong: qty });
+        await postJson('/api/gio-hang/dong', { sku_id: sku, so_luong: qty });
         updateCartBadge();
-        toast(`Đã thêm ${p.name} vào giỏ hàng`, 'success');
+        toast(`Đã thêm ${name} vào giỏ hàng`, 'success');
     } catch (err) {
         toast(err.message, 'error');
     }
@@ -136,7 +132,8 @@ function productCard(p) {
             <h3><a href="/san-pham/${p.id}" class="link-plain">${esc(p.name)}</a></h3>
             <div class="foot">
                 <div class="price-row"><span class="price">${money(p.price)}</span><span class="product-unit">/${esc(p.unit)}</span></div>
-                <button class="btn btn-primary btn-sm" type="button" data-add="${p.id}">Thêm vào giỏ</button>
+                ${p.soldOut ? '<span class="badge badge-warning">Hết hàng</span>'
+                    : `<button class="btn btn-primary btn-sm" type="button" data-add="${p.id}">Thêm vào giỏ</button>`}
             </div>
         </div>
     </article>`;
@@ -186,6 +183,35 @@ function initHome() {
             : '<div class="empty-state home-status"><p>Hiện chưa có sản phẩm nào đang mở bán.</p></div>';
     }
     bindAddButtons();
+}
+
+function initHomeSuggestions() {
+    const input = $('#headerSearchInput');
+    const host = $('#headerSuggestions');
+    if (!input || !host) return;
+    const form = input.form;
+    let loading = true;
+    function render() {
+        const q = input.value.trim();
+        host.hidden = !q || !form.contains(document.activeElement);
+        if (host.hidden) return;
+        const matches = PRODUCTS.filter((p) => khopTuKhoa(p.name, q)).slice(0, 6);
+        host.innerHTML = loading ? '<p>Đang tải sản phẩm...</p>'
+            : productsError ? '<p>Không tải được gợi ý.</p>'
+            : matches.length ? matches.map((p) => `<a href="/san-pham/${p.id}">${esc(p.name)}${p.soldOut ? ' · Hết hàng' : ''}</a>`).join('')
+            : '<p>Không tìm thấy sản phẩm.</p>';
+    }
+    input.addEventListener('input', render);
+    input.addEventListener('focus', render);
+    form.addEventListener('focusout', (e) => { if (!form.contains(e.relatedTarget)) host.hidden = true; });
+    form.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !host.hidden) {
+            input.focus();
+            host.hidden = true;
+            e.preventDefault();
+        }
+    });
+    productsReady.then(() => { loading = false; render(); });
 }
 
 /* =====================================================================
@@ -244,41 +270,100 @@ function initShop() {
 /* =====================================================================
    CHI TIẾT SẢN PHẨM
    ===================================================================== */
+// shortcut: dữ liệu mẫu dùng chung một plant_type_id, chuyển sang mã loại quả khi danh mục có mã riêng.
+const compoundFruits = new Set([
+    'dau tam', 'dau da', 'dua hau', 'dua luoi', 'dua le', 'dua gang', 'dua chuot',
+    'chanh day', 'chanh leo', 'hong xiem', 'tao tau', 'tao meo', 'thanh long',
+    'sau rieng', 'mang cut', 'vu sua', 'chom chom', 'so ri', 'bon bon', 'xuan dao',
+    'ma cau', 'viet quat', 'phuc bon'
+]);
+
+function fruitGroup(name) {
+    const words = String(name ?? '').normalize('NFC').toLowerCase()
+        .replace(/^(quả|trái)\s+/, '').match(/[\p{L}\d]+/gu) || [];
+    if (!words.length) return '';
+    const pair = boDau(words.slice(0, 2).join(' '));
+    if (compoundFruits.has(pair)) return pair;
+    // Bỏ dấu cả ba tên này sẽ cho cùng một khóa "dua".
+    if (['dừa', 'dứa', 'dưa'].includes(words[0])) return words[0];
+    return boDau(words[0]);
+}
+
+function relatedProducts(product, catalog) {
+    const group = fruitGroup(product.name);
+    if (!group) return [];
+    return catalog.filter((candidate) => candidate.id !== product.id && fruitGroup(candidate.name) === group);
+}
+
 async function initProductDetail() {
     const root = $('#detailRoot');
     if (!root) return;
     const id = Number(document.body.dataset.productId || location.pathname.split('/').pop());
-    let p = productById(id);
-    if (!p && Number.isFinite(id)) {
-        const res = await fetch('/api/san-pham/' + id).catch(() => null);
-        if (res && res.ok) {
+    let p;
+    let message = 'Không tải được chi tiết sản phẩm.';
+    try {
+        const res = await fetch('/api/san-pham/' + id, { cache: 'no-store' });
+        if (res.status === 404) message = 'Sản phẩm không còn niêm yết.';
+        if (res.ok) {
             const x = await res.json();
             p = mapStore(x);
             rememberCategory(p, x.ten_danh_muc);
-            if (!productById(p.id)) PRODUCTS.push(p);
         }
+    } catch { /* Hiển thị lỗi tải bên dưới. */ }
+    root.removeAttribute('aria-busy');
+    if (!p) {
+        root.querySelector('.detail-info').textContent = message;
+        return;
     }
-    if (!p) { root.innerHTML = '<div class="card empty-state"><p>Sản phẩm không còn bán.</p><div class="mt-16"><a href="/san-pham" class="btn btn-outline">Quay lại danh sách</a></div></div>'; return; }
 
-    $('#detailImage').src = productImg(p);
-    $('#detailImage').alt = p.name;
+    const image = $('#detailImage');
+    if (p.image) {
+        image.src = p.image;
+        image.alt = p.name;
+        image.hidden = false;
+    }
     $('#detailCategory').textContent = catName(p.cat);
+    $('#detailCategory').hidden = false;
     $('#detailName').textContent = p.name;
-    $('#detailMeta').textContent = `Mã SP${String(p.id).padStart(3, '0')}`;
-    $('#detailPrice').innerHTML = `${money(p.price)} <small>/${esc(p.unit)}</small>`;
-    $('#detailDesc').textContent = p.desc;
+    $('#detailMeta').textContent = `Mã sản phẩm: ${p.id}`;
+    $('#detailDesc').textContent = p.desc.trim() || 'Sản phẩm chưa có mô tả.';
+    const seasons = $('#detailSeasons');
+    seasons.hidden = !p.seasons.length;
+    seasons.textContent = p.seasons.length ? `Mùa vụ: ${p.seasons.map((s) => SEASON_LABEL[s] || s).join(', ')}` : '';
 
     const qty = $('#detailQty');
-    $$('[data-qty]').forEach((b) =>
-        b.addEventListener('click', () => {
-            const v = Number(qty.value) + Number(b.dataset.qty);
-            qty.value = Math.min(50, Math.max(1, v));
-        })
-    );
-    $('#detailAdd').addEventListener('click', () => addToCart(p.id, Math.max(1, Number(qty.value) || 1)));
+    const add = $('#detailAdd');
+    const qtyButtons = $$('[data-qty]', root);
+    const available = p.offer?.so_luong_con_ban;
+    const canBuy = !p.soldOut && available > 0;
+    $('#detailPrice').textContent = `${money(p.price)} /${p.unit}`;
+    const stock = $('#detailStock');
+    if (canBuy) {
+        const expiry = p.offer.han_gan_nhat;
+        stock.textContent = `Còn ${num(available)} gói`
+            + (expiry ? ` · Hạn gần nhất: ${fmtDate(expiry + 'T00:00:00')}` : '');
+        qty.max = available;
+    } else {
+        stock.textContent = p.soldOut || available === 0 ? 'Hết hàng' : 'Chưa tải được số lượng còn bán.';
+    }
+    add.disabled = qty.disabled = !canBuy;
+    function setQuantity(value) {
+        qty.value = Math.min(available, Math.max(1, Math.floor(value) || 1));
+    }
+    qtyButtons.forEach((b) => {
+        b.disabled = !canBuy;
+        b.addEventListener('click', () => setQuantity(Number(qty.value) + Number(b.dataset.qty)));
+    });
+    qty.addEventListener('change', () => setQuantity(qty.value));
+    add.addEventListener('click', () => {
+        if (!canBuy) return;
+        setQuantity(qty.value);
+        addProductSku(p.sku, Number(qty.value), p.name);
+    });
 
-    const related = PRODUCTS.filter((x) => x.cat === p.cat && x.id !== p.id).slice(0, 4);
-    const pool = related.length ? related : PRODUCTS.filter((x) => x.id !== p.id).slice(0, 4);
+    await productsReady;
+    const pool = relatedProducts(p, PRODUCTS);
+    $('#relatedProducts').hidden = !pool.length;
     $('#relatedGrid').innerHTML = pool.map(productCard).join('');
     bindAddButtons($('#relatedGrid'));
 }
@@ -617,12 +702,13 @@ function initAdminReports() {
 document.addEventListener('DOMContentLoaded', async () => {
     updateCartBadge();
     window.addEventListener('cart:changed', updateCartBadge);
-    await productsReady;
     const page = document.body.dataset.page;
+    if (page === 'home') initHomeSuggestions();
+    if (page === 'product-detail') return initProductDetail();
+    await productsReady;
     const routes = {
         home: initHome,
         shop: initShop,
-        'product-detail': initProductDetail,
         // Luồng chung: trang tải xong -> đọc <body data-page> -> gọi đúng hàm init -> init đọc mock, render, gắn sự kiện.
         'admin-dashboard': initAdminDashboard,
         'admin-orders': initAdminOrders,

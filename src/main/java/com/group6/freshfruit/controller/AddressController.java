@@ -35,6 +35,11 @@ class AddressController {
         return service.deliveryOptions();
     }
 
+    @GetMapping("/danh-muc-dia-chi")
+    Object addressCatalog() {
+        return service.profileDeliveryOptions();
+    }
+
     @PostMapping("/dia-chi")
     Object create(@Valid @RequestBody AddressRequest form, Principal user) {
         return Map.of("id", service.create(form, user.getName()));

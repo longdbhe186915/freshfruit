@@ -1,9 +1,10 @@
 package com.group6.freshfruit.controller;
 
-import com.group6.freshfruit.dto.ComboDto;
 import com.group6.freshfruit.service.ComboService;
+import com.group6.freshfruit.service.ComboService.PublicCombo;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -20,7 +21,12 @@ class CustomerComboController {
     }
 
     @GetMapping("/api/combo/cong-khai")
-    List<ComboDto> dangBan() {
+    List<PublicCombo> dangBan() {
         return service.dangBan();
+    }
+
+    @GetMapping("/api/combo/{id}")
+    PublicCombo detail(@PathVariable long id) {
+        return service.publicDetail(id);
     }
 }

@@ -35,6 +35,12 @@ class DonHangController {
         return service.tinhTam(form, user.getName());
     }
 
+    /** Ngày giao chọn được cho địa chỉ: [{ngay, chon_duoc, ly_do?}]. JS thanh toán gọi khi mở trang và khi đổi địa chỉ. */
+    @GetMapping("/api/dat-hang/ngay-giao")
+    Object ngayGiao(@RequestParam("dia_chi_id") Long diaChiId, Principal user) {
+        return service.ngayGiao(diaChiId, user.getName());
+    }
+
     @PostMapping("/api/don-hang")
     Object place(@Valid @RequestBody DatHangRequest form, Principal user) {
         return Map.of("id", service.place(form, user.getName()));

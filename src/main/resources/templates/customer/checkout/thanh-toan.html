@@ -2,7 +2,7 @@
 <!--/*
   LUỒNG: GET /thanh-toan
     -> controller trả view (chỉ render khung trang)
-    -> JS: customer/thanh-toan.js gọi /api/gio-hang, /api/ho-so/dia-chi, /api/don-hang
+    -> JS: customer/thanh-toan.js gọi /api/gio-hang, /api/ho-so/dia-chi, /api/dat-hang/ngay-giao, /api/don-hang
   Dữ liệu: thật, đọc và ghi qua API vào DB.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -33,14 +33,13 @@
             </section>
 
             <section class="card">
-                <div class="card-header"><h3>2. Thời gian giao hàng</h3></div>
+                <div class="card-header"><h3>2. Ngày giao hàng</h3></div>
                 <div class="card-body">
                     <div class="field">
                         <label for="ckDate">Ngày giao</label>
                         <select class="select" id="ckDate"></select>
                     </div>
-                    <p class="small muted mt-16">Khung giờ</p>
-                    <div id="slotList"></div>
+                    <p class="small muted mt-16">Giao trong ngày đã chọn, không chọn giờ.</p>
                 </div>
             </section>
 
@@ -87,6 +86,7 @@
                 <div class="summary-list mt-16">
                     <div class="summary-row"><span>Tạm tính</span><strong id="ckSubtotal">0 đ</strong></div>
                     <div class="summary-row"><span>Phí giao hàng</span><strong id="ckShipping">0 đ</strong></div>
+                    <p class="small muted" id="ckShipNote"></p>
                     <div class="summary-row" id="ckVoucherRow" hidden><span>Giảm giá voucher</span><strong id="ckVoucherDiscount">0 đ</strong></div>
                     <div class="summary-row" id="ckPointsRow" hidden><span>Giảm bằng điểm</span><strong id="ckPointsDiscount">0 đ</strong></div>
                     <div class="summary-row total"><span>Tổng thanh toán</span><span id="ckTotal">0 đ</span></div>

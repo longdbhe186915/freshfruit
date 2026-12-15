@@ -13,14 +13,18 @@ import com.group6.freshfruit.util.MaChungTu;
 import com.group6.freshfruit.util.ThoiGian;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +41,8 @@ import org.springframework.transaction.annotation.Transactional;
  * - Thông báo đơn online: lúc đặt chỉ báo khách hạn trả; shop chỉ được báo "đơn mới" khi đã trả (baoDaThanhToan).
  * - Tiền giảm voucher/điểm ghi vào orders.voucher_discount, points_discount, points_used NGAY LÚC INSERT; đơn và dòng đơn không sửa được sau đó. Tiền giảm được CHIA xuống order_items.net_paid_snapshot (tiền thực trả của dòng); discount_snapshot = 0, nếu ghi giảm vào đó thì v_order_totals trừ hai lần.
  * - Thứ tự khóa khi đặt đơn: voucher -> khung giờ -> người dùng (trừ điểm) -> lô hàng. Thêm khóa mới phải giữ thứ tự này để tránh deadlock.
+ * - Ngày giao (SPEC 2.4): khách chọn ngày, không chọn giờ; đơn mới slot_id = NULL. Sức chứa ngày = tổng sức chứa các khung đang bật;
+ *   place() khóa các khung đó (theo id) rồi mới đếm đơn của ngày. Quy tắc chọn ngày nằm ở NgayGiao, phí ship lẻ/lô ở PhiShip.
  * - Điểm: trừ điểm khi đặt, cộng điểm khi completed, hoàn điểm khi cancelled — cả ba đi qua DiemThuongService, không ghi thẳng sổ.
  * - Ngoài giờ mở cửa: tinhTam() và place() ném 409 STORE_CLOSED qua GioMoCuaService; giỏ vẫn sửa được.
  * - Spec: .sdd/specs/feat-dat-hang/SPEC.md. Đổi hành vi thì cập nhật spec và docs/api/CRMS-API.md.
@@ -55,10 +61,13 @@ public class DonHangService {
     private final GioMoCuaService gioMoCua;
     private final Clock clock;
     private final ThongBaoService notifications;
+    private final BigDecimal nguongLoKg;
+    private final BigDecimal phuPhiLo;
 
     DonHangService(DonHangRepository orders, GioHangRepository cart, DiaChiRepository addresses, NguoiDungRepository people,
             VoucherService vouchers, DiemThuongService points, ComboRepository combos, GioMoCuaService gioMoCua, Clock clock,
-            ThongBaoService notifications) {
+            ThongBaoService notifications, @Value("${freshfruit.ship.nguong-lo-kg:10}") BigDecimal nguongLoKg,
+            @Value("${freshfruit.ship.phu-phi-lo:20000}") BigDecimal phuPhiLo) {
         this.orders = orders;
         this.cart = cart;
         this.addresses = addresses;
@@ -69,12 +78,17 @@ public class DonHangService {
         this.gioMoCua = gioMoCua;
         this.clock = clock;
         this.notifications = notifications;
+        this.nguongLoKg = nguongLoKg;
+        this.phuPhiLo = phuPhiLo;
     }
 
     /** Kết quả tính tiền của một đơn trước khi ghi: mọi con số khách thấy ở trang thanh toán. */
     public record TienDon(BigDecimal tamTinh, BigDecimal phiShip, Long voucherId, String maVoucher,
             BigDecimal giamVoucher, int diemSuDung, BigDecimal giamDiem, BigDecimal tongTien,
-            int diemKhaDung, int diemToiDa, int tranPhanTram) {
+            int diemKhaDung, int diemToiDa, int tranPhanTram,
+            @JsonProperty("loai_don") String loaiDon, @JsonProperty("phi_co_ban") BigDecimal phiCoBan,
+            @JsonProperty("phu_phi_lo") BigDecimal phuPhiLo, @JsonProperty("con_thieu_de_mien_phi") BigDecimal conThieuDeMienPhi,
+            @JsonProperty("giai_thich") String giaiThich) {
     }
 
     // ---------- Khách ----------
@@ -90,10 +104,37 @@ public class DonHangService {
         var items = cart.items(userId);
         if (items.isEmpty()) throw LoiApiException.conflict(null, "Giỏ hàng đang trống.");
         var zone = zoneOf(form.dia_chi_id(), userId);
+        if (form.ngay_giao() != null) kiemTraNgay(zone, form.ngay_giao(), false);
         BigDecimal subtotal = subtotal(items);
-        BigDecimal fee = shipFee(zone, subtotal);
-        return tinhTien(userId, items, subtotal, fee, form.voucher_id(),
+        return tinhTien(userId, items, subtotal, phiShip(zone, subtotal, userId), form.voucher_id(),
                 form.diem_su_dung() == null ? 0 : form.diem_su_dung());
+    }
+
+    /**
+     * Ngày giao cho trang thanh toán (SPEC 2.4): hôm nay tới +7 ngày, kèm `chon_duoc` và `ly_do`.
+     * Chỉ để hiển thị, không khóa; tinhTam() và place() kiểm lại.
+     */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> ngayGiao(Long diaChiId, String email) {
+        gioMoCua.kiemTraDangMo();
+        var zone = zoneOf(diaChiId, user(email));
+        long shopId = people.shopId();
+        LocalDateTime bayGio = bayGioVn();
+        LocalTime dong = gioMoCua.doc().dong();
+        var ngay = NgayGiao.cacNgay(bayGio.toLocalDate());
+        int sucChua = orders.sucChuaNgay(shopId, false);
+        var daNhan = orders.soDonTheoNgay(shopId, ngay.getFirst(), ngay.getLast());
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (LocalDate d : ngay) {
+            String lyDo = NgayGiao.lyDoKhongChon(d, bayGio, dong, soNgayChuanBi(zone));
+            if (lyDo == null && daNhan.getOrDefault(d, 0) >= sucChua) lyDo = NgayGiao.HET_CHO;
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("ngay", d);
+            row.put("chon_duoc", lyDo == null);
+            if (lyDo != null) row.put("ly_do", lyDo);
+            rows.add(row);
+        }
+        return rows;
     }
 
     /** Đặt đơn từ giỏ. Gửi lại cùng khóa chống trùng thì trả đơn đã tạo, không tạo thêm. */
@@ -115,25 +156,20 @@ public class DonHangService {
         long zoneId = ((Number) address.get("vung_id")).longValue();
         var zone = addresses.zone(zoneId).orElseThrow(() -> LoiApiException.conflict("dia_chi_id", "Vùng giao của địa chỉ đã đóng."));
 
-        // Ngày giao và khung giờ theo cấu hình vùng.
-        var earliest = MaChungTu.homNay().plusDays(((Number) zone.get("so_ngay_chuan_bi")).longValue());
-        if (form.ngay_giao().isBefore(earliest)) throw LoiApiException.invalid("ngay_giao", "Vùng này giao sớm nhất ngày " + earliest + ".");
-        boolean usesSlots = ((Number) zone.get("dung_khung_gio")).intValue() == 1;
-        if (usesSlots) checkSlot(form);
-        else if (form.khung_gio_id() != null) throw LoiApiException.invalid("khung_gio_id", "Vùng này không chọn khung giờ.");
+        // Ngày giao: khóa các khung giờ đang bật (sau voucher, trước điểm và lô) rồi đếm sức chứa ngày.
+        kiemTraNgay(zone, form.ngay_giao(), true);
 
-        // Tính tiền hàng từ giá hiện hành và kiểm từng dòng còn bán, đủ tồn.
+        // Tính tiền hàng từ giá hiện hành và kiểm từng dòng còn bán, đủ tồn; phí ship theo giỏ lúc đặt.
         BigDecimal subtotal = subtotal(items);
-        BigDecimal fee = shipFee(zone, subtotal);
-        TienDon tien = tinhTien(userId, items, subtotal, fee, form.voucher_id(), form.diem());
+        TienDon tien = tinhTien(userId, items, subtotal, phiShip(zone, subtotal, userId), form.voucher_id(), form.diem());
 
         boolean online = "online".equals(form.phuong_thuc());
         long shopId = people.shopId();
         // Hạn tính từ bean Clock (UTC khi ghi), cùng đồng hồ với ThanhToanService và job hủy quá hạn.
         LocalDateTime hanThanhToan = online ? ThoiGian.utc(clock).plusMinutes(orders.holdMinutes(shopId)) : null;
         String orderNo = MaChungTu.tao("DH");
-        long orderId = orders.insertOrder(shopId, orderNo, userId, address, zoneId, usesSlots ? form.khung_gio_id() : null,
-                form.ngay_giao(), fee, form.phuong_thuc(), online ? "pending_payment" : "pending_confirm", hanThanhToan, form.khoa_chong_trung(),
+        long orderId = orders.insertOrder(shopId, orderNo, userId, address, zoneId,
+                form.ngay_giao(), tien.phiShip(), form.phuong_thuc(), online ? "pending_payment" : "pending_confirm", hanThanhToan, form.khoa_chong_trung(),
                 tien.voucherId(), tien.giamVoucher(), tien.diemSuDung(), tien.giamDiem());
         insertItems(orderId, items, tien.giamVoucher().add(tien.giamDiem()));
         points.truDiemKhiDat(userId, orderId, tien.diemSuDung());
@@ -315,17 +351,19 @@ public class DonHangService {
      * Tính toàn bộ con số của đơn. Voucher kiểm trước, điểm tính trên tiền hàng SAU voucher để trần %
      * không cho khách dùng điểm nhiều hơn giá trị còn lại.
      */
-    private TienDon tinhTien(long userId, List<Map<String, Object>> items, BigDecimal subtotal, BigDecimal fee,
+    private TienDon tinhTien(long userId, List<Map<String, Object>> items, BigDecimal subtotal, PhiShip.KetQua ship,
             Long voucherId, int diemMuonDung) {
         var voucher = vouchers.kiemTra(userId, voucherId, subtotal);
         BigDecimal giamVoucher = voucher == null ? BigDecimal.ZERO : voucher.tienGiam();
         BigDecimal conLai = subtotal.subtract(giamVoucher);
         var diem = points.tinhDiem(userId, conLai, Math.max(0, diemMuonDung));
+        BigDecimal fee = ship.tong();
         BigDecimal tong = conLai.subtract(diem.tienGiam()).add(fee).max(BigDecimal.ZERO).setScale(0, RoundingMode.DOWN);
         return new TienDon(subtotal.setScale(0, RoundingMode.DOWN), fee.setScale(0, RoundingMode.DOWN),
                 voucher == null ? null : voucher.voucher().id(), voucher == null ? null : voucher.voucher().ma(),
                 giamVoucher, diem.diemSuDung(), diem.tienGiam(), tong,
-                diem.diemKhaDung(), points.tranDiemToiDa(conLai), diem.tranPhanTram());
+                diem.diemKhaDung(), points.tranDiemToiDa(conLai), diem.tranPhanTram(),
+                ship.loaiDon(), ship.phiCoBan(), ship.phuPhiLo(), ship.conThieuDeMienPhi(), ship.giaiThich());
     }
 
     /** Ghi dòng đơn với tiền thực trả đã chia giảm giá (xem chiaGiam). */
@@ -396,11 +434,41 @@ public class DonHangService {
         return addresses.zone(zoneId).orElseThrow(() -> LoiApiException.conflict("dia_chi_id", "Vùng giao của địa chỉ đã đóng."));
     }
 
-    private static BigDecimal shipFee(Map<String, Object> zone, BigDecimal subtotal) {
-        BigDecimal fee = (BigDecimal) zone.get("phi_ship");
-        BigDecimal freeFrom = (BigDecimal) zone.get("mien_phi_tu");
-        return freeFrom != null && subtotal.compareTo(freeFrom) >= 0 ? BigDecimal.ZERO : fee;
+    /** Phí ship lẻ/lô theo giỏ hiện tại (SPEC 2.8). Ngưỡng miễn phí: của vùng, không có thì app_settings. */
+    private PhiShip.KetQua phiShip(Map<String, Object> zone, BigDecimal subtotal, long userId) {
+        BigDecimal nguong = zone.get("mien_phi_tu") != null ? (BigDecimal) zone.get("mien_phi_tu")
+                : orders.nguongMienPhiMacDinh(people.shopId()).orElse(null);
+        var kg = PhiShip.tongKg(orders.khoiLuongGio(userId).stream().map(r -> new PhiShip.DongKg(
+                ((Number) r.get("so_luong_gio")).intValue(), ((Number) r.get("so_luong_moi_phan")).intValue(),
+                (BigDecimal) r.get("quy_cach"), (BigDecimal) r.get("he_so_kg"))).toList());
+        return PhiShip.tinh(subtotal, kg, (BigDecimal) zone.get("phi_ship"), nguong, nguongLoKg, phuPhiLo);
     }
+
+    /**
+     * Ngày giao hợp lệ theo vùng và giờ đóng cửa (400 `ngay_giao`), còn chỗ (409 `DELIVERY_DATE_FULL`).
+     * `khoa` = true (lúc đặt) thì khóa các khung giờ trước khi đếm để hai đơn cùng ngày không vượt sức chứa.
+     */
+    private void kiemTraNgay(Map<String, Object> zone, LocalDate ngay, boolean khoa) {
+        if (ngay == null) throw LoiApiException.invalid("ngay_giao", "Chọn ngày giao.");
+        LocalTime dong = gioMoCua.doc().dong();
+        String lyDo = NgayGiao.lyDoKhongChon(ngay, bayGioVn(), dong, soNgayChuanBi(zone));
+        if (lyDo != null) throw LoiApiException.invalid("ngay_giao", NgayGiao.loiChoKhach(lyDo, ngay, dong));
+        long shopId = people.shopId();
+        int sucChua = orders.sucChuaNgay(shopId, khoa);
+        if (orders.soDonTheoNgay(shopId, ngay, ngay).getOrDefault(ngay, 0) >= sucChua) {
+            throw LoiApiException.conflictCode("DELIVERY_DATE_FULL", "Ngày " + ngay.format(NGAY_VN) + " đã đủ đơn, hãy chọn ngày khác.");
+        }
+    }
+
+    private static int soNgayChuanBi(Map<String, Object> zone) {
+        return ((Number) zone.get("so_ngay_chuan_bi")).intValue();
+    }
+
+    private LocalDateTime bayGioVn() {
+        return LocalDateTime.ofInstant(clock.instant(), ThoiGian.VN);
+    }
+
+    private static final DateTimeFormatter NGAY_VN = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     // ---------- Dùng chung ----------
 
@@ -441,16 +509,6 @@ public class DonHangService {
         if (holds.isEmpty()) return;
         long docId = orders.insertDoc(people.shopId(), MaChungTu.tao("PK"), "release", orderId, userId);
         for (var h : holds) orders.insertDocLine(docId, h.lotId(), h.variantId(), -h.quantity(), orderId);
-    }
-
-    private void checkSlot(DatHangRequest form) {
-        if (form.khung_gio_id() == null) throw LoiApiException.invalid("khung_gio_id", "Vùng này cần chọn khung giờ giao.");
-        if (!orders.lockSlot(form.khung_gio_id())) throw LoiApiException.invalid("khung_gio_id", "Khung giờ không tồn tại.");
-        var load = orders.slotLoad(form.khung_gio_id(), form.ngay_giao());
-        if (load == null) throw LoiApiException.invalid("khung_gio_id", "Khung giờ không tồn tại.");
-        if (((Number) load.get("da_dat")).intValue() >= ((Number) load.get("toi_da")).intValue()) {
-            throw LoiApiException.conflict("khung_gio_id", "Khung giờ này đã đủ đơn, hãy chọn khung khác.");
-        }
     }
 
     /** Đổi trạng thái có kiểm trạng thái hiện tại; đơn đã đổi trước đó thì báo xung đột. */

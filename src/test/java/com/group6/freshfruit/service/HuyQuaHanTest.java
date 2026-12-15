@@ -18,6 +18,7 @@ import com.group6.freshfruit.repository.DonHangRepository.Giu;
 import com.group6.freshfruit.repository.GioHangRepository;
 import com.group6.freshfruit.repository.NguoiDungRepository;
 import com.group6.freshfruit.util.ThoiGian;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -46,7 +47,7 @@ class HuyQuaHanTest {
         points = mock(DiemThuongService.class);
         service = new DonHangService(orders, mock(GioHangRepository.class), mock(DiaChiRepository.class), people,
                 mock(VoucherService.class), points, mock(ComboRepository.class), mock(GioMoCuaService.class), CLOCK,
-                notifications = mock(ThongBaoService.class));
+                notifications = mock(ThongBaoService.class), BigDecimal.TEN, BigDecimal.valueOf(20000));
     }
 
     @Test

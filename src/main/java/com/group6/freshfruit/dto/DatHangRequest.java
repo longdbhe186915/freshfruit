@@ -9,6 +9,7 @@ import java.time.LocalDate;
 /**
  * Đặt hàng từ giỏ. Khóa chống trùng do trình duyệt sinh, gửi lại cùng khóa thì trả lại đơn cũ.
  * `voucher_id` và `diem_su_dung` để trống được: đơn cũ hoặc khách không dùng khuyến mãi vẫn đặt như trước.
+ * `khung_gio_id` bị bỏ qua: giao theo ngày, đơn mới không ghi khung giờ (SPEC feat-dat-hang 2.4).
  */
 public record DatHangRequest(
         @NotNull(message = "Bắt buộc chọn hoặc nhập.") Long dia_chi_id,

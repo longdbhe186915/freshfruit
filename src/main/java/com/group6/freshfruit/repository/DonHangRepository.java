@@ -3,6 +3,7 @@ package com.group6.freshfruit.repository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -13,7 +14,8 @@ import org.springframework.stereotype.Repository;
 /** Đơn hàng, dòng đơn, lịch sử trạng thái và giữ/xuất tồn theo lô. Trigger DB kiểm tồn và tự ghi lịch sử; cạnh chuyển trạng thái do service kiểm. *
  * LƯU Ý KHI SỬA:
  * - lotsFor() khóa các lô (FOR UPDATE) trước khi đọc tồn để hai đơn cùng lúc không giữ trùng hàng. Bỏ khóa là bán quá tồn; chỉ gọi trong transaction của service.
- * - lockSlot() khóa khung giờ trước khi đếm số đơn của khung, cùng lý do.
+ * - sucChuaNgay(khoa = true) khóa mọi khung giờ đang bật của shop (theo id) trước khi đếm đơn của ngày, cùng lý do.
+ *   Đơn mới không ghi khung giờ (slot_id = NULL); các dòng delivery_slots chỉ còn là sức chứa và chỗ khóa.
  */
 @Repository
 public class DonHangRepository {
@@ -96,7 +98,7 @@ public class DonHangRepository {
      * Ghi đơn với snapshot giảm giá NGAY LÚC INSERT: đơn và dòng đơn là bảng bất biến,
      * thêm voucher/điểm sau khi insert là không thể.
      */
-    public long insertOrder(long shopId, String orderNo, long userId, Map<String, Object> address, long zoneId, Long slotId, LocalDate date,
+    public long insertOrder(long shopId, String orderNo, long userId, Map<String, Object> address, long zoneId, LocalDate date,
             BigDecimal shipFee, String method, String status, LocalDateTime paymentDueAt, String key,
             Long voucherId, BigDecimal voucherDiscount, int pointsUsed, BigDecimal pointsDiscount) {
         var keys = new GeneratedKeyHolder();
@@ -105,8 +107,8 @@ public class DonHangRepository {
                                     ship_fee_snapshot, voucher_id, voucher_discount, points_used, points_discount,
                                     status_code, status_changed_by, payment_method_code, payment_status_code,
                                     payment_due_at, idempotency_key)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid', ?, ?)""")
-                .params(shopId, orderNo, userId, address.get("ten_nguoi_nhan"), address.get("sdt"), address.get("dia_chi"), zoneId, slotId, date,
+                VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid', ?, ?)""")
+                .params(shopId, orderNo, userId, address.get("ten_nguoi_nhan"), address.get("sdt"), address.get("dia_chi"), zoneId, date,
                         shipFee, voucherId, voucherDiscount, pointsUsed, pointsDiscount, status, userId, method,
                         paymentDueAt, key).update(keys);
         return keys.getKey().longValue();
@@ -140,20 +142,55 @@ public class DonHangRepository {
     }
 
     /**
-     * Khóa khung giờ tới hết transaction: hai đơn cùng lúc phải chờ nhau rồi mới đếm, để không vượt sức chứa.
-     * Trả false nếu khung không tồn tại hoặc đã tắt.
+     * Sức chứa một ngày giao = tổng sức chứa các khung đang bật của shop; không có khung nào bật thì
+     * = max_orders_per_slot. `khoa` = true thì khóa các khung đó (FOR UPDATE, theo id) tới hết transaction:
+     * hai đơn cùng ngày phải chờ nhau rồi mới đếm.
      */
-    public boolean lockSlot(long slotId) {
-        return jdbc.sql("SELECT id FROM delivery_slots WHERE id = ? AND is_active = 1 FOR UPDATE")
-                .param(slotId).query(Long.class).optional().isPresent();
+    public int sucChuaNgay(long shopId, boolean khoa) {
+        var khung = jdbc.sql("""
+                SELECT COALESCE(max_orders, fn_setting_int(shop_id, 'max_orders_per_slot'))
+                FROM delivery_slots WHERE shop_id = ? AND is_active = 1 ORDER BY id""" + (khoa ? " FOR UPDATE" : ""))
+                .param(shopId).query(Integer.class).list();
+        if (!khung.isEmpty()) return khung.stream().mapToInt(Integer::intValue).sum();
+        // shortcut: không còn dòng để khóa nên hai đơn cùng lúc có thể vượt 1 chỗ; nâng cấp khi shop thật chạy không có khung giờ.
+        return jdbc.sql("SELECT fn_setting_int(?, 'max_orders_per_slot')").param(shopId).query(Integer.class).single();
     }
 
-    /** Số đơn đang giữ khung giờ và mức tối đa của khung đó trong ngày. */
-    public Map<String, Object> slotLoad(long slotId, LocalDate date) {
+    /** Số đơn còn chiếm chỗ (trừ đã hủy, bị từ chối) theo ngày giao trong khoảng; ngày không có đơn thì không có khóa. */
+    public Map<LocalDate, Integer> soDonTheoNgay(long shopId, LocalDate tu, LocalDate den) {
+        Map<LocalDate, Integer> dem = new HashMap<>();
+        jdbc.sql("""
+                SELECT delivery_date, COUNT(*) FROM orders
+                WHERE shop_id = ? AND delivery_date BETWEEN ? AND ? AND status_code NOT IN ('cancelled', 'rejected')
+                GROUP BY delivery_date""").params(shopId, tu, den)
+                .query(rs -> { dem.put(rs.getObject(1, LocalDate.class), rs.getInt(2)); });
+        return dem;
+    }
+
+    /**
+     * Khối lượng giỏ của khách, mỗi biến thể một dòng: `so_luong_gio`, `so_luong_moi_phan` (1 với dòng SKU,
+     * số biến thể trong một combo với dòng combo), `quy_cach`, `he_so_kg` (g quy về kg).
+     */
+    public List<Map<String, Object>> khoiLuongGio(long userId) {
         return jdbc.sql("""
-                SELECT COALESCE((SELECT order_count FROM v_slot_usage WHERE slot_id = s.id AND delivery_date = ?), 0) AS da_dat,
-                       COALESCE(s.max_orders, fn_setting_int(s.shop_id, 'max_orders_per_slot')) AS toi_da
-                FROM delivery_slots s WHERE s.id = ? AND s.is_active = 1""").params(date, slotId).query().listOfRows().stream().findFirst().orElse(null);
+                SELECT ci.quantity AS so_luong_gio, 1 AS so_luong_moi_phan, v.quantity AS quy_cach, u.factor_to_kg AS he_so_kg
+                FROM carts c JOIN cart_items ci ON ci.cart_id = c.id
+                JOIN product_variants v ON v.id = ci.variant_id
+                JOIN weight_units u ON u.id = v.weight_unit_id
+                WHERE c.user_id = ?
+                UNION ALL
+                SELECT ci.quantity, cb.quantity, v.quantity, u.factor_to_kg
+                FROM carts c JOIN cart_items ci ON ci.cart_id = c.id
+                JOIN combo_items cb ON cb.combo_id = ci.combo_id
+                JOIN product_variants v ON v.id = cb.variant_id
+                JOIN weight_units u ON u.id = v.weight_unit_id
+                WHERE c.user_id = ?""").params(userId, userId).query().listOfRows();
+    }
+
+    /** Ngưỡng miễn phí ship mặc định của shop (`app_settings.free_ship_threshold`), đọc như các cấu hình khác. */
+    public Optional<BigDecimal> nguongMienPhiMacDinh(long shopId) {
+        return Optional.ofNullable(jdbc.sql("SELECT fn_setting_int(?, 'free_ship_threshold')")
+                .param(shopId).query(Integer.class).single()).map(BigDecimal::valueOf);
     }
 
     /** Lô đạt, chưa hết hạn trước ngày giao, còn hàng khả dụng cho biến thể; hạn gần nhất trước (FEFO). */

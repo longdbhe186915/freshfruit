@@ -38,7 +38,7 @@ Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đ
   - THE SYSTEM SHALL cho chọn ngày từ hôm nay + `lead_time_days` của vùng tới hôm nay + 7 ngày.
   - IF ngày giao là hôm nay mà bây giờ còn dưới 2 giờ trước `store_close_time` THEN THE SYSTEM SHALL từ chối (HTTP 400, `field` = `ngay_giao`).
   - IF ngày giao ngoài khoảng trên THEN THE SYSTEM SHALL từ chối (HTTP 400, `field` = `ngay_giao`).
-  - IF số đơn đã nhận của ngày đó ≥ sức chứa ngày THEN THE SYSTEM SHALL từ chối (HTTP 409, mã `DELIVERY_DATE_FULL`). Số đơn đã nhận = đơn của shop có `delivery_date` = ngày đó, trừ `cancelled` và `rejected` (tính cả đơn cũ còn `slot_id`). Sức chứa ngày = tổng `COALESCE(max_orders, app_settings.max_orders_per_slot)` của các `delivery_slots` đang bật của shop.
+  - IF số đơn đã nhận của ngày đó ≥ sức chứa ngày THEN THE SYSTEM SHALL từ chối (HTTP 409, mã `DELIVERY_DATE_FULL`). Số đơn đã nhận = đơn của shop có `delivery_date` = ngày đó, trừ `cancelled` và `rejected` (tính cả đơn cũ còn `slot_id`). Sức chứa ngày = tổng `COALESCE(max_orders, app_settings.max_orders_per_slot)` của các `delivery_slots` đang bật của shop; không có khung nào bật thì = `max_orders_per_slot`.
   - THE SYSTEM SHALL khóa (`FOR UPDATE`) mọi dòng `delivery_slots` đang bật của shop, theo thứ tự `id`, trước khi đếm, để hai đơn cùng ngày chờ nhau.
   - WHEN khách mở trang thanh toán hoặc đổi địa chỉ THE SYSTEM SHALL trả danh sách ngày kèm ngày nào chọn được và lý do không chọn được (`GET /api/dat-hang/ngay-giao`). Danh sách chỉ để hiển thị; server kiểm lại lúc tính tạm và đặt.
 - IF tồn khả dụng không đủ cho một dòng THEN THE SYSTEM SHALL không tạo đơn và báo tên sản phẩm (HTTP 409).
@@ -116,6 +116,7 @@ Ghi ở `docs/api/CRMS-API.md`, mục "Giỏ hàng, đặt hàng, thanh toán". 
 - Đếm ngược trên trình duyệt về 0 trước khi job chạy: nút "Tiếp tục thanh toán" ẩn; nếu khách vẫn gọi API thì server từ chối vì hết hạn.
 - Job hủy đơn quá hạn không có người dùng, mà `stock_documents.created_by` bắt buộc: phiếu `release` ghi `created_by` = khách của đơn (giống phiếu `reserve` lúc đặt); `orders.status_changed_by` = NULL (hệ thống).
 - Job hủy đơn không chuyển giao dịch `created` của đơn sang `expired`. Tiền về sau khi hủy vẫn đi qua hàm xử lý kết quả và được ghi `success` + `paid_after_cancel`.
+- Shop tắt hết khung giờ: sức chứa ngày = `max_orders_per_slot`, vẫn nhận đơn. Khi đó không còn dòng `delivery_slots` để khóa, hai đơn cùng lúc có thể vượt sức chứa 1 đơn (chấp nhận, ghi `shortcut:` trong code).
 - Danh sách "Đơn của tôi" không phân trang: tải hết đơn của khách một lần, lọc và tìm ở trình duyệt.
 
 ## 7. Ngoài phạm vi

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="shell(title, description, active)">
+<div class="admin-shell">
+    <aside th:replace="~{layout/admin :: sidebar(${active})}"></aside>
+    <div class="admin-main">
+        <header th:replace="~{layout/admin :: header(${title})}"></header>
+        <main class="admin-content">
+            <div class="page-head">
+                <div>
+                    <h1 th:text="${title}">Quản lý giao hàng</h1>
+                    <p class="muted" th:text="${description}"></p>
+                </div>
+                <div id="ngocActions"></div>
+            </div>
+            <div id="ngocStats" class="stat-grid"></div>
+            <div id="ngocToolbar" class="toolbar"></div>
+            <div id="ngocContent" aria-live="polite"></div>
+        </main>
+    </div>
+</div>
+<div class="modal-backdrop" id="ngocModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ngocTitle">
+        <div class="modal-header">
+            <h3 id="ngocTitle"></h3>
+            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
+        </div>
+        <div class="modal-body" id="ngocBody"></div>
+    </div>
+</div>
+<th:block th:replace="~{layout/admin :: scripts}"></th:block>
+<script th:src="@{/js/shared/giao-hang-quan-ly.js}"></script>
+<script th:src="@{/js/shared/giao-hang-chi-tiet.js}"></script>
+<script th:src="@{/js/shared/nhan-hoan.js}"></script>
+</th:block>
+</body>
+</html>

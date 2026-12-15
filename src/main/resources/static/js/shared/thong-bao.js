@@ -23,7 +23,7 @@
         const p = location.pathname;
         if (p.startsWith('/shop-owner/')) return `/shop-owner/don-hang?id=${orderId}`;
         if (p.startsWith('/staff/')) return '/staff/xuat-kho';
-        if (p.startsWith('/field-staff/')) return '/field-staff/giao-hang';
+        if (p.startsWith('/field-staff/')) return payload?.shipment_id ? `/field-staff/giao-hang?id=${encodeURIComponent(payload.shipment_id)}` : '/field-staff/giao-hang';
         if (p.startsWith('/admin/')) return null;
         return `/don-hang-cua-toi?id=${orderId}`;
     }

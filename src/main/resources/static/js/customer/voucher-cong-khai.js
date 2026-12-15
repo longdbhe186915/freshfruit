@@ -10,6 +10,12 @@
 
     const signedIn = !$('#loginModal');
     const conHieuLuc = (v) => v.da_dung < v.total_quantity;
+    const formatExpiry = (raw) => {
+        const s = String(raw ?? '').trim();
+        if (!s) return '—';
+        if (s.length <= 10) return fmtDate(s);
+        return fmtDate(/[zZ]|[+-]\d{2}:?\d{2}$/.test(s) ? s : s + 'Z');
+    };
 
     function actionHtml(v) {
         if (!signedIn) return '<a class="btn btn-primary btn-sm" href="/kho-voucher">Lưu voucher</a>';
@@ -25,8 +31,8 @@
             <span class="voucher-code">${esc(v.code)}</span>
             <h3>${esc(v.name)}</h3>
             <p class="voucher-value">${giam}</p>
-            <p class="small muted">Đơn tối thiểu ${money(v.min_order_value)} · còn ${num(v.total_quantity - v.da_dung)} lượt</p>
-            <p class="small muted">Hạn dùng ${fmtDate(String(v.ends_at).slice(0, 10))}</p>
+            <p class="small muted">Đơn tối thiểu ${money(v.min_order_value)} · còn ${num(Math.max(0, v.total_quantity - v.da_dung))} lượt</p>
+            <p class="small muted">Hạn dùng ${formatExpiry(v.ends_at)}</p>
             ${actionHtml(v)}
         </article>`;
     }
@@ -34,7 +40,7 @@
     async function loadVouchers() {
         host.innerHTML = '<p class="muted small home-status">Đang tải mã giảm giá...</p>';
         try {
-            const res = await fetch(signedIn ? '/api/voucher' : '/api/voucher/cong-khai');
+            const res = await fetch(signedIn ? '/api/voucher' : '/api/voucher/cong-khai', { cache: 'no-store' });
             if (!res.ok) throw new Error(res.status);
             const rows = await res.json();
             host.innerHTML = rows.length

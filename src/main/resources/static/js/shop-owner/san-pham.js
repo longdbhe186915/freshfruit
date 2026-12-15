@@ -2,19 +2,19 @@
 /*
  * Màn sản phẩm: tải danh mục, loại cây, mùa -> GET /api/quan-tri/san-pham -> bảng.
  * Thêm / sửa: POST hoặc PUT; bật tắt bán: PATCH trang-thai.
- * Ảnh là màn riêng ?anh=<id>: tải lên, đặt đại diện, xóa -> tải lại ảnh.
+ * Ảnh nằm trong form thêm / sửa: chọn file rồi lưu thì POST san-pham/{id}/anh từng file;
+ * khi sửa, ảnh đã có đặt đại diện (PATCH) hoặc xóa (DELETE) ngay trong form.
  */
 (() => {
-    let categories = [], trees = [], seasons = [], table;
+    let categories = [], seasons = [], table;
 
-    const missing = (p) => [!p.so_bien_the_dang_ban && 'biến thể đang bán', !p.loai_cay_id && 'loại cây'].filter(Boolean);
+    const missing = (p) => [!p.so_bien_the_dang_ban && 'biến thể đang bán'].filter(Boolean);
 
     function start() {
-        // Có ?anh=<id> thì trang là màn quản lý ảnh của sản phẩm đó, không dựng danh sách.
-        const imageId = BO.params().get('anh');
-        if (imageId) return images(imageId);
+        const detailId = BO.params().get('xem');
+        if (detailId) return detail(detailId);
         table = BO.list(BO.app, {
-            heads: ['Ảnh', 'Tên', 'Danh mục', 'Trạng thái', 'Thao tác'],
+            heads: ['ID', 'Ảnh', 'Tên', 'Danh mục', 'Trạng thái', 'Thao tác'],
             load: () => BO.get('/api/quan-tri/san-pham'),
             empty: 'Không có sản phẩm phù hợp.',
             filters: [
@@ -22,10 +22,10 @@
                 { name: 'danh_muc', html: BO.filter('danh_muc', 'Mọi danh mục', categories.map((c) => [c.id, c.ten])), test: (p, v) => String(p.danh_muc_id) === v },
                 { name: 'trang_thai', html: BO.filter('trang_thai', 'Mọi trạng thái', [['ban', 'Đang bán'], ['tat', 'Đã tắt bán']]), test: (p, v) => p.dang_ban === (v === 'ban') }
             ],
-            row: (p) => `<tr><td>${p.anh_dai_dien ? `<img class="thumb-sm" src="${esc(p.anh_dai_dien)}" alt="${esc(p.ten)}">` : '<span class="muted small">Chưa có</span>'}</td>
+            row: (p) => `<tr><td class="muted">#${esc(p.id)}</td><td>${p.anh_dai_dien ? `<img class="thumb-sm" src="${esc(p.anh_dai_dien)}" alt="${esc(p.ten)}">` : '<span class="muted small">Chưa có</span>'}</td>
                 <td>${esc(p.ten)}</td><td>${esc(p.ten_danh_muc)}</td>
                 <td>${p.dang_ban ? BO.badge('Đang bán', 'success') : BO.badge('Đã tắt bán', 'warning')}</td>
-                <td class="cell-actions">${BO.button('edit', 'Sửa', p.id)}<a class="btn btn-outline btn-sm" href="?anh=${esc(p.id)}">Ảnh</a>
+                <td class="cell-actions"><a class="btn btn-outline btn-sm" href="?xem=${esc(p.id)}">Chi tiết</a>${BO.button('edit', 'Sửa', p.id)}
                     ${BO.button('toggle', p.dang_ban ? 'Tắt bán' : 'Bật bán', p.id)}</td></tr>`
         });
         BO.actions.innerHTML = '<button class="btn btn-primary" type="button">Thêm sản phẩm</button>';
@@ -48,62 +48,93 @@
             `<div class="form-grid">
              ${BO.input('ten', 'Tên sản phẩm', { value: p?.ten, attrs: 'required maxlength="150"', cls: 'full' })}
              ${BO.select('danh_muc_id', 'Danh mục', categories.map((c) => [c.id, c.ten]), p?.danh_muc_id, { attrs: 'required' })}
-             ${BO.select('loai_cay_id', 'Loại cây', trees.map((t) => [t.id, t.ten]), p?.loai_cay_id, { attrs: 'required', hint: 'Dùng để tính hạn dùng.' })}
              ${BO.field('mo_ta', 'Mô tả', `<textarea class="textarea" id="f-mo_ta" name="mo_ta">${esc(p?.mo_ta)}</textarea>`, '', 'full')}
-             <fieldset class="field full" data-field="mua"><legend>Mùa</legend><div class="check-row">${checks}</div></fieldset></div>`,
+             <fieldset class="field full" data-field="mua"><legend>Mùa</legend><div class="check-row">${checks}</div></fieldset>
+             ${BO.field('anh', 'Ảnh sản phẩm',
+                 `${p?.anh_dai_dien ? `<img class="thumb-lg" src="${esc(p.anh_dai_dien)}" alt="${esc(p.ten)}">` : ''}
+                  <input class="input" id="f-anh" name="anh" type="file" accept="image/*">`,
+                 p?.anh_dai_dien ? 'Chọn ảnh mới để thay ảnh hiện tại.' : 'Mỗi sản phẩm một ảnh.', 'full')}</div>`,
             async (v, form) => {
-                const body = { ten: v.ten, mo_ta: v.mo_ta, danh_muc_id: Number(v.danh_muc_id), loai_cay_id: Number(v.loai_cay_id), mua: new FormData(form).getAll('mua') };
+                const body = { ten: v.ten, mo_ta: v.mo_ta, danh_muc_id: Number(v.danh_muc_id), mua: new FormData(form).getAll('mua') };
                 const same = table.all().some((x) => x.id !== p?.id && x.danh_muc_id === body.danh_muc_id && x.ten.trim().toLowerCase() === v.ten.toLowerCase());
                 if (same) throw Object.assign(new Error('Danh mục này đã có sản phẩm cùng tên.'), { status: 409, data: { field: 'ten' } });
-                await BO.send(p ? `/api/quan-tri/san-pham/${p.id}` : '/api/quan-tri/san-pham', body, p ? 'PUT' : 'POST');
-                toast('Đã lưu sản phẩm.');
+                const saved = await BO.send(p ? `/api/quan-tri/san-pham/${p.id}` : '/api/quan-tri/san-pham', body, p ? 'PUT' : 'POST');
+                // Sản phẩm phải có id mới tải ảnh được. Ảnh lỗi không hoàn tác việc lưu: báo rõ và để người dùng sửa lại.
+                const file = new FormData(form).get('anh');
+                let failed = false;
+                if (file && file.size > 0) {
+                    const data = new FormData();
+                    data.append('file', file);
+                    try { await BO.upload(`/api/quan-tri/san-pham/${p ? p.id : saved.id}/anh`, data); } catch (err) { failed = true; }
+                }
+                toast(failed ? 'Đã lưu sản phẩm nhưng ảnh tải lên lỗi. Mở Sửa để thử lại.' : 'Đã lưu sản phẩm.', failed ? 'error' : 'success');
                 table.reload();
             });
     }
 
-    async function images(id) {
-        BO.actions.innerHTML = '<a class="btn btn-outline" href="?">Về danh sách</a>';
-        BO.app.innerHTML = '<div class="card"><div class="card-body"></div></div>';
-        const host = $('.card-body', BO.app);
-        const draw = (p) => {
-            host.innerHTML = `<div class="field" data-field="file"><label for="f-file">Tải ảnh lên</label>
-                <input class="input" id="f-file" type="file" accept="image/*"></div>
-                ${p.anh?.length ? `<div class="image-grid mt-16">${p.anh.map((a) => `<div class="image-tile ${a.dai_dien ? 'primary' : ''}">
-                    <img src="${esc(a.url)}" alt="Ảnh của ${esc(p.ten)}"><div class="body">
-                    ${a.dai_dien ? BO.badge('Đại diện', 'success') : BO.button('primary', 'Đặt đại diện', a.id)}
-                    ${BO.button('remove', 'Xóa', a.id, 'danger')}</div></div>`).join('')}</div>` : '<div class="empty-state">Chưa có ảnh.</div>'}`;
+    // Màn chi tiết ?xem=<id>: gom thông tin sản phẩm, ảnh, biến thể, tồn theo lô và lịch sử giá từ các API có sẵn.
+    async function detail(id) {
+        BO.actions.innerHTML = `<a class="btn btn-outline" href="?">Về danh sách</a>
+            <a class="btn btn-outline" href="/shop-owner/bien-the">Quản lý biến thể và giá</a>`;
+        const load = async () => {
+            const [p, variants, sales, allLots] = await Promise.all([
+                BO.get(`/api/quan-tri/san-pham/${id}`),
+                BO.get(`/api/quan-tri/bien-the?san_pham_id=${encodeURIComponent(id)}`),
+                BO.get(`/api/quan-tri/san-pham/${encodeURIComponent(id)}/don-mua`),
+                BO.get('/api/quan-tri/lo')
+            ]);
+            return { p, variants, sales, lots: allLots.filter((l) => String(l.product_id) === String(id)) };
         };
-        const reload = () => BO.view(host, () => BO.get(`/api/quan-tri/san-pham/${id}`), draw);
-        host.onchange = async (e) => {
-            if (!e.target.files?.[0]) return;
-            BO.clearErrors(host);
-            const data = new FormData();
-            data.append('file', e.target.files[0]);
-            try {
-                await BO.upload(`/api/quan-tri/san-pham/${id}/anh`, data);
-                await reload();
-            } catch (err) { BO.fieldError(host, 'file', err.message); }
-        };
-        host.onclick = async (e) => {
-            const b = e.target.closest('[data-act]');
-            if (!b) return;
-            const url = `/api/quan-tri/san-pham/${id}/anh/${b.dataset.id}`;
-            if (b.dataset.act === 'remove') {
-                return BO.confirm('Xóa ảnh', 'Xóa ảnh này khỏi sản phẩm?', 'Xóa', async () => {
-                    await BO.send(url, undefined, 'DELETE');
-                    await reload();
-                });
-            }
-            BO.clearErrors(host);
-            b.disabled = true;
-            try {
-                await BO.send(url, { dai_dien: true }, 'PATCH');
-                await reload();
-            } catch (err) { b.disabled = false; BO.showError(b, err.message); }
-        };
-        await reload();
+        const kv = (k, v) => `<div><dt class="muted small">${k}</dt><dd>${v}</dd></div>`;
+        const table = (heads, rows, empty) => rows.length
+            ? `<div class="table-wrap"><table class="data-table"><thead><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
+               <tbody>${rows.join('')}</tbody></table></div>`
+            : `<div class="empty-state">${empty}</div>`;
+        BO.view(BO.app, load, ({ p, variants, sales, lots }) => {
+                        const seasonNames = (p.mua || []).map((m) => seasons.find((s) => s.ma === m)?.ten || m).join(', ') || 'Chưa chọn';
+            const missingNow = missing(p);
+            BO.app.innerHTML = `<div class="stack">
+              <div class="card"><div class="card-body detail-head">
+                ${p.anh_dai_dien ? `<img class="thumb-lg" src="${esc(p.anh_dai_dien)}" alt="${esc(p.ten)}">` : '<div class="thumb-lg detail-noimg muted small">Chưa có ảnh</div>'}
+                <div>
+                  <h2>${esc(p.ten)} <span class="muted small">#${esc(p.id)}</span></h2>
+                  <p>${p.dang_ban ? BO.badge('Đang bán', 'success') : BO.badge('Đã tắt bán', 'warning')}
+                     ${missingNow.length ? BO.badge('Thiếu ' + missingNow.join(' và '), 'danger') : ''}</p>
+                  <dl class="detail-kv">
+                    ${kv('Danh mục', esc(p.ten_danh_muc))}${kv('Mùa', esc(seasonNames))}
+                    ${kv('Biến thể', `${variants.length} (đang bán ${p.so_bien_the_dang_ban})`)}
+                  </dl>
+                  <p class="mt-16">${esc(p.mo_ta) || '<span class="muted">Chưa có mô tả.</span>'}</p>
+                </div></div></div>
+
+              <div class="card"><div class="card-body"><h3>Biến thể (${variants.length})</h3></div>
+                ${table(['ID', 'SKU', 'Quy cách', 'Giá bán', 'Còn bán được', 'Trạng thái', 'Đã phát sinh'],
+                    variants.map((v) => `<tr><td class="muted">#${esc(v.id)}</td><td>${esc(v.sku)}</td><td>${BO.num(v.so_luong)} ${esc(v.don_vi)}</td>
+                        <td>${v.gia == null ? '<span class="muted">Chưa đặt giá</span>' : money(v.gia)}</td>
+                        <td>${BO.num(v.ton)}</td>
+                        <td>${v.dang_ban ? BO.badge('Đang bán', 'success') : BO.badge('Ngừng', 'warning')}</td>
+                        <td>${v.co_phat_sinh ? 'Có' : 'Chưa'}</td></tr>`), 'Sản phẩm chưa có biến thể.')}</div>
+
+              <div class="card"><div class="card-body"><h3>Lô hàng của sản phẩm</h3>
+                <p class="muted small">Gói được đóng tự động từ kg còn lại của lô khi khách đặt đơn. Các biến thể cùng dùng chung kg này.</p></div>
+                ${table(['Mã lô', 'Hạn dùng', 'Nhập (kg)', 'Đã đóng gói (kg)', 'Còn lại (kg)', 'Giá nhập/kg', 'Trạng thái'],
+                    lots.map((l) => `<tr><td>${esc(l.ma_lo)}</td><td>${BO.date(l.han_dung)}</td><td>${BO.num(l.kg_dat)}</td>
+                        <td>${BO.num(l.kg_da_dong)}</td><td>${BO.num(l.kg_con)}</td>
+                        <td>${l.gia_nhap_kg == null ? '<span class="muted">Chưa nhập</span>' : money(l.gia_nhap_kg)}</td>
+                        <td>${l.bi_khoa ? BO.badge('Đã khóa', 'danger') : l.dat ? BO.badge('Đạt', 'success') : BO.badge('Chờ kiểm', 'warning')}</td></tr>`), 'Sản phẩm chưa có lô hàng nào.')}</div>
+
+              <div class="card"><div class="card-body"><h3>Lịch sử đơn mua (${sales.length})</h3>
+                <p class="muted small">Đơn khách đặt đã giao hoặc hoàn tất, mới nhất trước. Chưa tính hàng mua qua combo.</p></div>
+                ${table(['Ngày đặt', 'Mã đơn', 'Khách hàng', 'SKU', 'Số lượng', 'Đơn giá', 'Thực trả', 'Trạng thái'],
+                    sales.map((o) => `<tr><td>${BO.date(o.ngay_dat)}</td><td>${esc(o.ma_don)}</td><td>${esc(o.khach)}</td><td>${esc(o.sku)}</td>
+                        <td>${BO.num(o.so_luong)}</td><td>${money(o.don_gia)}</td><td>${money(o.thuc_tra)}</td>
+                        <td>${o.trang_thai === 'completed' ? BO.badge('Hoàn tất', 'success') : BO.badge('Đã giao', 'info')}</td></tr>`),
+                    'Chưa có đơn mua thành công nào.')}</div>
+            </div>`;
+        });
     }
 
-    BO.view(BO.app, () => Promise.all([BO.get('/api/quan-tri/danh-muc'), BO.get('/api/quan-tri/loai-cay'), BO.get('/api/mua')]),
-        (data) => { [categories, trees, seasons] = data; start(); });
+
+    BO.view(BO.app, () => Promise.all([BO.get('/api/quan-tri/danh-muc'), BO.get('/api/mua')]),
+        (data) => { [categories, seasons] = data; start(); });
 })();

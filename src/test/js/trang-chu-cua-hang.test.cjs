@@ -1,0 +1,225 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const source = fs.readFileSync('src/main/resources/static/js/demo/cua-hang.js', 'utf8');
+const escape = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function createHarness({ fetchImpl, postImpl } = {}) {
+    const nodes = new Map();
+    const docListeners = {};
+    const makeEl = (sel) => ({
+        sel,
+        innerHTML: '',
+        textContent: '',
+        value: '',
+        disabled: false,
+        hidden: false,
+        dataset: {},
+        attrs: {},
+        className: '',
+        classList: {
+            add() {},
+            toggle() {}
+        },
+        listeners: {},
+        addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
+        setAttribute(k, v) { this.attrs[k] = String(v); },
+        removeAttribute(k) { delete this.attrs[k]; },
+        querySelector(sub) { return node(`${sel} ${sub}`); },
+        querySelectorAll() { return []; },
+        closest() { return null; },
+        focus() {}
+    });
+    const node = (sel) => {
+        if (!nodes.has(sel)) nodes.set(sel, makeEl(sel));
+        return nodes.get(sel);
+    };
+    const document = {
+        body: { dataset: { page: 'home' } },
+        querySelector: node,
+        querySelectorAll: () => [],
+        addEventListener(ev, fn) { (docListeners[ev] ||= []).push(fn); }
+    };
+    const toasts = [];
+    const ctx = {
+        URLSearchParams, Date, Number, Math, encodeURIComponent, Promise, Array, Object, Boolean, String, CustomEvent: class {},
+        setTimeout, clearTimeout,
+        HTMLImageElement: class {},
+        document,
+        window: { addEventListener() {}, dispatchEvent() {}, scrollTo() {} },
+        location: { search: '', pathname: '/' },
+        $: (sel, root) => (root && root !== document && root.querySelector ? root.querySelector(sel) : node(sel)),
+        $$: (sel) => (sel === '[data-footer-store-hours]' ? [node(sel)] : []),
+        esc: escape,
+        money: (n) => `${n} đ`,
+        num: (n) => String(n),
+        fmtDate: (s) => s,
+        khopTuKhoa: (t, q) => String(t).toLowerCase().includes(String(q).toLowerCase()),
+        toast: (msg, type = 'success') => toasts.push({ msg, type }),
+        postJson: postImpl || (async () => ({ ok: true })),
+        fetch: fetchImpl
+    };
+    vm.runInNewContext(source, ctx);
+    return { ctx, node, docListeners, toasts };
+}
+
+test('homepage renders single-variant stock tiers, multi-variant prompt, unknown stock and image fallback', async () => {
+    const homePayload = {
+        cua_hang: { gio_mo: '07:00', gio_dong: '21:00', dang_mo: true },
+        danh_muc: [{ id: 1, ten: 'Nội địa', anh: '/images/dau.jpg', so_san_pham: 4 }],
+        san_pham: [
+            { id: 1, ten: 'Dâu tây', mo_ta: '', danh_muc_id: 1, ten_danh_muc: 'Nội địa', anh: '/images/dau.jpg', gia: 150000, quy_cach: '500 g', sku_id: 11, mua: ['spring'], ton_kha_dung: 8, bien_the: [{ sku_id: 11, quy_cach: '500 g', gia: 150000, ton_kha_dung: 8 }] },
+            { id: 2, ten: 'Cam sành', mo_ta: '', danh_muc_id: 1, ten_danh_muc: 'Nội địa', anh: null, gia: 35000, quy_cach: '1 kg', sku_id: 12, mua: [], ton_kha_dung: 3, bien_the: [{ sku_id: 12, quy_cach: '1 kg', gia: 35000, ton_kha_dung: 3 }] },
+            { id: 3, ten: 'Nho Mỹ', mo_ta: '', danh_muc_id: 1, ten_danh_muc: 'Nội địa', anh: '/images/nho.jpg', gia: 119000, quy_cach: '500 g', sku_id: 13, mua: [], ton_kha_dung: 0, bien_the: [{ sku_id: 13, quy_cach: '500 g', gia: 119000, ton_kha_dung: 0 }] },
+            {
+                id: 4, ten: 'Xoài cát', mo_ta: '', danh_muc_id: 1, ten_danh_muc: 'Nội địa', anh: '/images/xoai.jpg', gia: 60000, quy_cach: '500 g', sku_id: 14, mua: [], ton_kha_dung: 5,
+                bien_the: [
+                    { sku_id: 14, quy_cach: '500 g', gia: 60000, ton_kha_dung: 5 },
+                    { sku_id: 15, quy_cach: '1 kg', gia: 110000, ton_kha_dung: null }
+                ]
+            }
+        ]
+    };
+    const { ctx, node } = createHarness({
+        fetchImpl: async (url) => {
+            assert.equal(url, '/api/trang-chu');
+            return { ok: true, headers: { get: () => 'application/json' }, json: async () => homePayload };
+        }
+    });
+    await ctx.initHome();
+    const html = node('[data-featured-products]').innerHTML;
+    assert.match(html, /Còn 8 gói/);
+    assert.match(html, /Sắp hết · còn 3 gói/);
+    assert.match(html, /thumb-fallback/);
+    assert.ok(!html.includes('/images/tao.jpg'));
+    assert.match(html, /Hết hàng/);
+    assert.match(html, /data-add-card="3" disabled/);
+    assert.match(html, /Chọn quy cách để xem tồn kho/);
+    assert.match(html, /data-add-card="4" disabled/);
+    assert.match(node('[data-store-status]').textContent, /07:00 – 21:00/);
+});
+
+test('multi-variant selection syncs price, unit, stock and unknown stock never defaults to zero', () => {
+    const { ctx, node } = createHarness({ fetchImpl: async () => ({ ok: true, json: async () => ({}) }) });
+    const p = ctx.mapStore({
+        id: 9, ten: 'Lê', danh_muc_id: 1, ten_danh_muc: 'Nhập khẩu', anh: '/images/le.jpg',
+        gia: 50000, quy_cach: '500 g', sku_id: 91, mua: [], ton_kha_dung: 10,
+        bien_the: [
+            { sku_id: 91, quy_cach: '500 g', gia: 50000, ton_kha_dung: 10 },
+            { sku_id: 92, quy_cach: '1 kg', gia: 95000, ton_kha_dung: null }
+        ]
+    });
+    const card = node('card-9');
+    card.dataset.selectedSku = '92';
+    ctx.syncProductCard(card, p);
+    assert.equal(node('card-9 [data-stock-badge]').textContent, 'Đang cập nhật tồn kho');
+    assert.equal(node('card-9 [data-add-card]').disabled, false);
+    assert.match(node('card-9 [data-price-row]').innerHTML, /95000 đ/);
+    assert.match(node('card-9 [data-price-row]').innerHTML, /1 kg/);
+});
+
+test('homepage error renders retry button and recovers on retry', async () => {
+    let attempt = 0;
+    const { ctx, node } = createHarness({
+        fetchImpl: async () => {
+            attempt++;
+            if (attempt === 1) throw new Error('network');
+            return {
+                ok: true,
+                json: async () => ({ cua_hang: { gio_mo: '07:00', gio_dong: '21:00', dang_mo: true }, danh_muc: [], san_pham: [] })
+            };
+        }
+    });
+    await ctx.initHome();
+    const grid = node('[data-featured-products]');
+    assert.match(grid.innerHTML, /data-retry-products/);
+    await grid.listeners.click[0]({ target: { closest: (s) => (s === '[data-retry-products]' ? {} : null) } });
+    assert.match(grid.innerHTML, /chưa có sản phẩm/);
+});
+
+test('adding to cart handles backend 409 stock change by showing card error and refreshing stock', async () => {
+    const prod = { id: 7, ten: 'Táo Fuji', danh_muc_id: 1, ten_danh_muc: 'Nhập khẩu', anh: '/images/tao.jpg', gia: 79000, quy_cach: '1 kg', sku_id: 71, mua: [], ton_kha_dung: 2, bien_the: [{ sku_id: 71, quy_cach: '1 kg', gia: 79000, ton_kha_dung: 2 }] };
+    const refreshed = { ...prod, ton_kha_dung: 0, bien_the: [{ sku_id: 71, quy_cach: '1 kg', gia: 79000, ton_kha_dung: 0 }] };
+    const { ctx, node } = createHarness({
+        fetchImpl: async (url) => ({ ok: true, json: async () => (url === '/api/san-pham/7' ? refreshed : {}) }),
+        postImpl: async () => { throw new Error('Sản phẩm tạm hết hàng.'); }
+    });
+    ctx.upsertProduct(ctx.mapStore(prod));
+    const grid = node('#grid');
+    ctx.bindProductGrid(grid);
+    const card = node('card-7');
+    card.dataset.productCard = '7';
+    card.dataset.selectedSku = '71';
+    const addBtn = { disabled: false, textContent: 'Thêm vào giỏ', closest: (s) => (s === '[data-add-card]' ? addBtn : (s === '[data-product-card]' ? card : null)) };
+    await grid.listeners.click[0]({ target: { closest: (s) => (s === '[data-add-card]' ? addBtn : null) } });
+    assert.equal(node('card-7 [data-card-feedback]').textContent, 'Sản phẩm tạm hết hàng.');
+    assert.equal(node('card-7 [data-stock-badge]').textContent, 'Hết hàng');
+    assert.equal(node('card-7 [data-add-card]').disabled, true);
+});
+
+test('homepage filter tabs fetch only filtered group and update view-all link', async () => {
+    const requestedUrls = [];
+    const { ctx, node } = createHarness({
+        fetchImpl: async (url) => {
+            requestedUrls.push(url);
+            return {
+                ok: true,
+                json: async () => ({
+                    cua_hang: { gio_mo: '07:00', gio_dong: '21:00', dang_mo: true },
+                    danh_muc: [{ id: 10, ten: 'Nội địa', anh: '/images/xoai.jpg', so_san_pham: 24 }],
+                    san_pham: [{
+                        id: 16, ten: 'Xoài cát', mo_ta: '', danh_muc_id: 10, ten_danh_muc: 'Nội địa',
+                        anh: '/images/xoai.jpg', gia: 89000, quy_cach: '1 kg', sku_id: 16, mua: ['summer'],
+                        ton_kha_dung: 12, bien_the: [{ sku_id: 16, quy_cach: '1 kg', gia: 89000, ton_kha_dung: 12 }]
+                    }]
+                })
+            };
+        }
+    });
+    await ctx.initHome();
+    const filterHost = node('[data-home-filters]');
+    const catTab = { dataset: { filterKey: 'cat-10', filterCat: '10', filterSeason: '' } };
+    filterHost.listeners.click[0]({ target: { closest: (s) => (s === '[data-filter-key]' ? catTab : null) } });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(requestedUrls, ['/api/trang-chu', '/api/trang-chu?danhMucId=10']);
+    assert.equal(node('[data-featured-view-all]').href, '/san-pham?cat=10');
+});
+
+test('homepage populates footer store hours, seasonal spotlight band and season picker filters', async () => {
+    const requestedUrls = [];
+    const { ctx, node } = createHarness({
+        fetchImpl: async (url) => {
+            requestedUrls.push(url);
+            return {
+                ok: true,
+                json: async () => ({
+                    cua_hang: { gio_mo: '07:00', gio_dong: '21:00', dang_mo: true },
+                    danh_muc: [
+                        { id: 10, ten: 'Nội địa', anh: '/images/catalog/chuoi.jpg', so_san_pham: 24 },
+                        { id: 11, ten: 'Nhập khẩu', anh: '/images/catalog/dau.jpg', so_san_pham: 11 }
+                    ],
+                    san_pham: [{
+                        id: 44, ten: 'Dâu tây', mo_ta: 'Dâu tây tươi chọn lọc.', danh_muc_id: 11, ten_danh_muc: 'Nhập khẩu',
+                        anh: '/images/catalog/dau.jpg', gia: 150000, quy_cach: '500 g', sku_id: 44, mua: ['spring', 'summer', 'autumn', 'winter'],
+                        ton_kha_dung: 12, bien_the: [{ sku_id: 44, quy_cach: '500 g', gia: 150000, ton_kha_dung: 12 }]
+                    }]
+                })
+            };
+        }
+    });
+    await ctx.initHome();
+    assert.match(node('[data-store-status]').textContent, /07:00 – 21:00/);
+    assert.match(node('[data-footer-store-hours]').textContent, /07:00 – 21:00/);
+    assert.equal(node('#home-season-spotlight').hidden, false);
+    assert.match(node('[data-season-spotlight]').innerHTML, /Dâu tây/);
+
+    const seasonPicker = node('[data-season-picker]');
+    const summerTile = { dataset: { seasonPick: 'summer' } };
+    seasonPicker.listeners.click[0]({ target: { closest: (s) => (s === '[data-season-pick]' ? summerTile : null) } });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(requestedUrls, ['/api/trang-chu', '/api/trang-chu?mua=summer']);
+    assert.equal(node('[data-featured-view-all]').href, '/san-pham?mua=summer');
+    assert.match(node('[data-featured-subtitle]').textContent, /vụ Hạ/);
+});

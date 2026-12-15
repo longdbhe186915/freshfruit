@@ -7,7 +7,25 @@ const DH = (() => {
     const PAY_STATUS = { unpaid: ['Chưa thanh toán', 'warning'], paid: ['Đã thanh toán', 'success'], expired: ['Hết hạn thanh toán', 'danger'], refunded_outside: ['Đã hoàn tiền', 'info'] };
     const PAY_METHOD = { cod: 'Thanh toán khi nhận hàng (COD)', online: 'Thanh toán online (VNPay)' };
 
-    const when = (d) => new Date(d).toLocaleString('vi-VN');
+    const when = (d) => new Date(d).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+    const nextStep = (o) => {
+        const refund = o.thanh_toan === 'refunded_outside' ? 'Cửa hàng đã xác nhận hoàn tiền.'
+            : o.thanh_toan === 'paid' ? 'Bạn đã thanh toán; cửa hàng sẽ xử lý hoàn tiền theo điều kiện của đơn.'
+            : 'Đơn chưa thu tiền, không phát sinh hoàn tiền.';
+        if (o.trang_thai === 'delivery_failed') return `Giao hàng không thành công, kho đã nhận hàng hoàn. ${refund}`;
+        if (['cancelled', 'rejected'].includes(o.trang_thai)) return `${o.trang_thai === 'cancelled' ? 'Đơn đã hủy.' : 'Cửa hàng đã từ chối đơn.'} ${refund}`;
+        if (['delivered', 'completed'].includes(o.trang_thai)) return o.thanh_toan === 'refunded_outside'
+            ? 'Đơn đã giao; cửa hàng đã xác nhận hoàn tiền.' : 'Đơn đã giao. Bạn có thể xem chi tiết và gửi khiếu nại nếu còn đủ điều kiện.';
+        if (o.trang_thai === 'pending_payment') return 'Đơn chờ thanh toán online. Vui lòng thanh toán trước thời hạn.';
+        if (o.trang_thai === 'pending_confirm') return o.phuong_thuc === 'cod'
+            ? 'Cửa hàng sẽ xác nhận đơn sớm. Bạn trả tiền khi nhận hàng.' : 'Đã thanh toán online. Đơn đang chờ cửa hàng xác nhận.';
+        if (['confirmed', 'picking'].includes(o.trang_thai)) return 'Cửa hàng đã xác nhận và đang chuẩn bị hàng.';
+        if (o.trang_thai === 'shipped_out') return 'Đơn đã xuất kho, đang chờ giao hàng.';
+        if (o.trang_thai === 'delivering') return o.phuong_thuc === 'cod'
+            ? 'Đơn đang giao. Bạn thanh toán cho nhân viên khi nhận hàng.' : 'Đơn đang giao và đã thanh toán online.';
+        return 'Theo dõi trạng thái và lịch sử trong chi tiết đơn hàng.';
+    };
+
     const payBadge = (s) => `<span class="badge badge-${(PAY_STATUS[s] || ['', ''])[1]}">${esc((PAY_STATUS[s] || [s])[0])}</span>`;
 
     const summary = (o) => `<div class="summary-list">
@@ -30,5 +48,5 @@ const DH = (() => {
     const timeline = (o) => `<ul class="timeline">${[...o.lich_su].reverse().map((h) => `<li><strong>${esc((STATUS[h.trang_thai] || {}).label || h.trang_thai)}</strong>
         <span class="when">${when(h.thoi_diem)} · ${esc(h.nguoi_doi || 'Hệ thống')}</span>${h.ly_do ? `<div class="small">Lý do: ${esc(h.ly_do)}</div>` : ''}</li>`).join('')}</ul>`;
 
-    return { when, payBadge, summary, itemsTable, delivery, timeline };
+    return { when, nextStep, payBadge, summary, itemsTable, delivery, timeline };
 })();

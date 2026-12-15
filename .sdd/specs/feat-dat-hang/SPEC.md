@@ -109,7 +109,7 @@ Ghi ở `docs/api/CRMS-API.md`, mục "Giỏ hàng, đặt hàng, thanh toán". 
 - Giá đổi giữa lúc xem giỏ và đặt: đơn chốt giá hiện hành lúc đặt.
 - Hai người cùng duyệt một đơn: người sau nhận 409.
 - Khách trả tiền đúng lúc job hủy đơn: bên nào khóa đơn trước thắng; bên sau thấy trạng thái đã đổi (thanh toán sau thì ghi `paid_after_cancel`).
-- Cổng báo thành công khi đơn đã qua bước chờ thanh toán bằng đường khác (vd `pending_confirm`, `confirmed`): tạm thời trả 409, không ghi giao dịch, không đổi đơn (`KetQuaThanhToan.HanhDong.KHONG_HOP_LE`). Gần như không xảy ra vì mỗi đơn chỉ có một link `created` còn hạn. Cần chốt trước khi nối cổng thật.
+- Cổng báo thành công khi đơn đã qua bước chờ thanh toán bằng đường khác (vd `pending_confirm`, `confirmed`): tạm thời trả 409, không ghi giao dịch, không đổi đơn (`PaymentResult.HanhDong.KHONG_HOP_LE`). Gần như không xảy ra vì mỗi đơn chỉ có một link `created` còn hạn. Cần chốt trước khi nối cổng thật.
 - Đơn khách đã tự hủy rồi cổng báo thất bại: không báo "thanh toán lại".
 - Đếm ngược trên trình duyệt về 0 trước khi job chạy: nút "Tiếp tục thanh toán" ẩn; nếu khách vẫn gọi API thì server từ chối vì hết hạn.
 - Job hủy đơn quá hạn không có người dùng, mà `stock_documents.created_by` bắt buộc: phiếu `release` ghi `created_by` = khách của đơn (giống phiếu `reserve` lúc đặt); `orders.status_changed_by` = NULL (hệ thống).

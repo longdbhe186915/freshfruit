@@ -34,7 +34,6 @@
             fetch('/api/ho-so/diem').then((r) => (r.ok ? r.json() : pointSummary))
         ]);
         selectedAddress = (addresses.find((a) => a.mac_dinh) || addresses[0] || {}).id ?? null;
-        $('#addrZone').innerHTML = options.vung.map((z) => `<option value="${z.id}">${esc(z.ten)}</option>`).join('');
         drawAddresses();
         drawVouchers();
         drawPoints();
@@ -124,12 +123,25 @@
 
     async function refreshQuote() {
         if (!selectedAddress || !items.length) return;
+        const forAddress = selectedAddress;
         try {
             const quote = await postJson('/api/dat-hang/tinh-tam', {
+<<<<<<< HEAD
                 dia_chi_id: selectedAddress, voucher_id: selectedVoucher(), diem_su_dung: selectedPoints()
+=======
+                dia_chi_id: forAddress, ngay_giao: selectedDate(), voucher_id: selectedVoucher(), diem_su_dung: selectedPoints()
+>>>>>>> origin/develop
             });
+            if (forAddress !== selectedAddress) return;
             showQuote(quote);
         } catch (err) {
+<<<<<<< HEAD
+=======
+            if (forAddress !== selectedAddress) return;
+            // Không tải lại ngày khi đóng cửa: drawDelivery() gọi lại hàm này, sẽ lặp mãi.
+            if (err.data?.errorCode === 'STORE_CLOSED') return setClosed(err.message);
+            if (isDeliveryError(err)) return handleDeliveryError(err);
+>>>>>>> origin/develop
             if (err.data?.field === 'dia_chi_id') return zoneClosed();
             // Voucher/điểm không hợp lệ: bỏ chọn để khách chọn lại, không chặn việc xem đơn.
             toast(err.message, 'error');
@@ -150,6 +162,7 @@
         if (e.target.id === 'ckPoints') refreshQuote();
     });
 
+<<<<<<< HEAD
     // Thêm địa chỉ mới rồi tải lại danh sách từ DB.
     $('#addAddress').addEventListener('click', () => openModal('addrModal'));
     $('#addrForm').addEventListener('submit', async (e) => {
@@ -168,6 +181,16 @@
         } catch (err) {
             toast(err.message, 'error');
         }
+=======
+    initAddressForm(async (id) => {
+        const response = await fetch('/api/ho-so/dia-chi');
+        if (!response.ok) throw new Error('Đã lưu địa chỉ. Hãy tải lại trang để cập nhật danh sách.');
+        addresses = await response.json();
+        selectedAddress = id;
+        drawAddresses();
+        dateNotice(null);
+        await drawDelivery();
+>>>>>>> origin/develop
     });
 
     $('#checkoutForm').addEventListener('submit', async (e) => {

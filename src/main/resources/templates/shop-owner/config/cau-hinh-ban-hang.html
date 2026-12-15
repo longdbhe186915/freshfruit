@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /shop-owner/cau-hinh-ban-hang
+    -> ManagementPageController (chỉ trả view)
+    -> templates/shop-owner/config/cau-hinh-ban-hang.html
+    -> shared/back-office.html (khung) -> shared/bo.js + shop-owner/cau-hinh-ban-hang.js
+  JS gọi: GET /api/quan-tri/cau-hinh/gio-mo-cua, PUT /api/quan-tri/cau-hinh/gio-mo-cua
+  Dữ liệu: THẬT, đọc/ghi app_settings (store_open_time, store_close_time) theo shop của chủ shop.
+*/-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/back-office :: page('Cấu hình bán hàng', 'Giờ mở cửa nhận đơn của cửa hàng.', 'owner-cau-hinh-ban-hang', '/js/shop-owner/cau-hinh-ban-hang.js')}"></html>

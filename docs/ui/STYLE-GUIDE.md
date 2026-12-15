@@ -6,7 +6,9 @@ Nguồn chuẩn (đọc trước khi làm trang):
 
 | File | Vai trò |
 |---|---|
-| `static/css/main.css` | Toàn bộ màu, khoảng cách, component. File CSS duy nhất. |
+| `static/css/main.css` | Màu, khoảng cách, component dùng chung. Nạp trước các file riêng. |
+| `static/css/customer/customer.css` | CSS riêng guest, customer, field-staff. Nạp sau `main.css` bởi `layout/customer.html`. |
+| `static/css/admin/admin.css` | CSS riêng admin, shop-owner, staff (sidebar, header admin, back-office). Nạp sau `main.css` bởi `layout/admin.html`. |
 | `templates/layout/customer.html` | Fragment `head`, `header`, `footer`, `scripts` cho guest, customer, field-staff. |
 | `templates/layout/admin.html` | Fragment `head`, `sidebar`, `header`, `scripts` cho admin, shop-owner, staff. ||
 | `static/js/shared/ui.js` | Tiện ích dùng chung (`toast`, `openModal`, `money`...). |
@@ -17,10 +19,10 @@ Trang mẫu nên copy: khách → `customer/cart/gio-hang.html`; quản trị c�
 
 ## 1. Luật bắt buộc
 
-1. Chỉ dùng class có sẵn trong `main.css`. Thiếu component thì thêm vào `main.css` (đúng mục, dùng biến `var(--...)`).
+1. Chỉ dùng class có sẵn trong `main.css` và file CSS của khu mình. Thiếu component: dùng chung nhiều khu thì thêm vào `main.css`, chỉ một khu dùng thì thêm vào `customer.css` hoặc `admin.css` (đúng mục, dùng biến `var(--...)`).
 2. Không viết mã màu, bóng, bo góc trực tiếp. Dùng biến ở mục 2.
 3. **Không dùng icon.** Không emoji, không ký hiệu trang trí (☰ ✕ ⌕ → ✅...), không thư viện icon, không ảnh SVG làm icon. Mọi nút, menu, tiêu đề chỉ có chữ. Ngoại lệ duy nhất: dấu `−` / `+` của ô tăng giảm số lượng.
-4. Không thêm Bootstrap, Tailwind hay font ngoài.
+4. Không thêm Bootstrap, Tailwind. Font chỉ dùng Inter có sẵn trong dự án (mục 2), không thêm font khác, không nạp từ CDN.
 5. Mọi trang dùng fragment của `layout/`, không copy header, sidebar, footer.
 6. HTML, CSS, JS để riêng file. HTML không chứa `<style>`, `style="..."`, `onclick="..."` (và các thuộc tính `on...` khác) hay code trong thẻ `<script>`.
 7. Chữ trên giao diện tiếng Việt có dấu. URL tiếng Việt không dấu, kebab-case (`/admin/khuyen-mai`).
@@ -41,7 +43,9 @@ Trang mẫu nên copy: khách → `customer/cart/gio-hang.html`; quản trị c�
 | `--radius` / `--radius-sm` | `12px` / `8px` | Card, modal / nút, input |
 | `--shadow-sm`, `--shadow`, `--shadow-lg` | | Card / dropdown, hover / modal |
 
-Font hệ thống (`system-ui`). Màn hình: `1024px`, `900px` (sidebar admin thành menu trượt), `768px` (mobile).
+Font: Inter (variable, weight 100–900), file `static/css/fonts/InterVariable.woff2`, giấy phép OFL (`LICENSE.txt` cùng thư mục). Khai báo `@font-face` trong `main.css`, dùng qua `var(--font)`; dự phòng là font hệ thống. Ô nhập, nút dùng `font: inherit`.
+
+Màn hình: `1024px`, `900px` (sidebar admin thành menu trượt), `768px` (mobile).
 
 ## 3. Khung trang
 

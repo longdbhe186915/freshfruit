@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.group6.freshfruit.config.BaoMatConfig;
+import com.group6.freshfruit.config.SecurityConfig;
 import com.group6.freshfruit.dto.HoSoDto;
 import com.group6.freshfruit.service.HoSoService;
 import org.junit.jupiter.api.Test;
@@ -22,7 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(HoSoController.class)
-@Import(BaoMatConfig.class)
+@Import(SecurityConfig.class)
 class HoSoControllerTest {
 
     @Autowired MockMvc mvc;

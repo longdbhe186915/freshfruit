@@ -14,12 +14,12 @@ class ValidationMessageTest {
 
     @Test
     void inlineValidationMessagesWorkWithoutPropertiesFile() {
-        var blankDto = new ThemDanhMucRequest(" ", null);
+        var blankDto = new AddCategoryRequest(" ", null);
         var violations = validator.validate(blankDto);
         assertFalse(violations.isEmpty());
         assertEquals("Không được để trống.", violations.iterator().next().getMessage());
 
-        var minDto = new GiaRequest(1L, BigDecimal.ZERO);
+        var minDto = new PriceRequest(1L, BigDecimal.ZERO);
         var minViolations = validator.validate(minDto);
         assertFalse(minViolations.isEmpty());
         assertEquals("Giá trị phải từ 1 trở lên.", minViolations.iterator().next().getMessage());

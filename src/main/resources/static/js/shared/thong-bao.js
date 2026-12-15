@@ -10,7 +10,7 @@
     };
 
     const fmtWhen = (d) => (d ? new Date(d).toLocaleString('vi-VN', {
-        hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric'
+        timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric'
     }) : '');
 
     function parsePayload(raw) {
@@ -18,6 +18,10 @@
     }
 
     function targetLink(payload) {
+        if (payload?.complaint_id) {
+            if (location.pathname.startsWith('/shop-owner/')) return `/shop-owner/khieu-nai?id=${encodeURIComponent(payload.complaint_id)}`;
+            if (!location.pathname.startsWith('/admin/') && !location.pathname.startsWith('/staff/') && !location.pathname.startsWith('/field-staff/')) return `/khieu-nai?id=${encodeURIComponent(payload.complaint_id)}`;
+        }
         const orderId = payload?.order_id;
         if (!orderId) return null;
         const p = location.pathname;

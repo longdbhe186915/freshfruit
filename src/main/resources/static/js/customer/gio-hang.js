@@ -1,9 +1,14 @@
 'use strict';
 /*
  * Màn giỏ hàng (templates/customer/cart/gio-hang.html).
+<<<<<<< HEAD
  * LUỒNG: trang tải -> GET /api/gio-hang (GioHangController -> GioHangService -> GioHangRepository) -> vẽ bảng.
  * Đổi số lượng: bấm +/- hoặc gõ số rồi Enter/rời ô -> PATCH /api/gio-hang/dong/{id} {so_luong} (1..99, server kiểm tồn).
  * Xóa: hỏi xác nhận (openConfirm) rồi DELETE /api/gio-hang/dong/{id}; chấp nhận giá mới: POST /api/gio-hang/chap-nhan-gia-moi.
+=======
+ * LUỒNG: trang tải -> GET /api/gio-hang (CartController -> CartService -> CartRepository) -> vẽ bảng.
+ * Đổi số lượng: PATCH /api/gio-hang/dong/{id}; xóa: DELETE /api/gio-hang/dong/{id}; chấp nhận giá mới: POST /api/gio-hang/chap-nhan-gia-moi.
+>>>>>>> origin/develop
  * Lỗi server (hết hàng, ngừng bán) hiện bằng toast, giỏ được tải lại từ DB.
  * Sau "Mua lại" (customer/don-hang.js) khi giỏ còn dòng cần sửa: câu báo món bỏ qua nằm ở sessionStorage ff_mua_lai_bao, hiện bằng toast rồi xóa.
  * Chưa đăng nhập: cùng các API trên, server dùng giỏ tạm theo cookie ff_guest.

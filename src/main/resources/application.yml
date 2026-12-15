@@ -39,7 +39,7 @@ server:
     include-stacktrace: never
 
 freshfruit:
-  # Tạo tài khoản mẫu cho từng actor lúc khởi động (util/TaiKhoanDemo). Đặt DEMO_ACCOUNTS=false khi triển khai.
+  # Tạo tài khoản mẫu cho từng actor lúc khởi động (util/DemoAccounts). Đặt DEMO_ACCOUNTS=false khi triển khai.
   demo-accounts: ${DEMO_ACCOUNTS:true}
   thanh-toan:
     # Số phút khách được trả online sau khi đặt (SPEC feat-dat-hang 2.5); quá hạn thì job tự hủy đơn.

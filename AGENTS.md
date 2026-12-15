@@ -45,11 +45,11 @@ Một project Spring Boot, không tách thư mục frontend/backend:
 - Controller trả view có tiền tố actor: `return "customer/cart/gio-hang";`. Không import CSS/JS của actor này vào actor kia.
 - Test: `src/test/java`, cùng package với class được test.
 
-Phần việc theo người (tên class bắt đầu bằng tên feature bằng tiếng Việt không dấu, ví dụ `GioHangService`, `DonHangController`): giỏ hàng, thanh toán, đơn hàng, thanh toán online, admin (Long) · xác thực, tài khoản, địa chỉ, thông báo (Hiếu) · tồn kho (Tấn) · voucher, điểm thưởng (Khánh) · giao hàng, khiếu nại (Ngọc). Chỉ tạo class khi có code.
+Phần việc theo người (tên class bắt đầu bằng tên feature bằng tiếng Anh, ví dụ `CartService`, `OrderController`): giỏ hàng, thanh toán, đơn hàng, thanh toán online, admin (Long) · xác thực, tài khoản, địa chỉ, thông báo (Hiếu) · tồn kho (Tấn) · voucher, điểm thưởng (Khánh) · giao hàng, khiếu nại (Ngọc). Chỉ tạo class khi có code.
 
 ## 3. Đặt tên
 
-- Class tiếng Việt không dấu, PascalCase, ví dụ `SanPhamService`, `DanhMucRepository`, `ThemDanhMucRequest`. Ngoại lệ: `FreshFruitApplication`, `OtpService`. Method và biến camelCase, bảng và cột snake_case (theo DB có sẵn).
+- Class tiếng Anh, PascalCase, ví dụ `ProductService`, `CategoryRepository`, `AddCategoryRequest`. Method và biến camelCase, bảng và cột snake_case (theo DB có sẵn).
 - URL tiếng Việt không dấu, kebab-case: `/api/gio-hang/san-pham`. Màn của actor có đăng nhập riêng (admin, shop-owner, staff, field-staff) có tiền tố actor: `/admin/tai-khoan`, `/staff/ton-kho`, `/field-staff/don-can-giao`.
 - Tiền dùng `long` (đồng) hoặc `BigDecimal`, không dùng `double`. Giờ theo `Asia/Ho_Chi_Minh`.
 - `fetch` thay đổi dữ liệu gọi qua `postJson()` trong `static/js/main.js` (có CSRF).

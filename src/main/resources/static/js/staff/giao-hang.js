@@ -3,7 +3,7 @@
  * Màn quản lý giao hàng của nhân viên kho: danh sách vận đơn, phân công nhân viên giao, xác nhận bàn giao.
  * LUỒNG: GET /api/quan-tri/van-don?trangThai= và GET /api/quan-tri/nhan-vien-giao-hang;
  * phân công: POST /api/quan-tri/van-don/{id}/phan-cong {nhan_vien_id};
- * bàn giao: POST /api/quan-tri/van-don/{id}/ban-giao; hẹn lại: /giao-lai; hoàn kho: /hoan-kho (GiaoHangController -> GiaoHangService).
+ * bàn giao: POST /api/quan-tri/van-don/{id}/ban-giao; hẹn lại: /giao-lai; hoàn kho: /hoan-kho (DeliveryController -> DeliveryService).
  */
 (() => {
     if (new URLSearchParams(location.search).has('id')) return;

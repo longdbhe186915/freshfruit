@@ -3,12 +3,12 @@
 Phạm vi người dùng yêu cầu: kho hoặc chủ shop yêu cầu hoàn kho khi vận đơn đang ở trạng thái `failed` (`failed → returning`), chưa thực hiện bước kho nhận hàng hoàn (`returning → returned`) hay nhập tồn `return_in`.
 
 - **API:** `POST /api/quan-tri/van-don/{id}/hoan-kho` (CSRF bắt buộc; quyền `SHOP_OWNER`, `STAFF`, `WAREHOUSE_STAFF` trong `BaoMatConfig`).
-  - Body (`YeuCauHoanKhoRequest`): `{ly_do, lan_giao}` (`ly_do` bắt buộc, không rỗng sau trim, tối đa 500 ký tự; `lan_giao > 0` là snapshot số lần giao đang xác nhận).
+  - Body (`ReturnToStockRequest`): `{ly_do, lan_giao}` (`ly_do` bắt buộc, không rỗng sau trim, tối đa 500 ký tự; `lan_giao > 0` là snapshot số lần giao đang xác nhận).
   - Thành công trả `{ok: true}`; sai input trả 400; thiếu vận đơn trả 404; sai trạng thái (`created`, `assigned`, `handed_over`, `in_transit`, `rescheduled`, `delivered`, `returning`, `returned`), snapshot `lan_giao` cũ hoặc yêu cầu trùng/đồng thời trả 409.
 - **Dữ liệu & giao dịch (`GiaoHangService.requestReturn`, `GiaoHangRepository.requestReturn`):**
   - `UPDATE shipments SET status_code = 'returning'` có điều kiện: đang `failed`, đã phân công và bàn giao hợp lệ (`handed_over_at >= assigned_at`), `returned_at IS NULL`, `MAX(attempt_no) = lan_giao`, lần giao đó đã kết thúc với `result_code = 'failed'`, không có lần giao đang mở.
   - Giữ nguyên `delivery_staff_id`, `assigned_at`, `handed_over_at`, `returned_at` (vẫn `NULL`), `delivery_attempts` (ghi chú, ảnh, COD), trạng thái đơn và thanh toán.
-  - Không sửa schema/SQL: ghi lý do, `nguoi_yeu_cau` và sự kiện `delivery_return_requested` qua `ThongBaoService.gui` (`notifications.type_code = 'order_status'`) gửi người giao được phân công trong cùng `@Transactional`; thời điểm `yeu_cau_hoan_luc` đọc từ `notifications.created_at` (ISO UTC `Z`). Lỗi ghi thông báo rollback trạng thái vận đơn.
+  - Không sửa schema/SQL: ghi lý do, `nguoi_yeu_cau` và sự kiện `delivery_return_requested` qua `NotificationService.gui` (`notifications.type_code = 'order_status'`) gửi người giao được phân công trong cùng `@Transactional`; thời điểm `yeu_cau_hoan_luc` đọc từ `notifications.created_at` (ISO UTC `Z`). Lỗi ghi thông báo rollback trạng thái vận đơn.
   - Khi vận đơn ở `returning`: `GiaoHangService.start()` và `GiaoHangService.reschedule()` đều từ chối (409).
 - **Giao diện:**
   - `/staff/giao-hang` (`static/js/staff/giao-hang.js`): thêm bộ lọc và badge `Chờ hoàn kho` (`returning`), chỉ hiện nút `Yêu cầu hoàn kho` cho vận đơn `failed`, mở modal `#ngocModal` có mã vận đơn, người giao, ô nhập lý do có `<label for="returnReason">`, chặn lý do rỗng, khóa nút khi gửi, tải lại khi thành công và hiển thị lỗi rõ.

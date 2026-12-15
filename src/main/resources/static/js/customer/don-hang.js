@@ -4,6 +4,7 @@
  *  ord-placed    /dat-hang/thanh-cong?id=   GET /api/don-hang/{id}
  *  ord-my-orders /don-hang-cua-toi           GET /api/don-hang
  *  ord-detail    /don-hang-cua-toi/{id}      GET /api/don-hang/{id}, POST /api/don-hang/{id}/huy, POST /api/don-hang/{id}/xac-nhan-da-nhan
+<<<<<<< HEAD
  *  Đơn online còn hạn (danh sách và chi tiết): câu "Vui lòng thanh toán lại trước HH:mm ngày dd/MM/yyyy" và nút "Thanh toán lại",
  *    không hiện đồng hồ đếm ngược; khách bấm nút mới sang trang thanh toán. Một setInterval ngầm theo han_thanh_toan (ISO):
  *    qua hạn thì bỏ nút và tải lại dữ liệu: server đã hủy đơn quá hạn khi đọc (DonHangService.huyDonQuaHanCua) nên đơn hiện "Đã hủy".
@@ -15,6 +16,13 @@
  *  Ô lọc trạng thái chỉ có các trạng thái khách đang có đơn, kèm số đơn.
  * Phần vẽ dùng chung nằm ở shared/don-hang-ui.js. Kiểu dáng: khối "Trang đơn hàng của khách" (.ord-page) trong main.css.
  * LUỒNG: JS -> DonHangController -> DonHangService -> DonHangRepository. Số liệu luôn đọc từ DB, không lưu ở trình duyệt.
+=======
+ *  Đơn online còn hạn (danh sách và chi tiết): nút "Tiếp tục thanh toán" đếm ngược tới han_thanh_toan (ISO, setInterval),
+ *    về 0 thì ẩn nút; bấm -> POST /api/thanh-toan/tao-link {don_hang_id} -> {url} cổng FreshFruit Pay (mô phỏng).
+ *    Server vẫn kiểm hạn khi tạo link.
+ * Phần vẽ dùng chung nằm ở shared/don-hang-ui.js.
+ * LUỒNG: JS -> OrderController -> OrderService -> OrderRepository. Số liệu luôn đọc từ DB, không lưu ở trình duyệt.
+>>>>>>> origin/develop
  */
 (() => {
     const { when, summary, delivery, timeline } = DH;
@@ -99,6 +107,7 @@
         // Màn đặt thành công: tóm tắt đơn vừa tạo và bước tiếp theo.
         async 'ord-placed'() {
             const root = $('#placedRoot');
+<<<<<<< HEAD
             const draw = async () => {
                 try {
                     const o = await get(`/api/don-hang/${idParam()}`);
@@ -119,6 +128,19 @@
             };
             onExpire = draw;
             draw();
+=======
+            try {
+                const o = await get(`/api/don-hang/${idParam()}`);
+                root.innerHTML = `<div class="card"><div class="card-body">
+                    <p>Mã đơn <strong>${esc(o.ma)}</strong> ${statusBadge(o.trang_thai)}</p>
+                    <p class="muted">${esc(DH.nextStep(o))}</p>
+                    ${delivery(o)}${itemsOf(o)}${summary(o)}
+                    <div class="row mt-16"><a class="btn btn-primary" href="/don-hang-cua-toi/${o.id}">Xem đơn hàng</a>
+                    <a class="btn btn-outline" href="/san-pham">Tiếp tục mua sắm</a></div></div></div>`;
+            } catch (err) {
+                root.innerHTML = `<div class="card empty-state"><p>${esc(err.message)}</p><div class="mt-16"><a class="btn btn-outline" href="/don-hang-cua-toi">Về đơn hàng của tôi</a></div></div>`;
+            }
+>>>>>>> origin/develop
         },
 
         // Danh sách đơn của khách, lọc theo mã và trạng thái ở trình duyệt.
@@ -187,6 +209,7 @@
                 try {
                     const o = await get(`/api/don-hang/${id}`);
                     $('#detailTitle').textContent = `Đơn ${o.ma}`;
+<<<<<<< HEAD
                     $('#detailSub').innerHTML = `${statusBadge(o.trang_thai)}<span class="small muted">Đặt lúc ${when(o.ngay_dat)}</span>`;
                     $('#detailActions').innerHTML = `${payButton(o, '')}${buyAgainButton(o, 'btn-primary')}
                         ${o.trang_thai === 'delivered' ? '<button class="btn btn-primary" type="button" id="receiveOrder">Đã nhận hàng</button>' : ''}
@@ -201,6 +224,18 @@
                             </div>
                             <aside class="ord-card ord-summary"><div class="ord-card-head"><h2>Giao hàng và thanh toán</h2></div><div class="ord-card-body">${delivery(o)}</div></aside>
                         </div>`;
+=======
+                    $('#detailSub').innerHTML = `${statusBadge(o.trang_thai)} · đặt ${when(o.ngay_dat)}`;
+                    root.innerHTML = `<div class="stack">
+                        ${o.ly_do && ['cancelled', 'rejected'].includes(o.trang_thai) ? `<div class="alert alert-warning">Lý do: ${esc(o.ly_do)}</div>` : ''}
+                        <section class="card"><div class="card-header"><h3>Giao hàng</h3></div><div class="card-body">${delivery(o)}</div></section>
+                        <section class="card"><div class="card-header"><h3>Sản phẩm</h3></div>${itemsOf(o)}<div class="card-body">${summary(o)}</div></section>
+                        <section class="card"><div class="card-header"><h3>Tiến trình</h3></div><div class="card-body">${timeline(o)}</div></section>
+                        <div class="row">${payButton(o)}
+                        ${canCancel(o) ? '<button class="btn btn-danger" type="button" id="cancelOrder">Hủy đơn</button>' : ''}
+                        ${o.trang_thai === 'delivered' ? '<button class="btn btn-primary" type="button" id="receiveOrder">Đã nhận hàng</button>' : ''}
+                        ${['delivered','completed'].includes(o.trang_thai) ? `<a class="btn btn-outline" href="/khieu-nai?don_id=${encodeURIComponent(o.id)}">Khiếu nại đơn này</a>` : ''}</div></div>`;
+>>>>>>> origin/develop
                     $('#cancelOrder')?.addEventListener('click', () => openModal('cancelModal'));
                     tick();
                     $('#receiveOrder')?.addEventListener('click', async () => {

@@ -8,12 +8,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.group6.freshfruit.config.LoiApiException;
+import com.group6.freshfruit.config.ApiException;
 import com.group6.freshfruit.dto.DoiMatKhauRequest;
 import com.group6.freshfruit.dto.HoSoRequest;
-import com.group6.freshfruit.repository.NguoiDungRepository;
-import com.group6.freshfruit.repository.NguoiDungRepository.Account;
-import com.group6.freshfruit.repository.NguoiDungRepository.HoSo;
+import com.group6.freshfruit.repository.UserRepository;
+import com.group6.freshfruit.repository.UserRepository.Account;
+import com.group6.freshfruit.repository.UserRepository.HoSo;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,7 +26,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @ExtendWith(MockitoExtension.class)
 class HoSoServiceTest {
 
-    @Mock NguoiDungRepository users;
+    @Mock UserRepository users;
     @Mock PasswordEncoder encoder;
     @InjectMocks HoSoService service;
 
@@ -48,7 +48,7 @@ class HoSoServiceTest {
         when(users.userId("a@b.vn")).thenReturn(Optional.of(3L));
         when(users.phoneTakenByOther("0911111111", 3L)).thenReturn(true);
 
-        var error = assertThrows(LoiApiException.class,
+        var error = assertThrows(ApiException.class,
                 () -> service.update("a@b.vn", new HoSoRequest("Nguyễn Văn A", "0911111111")));
         assertEquals(HttpStatus.CONFLICT, error.status());
         verify(users, never()).updateProfile(anyLong(), anyString(), anyString());
@@ -59,7 +59,7 @@ class HoSoServiceTest {
         when(users.findByLogin("a@b.vn")).thenReturn(Optional.of(new Account(3L, "a@b.vn", "hash-cu", "active")));
         when(encoder.matches("sai", "hash-cu")).thenReturn(false);
 
-        var error = assertThrows(LoiApiException.class,
+        var error = assertThrows(ApiException.class,
                 () -> service.changePassword("a@b.vn", new DoiMatKhauRequest("sai", "matkhau123", "matkhau123")));
         assertEquals("mat_khau_cu", error.field());
         verify(users, never()).changePassword(anyLong(), anyString());

@@ -1,0 +1,73 @@
+package com.group6.freshfruit.repository;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.stereotype.Repository;
+
+/**
+ * Nhà kính, giống cây, quy trình canh tác. Tên cột trả thẳng ra JSON (snake_case, khớp static/js/farm-owner).
+ * LUỒNG: FarmService -> FarmRepository -> greenhouses, plant_varieties, cultivation_procedures, procedure_stages.
+ */
+@Repository
+public class FarmRepository {
+
+    /** Câu SELECT của một danh sách: cột, FROM ... WHERE, ORDER BY. Chỉ dùng hằng số bên dưới, không ghép input. */
+    public enum DanhSach {
+        NHA_KINH("g.id, g.code, g.name, g.area_m2, g.description, g.status_code, "
+                + "EXISTS (SELECT 1 FROM crop_cycles c WHERE c.greenhouse_id = g.id AND c.occupies_greenhouse = 1) AS occupied",
+                "greenhouses g WHERE g.shop_id = :shop AND (g.code LIKE :q OR g.name LIKE :q)", "g.code"),
+        GIONG_CAY("v.id, v.plant_type_id, v.name, v.traits, v.expected_growth_days, v.suitable_conditions, v.is_active",
+                "plant_varieties v WHERE v.name LIKE :q", "v.name"),
+        QUY_TRINH("p.id, p.plant_type_id, p.name, p.version, p.standards_note, p.status_code, "
+                + "EXISTS (SELECT 1 FROM crop_cycles c WHERE c.procedure_id = p.id) AS used",
+                "cultivation_procedures p WHERE p.name LIKE :q", "p.name, p.version DESC");
+
+        private final String cot;
+        private final String nguon;
+        private final String thuTu;
+
+        DanhSach(String cot, String nguon, String thuTu) {
+            this.cot = cot;
+            this.nguon = nguon;
+            this.thuTu = thuTu;
+        }
+    }
+
+    private final JdbcClient jdbc;
+
+    FarmRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public List<Map<String, Object>> page(DanhSach d, long shopId, String like, int limit, int offset) {
+        return jdbc.sql("SELECT " + d.cot + " FROM " + d.nguon + " ORDER BY " + d.thuTu + " LIMIT :limit OFFSET :offset")
+                .param("shop", shopId).param("q", like).param("limit", limit).param("offset", offset)
+                .query().listOfRows();
+    }
+
+    public long count(DanhSach d, long shopId, String like) {
+        return jdbc.sql("SELECT COUNT(*) FROM " + d.nguon).param("shop", shopId).param("q", like)
+                .query(Long.class).single();
+    }
+
+    public long insert(String sql, Object... params) {
+        var keys = new GeneratedKeyHolder();
+        jdbc.sql(sql).params(params).update(keys);
+        return keys.getKey().longValue();
+    }
+
+    public int update(String sql, Object... params) {
+        return jdbc.sql(sql).params(params).update();
+    }
+
+    public boolean exists(String countSql, Object... params) {
+        return jdbc.sql(countSql).params(params).query(Long.class).single() > 0;
+    }
+
+    public List<Map<String, Object>> rows(String sql, Object... params) {
+        return new ArrayList<>(jdbc.sql(sql).params(params).query().listOfRows());
+    }
+}

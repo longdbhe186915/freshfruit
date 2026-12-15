@@ -1,6 +1,6 @@
 package com.group6.freshfruit.repository;
 
-import com.group6.freshfruit.util.TimKiem;
+import com.group6.freshfruit.util.TextSearch;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -77,13 +77,16 @@ public class VoucherRepository {
                                EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id
                                        AND cv.user_id <=> ?) AS da_luu
                         FROM vouchers v
-                        WHERE NOT EXISTS (SELECT 1 FROM customer_vouchers WHERE voucher_id = v.id) AND v.status_code = 'active'
+                        WHERE (v.total_quantity > 1
+                               OR NOT EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id)
+                               OR (SELECT COUNT(*) FROM customer_vouchers cv WHERE cv.voucher_id = v.id) > 1)
+                          AND v.status_code = 'active'
                           AND v.starts_at <= UTC_TIMESTAMP(3) AND v.ends_at > UTC_TIMESTAMP(3)
                         ORDER BY v.ends_at, v.id DESC""")
                 .param(1, userId, java.sql.Types.BIGINT).query().listOfRows();
     }
 
-    /** Kho voucher cá nhân: voucher đã lưu và voucher riêng được cấp cho chính khách. */
+    /** Inventory voucher cá nhân: voucher đã lưu và voucher riêng được cấp cho chính khách. */
     public List<Map<String, Object>> khoCuaKhach(long userId) {
         return jdbc.sql("""
                         SELECT v.id, v.code, v.name, v.discount_type_code, v.discount_value, v.max_discount,
@@ -129,7 +132,8 @@ public class VoucherRepository {
                         FROM vouchers v
                         WHERE v.id = ? AND v.status_code = 'active'
                           AND v.starts_at <= UTC_TIMESTAMP(3) AND v.ends_at > UTC_TIMESTAMP(3)
-                          AND (NOT EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id)
+                          AND (v.total_quantity > 1
+                               OR NOT EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id)
                                OR EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id AND cv.user_id = ?)
                                OR (SELECT COUNT(*) FROM customer_vouchers cv WHERE cv.voucher_id = v.id) > 1)""")
                 .params(userId, GIOI_HAN_MOI_KHACH, voucherId, userId)
@@ -181,7 +185,7 @@ public class VoucherRepository {
                         rs.getTimestamp("starts_at").toLocalDateTime(), rs.getTimestamp("ends_at").toLocalDateTime(),
                         rs.getString("status_code")))
                 .list().stream()
-                .filter(v -> TimKiem.khopMotTrong(tuKhoa, v.ma(), v.ten()))
+                .filter(v -> TextSearch.khopMotTrong(tuKhoa, v.ma(), v.ten()))
                 .toList();
     }
 
@@ -254,7 +258,7 @@ public class VoucherRepository {
                                       WHERE ur.user_id = u.id AND r.code = 'customer')
                         ORDER BY u.full_name""")
                 .query().listOfRows().stream()
-                .filter(r -> TimKiem.khopMotTrong(tuKhoa,
+                .filter(r -> TextSearch.khopMotTrong(tuKhoa,
                         String.valueOf(r.get("full_name")),
                         String.valueOf(r.get("email")),
                         String.valueOf(r.get("phone"))))

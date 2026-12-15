@@ -1,6 +1,0 @@
-package com.group6.freshfruit.dto;
-
-import jakarta.validation.constraints.Size;
-
-/** Lý do kèm một thao tác (hủy, từ chối đơn...). */
-public record LyDoRequest(@Size(max = 500, message = "Độ dài không hợp lệ (từ {min} đến {max}).") String ly_do) {}

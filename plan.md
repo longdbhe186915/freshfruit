@@ -261,6 +261,12 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [ ] `DonHangService.lichSuMua`: dòng `don_guest` chỉ trả `ma, ngay_dat, ngay_giao, tong_tien, trang_thai, don_guest` (bỏ `khach`, `sdt_khach`, `user_id`, địa chỉ...).
 - [ ] Test Mockito `DonHangCuaToiTest`: dòng guest chỉ có 6 khóa; xem, hủy, xác nhận đã nhận đơn người khác trả 404.
 
+### 9. Chốt nghiệp vụ ngày giao, phí ship, FreshFruit Pay, đơn của tôi (15/12, chưa code)
+- [x] Áp vào SPEC feat-dat-hang (2.3, 2.4, 2.5, 2.6, 2.7, mục mới 2.8 phí ship, 2.9 thông báo, 3–8), `docs/api` (bỏ `khung-gio`, thêm `ngay-giao`, thân `tinh-tam`/`don-hang`, FreshFruit Pay, dòng `don_guest`), business.md (phần của Long, đánh dấu chờ nhóm đồng ý).
+- [ ] Code (chờ duyệt SPEC): `GET /api/dat-hang/ngay-giao`; `DonHangService` kiểm ngày + sức chứa ngày (khóa `delivery_slots` theo id), `slot_id` = NULL; phí ship lẻ/lô (`application.yml`: `freshfruit.ship.nguong-lo-kg`, `phu-phi-lo`); `tinh-tam` trả `loai_don, phi_co_ban, phu_phi_lo, con_thieu_de_mien_phi, giai_thich`; `han_thanh_toan` + món trong combo ở chi tiết.
+- [ ] Giao diện (chờ duyệt SPEC): thẻ chọn ngày, dòng phí ship có giải thích, đổi tên cổng "FreshFruit Pay (mô phỏng)" ở file của Long, đếm ngược + "Tiếp tục thanh toán" ở danh sách/chi tiết, cột phương thức, bỏ ô SKU trống.
+- [ ] Chờ người khác: Tấn (chữ VNPay ở `don-hang-ui.js`, màn shop-owner; Q4 phiếu kho), Ngọc (nhãn/màu `STATUS`, lọc vận đơn theo khung giờ), Hiếu (`sauDangNhap`).
+
 ## Tối ưu tốc độ danh sách sản phẩm công khai (14/12/2026)
 - [x] Đưa lọc sản phẩm đang bán/danh mục hiển thị xuống DB; gom truy vấn biến thể, giá hiện hành, ảnh theo danh sách ID để tránh N+1 qua DB từ xa.
 - [x] Kiểm tra giữ nguyên giá, SKU, ảnh đại diện: test `QuyTacDanhMucTest` (3/3) qua; API trả 35 sản phẩm trong 0,6–1,1 giây qua 4 lần đo (trước đó 6,4–18,4 giây). Homepage và ảnh WebP trả 200.

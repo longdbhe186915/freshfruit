@@ -63,13 +63,17 @@ public class BaoMatConfig {
                 // Cấu hình cửa hàng chỉ Shop Owner, kể cả đọc; đứng trước luật GET quản trị chung.
                 .requestMatchers("/api/quan-tri/cau-hinh/**").hasRole("SHOP_OWNER")
                 // API quản lý danh mục: Staff chỉ đọc, ghi là việc của Shop Owner.
+                .requestMatchers("/api/quan-tri/hoan-tien", "/api/quan-tri/hoan-tien/**").hasRole("SHOP_OWNER")
+                .requestMatchers(HttpMethod.GET,"/api/don-hang/*/hoan-tien").hasRole("CUSTOMER")
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/**").hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF")
                 // Kho: nhân viên lập phiếu mua, kiểm chất lượng và lập phiếu kho; chủ shop cũng được.
                 .requestMatchers(HttpMethod.POST, "/api/quan-tri/phieu-mua", "/api/quan-tri/phieu-kho")
                     .hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF")
                 .requestMatchers(HttpMethod.PATCH, "/api/quan-tri/phieu-mua/dong/*")
                     .hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF")
-                .requestMatchers(HttpMethod.POST, "/api/quan-tri/don-hang/*/xuat-kho", "/api/quan-tri/van-don/*/phan-cong")
+                .requestMatchers(HttpMethod.POST, "/api/quan-tri/don-hang/*/xuat-kho", "/api/quan-tri/van-don/*/phan-cong",
+                                "/api/quan-tri/van-don/*/ban-giao", "/api/quan-tri/van-don/*/giao-lai",
+                                "/api/quan-tri/van-don/*/hoan-kho", "/api/quan-tri/van-don/*/nhan-hoan")
                     .hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF")
                 .requestMatchers("/api/quan-tri/**").hasRole("SHOP_OWNER")
                 .requestMatchers("/api/giao-hang/**").hasAnyRole("DELIVERY_STAFF", "FIELD_STAFF")

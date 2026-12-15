@@ -53,4 +53,28 @@ class DuongDanActorTest {
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString("ngoai-le-thanh-toan"))));
         mvc.perform(get("/shop-owner/ngoai-le-thanh-toan")).andExpect(status().isNotFound());
     }
+
+    @Test
+    void backLinksRenderOnStandaloneAndNotificationPages() throws Exception {
+        String[][] routes = {
+            {"/dat-hang/thanh-cong", "href=\"/don-hang-cua-toi\""},
+            {"/thanh-toan/ket-qua", "href=\"/don-hang-cua-toi\""},
+            {"/tai-khoan/ho-so", "href=\"/\""},
+            {"/diem-thuong", "href=\"/tai-khoan/ho-so\""},
+            {"/kho-voucher", "href=\"/\""},
+            {"/thong-bao", "href=\"/\""},
+            {"/thong-bao/chi-tiet", "href=\"/thong-bao\""},
+            {"/admin/thong-bao", "href=\"/admin/tai-khoan\""},
+            {"/shop-owner/thong-bao", "href=\"/shop-owner/tong-quan\""},
+            {"/shop-owner/doanh-thu", "href=\"/shop-owner/tong-quan\""},
+            {"/shop-owner/don-hang", "href=\"?\""},
+            {"/staff/thong-bao", "href=\"/staff/tong-quan\""},
+            {"/field-staff/thong-bao", "href=\"/field-staff/giao-hang\""}
+        };
+        for (String[] route : routes) {
+            mvc.perform(get(route[0]))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString(route[1])));
+        }
+    }
 }

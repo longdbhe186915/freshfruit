@@ -186,14 +186,23 @@ class DonHangLuongTest {
         long driverId = jdbc.sql("SELECT id FROM users WHERE phone = '0900000004'").query(Long.class).single();
         assertThrows(LoiApiException.class, () -> delivery.start(shipment, driver));
         delivery.assign(shipment, driverId);
+        assertThrows(LoiApiException.class, () -> delivery.start(shipment, driver), "chưa bàn giao không bắt đầu được");
+        delivery.handOver(shipment, driverId, java.time.Instant.parse(jdbc.sql(
+                "SELECT DATE_FORMAT(assigned_at, '%Y-%m-%dT%H:%i:%s.%fZ') FROM shipments WHERE id=?")
+                .param(shipment).query(String.class).single()));
         delivery.start(shipment, driver);
         assertEquals(driverId, jdbc.sql("SELECT delivery_staff_id FROM delivery_attempts WHERE shipment_id = ? AND ended_at IS NULL")
                 .param(shipment).query(Long.class).single());
         assertEquals("delivering", orders.detail(second).get("trang_thai"));
-        delivery.finish(shipment, new HoanTatGiaoRequest("failed", "customer_absent", null, "không có nhà"), driver);
+        delivery.finish(shipment, new HoanTatGiaoRequest("failed", "customer_absent", null, "không có nhà", null), driver);
+        delivery.reschedule(shipment, new com.group6.freshfruit.dto.HenGiaoLaiRequest(java.time.Instant.now().plusSeconds(3600), "Khách hẹn lại", 1L), "staff@freshfruit.test");
+        jdbc.sql("UPDATE shipments SET rescheduled_at=TIMESTAMPADD(SECOND,-1,NOW(3)) WHERE id=?").param(shipment).update();
         delivery.start(shipment, driver);
-        assertThrows(RuntimeException.class, () -> delivery.finish(shipment, new HoanTatGiaoRequest("success", null, List.of(), null), driver), "giao thành công cần ảnh");
-        delivery.finish(shipment, new HoanTatGiaoRequest("success", null, List.of("/uploads/x.jpg"), null), driver);
+        var codTotal = (java.math.BigDecimal) ((java.util.Map<?, ?>) delivery.detailForStaff(shipment, driver)
+                .get("van_don")).get("tong_tien");
+        assertThrows(RuntimeException.class, () -> delivery.finish(shipment,
+                new HoanTatGiaoRequest("success", null, List.of(), null, codTotal), driver), "giao thành công cần ảnh");
+        delivery.finish(shipment, new HoanTatGiaoRequest("success", null, List.of("/uploads/x.jpg"), null, codTotal), driver);
         assertEquals("delivered", orders.detail(second).get("trang_thai"));
         assertEquals("paid", orders.detail(second).get("thanh_toan"), "COD thu tiền khi giao");
         orders.confirmReceived(second, customer);

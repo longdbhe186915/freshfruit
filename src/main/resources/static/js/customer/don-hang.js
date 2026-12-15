@@ -55,7 +55,7 @@
                     <div class="row mt-16"><a class="btn btn-primary" href="/don-hang-cua-toi/${o.id}">Xem đơn hàng</a>
                     <a class="btn btn-outline" href="/san-pham">Tiếp tục mua sắm</a></div></div></div>`;
             } catch (err) {
-                root.innerHTML = `<div class="card empty-state">${esc(err.message)}</div>`;
+                root.innerHTML = `<div class="card empty-state"><p>${esc(err.message)}</p><div class="mt-16"><a class="btn btn-outline" href="/don-hang-cua-toi">Về đơn hàng của tôi</a></div></div>`;
             }
         },
 
@@ -116,7 +116,7 @@
                         draw();
                     });
                 } catch (err) {
-                    root.innerHTML = `<div class="card empty-state">${esc(err.message)}</div>`;
+                    root.innerHTML = `<div class="card empty-state"><p>${esc(err.message)}</p><div class="mt-16"><a class="btn btn-outline" href="/don-hang-cua-toi">Về danh sách đơn</a></div></div>`;
                 }
             };
             $('#cancelReason').innerHTML = ['Đổi ý, không muốn mua nữa', 'Đặt nhầm sản phẩm', 'Muốn đổi địa chỉ hoặc thời gian giao', 'Lý do khác']

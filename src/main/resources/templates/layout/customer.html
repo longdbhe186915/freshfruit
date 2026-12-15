@@ -12,31 +12,46 @@
 
 <!-- ===== Header + nav của khách hàng ===== -->
 <header th:fragment="header(active)" class="site-header">
-    <div class="container">
-        <!-- Hàng trên: liên kết chữ nhỏ. Trên điện thoại là menu thả xuống. -->
-        <nav class="main-nav" aria-label="Điều hướng chính">
-            <a th:href="@{/}" th:classappend="${active == 'home'} ? 'active' : ''">Trang chủ</a>
-            <a th:href="@{/san-pham}" th:classappend="${active == 'shop'} ? 'active' : ''">Sản phẩm</a>
-            <a th:href="@{/don-hang-cua-toi}" th:classappend="${active == 'orders'} ? 'active' : ''">Đơn hàng</a>
-            <a th:href="@{/kho-voucher}" th:classappend="${active == 'voucher'} ? 'active' : ''">Voucher</a>
-            <a th:href="@{/diem-thuong}" th:classappend="${active == 'points'} ? 'active' : ''">Điểm thưởng</a>
-            <a th:href="@{/tai-khoan/ho-so}">Tài khoản</a>
-            <a th:href="@{${notificationUrl}}">Thông báo</a>
-            <a th:unless="${signedIn}" th:href="@{/dang-nhap}">Đăng nhập</a>
-            <form class="contents" th:if="${signedIn}" th:action="@{/dang-xuat}" method="post"><button type="submit">Đăng xuất</button></form>
-        </nav>
-        <!-- Hàng chính: logo, ô tìm kiếm, giỏ hàng. -->
-        <a th:href="@{/}" class="logo">FreshFruit</a>
-        <form class="header-search" th:action="@{/san-pham}" method="get" role="search">
-            <input type="search" name="q" placeholder="Tìm hoa quả..." aria-label="Tìm sản phẩm">
-            <button class="btn btn-primary" type="submit">Tìm</button>
-        </form>
-        <div class="header-actions">
-            <a th:href="@{/gio-hang}" class="header-btn">Giỏ hàng
-                <span class="cart-count" data-cart-count hidden>0</span>
-            </a>
-            <button class="header-btn nav-toggle" type="button"
-                    data-body-toggle="nav-open">Menu</button>
+    <div class="header-main">
+        <div class="container">
+            <a th:href="@{/}" class="logo">FreshFruit</a>
+            <div class="header-nav-bar">
+                <nav class="main-nav" id="customerMainNav" aria-label="Điều hướng chính">
+                    <a th:href="@{/}" th:classappend="${active == 'home'} ? 'active' : ''"
+                       th:attr="aria-current=${active == 'home'} ? 'page' : null">Trang chủ</a>
+                    <a th:href="@{/san-pham}" th:classappend="${active == 'shop'} ? 'active' : ''"
+                       th:attr="aria-current=${active == 'shop'} ? 'page' : null">Sản phẩm</a>
+                    <a th:href="@{/kho-voucher}" th:classappend="${active == 'voucher'} ? 'active' : ''"
+                       th:attr="aria-current=${active == 'voucher'} ? 'page' : null">Voucher</a>
+                </nav>
+            </div>
+            <form class="header-search" th:action="@{/san-pham}" method="get" role="search">
+                <label class="sr-only" for="headerSearchInput">Tìm sản phẩm</label>
+                <input id="headerSearchInput" type="search" name="q" placeholder="Tìm hoa quả theo tên..." autocomplete="off">
+                <button class="btn btn-primary" type="submit">Tìm</button>
+            </form>
+            <div class="header-actions">
+                <a th:unless="${signedIn}" th:href="@{/dang-nhap}" class="header-btn header-auth-btn">Đăng nhập</a>
+                <div class="dropdown header-account" th:if="${signedIn}" data-dropdown>
+                    <button class="header-btn header-account-btn" type="button"
+                            data-dropdown-toggle aria-haspopup="true" aria-expanded="false">Tài khoản</button>
+                    <div class="dropdown-menu" role="menu">
+                        <a th:href="@{/tai-khoan/ho-so}" role="menuitem">Hồ sơ cá nhân</a>
+                        <a th:href="@{/don-hang-cua-toi}" role="menuitem">Đơn hàng của tôi</a>
+                        <a th:href="@{/kho-voucher}" role="menuitem">Kho voucher</a>
+                        <a th:href="@{/diem-thuong}" role="menuitem">Điểm thưởng</a>
+                        <a th:href="@{${notificationUrl}}" role="menuitem">Thông báo <span class="badge badge-warning" data-noti-count hidden>0</span></a>
+                        <form class="contents" th:action="@{/dang-xuat}" method="post">
+                            <button type="submit" role="menuitem">Đăng xuất</button>
+                        </form>
+                    </div>
+                </div>
+                <a th:href="@{/gio-hang}" class="header-btn header-cart-btn">Giỏ hàng
+                    <span class="cart-count" data-cart-count hidden>0</span>
+                </a>
+                <button class="header-btn nav-toggle" type="button"
+                        data-body-toggle="nav-open" aria-controls="customerMainNav" aria-expanded="false">Menu</button>
+            </div>
         </div>
     </div>
 </header>
@@ -45,27 +60,28 @@
 <footer th:fragment="footer" class="site-footer">
     <div class="container">
         <div class="footer-grid">
-            <div>
+            <div class="footer-brand">
                 <a th:href="@{/}" class="logo">FreshFruit</a>
-                <p class="mt-16 footer-intro">Hoa quả tươi sạch, giao trong Hà Nội. Đặt trước 20h, giao trong ngày.</p>
+                <p class="footer-intro">Cửa hàng hoa quả tươi trực tuyến, phục vụ giao hàng trong khu vực Hà Nội.</p>
             </div>
-            <div>
-                <h4>Cửa hàng</h4>
+            <div class="footer-col">
+                <h4>Mua sắm</h4>
+                <a th:href="@{/}">Trang chủ</a>
                 <a th:href="@{/san-pham}">Sản phẩm</a>
                 <a th:href="@{/gio-hang}">Giỏ hàng</a>
-                <a th:href="@{/don-hang-cua-toi}">Đơn hàng của tôi</a>
+                <a th:href="@{/kho-voucher}">Kho voucher</a>
             </div>
-            <div>
+            <div class="footer-col">
+                <h4>Tài khoản</h4>
+                <a th:href="@{/tai-khoan/ho-so}">Hồ sơ cá nhân</a>
+                <a th:href="@{/don-hang-cua-toi}">Đơn hàng của tôi</a>
+                <a th:href="@{/diem-thuong}">Điểm thưởng</a>
+                <a th:href="@{${notificationUrl}}">Thông báo</a>
+            </div>
+            <div class="footer-col">
                 <h4>Hỗ trợ</h4>
                 <a th:href="@{/khieu-nai}">Khiếu nại của tôi</a>
                 <a th:href="@{/danh-gia}">Đánh giá của tôi</a>
-                <a href="#">Câu hỏi thường gặp</a>
-                <a href="#">Chính sách đổi trả</a>
-                <a href="#">Liên hệ</a>
-            </div>
-            <div>
-                <h4>Liên hệ</h4>
-                <a href="#">Hà Nội</a>
             </div>
         </div>
         <div class="copyright">© 2026 FreshFruit · SWP BL5 Group 6</div>
@@ -87,6 +103,7 @@
     <div class="toast-stack" id="toastStack"></div>
     <script th:src="@{/js/main.js}"></script>
     <script th:src="@{/js/shared/ui.js}"></script>
+    <script th:src="@{/js/shared/thong-bao.js}"></script>
     <script th:src="@{/js/demo/cua-hang.js}"></script>
 </th:block>
 </body>

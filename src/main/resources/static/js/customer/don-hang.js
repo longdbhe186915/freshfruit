@@ -38,8 +38,8 @@
             const status = $('#orderStatusFilter');
             status.innerHTML = '<option value="">Tất cả trạng thái</option>' + Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
             const draw = () => {
-                const q = $('#orderSearch').value.trim().toLowerCase();
-                const rows = orders.filter((o) => (!status.value || o.trang_thai === status.value) && o.ma.toLowerCase().includes(q));
+                const q = $('#orderSearch').value;
+                const rows = orders.filter((o) => (!status.value || o.trang_thai === status.value) && khopTuKhoa(o.ma, q));
                 $('#myOrdersEmpty').hidden = rows.length > 0;
                 $('#myOrdersList').innerHTML = rows.map((o) => `<article class="card"><div class="card-body">
                     <div class="row row-between"><strong>${esc(o.ma)}</strong>${statusBadge(o.trang_thai)}</div>

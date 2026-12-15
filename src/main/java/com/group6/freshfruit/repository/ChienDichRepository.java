@@ -1,5 +1,6 @@
 package com.group6.freshfruit.repository;
 
+import com.group6.freshfruit.util.TimKiem;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -44,19 +45,19 @@ public class ChienDichRepository {
     }
 
     public List<ChienDich> cuaShop(long shopId, String trangThai, String tuKhoa) {
-        String pattern = tuKhoa == null ? null : "%" + tuKhoa + "%";
         return jdbc.sql("SELECT " + COT + """
                         FROM campaigns c
                         WHERE c.shop_id = ?
                           AND (? IS NULL OR c.status_code = ?)
-                          AND (? IS NULL OR c.name LIKE ?)
                         ORDER BY c.starts_at DESC, c.id DESC""")
-                .params(shopId, trangThai, trangThai, pattern, pattern)
+                .params(shopId, trangThai, trangThai)
                 .query((rs, n) -> new ChienDich(rs.getLong("id"), rs.getString("name"), rs.getString("banner_url"),
                         rs.getString("description"), rs.getTimestamp("starts_at").toLocalDateTime(),
                         rs.getTimestamp("ends_at").toLocalDateTime(), rs.getString("status_code"),
                         rs.getInt("so_san_pham")))
-                .list();
+                .list().stream()
+                .filter(c -> TimKiem.khop(c.ten(), tuKhoa))
+                .toList();
     }
 
     public Optional<ChienDich> motCuaShop(long shopId, long id) {

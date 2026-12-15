@@ -12,11 +12,11 @@ import java.util.List;
  * Ngày dạng `yyyy-MM-dd` hoặc `yyyy-MM-ddTHH:mm`.
  */
 public record ChienDichRequest(
-        @NotBlank @Size(max = 200) String ten,
-        @Size(max = 500) String banner,
-        @Size(max = 1000) String mo_ta,
-        @NotBlank String bat_dau,
-        @NotBlank String ket_thuc,
+        @NotBlank(message = "Không được để trống.") @Size(max = 200, message = "Độ dài không hợp lệ (từ {min} đến {max}).") String ten,
+        @Size(max = 500, message = "Độ dài không hợp lệ (từ {min} đến {max}).") String banner,
+        @Size(max = 1000, message = "Độ dài không hợp lệ (từ {min} đến {max}).") String mo_ta,
+        @NotBlank(message = "Không được để trống.") String bat_dau,
+        @NotBlank(message = "Không được để trống.") String ket_thuc,
         @NotEmpty(message = "Chọn ít nhất một sản phẩm cho chiến dịch.")
         List<Long> san_pham,
         @Pattern(regexp = "draft|active|ended", message = "Trạng thái chiến dịch không hợp lệ.")

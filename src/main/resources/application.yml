@@ -19,12 +19,14 @@ spring:
     # Tài khoản gửi OTP: đặt biến môi trường MAIL_USERNAME và MAIL_PASSWORD (App Password của Gmail).
     host: ${MAIL_HOST:smtp.gmail.com}
     port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME:}
-    password: ${MAIL_PASSWORD:}
+    username: ${MAIL_USERNAME:nhieu2823@gmail.com}
+    password: ${MAIL_PASSWORD:ebpp kzjs lcco huqq}
     properties:
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
       mail.smtp.starttls.required: true
+      mail.smtp.ssl.trust: smtp.gmail.com
+      mail.smtp.ssl.protocols: TLSv1.2
       mail.smtp.connectiontimeout: 5000
       mail.smtp.timeout: 5000
       mail.smtp.writetimeout: 5000

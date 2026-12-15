@@ -1,5 +1,6 @@
 package com.group6.freshfruit.repository;
 
+import com.group6.freshfruit.util.TimKiem;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -163,7 +164,6 @@ public class VoucherRepository {
 
     /** Danh sách voucher của shop, lọc theo trạng thái lưu trong DB và từ khóa mã/tên. */
     public List<VoucherShop> cuaShop(long shopId, String trangThai, String tuKhoa) {
-        String pattern = tuKhoa == null ? null : "%" + tuKhoa + "%";
         return jdbc.sql("""
                         SELECT """ + COT + """
                                , u.full_name AS nguoi_nhan
@@ -171,9 +171,8 @@ public class VoucherRepository {
                         LEFT JOIN users u ON u.id = (SELECT MIN(cv.user_id) FROM customer_vouchers cv WHERE cv.voucher_id = v.id)
                         WHERE v.shop_id = ?
                           AND (? IS NULL OR v.status_code = ?)
-                          AND (? IS NULL OR v.code LIKE ? OR v.name LIKE ?)
                         ORDER BY v.starts_at DESC, v.id DESC""")
-                .params(shopId, trangThai, trangThai, pattern, pattern, pattern)
+                .params(shopId, trangThai, trangThai)
                 .query((rs, n) -> new VoucherShop(rs.getLong("id"), rs.getString("code"), rs.getString("name"),
                         rs.getString("discount_type_code"), rs.getBigDecimal("discount_value"),
                         rs.getBigDecimal("max_discount"), rs.getBigDecimal("min_order_value"),
@@ -181,7 +180,9 @@ public class VoucherRepository {
                         rs.getObject("nguoi_nhan_id", Long.class), rs.getString("nguoi_nhan"),
                         rs.getTimestamp("starts_at").toLocalDateTime(), rs.getTimestamp("ends_at").toLocalDateTime(),
                         rs.getString("status_code")))
-                .list();
+                .list().stream()
+                .filter(v -> TimKiem.khopMotTrong(tuKhoa, v.ma(), v.ten()))
+                .toList();
     }
 
     public Optional<VoucherShop> motCuaShop(long shopId, long id) {
@@ -245,17 +246,20 @@ public class VoucherRepository {
 
     /** Khách đang hoạt động, để chọn người nhận voucher bồi thường. Lọc theo tên/email/SĐT. */
     public List<Map<String, Object>> khachHoatDong(String tuKhoa) {
-        String pattern = tuKhoa == null ? null : "%" + tuKhoa + "%";
         return jdbc.sql("""
                         SELECT u.id, u.full_name, u.email, u.phone
                         FROM users u
                         WHERE u.status_code = 'active'
                           AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
                                       WHERE ur.user_id = u.id AND r.code = 'customer')
-                          AND (? IS NULL OR u.full_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)
-                        ORDER BY u.full_name
-                        LIMIT 30""")
-                .params(pattern, pattern, pattern, pattern).query().listOfRows();
+                        ORDER BY u.full_name""")
+                .query().listOfRows().stream()
+                .filter(r -> TimKiem.khopMotTrong(tuKhoa,
+                        String.valueOf(r.get("full_name")),
+                        String.valueOf(r.get("email")),
+                        String.valueOf(r.get("phone"))))
+                .limit(30)
+                .toList();
     }
 
     /** Số liệu hiệu quả của một voucher. Tên trường snake_case vì trả thẳng ra JSON cho màn chủ shop. */

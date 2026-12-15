@@ -1,17 +1,19 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /tai-khoan/ho-so
-    -> GiaoDienMauController (chỉ trả view, chưa có service / repository)
+    -> GiaoDienMauController (trả view)
     -> templates/customer/account/ho-so.html
-    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="profile"
-  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+    -> JS: customer/ho-so.js
+  JS gọi: GET /api/ho-so, PATCH /api/ho-so {ho_ten, sdt}, POST /api/mat-khau/doi,
+          GET/POST/PATCH/DELETE /api/ho-so/dia-chi, GET /api/ho-so/tuy-chon-giao-hang.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Hồ sơ cá nhân')}"></head>
 <body data-page="profile">
 <header th:replace="~{layout/customer :: header('')}"></header>
 <main class="container">
-    <div class="page-head mt-24"><div><h1>Tài khoản của tôi</h1><p class="muted">Quản lý hồ sơ và thông tin nhận hàng.</p></div></div>
+    <p class="mt-24 small muted"><a th:href="@{/}" class="link-plain">Quay lại trang chủ</a></p>
+    <div class="page-head"><div><h1>Tài khoản của tôi</h1><p class="muted">Quản lý hồ sơ và thông tin nhận hàng.</p></div></div>
     <div class="account-layout">
         <nav class="card card-body" aria-label="Menu tài khoản">
             <p class="mt-16"><a th:href="@{/tai-khoan/ho-so}">Hồ sơ cá nhân</a></p>
@@ -26,25 +28,83 @@
                 <div class="field"><label for="profileName">Họ và tên</label><input class="input" id="profileName"></div>
                 <div class="field"><label for="profilePhone">Số điện thoại</label><input class="input" id="profilePhone"></div>
                 <div class="field full"><label for="profileEmail">Email</label><input class="input" id="profileEmail" readonly></div>
-                <div class="full"><button class="btn btn-primary" type="button">Lưu thay đổi</button></div>
+                <div class="full"><button class="btn btn-primary" id="profileSave" type="button">Lưu thay đổi</button></div>
             </form></div>
         </section>
         <section class="card" id="dia-chi">
-            <div class="card-header"><h2>Địa chỉ nhận hàng</h2><button class="btn btn-outline btn-sm" type="button">Thêm địa chỉ</button></div>
-            <div class="card-body"><p class="muted">Chưa có địa chỉ.</p></div>
+            <div class="card-header"><h2>Địa chỉ nhận hàng</h2><button class="btn btn-outline btn-sm" type="button" id="addAddress">Thêm địa chỉ</button></div>
+            <div class="card-body" id="addrList"><p class="muted">Đang tải địa chỉ...</p></div>
         </section>
         <section class="card" id="doi-mat-khau">
             <div class="card-header"><h2>Đổi mật khẩu</h2></div>
             <div class="card-body"><form class="form-grid">
-                <div class="field"><label for="currentPassword">Mật khẩu hiện tại</label><input class="input" id="currentPassword" type="password"></div>
-                <div class="field"><label for="profileNewPassword">Mật khẩu mới</label><input class="input" id="profileNewPassword" type="password"></div>
-                <div class="field full"><label for="profileConfirmPassword">Nhập lại mật khẩu mới</label><input class="input" id="profileConfirmPassword" type="password"></div>
-                <div class="full"><button class="btn btn-outline" type="button">Cập nhật mật khẩu</button></div>
+                <div class="field password-field">
+                    <label for="currentPassword">Mật khẩu hiện tại</label>
+                    <div class="password-input">
+                        <input class="input" id="currentPassword" type="password" autocomplete="current-password">
+                        <button class="btn btn-ghost btn-sm password-toggle" type="button" data-toggle-password="currentPassword" aria-label="Hiện mật khẩu">Hiện</button>
+                    </div>
+                </div>
+                <div class="field password-field">
+                    <label for="profileNewPassword">Mật khẩu mới</label>
+                    <div class="password-input">
+                        <input class="input" id="profileNewPassword" type="password" autocomplete="new-password" maxlength="72">
+                        <button class="btn btn-ghost btn-sm password-toggle" type="button" data-toggle-password="profileNewPassword" aria-label="Hiện mật khẩu">Hiện</button>
+                    </div>
+                </div>
+                <div class="field full password-field">
+                    <label for="profileConfirmPassword">Nhập lại mật khẩu mới</label>
+                    <div class="password-input">
+                        <input class="input" id="profileConfirmPassword" type="password" autocomplete="new-password" maxlength="72">
+                        <button class="btn btn-ghost btn-sm password-toggle" type="button" data-toggle-password="profileConfirmPassword" aria-label="Hiện mật khẩu">Hiện</button>
+                    </div>
+                </div>
+                <div class="full"><button class="btn btn-outline" id="passwordSave" type="button">Cập nhật mật khẩu</button></div>
             </form></div>
         </section>
     </div>
 </main>
+
+<div class="modal-backdrop" id="addrModal">
+    <form class="modal" id="addrForm" role="dialog" aria-modal="true" aria-labelledby="addrModalTitle" novalidate>
+        <div class="modal-header">
+            <h3 id="addrModalTitle">Thêm địa chỉ giao hàng</h3>
+            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-grid">
+                <div class="field">
+                    <label for="addrName">Họ tên người nhận</label>
+                    <input class="input" id="addrName" required>
+                </div>
+                <div class="field">
+                    <label for="addrPhone">Số điện thoại</label>
+                    <input class="input" id="addrPhone" required inputmode="tel" placeholder="09xxxxxxxx">
+                </div>
+                <div class="field full">
+                    <label for="addrLine">Số nhà, đường, phường</label>
+                    <input class="input" id="addrLine" required placeholder="12 Phố Huế, phường Ngô Thì Nhậm">
+                </div>
+                <div class="field">
+                    <label for="addrZone">Vùng giao</label>
+                    <select class="select" id="addrZone"></select>
+                    <small>Cửa hàng chỉ giao trong các vùng đã mở.</small>
+                </div>
+                <div class="field">
+                    <label for="addrDefault">Đặt làm mặc định</label>
+                    <input type="checkbox" id="addrDefault">
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" type="button" data-modal-close>Hủy</button>
+            <button class="btn btn-primary" type="submit">Lưu địa chỉ</button>
+        </div>
+    </form>
+</div>
+
 <footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/customer/ho-so.js}"></script>
 </body>
 </html>

@@ -56,7 +56,7 @@
         </th:block>
 
         <div class="nav-label">Khác</div>
-        <a th:href="@{${notificationUrl}}" class="nav-item">Thông báo</a>
+        <a th:href="@{${notificationUrl}}" class="nav-item">Thông báo <span class="badge badge-warning" data-noti-count hidden>0</span></a>
 
     </nav>
     <div class="sidebar-backdrop" data-body-remove="sidebar-open"></div>
@@ -70,7 +70,7 @@
         <div class="admin-search">
             <input type="search" placeholder="Tìm nhanh..." aria-label="Tìm nhanh">
         </div>
-        <a class="header-btn" th:href="@{${notificationUrl}}">Thông báo</a>
+        <a class="header-btn" th:href="@{${notificationUrl}}">Thông báo <span class="badge badge-warning" data-noti-count hidden>0</span></a>
         <div class="dropdown" data-dropdown>
             <button class="user-chip" type="button" data-dropdown-toggle>
                 <span class="avatar">KA</span>
@@ -90,6 +90,7 @@
     <div class="toast-stack" id="toastStack"></div>
     <script th:src="@{/js/main.js}"></script>
     <script th:src="@{/js/shared/ui.js}"></script>
+    <script th:src="@{/js/shared/thong-bao.js}"></script>
     <script th:src="@{/js/demo/cua-hang.js}"></script>
 </th:block>
 </body>

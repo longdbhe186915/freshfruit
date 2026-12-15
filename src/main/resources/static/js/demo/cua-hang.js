@@ -13,14 +13,43 @@
 /* Sản phẩm thật, nạp từ GET /api/san-pham (đang bán). Danh mục suy ra từ chính danh sách này. */
 const CATEGORIES = [];
 const PRODUCTS = [];
-const productsReady = fetch('/api/san-pham')
-    .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
-    .then((list) => list.forEach((x) => {
-        const cat = String(x.danh_muc_id);
-        if (!CATEGORIES.some((c) => c.id === cat)) CATEGORIES.push({ id: cat, name: x.ten_danh_muc });
-        PRODUCTS.push({ id: x.id, name: x.ten, cat, price: Number(x.gia), sku: x.sku_id, unit: x.quy_cach, image: x.anh, desc: x.mo_ta || '', status: 'active' });
-    }))
-    .catch(() => toast('Không tải được danh sách sản phẩm', 'error'));
+function mapStore(x) {
+    return {
+        id: Number(x.id),
+        name: x.ten,
+        cat: String(x.danh_muc_id),
+        price: Number(x.gia),
+        sku: x.sku_id,
+        unit: x.quy_cach,
+        image: x.anh,
+        desc: x.mo_ta || '',
+        seasons: x.mua || [],
+        status: 'active'
+    };
+}
+function rememberCategory(p, tenDanhMuc) {
+    if (!CATEGORIES.some((c) => c.id === p.cat)) CATEGORIES.push({ id: p.cat, name: tenDanhMuc });
+}
+let productsError = false;
+async function loadProducts() {
+    CATEGORIES.length = 0;
+    PRODUCTS.length = 0;
+    productsError = false;
+    try {
+        const res = await fetch('/api/san-pham');
+        if (!res.ok) throw new Error(res.status);
+        const list = await res.json();
+        list.forEach((x) => {
+            const product = mapStore(x);
+            rememberCategory(product, x.ten_danh_muc);
+            PRODUCTS.push(product);
+        });
+    } catch {
+        productsError = true;
+        toast('Không tải được danh sách sản phẩm', 'error');
+    }
+}
+const productsReady = loadProducts();
 
 const CURRENT_CUSTOMER = 'Khách hàng';
 
@@ -47,20 +76,34 @@ const statusBadge = (s) => {
     return `<span class="badge badge-${st.badge}">${st.label}</span>`;
 };
 
-const productById = (id) => PRODUCTS.find((p) => p.id === Number(id));
+const productById = (id) => PRODUCTS.find((p) => String(p.id) === String(id));
 const catName = (id) => CATEGORIES.find((c) => c.id === id)?.name || id;
-// Chưa tải ảnh thì để ô trống.
-const productImg = (p) => p.image ? esc(p.image) : 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+// Thiếu ảnh từ API hoặc ảnh lỗi tải thì dùng ảnh mẫu có sẵn trong dự án.
+const SEASON_LABEL = { spring: 'Xuân', summer: 'Hạ', autumn: 'Thu', winter: 'Đông' };
+const currentSeason = () => {
+    const month = new Date().getMonth() + 1;
+    return month <= 3 ? 'spring' : month <= 6 ? 'summer' : month <= 9 ? 'autumn' : 'winter';
+};
+const FALLBACK_PRODUCT_IMG = '/images/tao.jpg';
+const productImg = (p) => (p && p.image) ? esc(p.image) : FALLBACK_PRODUCT_IMG;
+document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement) || img.dataset.fallbackApplied) return;
+    img.dataset.fallbackApplied = '1';
+    img.src = FALLBACK_PRODUCT_IMG;
+}, true);
 
 /* =====================================================================
    GIỎ HÀNG: lưu trong DB (bảng carts, cart_items), JS chỉ gọi API.
-   Thêm vào giỏ: POST /api/gio-hang/dong {sku_id, so_luong}. Số trên biểu tượng giỏ: GET /api/gio-hang.
+   Thêm vào giỏ: POST /api/gio-hang/dong {sku_id, so_luong}. Số trên biểu tượng giỏ: GET /api/gio-hang (.dong).
+   Khách chưa đăng nhập dùng giỏ tạm (cookie ff_guest), cùng API.
    ===================================================================== */
 async function updateCartBadge() {
-    if (document.getElementById('loginModal')) return; // chưa đăng nhập thì chưa có giỏ
+    if (!$$('[data-cart-count]').length) return; // trang không có giỏ
     const res = await fetch('/api/gio-hang').catch(() => null);
-    if (!res || !res.ok) return;
-    const n = (await res.json()).reduce((sum, l) => sum + l.so_luong, 0);
+    const ct = res?.headers.get('Content-Type') || '';
+    if (!res || !res.ok || !ct.includes('application/json')) return;
+    const n = (await res.json()).dong.reduce((sum, l) => sum + l.so_luong, 0);
     $$('[data-cart-count]').forEach((el) => {
         el.textContent = n;
         el.hidden = !n;
@@ -68,8 +111,7 @@ async function updateCartBadge() {
 }
 
 async function addToCart(id, qty = 1) {
-    // #loginModal chỉ có khi chưa đăng nhập: mời đăng nhập, không thêm vào giỏ.
-    if (document.getElementById('loginModal')) return openModal('loginModal');
+    // Chưa đăng nhập vẫn thêm được: server dùng giỏ tạm theo cookie ff_guest (SPEC feat-dat-hang 2.2).
     const p = productById(id);
     if (!p) return;
     try {
@@ -89,11 +131,11 @@ function productCard(p) {
     <article class="card product-card">
         <a href="/san-pham/${p.id}" class="thumb"><img src="${productImg(p)}" alt="${esc(p.name)}" loading="lazy"></a>
         <div class="body">
-            <div class="small muted">${esc(catName(p.cat))}</div>
+            <div class="product-cat">${esc(catName(p.cat))}${(p.seasons || []).length ? ' · ' + p.seasons.map((s) => esc(SEASON_LABEL[s] || s)).join(', ') : ''}</div>
             <h3><a href="/san-pham/${p.id}" class="link-plain">${esc(p.name)}</a></h3>
             <div class="foot">
-                <span class="price">${money(p.price)} <small>/${esc(p.unit)}</small></span>
-                <button class="btn btn-primary btn-sm" type="button" data-add="${p.id}" aria-label="Thêm ${esc(p.name)} vào giỏ">+</button>
+                <div class="price-row"><span class="price">${money(p.price)}</span><span class="product-unit">/${esc(p.unit)}</span></div>
+                <button class="btn btn-primary btn-sm" type="button" data-add="${p.id}">Thêm vào giỏ</button>
             </div>
         </div>
     </article>`;
@@ -107,12 +149,41 @@ function bindAddButtons(root = document) {
 
 function initHome() {
     const tiles = $('[data-category-tiles]');
-    if (tiles) tiles.innerHTML = CATEGORIES.map((c) => {
-        const first = PRODUCTS.find((p) => p.cat === c.id);
-        return `<a class="category-tile" href="/san-pham?cat=${c.id}"><img src="${productImg(first)}" alt=""><span>${esc(c.name)}</span></a>`;
-    }).join('');
     const grid = $('[data-featured-products]');
-    if (grid) grid.innerHTML = PRODUCTS.slice(0, 12).map(productCard).join('');
+    if (productsError) {
+        if (tiles) tiles.innerHTML = '<p class="muted small home-status">Không tải được danh mục sản phẩm.</p>';
+        if (grid) {
+            grid.innerHTML = '<div class="empty-state home-status"><p>Không tải được danh sách sản phẩm.</p><button class="btn btn-outline btn-sm mt-8" type="button" data-retry-products>Thử lại</button></div>';
+            $('[data-retry-products]', grid)?.addEventListener('click', async () => {
+                if (tiles) tiles.innerHTML = '<p class="muted small home-status">Đang tải danh mục...</p>';
+                grid.innerHTML = '<p class="muted small home-status">Đang tải sản phẩm...</p>';
+                await loadProducts();
+                initHome();
+            });
+        }
+        return;
+    }
+    if (tiles) {
+        tiles.innerHTML = CATEGORIES.length
+            ? CATEGORIES.map((c) => {
+                const first = PRODUCTS.find((p) => p.cat === c.id);
+                const count = PRODUCTS.filter((p) => p.cat === c.id).length;
+                return `<a class="home-cat-card" href="/san-pham?cat=${encodeURIComponent(c.id)}">
+                    <img src="${productImg(first)}" alt="${esc(c.name)}">
+                    <span class="home-cat-info">
+                        <strong>${esc(c.name)}</strong>
+                        <span class="small muted">${num(count)} sản phẩm</span>
+                    </span>
+                </a>`;
+            }).join('')
+            : '<p class="muted small home-status">Chưa có danh mục nào đang hiển thị.</p>';
+    }
+    if (grid) {
+        const inSeason = PRODUCTS.filter((p) => (p.seasons || []).includes(currentSeason()));
+        grid.innerHTML = PRODUCTS.length
+            ? (inSeason.length ? inSeason : PRODUCTS).slice(0, 8).map(productCard).join('')
+            : '<div class="empty-state home-status"><p>Hiện chưa có sản phẩm nào đang mở bán.</p></div>';
+    }
     bindAddButtons();
 }
 
@@ -123,20 +194,26 @@ function initShop() {
     const grid = $('#shopGrid');
     if (!grid) return;
     const params = new URLSearchParams(location.search);
-    const state = { q: params.get('q') || '', cat: params.get('cat') || '', sort: 'default', page: 1 };
+    const state = { q: params.get('q') || '', cat: params.get('cat') || '', season: params.get('mua') || '', sort: 'default', page: 1 };
     const pageSize = 8;
 
     const search = $('#shopSearch');
     const category = $('#shopCategory');
+    const season = $('#shopSeason');
     const sort = $('#shopSort');
     CATEGORIES.forEach((c) => category.add(new Option(c.name, c.id)));
     search.value = state.q;
     category.value = state.cat;
+    if (season) season.value = state.season;
 
     function filtered() {
         let list = [...PRODUCTS];
-        if (state.q) list = list.filter((p) => p.name.toLowerCase().includes(state.q.toLowerCase()));
+        if (state.q) list = list.filter((p) => khopTuKhoa(p.name, state.q));
         if (state.cat) list = list.filter((p) => p.cat === state.cat);
+        if (state.season) list = list.filter((p) => {
+            const seasons = p.seasons || [];
+            return !seasons.length || seasons.includes(state.season);
+        });
         if (state.sort === 'price-asc') list.sort((a, b) => a.price - b.price);
         if (state.sort === 'price-desc') list.sort((a, b) => b.price - a.price);
         if (state.sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
@@ -158,6 +235,7 @@ function initShop() {
     let t;
     search.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { state.q = search.value; state.page = 1; render(); }, 200); });
     category.addEventListener('change', () => { state.cat = category.value; state.page = 1; render(); });
+    if (season) season.addEventListener('change', () => { state.season = season.value; state.page = 1; render(); });
     sort.addEventListener('change', () => { state.sort = sort.value; state.page = 1; render(); });
     render();
 }
@@ -165,11 +243,20 @@ function initShop() {
 /* =====================================================================
    CHI TIẾT SẢN PHẨM
    ===================================================================== */
-function initProductDetail() {
+async function initProductDetail() {
     const root = $('#detailRoot');
     if (!root) return;
-    const id = Number(document.body.dataset.productId);
-    const p = productById(id);
+    const id = Number(document.body.dataset.productId || location.pathname.split('/').pop());
+    let p = productById(id);
+    if (!p && Number.isFinite(id)) {
+        const res = await fetch('/api/san-pham/' + id).catch(() => null);
+        if (res && res.ok) {
+            const x = await res.json();
+            p = mapStore(x);
+            rememberCategory(p, x.ten_danh_muc);
+            if (!productById(p.id)) PRODUCTS.push(p);
+        }
+    }
     if (!p) { root.innerHTML = '<p class="muted">Sản phẩm không còn bán.</p>'; return; }
 
     $('#detailImage').src = productImg(p);
@@ -242,7 +329,7 @@ function initAdminOrders() {
 
     function filtered() {
         let list = items;
-        if (state.q) list = list.filter((o) => o.code.toLowerCase().includes(state.q.toLowerCase()) || o.customer.toLowerCase().includes(state.q.toLowerCase()));
+        if (state.q) list = list.filter((o) => khopTuKhoa(`${o.code} ${o.customer}`, state.q));
         if (state.status) list = list.filter((o) => o.status === state.status);
         return list;
     }
@@ -339,8 +426,7 @@ function initAdminCustomers() {
     function filtered() {
         let list = CUSTOMERS;
         if (state.q) {
-            const q = state.q.toLowerCase();
-            list = list.filter((c) => c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q) || c.phone.includes(q));
+            list = list.filter((c) => khopTuKhoa(`${c.name} ${c.email} ${c.phone}`, state.q));
         }
         if (state.rank) list = list.filter((c) => c.rank === state.rank);
         return list;
@@ -408,7 +494,7 @@ function initAdminPromotions() {
 
     function render() {
         let list = items;
-        if (state.q) list = list.filter((v) => v.code.toLowerCase().includes(state.q.toLowerCase()));
+        if (state.q) list = list.filter((v) => khopTuKhoa(v.code, state.q));
         if (state.status) list = list.filter((v) => v.status === state.status);
 
         tbody.innerHTML = list.map((v) => `
@@ -529,6 +615,7 @@ function initAdminReports() {
    ===================================================================== */
 document.addEventListener('DOMContentLoaded', async () => {
     updateCartBadge();
+    window.addEventListener('cart:changed', updateCartBadge);
     await productsReady;
     const page = document.body.dataset.page;
     const routes = {
@@ -542,5 +629,5 @@ document.addEventListener('DOMContentLoaded', async () => {
         'admin-promotions': initAdminPromotions,
         'admin-reports': initAdminReports
     };
-    if (routes[page]) routes[page]();
+    if (routes[page]) await routes[page]();
 });

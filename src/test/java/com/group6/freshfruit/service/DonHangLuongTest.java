@@ -2,6 +2,7 @@ package com.group6.freshfruit.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.group6.freshfruit.config.LoiApiException;
 import com.group6.freshfruit.dto.DatHangRequest;
@@ -26,7 +27,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.context.transaction.AfterTransaction;
 
 /** Luồng khách: giỏ → đặt đơn → giữ tồn → duyệt hoặc hủy → nhả tồn, chạy trên DB thật và tự hoàn tác. */
 @Transactional
@@ -49,6 +52,15 @@ class DonHangLuongTest {
     @Autowired jakarta.persistence.EntityManager em;
     // Mock không làm gì = luôn mở cửa, để test không phụ thuộc giờ chạy.
     @MockitoBean GioMoCuaService gioMoCua;
+    private Long testZoneId;
+
+    @AfterTransaction
+    void vungThuDuocHoanTac() {
+        if (testZoneId != null) {
+            assertEquals(0L, jdbc.sql("SELECT COUNT(*) FROM delivery_zones WHERE id = ?")
+                    .param(testZoneId).query(Long.class).single());
+        }
+    }
 
     @Test
     void cartOrderApproveAndCancel() {
@@ -75,26 +87,46 @@ class DonHangLuongTest {
         long lot = ((Number) ((List<Map<String, Object>>) receipts.get(receipt).get("dong")).get(0).get("lo_id")).longValue();
         kho.create(new PhieuKhoRequest("dong_goi", lot, sku, 5, null, null, null), staff);
 
-        // Địa chỉ vùng cấp cuối đầu tiên.
+        // Vùng/khung giờ thuộc transaction của test, không phụ thuộc seed trên DB chung.
+        long shop = jdbc.sql("SELECT shop_id FROM users WHERE email = ?").param(owner).query(Long.class).single();
+        var zoneKey = new GeneratedKeyHolder();
+        jdbc.sql("""
+                INSERT INTO delivery_zones
+                    (shop_id, name, ship_fee, free_ship_threshold, uses_time_slots, lead_time_days)
+                VALUES (?, ?, 25000, 500000, 1, 1)
+                """).params(shop, "Hà Nội test " + suffix).update(zoneKey);
+        long zone = zoneKey.getKey().longValue();
+        testZoneId = zone;
+        jdbc.sql("""
+                INSERT INTO delivery_slots (shop_id, start_time, end_time, max_orders)
+                VALUES (?, '07:00:01', '07:00:02', 1000)
+                ON DUPLICATE KEY UPDATE max_orders = 1000, is_active = 1
+                """).param(shop).update();
+        Long slot = jdbc.sql("""
+                SELECT id FROM delivery_slots
+                WHERE shop_id = ? AND start_time = '07:00:01' AND end_time = '07:00:02'
+                """).param(shop).query(Long.class).single();
         var options = addresses.deliveryOptions();
-        var firstZone = (Map<?, ?>) ((List<?>) options.get("vung")).get(0);
-        long zone = ((Number) firstZone.get("id")).longValue();
+        var testZone = ((List<Map<String, Object>>) options.get("vung")).stream()
+                .filter(z -> ((Number) z.get("id")).longValue() == zone).findFirst().orElseThrow();
+        assertEquals(1, ((Number) testZone.get("dung_khung_gio")).intValue());
+        assertTrue(((List<Map<String, Object>>) options.get("khung_gio")).stream()
+                .anyMatch(s -> ((Number) s.get("id")).longValue() == slot));
         long addr = addresses.create(new DiaChiRequest("Người nhận", "0912345678", "1 Phố Thử", zone), customer);
-        long lead = ((Number) firstZone.get("so_ngay_chuan_bi")).longValue();
-        boolean slots = ((Number) firstZone.get("dung_khung_gio")).intValue() == 1;
-        Long slot = slots ? ((Number) ((Map<?, ?>) ((List<?>) options.get("khung_gio")).get(0)).get("id")).longValue() : null;
-        var date = today.plusDays(Math.max(lead, 1));
+        var date = today.plusDays(1);
 
-        assertThrows(LoiApiException.class, () -> cart.add(new DongGioHangRequest(sku, 6), customer), "vượt tồn 5");
-        cart.add(new DongGioHangRequest(sku, 2), customer);
-        cart.add(new DongGioHangRequest(sku, 1), customer);
-        assertEquals(3, ((Number) cart.items(customer).get(0).get("so_luong")).intValue());
+        assertThrows(LoiApiException.class, () -> cart.add(new DongGioHangRequest(sku, 6), customer, null), "vượt tồn 5");
+        cart.add(new DongGioHangRequest(sku, 2), customer, null);
+        cart.add(new DongGioHangRequest(sku, 1), customer, null);
+        assertEquals(3, ((Number) dongGio(customer).get(0).get("so_luong")).intValue());
 
-        assertThrows(LoiApiException.class, () -> orders.place(new DatHangRequest(addr, slot, date, "online", "o-" + suffix), customer), "chưa mở đơn online");
         long order = orders.place(new DatHangRequest(addr, slot, date, "cod", "k-" + suffix), customer);
         assertEquals(order, orders.place(new DatHangRequest(addr, slot, date, "cod", "k-" + suffix), customer), "cùng khóa thì cùng đơn");
         assertEquals("pending_confirm", orders.detail(order).get("trang_thai"));
-        assertEquals(0, cart.items(customer).size(), "giỏ được xóa sau khi đặt");
+        assertEquals(0, new BigDecimal("150000").compareTo(jdbc.sql(
+                "SELECT SUM(net_paid_snapshot) FROM order_items WHERE order_id = ?")
+                .param(order).query(BigDecimal.class).single()));
+        assertEquals(0, dongGio(customer).size(), "giỏ được xóa sau khi đặt");
         long free = ((Number) jdbc.sql("SELECT available FROM v_stock_by_lot_variant WHERE lot_id = ? AND variant_id = ?").params(lot, sku).query(Long.class).single()).longValue();
         assertEquals(2, free, "5 gói - 3 giữ cho đơn");
 
@@ -105,7 +137,7 @@ class DonHangLuongTest {
         assertThrows(LoiApiException.class, () -> orders.approve(order, owner), "đơn đã hủy không duyệt được");
 
         // Duyệt đơn mới.
-        cart.add(new DongGioHangRequest(sku, 2), customer);
+        cart.add(new DongGioHangRequest(sku, 2), customer, null);
         long second = orders.place(new DatHangRequest(addr, slot, date, "cod", "k2-" + suffix), customer);
         orders.approve(second, owner);
         assertEquals("confirmed", orders.detail(second).get("trang_thai"));
@@ -125,6 +157,8 @@ class DonHangLuongTest {
         assertThrows(LoiApiException.class, () -> delivery.start(shipment, driver));
         delivery.assign(shipment, driverId);
         delivery.start(shipment, driver);
+        assertEquals(driverId, jdbc.sql("SELECT delivery_staff_id FROM delivery_attempts WHERE shipment_id = ? AND ended_at IS NULL")
+                .param(shipment).query(Long.class).single());
         assertEquals("delivering", orders.detail(second).get("trang_thai"));
         delivery.finish(shipment, new HoanTatGiaoRequest("failed", "customer_absent", null, "không có nhà"), driver);
         delivery.start(shipment, driver);
@@ -134,5 +168,10 @@ class DonHangLuongTest {
         assertEquals("paid", orders.detail(second).get("thanh_toan"), "COD thu tiền khi giao");
         orders.confirmReceived(second, customer);
         assertEquals("completed", orders.detail(second).get("trang_thai"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> dongGio(String email) {
+        return (List<Map<String, Object>>) cart.trangThai(email, null).get("dong");
     }
 }

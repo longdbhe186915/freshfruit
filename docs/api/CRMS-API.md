@@ -355,7 +355,7 @@ Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng 
 |---|---|---|
 | GET `/api/ho-so/tuy-chon-giao-hang` | khách | `{vung[{id,ten,phi_ship,mien_phi_tu,dung_khung_gio,so_ngay_chuan_bi}], khung_gio[{id,tu,den}]}` |
 | GET/POST `/api/ho-so/dia-chi`, PATCH/DELETE `/{id}`, PATCH `/{id}/mac-dinh` | khách | Body thêm/sửa: `{ten_nguoi_nhan, sdt, dia_chi, vung_id}` |
-| GET `/api/gio-hang` | khách | Dòng: `{id, sku_id, ten, so_luong, gia_luc_them, gia_hien_tai, con_ban, ton_kha_dung}` |
+| GET `/api/gio-hang` | khách | `{dong, can_hoi_gop, so_dong_gio_tam}`; mỗi dòng `{id, sku_id, combo_id, ten, so_luong, gia_luc_them, gia_hien_tai, con_ban, ton_kha_dung}` |
 | POST `/api/gio-hang/dong` | khách | `{sku_id, so_luong}` cộng dồn; lỗi 409 nếu ngừng bán hoặc vượt tồn |
 | PATCH/DELETE `/api/gio-hang/dong/{id}`, DELETE `/api/gio-hang`, POST `/api/gio-hang/chap-nhan-gia-moi` | khách | Đổi số lượng `{so_luong}`, xóa, xóa hết, nhận giá mới |
 | POST `/api/don-hang` | khách | `{dia_chi_id, khung_gio_id?, ngay_giao, phuong_thuc: cod|online, khoa_chong_trung}` -> `{id}`. Giữ tồn theo lô hạn gần nhất |

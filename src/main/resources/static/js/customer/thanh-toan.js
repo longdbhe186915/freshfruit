@@ -25,7 +25,7 @@
 
     async function load() {
         [items, addresses, options, wallets, pointSummary] = await Promise.all([
-            fetch('/api/gio-hang').then((r) => r.json()),
+            fetch('/api/gio-hang').then((r) => r.json()).then((gio) => gio.dong),
             fetch('/api/ho-so/dia-chi').then((r) => r.json()),
             fetch('/api/ho-so/tuy-chon-giao-hang').then((r) => r.json()),
             fetch('/api/ho-so/voucher').then((r) => (r.ok ? r.json() : [])),

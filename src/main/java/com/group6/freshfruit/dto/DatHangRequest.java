@@ -11,11 +11,11 @@ import java.time.LocalDate;
  * `voucher_id` và `diem_su_dung` để trống được: đơn cũ hoặc khách không dùng khuyến mãi vẫn đặt như trước.
  */
 public record DatHangRequest(
-        @NotNull Long dia_chi_id,
+        @NotNull(message = "Bắt buộc chọn hoặc nhập.") Long dia_chi_id,
         Long khung_gio_id,
-        @NotNull LocalDate ngay_giao,
-        @NotBlank @Pattern(regexp = "cod|online") String phuong_thuc,
-        @NotBlank String khoa_chong_trung,
+        @NotNull(message = "Bắt buộc chọn hoặc nhập.") LocalDate ngay_giao,
+        @NotBlank(message = "Không được để trống.") @Pattern(regexp = "cod|online", message = "Định dạng không hợp lệ.") String phuong_thuc,
+        @NotBlank(message = "Không được để trống.") String khoa_chong_trung,
         Long voucher_id,
         @PositiveOrZero(message = "Số điểm không được âm.") Integer diem_su_dung) {
 

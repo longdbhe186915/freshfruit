@@ -32,12 +32,15 @@ public class GiaoHangService {
     private final DonHangRepository orders;
     private final NguoiDungRepository users;
     private final ObjectMapper json;
+    private final ThongBaoService notifications;
 
-    GiaoHangService(GiaoHangRepository shipping, DonHangRepository orders, NguoiDungRepository users, ObjectMapper json) {
+    GiaoHangService(GiaoHangRepository shipping, DonHangRepository orders, NguoiDungRepository users,
+            ObjectMapper json, ThongBaoService notifications) {
         this.shipping = shipping;
         this.orders = orders;
         this.users = users;
         this.json = json;
+        this.notifications = notifications;
     }
 
     @Transactional(readOnly = true)
@@ -59,13 +62,17 @@ public class GiaoHangService {
 
     public void assign(long shipmentId, long staffId) {
         if (!shipping.isDeliveryStaff(staffId)) throw LoiApiException.invalid("nhan_vien_id", "Không phải nhân viên giao hàng đang hoạt động.");
-        String status = (String) find(shipmentId).get("trang_thai");
+        var shipment = find(shipmentId);
+        String status = (String) shipment.get("trang_thai");
         if (status.equals("created")) {
             shipping.moveShipment(shipmentId, "created", "assigned");
         } else if (!status.equals("assigned")) {
             throw LoiApiException.conflict(null, "Vận đơn đã giao đi, không đổi người được.");
         }
         shipping.assign(shipmentId, staffId);
+        notifications.gui(staffId, "order_status", "Được phân công vận đơn " + shipment.get("ma_van_don"),
+                "Bạn được phân công giao đơn " + shipment.get("ma_don") + ".",
+                "{\"order_id\":" + shipment.get("don_id") + "}");
     }
 
     /** Bắt đầu một lần giao (cả giao lại sau thất bại): vận đơn sang đang giao, đơn sang đang giao. */
@@ -75,13 +82,17 @@ public class GiaoHangService {
         if (!status.equals("assigned") && !status.equals("failed")) throw LoiApiException.conflict(null, "Vận đơn không ở trạng thái bắt đầu giao được.");
         shipping.moveShipment(shipmentId, status, "in_transit");
         shipping.markHandedOver(shipmentId);
-        shipping.startAttempt(shipmentId);
+        shipping.startAttempt(shipmentId, user(email));
         long orderId = ((Number) shipment.get("don_id")).longValue();
         // Lần giao đầu đổi đơn sang đang giao; giao lại thì đơn đã ở đó.
         if (orders.status(orderId).filter("shipped_out"::equals).isPresent()
                 && orders.changeStatus(orderId, "shipped_out", "delivering", null, user(email)) == 0) {
             throw LoiApiException.conflict(null, "Đơn đã đổi trạng thái, hãy tải lại.");
         }
+        orders.ownerOf(orderId).ifPresent(ownerId -> notifications.gui(ownerId, "order_status",
+                "Đơn " + shipment.get("ma_don") + " đang được giao",
+                "Nhân viên giao hàng đang trên đường giao đơn đến bạn.",
+                "{\"order_id\":" + orderId + "}"));
     }
 
     public void finish(long shipmentId, HoanTatGiaoRequest form, String email) {
@@ -101,6 +112,15 @@ public class GiaoHangService {
         if (success) {
             if (orders.changeStatus(orderId, "delivering", "delivered", null, userId) == 0) throw LoiApiException.conflict(null, "Đơn không ở trạng thái đang giao.");
             if (cod) orders.setPaymentStatus(orderId, "paid");
+            orders.ownerOf(orderId).ifPresent(ownerId -> notifications.gui(ownerId, "order_status",
+                    "Đơn " + shipment.get("ma_don") + " đã giao thành công",
+                    "Đơn hàng đã được giao tới bạn. Hãy xác nhận đã nhận hàng để tích điểm nhé!",
+                    "{\"order_id\":" + orderId + "}"));
+        } else {
+            orders.ownerOf(orderId).ifPresent(ownerId -> notifications.gui(ownerId, "order_status",
+                    "Giao đơn " + shipment.get("ma_don") + " chưa thành công",
+                    "Nhân viên giao hàng sẽ liên hệ để giao lại cho bạn.",
+                    "{\"order_id\":" + orderId + "}"));
         }
     }
 

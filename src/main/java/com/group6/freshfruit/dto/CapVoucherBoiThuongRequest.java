@@ -14,14 +14,14 @@ import java.math.BigDecimal;
  */
 public record CapVoucherBoiThuongRequest(
         @NotNull(message = "Chọn khách nhận voucher.") Long nguoi_nhan_id,
-        @NotBlank @Pattern(regexp = "[A-Z0-9_-]{3,50}", message = "Mã chỉ gồm chữ in hoa, số, gạch.")
+        @NotBlank(message = "Không được để trống.") @Pattern(regexp = "[A-Z0-9_-]{3,50}", message = "Mã chỉ gồm chữ in hoa, số, gạch.")
         String ma,
-        @NotBlank @Size(max = 200) String ten,
-        @NotBlank @Pattern(regexp = "percent|fixed", message = "Loại giảm phải là percent hoặc fixed.")
+        @NotBlank(message = "Không được để trống.") @Size(max = 200, message = "Độ dài không hợp lệ (từ {min} đến {max}).") String ten,
+        @NotBlank(message = "Không được để trống.") @Pattern(regexp = "percent|fixed", message = "Loại giảm phải là percent hoặc fixed.")
         String loai,
-        @NotNull @DecimalMin(value = "0.01", message = "Giá trị giảm phải lớn hơn 0.")
+        @NotNull(message = "Bắt buộc chọn hoặc nhập.") @DecimalMin(value = "0.01", message = "Giá trị giảm phải lớn hơn 0.")
         BigDecimal gia_tri,
         @DecimalMin(value = "0.01", message = "Trần giảm phải lớn hơn 0.") BigDecimal tran_giam,
         @DecimalMin(value = "0", message = "Đơn tối thiểu không được âm.") BigDecimal don_toi_thieu,
-        @NotBlank String ket_thuc,
-        @Size(max = 300) String ly_do) {}
+        @NotBlank(message = "Không được để trống.") String ket_thuc,
+        @Size(max = 300, message = "Độ dài không hợp lệ (từ {min} đến {max}).") String ly_do) {}

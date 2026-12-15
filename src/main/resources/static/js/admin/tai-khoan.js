@@ -36,7 +36,7 @@
         filters: [
             {
                 name: 'tuKhoa', html: BO.search('tuKhoa', 'Tên, email hoặc số điện thoại'),
-                test: (u, v) => `${u.hoTen} ${u.email} ${u.soDienThoai}`.toLowerCase().includes(v.trim().toLowerCase())
+                test: (u, v) => khopTuKhoa(`${u.hoTen} ${u.email} ${u.soDienThoai}`, v)
             },
             { name: 'vaiTro', html: BO.filter('vaiTro', 'Tất cả vai trò', VAI_TRO), test: (u, v) => coVaiTro(u, v) },
             { name: 'trangThai', html: BO.filter('trangThai', 'Mọi trạng thái', Object.entries(TRANG_THAI).map(([ma, [ten]]) => [ma, ten])), test: (u, v) => u.trangThai === v }

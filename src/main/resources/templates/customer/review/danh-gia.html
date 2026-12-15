@@ -9,7 +9,7 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Đánh giá của tôi')}"></head>
 <body data-page="ngoc-review" data-admin="false">
-<header th:replace="~{layout/customer :: header('orders')}"></header><main class="container section"><div class="page-head"><div><h1>Đánh giá của tôi</h1><p class="muted">Giao diện demo · dữ liệu mô phỏng lưu trong trình duyệt</p></div><div id="ngocActions"></div></div>
+<header th:replace="~{layout/customer :: header('orders')}"></header><main class="container section"><p class="small muted"><a th:href="@{/don-hang-cua-toi}" class="link-plain">Quay lại đơn hàng</a></p><div class="page-head"><div><h1>Đánh giá của tôi</h1><p class="muted">Giao diện demo · dữ liệu mô phỏng lưu trong trình duyệt</p></div><div id="ngocActions"></div></div>
 <div id="ngocStats" class="stat-grid"></div>
 <div id="ngocToolbar" class="toolbar"></div>
 <div id="ngocContent" aria-live="polite"></div></main><footer th:replace="~{layout/customer :: footer}"></footer>

@@ -44,7 +44,8 @@ class HuyQuaHanTest {
         people = mock(NguoiDungRepository.class);
         points = mock(DiemThuongService.class);
         service = new DonHangService(orders, mock(GioHangRepository.class), mock(DiaChiRepository.class), people,
-                mock(VoucherService.class), points, mock(ComboRepository.class), mock(GioMoCuaService.class), CLOCK);
+                mock(VoucherService.class), points, mock(ComboRepository.class), mock(GioMoCuaService.class), CLOCK,
+                mock(ThongBaoService.class));
     }
 
     @Test

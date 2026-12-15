@@ -9,6 +9,8 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Tài khoản mẫu cho từng actor, tạo lúc khởi động nếu chưa có.
@@ -30,18 +32,28 @@ class TaiKhoanDemo implements ApplicationRunner {
         {"staff", "0900000003", "staff@freshfruit.test", "Nhân Viên Mẫu"},
         {"delivery_staff", "0900000004", "giaohang@freshfruit.test", "Giao Hàng Mẫu"},
         {"customer", "0900000005", "khach@freshfruit.test", "Khách Mẫu"},
+        {"farm_owner", "0900000006", "farmowner@freshfruit.test", "Chủ Trang Trại Mẫu"},
+        {"field_staff", "0900000007", "fieldstaff@freshfruit.test", "Nhân Viên Hiện Trường Mẫu"},
     };
 
     private final NguoiDungRepository users;
     private final XacThucService auth;
+    private final JdbcClient jdbc;
 
-    TaiKhoanDemo(NguoiDungRepository users, XacThucService auth) {
+    TaiKhoanDemo(NguoiDungRepository users, XacThucService auth, JdbcClient jdbc) {
         this.users = users;
         this.auth = auth;
+        this.jdbc = jdbc;
     }
 
     @Override
+    @Transactional
     public void run(ApplicationArguments args) {
+        // Role demo mới chưa có màn quản lý riêng; không gán thêm quyền shop_owner/admin.
+        jdbc.sql("""
+                INSERT INTO roles (code, name) VALUES ('farm_owner', 'Chủ trang trại')
+                ON DUPLICATE KEY UPDATE code = roles.code
+                """).update();
         for (String[] a : ACCOUNTS) {
             if (users.existsByPhone(a[1]) || users.existsByEmail(a[2])) continue;
             Long shopId = a[0].equals("customer") ? null : users.defaultShopId();

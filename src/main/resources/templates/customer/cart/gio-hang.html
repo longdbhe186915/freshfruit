@@ -11,7 +11,8 @@
 <header th:replace="~{layout/customer :: header('shop')}"></header>
 
 <main class="container">
-    <div class="page-head mt-24">
+    <p class="mt-24 small muted"><a th:href="@{/san-pham}" class="link-plain">Quay lại sản phẩm</a></p>
+    <div class="page-head">
         <div>
             <h1>Giỏ hàng</h1>
             <p class="muted">Kiểm tra sản phẩm trước khi thanh toán. Giá chốt ở bước đặt hàng.</p>
@@ -56,6 +57,23 @@
         </aside>
     </div>
 </main>
+
+<!-- Hỏi gộp giỏ tạm (khách vừa đăng nhập, cả hai giỏ đều có hàng). Đóng mà không chọn: lần sau mở giỏ hỏi lại. -->
+<div class="modal-backdrop" id="mergeModal">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="mergeTitle">
+        <div class="modal-header">
+            <h3 id="mergeTitle">Bạn có giỏ hàng tạm</h3>
+            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Để sau</button>
+        </div>
+        <div class="modal-body">
+            <p id="mergeText"></p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" type="button" data-merge="bo">Bỏ giỏ tạm</button>
+            <button class="btn btn-primary" type="button" data-merge="gop">Gộp vào giỏ của bạn</button>
+        </div>
+    </div>
+</div>
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>

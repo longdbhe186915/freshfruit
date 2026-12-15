@@ -68,6 +68,40 @@ public class XacThucService implements UserDetailsService {
         return users.pendingId(email).map(otp::newCode).orElse(null);
     }
 
+    /**
+     * Bắt đầu quên mật khẩu cho tài khoản đang active.
+     * Trả mã 6 số để gửi email; null nếu chưa đủ 60 giây; chuỗi rỗng nếu không gửi (email không tồn tại / không active).
+     */
+    @Transactional
+    public String startPasswordReset(String email) {
+        var account = users.findByLogin(email.trim());
+        if (account.isEmpty() || !"active".equals(account.get().status())) return "";
+        return otp.newCode(account.get().id(), OtpService.DAT_LAI);
+    }
+
+    /** Xác nhận OTP quên mật khẩu rồi đổi mật khẩu. */
+    @Transactional
+    public void resetPassword(String email, String code, String newPassword, String confirm) {
+        String neu = newPassword == null ? "" : newPassword;
+        if (neu.length() < 8 || neu.length() > 72) {
+            throw LoiApiException.invalid("mat_khau_moi", "Mật khẩu từ 8 đến 72 ký tự.");
+        }
+        if (!neu.equals(confirm)) {
+            throw LoiApiException.invalid("xac_nhan", "Mật khẩu nhập lại không khớp.");
+        }
+        var account = users.findByLogin(email.trim())
+                .orElseThrow(() -> LoiApiException.invalid("ma_otp", "Mã không đúng hoặc đã hết hiệu lực."));
+        if (!"active".equals(account.status())) {
+            throw LoiApiException.invalid("ma_otp", "Mã không đúng hoặc đã hết hiệu lực.");
+        }
+        if (!otp.verifyReset(account.id(), code.trim())) {
+            throw LoiApiException.invalid("ma_otp", "Mã không đúng hoặc đã hết hiệu lực. Sau 5 lần sai, hãy gửi lại mã mới.");
+        }
+        if (users.changePassword(account.id(), encoder.encode(neu)) != 1) {
+            throw LoiApiException.conflict(null, "Không đổi được mật khẩu, hãy thử lại.");
+        }
+    }
+
     public boolean phoneTaken(String phone, String email) {
         return users.phoneUsed(phone, email.trim());
     }

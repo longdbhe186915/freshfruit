@@ -6,7 +6,7 @@
  */
 (() => {
     const available = (s) => s.thuc_te - s.dang_giu;
-    const has = (text, v) => String(text).toLowerCase().includes(v.trim().toLowerCase());
+    const has = (text, v) => khopTuKhoa(text, v);
 
     const table = BO.list(BO.app, {
         heads: ['SKU', 'Sản phẩm', 'Lô', 'Thực tế', 'Đang giữ', 'Khả dụng', 'Thao tác'],

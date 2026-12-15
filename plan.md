@@ -1,5 +1,44 @@
 # plan.md — Việc đang làm
 
+## Sắp xếp header thống nhất (14/12/2026)
+- [x] Gộp logo/menu/tìm kiếm/tài khoản vào một hàng desktop; bỏ dải nav xanh đậm, nhấn xanh ở logo/active/giỏ hàng, độ cao 44px; tablet/mobile tách tìm kiếm và menu thu gọn.
+- [x] GiaoHangDemoControllerTest và DuongDanActorTest qua; HTTP trang chủ/sản phẩm/đăng nhập/CSS trả 200. Đăng nhập khách và giỏ hàng trả 200, trạng thái tài khoản đúng, nav không trùng. Browser host vẫn không kết nối được nên chưa xác minh trực quan/responsive. Chưa commit/push.
+
+## Hero một ảnh đồng nhất (14/12/2026)
+- [x] Thay collage bằng ảnh giỏ trái cây tạo riêng, bố cục xanh nhạt/chữ xanh đậm, CTA xanh; chỉnh responsive trong phạm vi hero.
+- [x] GiaoHangDemoControllerTest và DuongDanActorTest qua; git diff --check qua. Homepage/ảnh mới trả HTTP 200, xác nhận CSS mới và không còn collage trong HTML. Chưa kiểm tra trực quan browser do công cụ không kết nối ở lượt trước; chưa commit/push.
+
+## Tăng nhận diện xanh cho homepage (14/12/2026)
+- [x] Hero xanh đậm, nav xanh, danh mục/voucher xanh nhạt, footer homepage xanh; chỉnh typography, CTA phụ, focus và khoảng cách, giữ thay đổi FE đang có.
+- [x] Maven offline verify (loại nhóm db) qua; HTTP homepage/sản phẩm/đăng nhập/CSS và 3 ảnh hero trả 200, xác nhận CSS/HTML mới đang được phục vụ. Công cụ browser/native không kết nối được nên chưa kiểm tra trực quan desktop/mobile. Chưa commit/push.
+
+## Thiết kế lại giao diện trang chủ & khung khách hàng FreshFruit (14/12/2026)
+- [x] Thiết kế lại `templates/layout/customer.html` và `static/css/main.css`: header sáng 2 tầng căn lề `.container` (Logo trái, thanh tìm kiếm 44px thống nhất ở giữa, `Tài khoản` dropdown / `Đăng nhập` + `Giỏ hàng` phải; nav `Trang chủ`, `Sản phẩm`, `Voucher`), footer sáng 4 cột gọn (bỏ link `#`), vùng bấm `>= 44px` trên mobile, `top: 100%` cho menu thu gọn.
+- [x] Thiết kế lại `templates/guest/home/index.html` và CSS giới hạn trong `body[data-page="home"]`: Hero sáng gọn với 1 CTA chính `Mua sắm ngay`, danh mục ngang tự cân đối kèm số lượng sản phẩm, lưới sản phẩm 4/3/2 cột đồng đều chiều cao (`4 / 3`, tên tối đa 2 dòng, giá và đơn vị không gãy hàng), khối combo tự ẩn khi trống, khối voucher có đủ trạng thái loading/rỗng/lỗi; bỏ section 3 thẻ thừa ở cuối trang.
+- [x] Cập nhật `static/js/shared/ui.js`, `static/js/demo/cua-hang.js`, `static/js/customer/combo-cong-khai.js`, `static/js/customer/voucher-cong-khai.js`, `templates/customer/voucher/kho-voucher.html`: đồng bộ `aria-expanded`, fallback ảnh lỗi qua listener không dùng `onerror=`, sửa lỗi `updateCartBadge()` fetch `/api/gio-hang` trên `/dang-nhap`, giữ trạng thái loading/rỗng/lỗi kèm nút thử lại.
+- [x] Kiểm tra: `node --check`, `mvn -o verify -DexcludedGroups=db` (114 test qua), và kiểm tra trình duyệt trực tiếp ở 1440px, 768px, 375px (cả khách chưa đăng nhập và `khach@freshfruit.test`), trang `/san-pham`, `/san-pham/44`, `/gio-hang`, `/dang-nhap`. Chưa commit/push.
+
+## Cải thiện frontend homepage FreshFruit (14/12/2026)
+- [x] Cập nhật `templates/guest/home/index.html`: chỉnh thứ tự script vào trong `<body>`, phân cấp hero/danh mục/sản phẩm/combo/voucher rõ ràng, bỏ cam kết chưa xác nhận, thêm trạng thái tải/rỗng/lỗi.
+- [x] Cập nhật `templates/layout/customer.html` và `static/css/main.css`: bật thanh tìm kiếm header ở 375px/768px không chồng menu, thêm style giới hạn trong `body[data-page="home"]` cho hero, lưới danh mục, thẻ sản phẩm/combo đồng nhất và responsive 375px/768px/1440px.
+- [x] Cập nhật `static/js/demo/cua-hang.js`, `static/js/customer/combo-cong-khai.js`, `static/js/customer/voucher-cong-khai.js`: thêm trạng thái loading/rỗng/lỗi, ảnh fallback có sẵn, nút chữ "Thêm vào giỏ", đồng bộ `money()` và badge giỏ hàng (`cart:changed`), hỗ trợ lưu voucher trực tiếp khi đã đăng nhập.
+- [x] Kiểm tra thực tế: `mvn -o verify -DexcludedGroups=db` (114 test qua), `node --check`, và kiểm tra trình duyệt tại `http://localhost:8080` ở 1440px, 768px, 375px (không tràn ngang, không lỗi Console/Network). Chưa có dữ liệu combo mở bán và voucher công khai đang phát trên DB hiện tại nên 2 trạng thái có dữ liệu của khối đó chưa kiểm tra trực tiếp; chưa kiểm tra phiên đã đăng nhập trên trình duyệt. Chưa commit/push theo yêu cầu.
+
+## Tài khoản demo theo yêu cầu Quốc Thái (14/12/2026)
+- [x] Bổ sung farm_owner và tài khoản Farm Owner/Field Staff vào seed demo trong transaction; giữ quyền mặc định hiện có.
+- [x] mvn verify: 120 test qua; chạy lại TaiKhoanDemoTest sau khi thêm transaction cũng qua. Kiểm role, BCrypt và seed chạy lại không tạo trùng.
+- [x] HTTP đăng nhập Farm Owner về /, Field Staff về /field-staff/giao-hang; cả hai bị chặn trang Admin (403). Farm Owner chưa có module quản lý riêng trên nhánh này.
+
+## Chạy thử với Railway (13/12/2026)
+- [x] Ghi delivery_staff_id của nhân viên đã xác thực vào lần giao; test kiểm người giao được lưu.
+- [x] Sửa INSERT dòng đơn SKU/combo thiếu net_paid_snapshot theo schema; test luồng xác nhận snapshot tiền thực trả.
+- [x] Test đặt hàng tạo vùng/khung giờ riêng trong transaction; seed vùng Hà Nội demo idempotent theo DEMO_ACCOUNTS; kiểm tra rollback và chạy lại.
+- [x] mvn verify: 119 test qua, 0 lỗi, 0 bỏ qua; HTTP đăng nhập khách và API vùng/khung giờ demo hoạt động. git diff --check qua.
+- [x] Cập nhật future/ngoc bằng fast-forward từ origin/develop.
+- [x] Bỏ ánh xạ packaging_code không tồn tại trong schema và giá trị gán cố định không được dùng.
+- [x] Khởi động với Railway; trang chủ localhost:8080 trả HTTP 200.
+- [x] Khắc phục lỗi ban đầu thiếu vùng giao, net_paid_snapshot và delivery_staff_id; không sửa schema/SQL.
+
 Agent cập nhật sau mỗi bước.
 
 ## Kế hoạch
@@ -196,3 +235,40 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [x] `DonHangService.donQuaHan`, `huyQuaHan` (mỗi đơn một transaction): `DonHangRepository.cancelOverdue` một UPDATE có điều kiện (`pending_payment`, quá hạn theo NOW(3)) → `cancelled`, `expired`, lý do "Quá hạn thanh toán", người đổi NULL; rồi phiếu `release` (`created_by` = khách của đơn) và `hoanDiemKhiHuy`.
 - [x] Test Mockito: `HuyDonQuaHanJobTest` (1), `HuyQuaHanTest` (2). `mvn -o clean verify` 150 test, chỉ 4 test DB lỗi do `packaging_code`.
 - [x] Một đồng hồ cho mọi mốc hạn: `config/DongHoConfig` (bean `Clock`, múi Asia/Ho_Chi_Minh), `ThoiGian.utc(clock)` để ghi/so cột datetime (UTC). `place()` tự tính `payment_due_at` = bây giờ + `holdMinutes`; `overdueOnline`/`cancelOverdue` nhận `now` làm tham số (`payment_due_at < ?`), không còn NOW() trong SQL so hạn. `GioMoCuaService`, `ThanhToanService` dùng bean thay cho đồng hồ tự tạo. Test: đúng hạn vẫn nhận thanh toán, job truyền đúng mốc. `mvn -o clean verify` 154 test, chỉ 4 test DB lỗi do `packaging_code`.
+
+### 5. Giỏ khách và gộp giỏ (SPEC 2.2, phần không phụ thuộc Hiếu)
+- [ ] `service/GopGio` (thuần): `gop(giỏ tài khoản, giỏ tạm)` cộng số lượng theo biến thể/combo, tối đa 99; `quyetDinh(tạm có hàng, tài khoản có hàng, từ thanh toán)` → KHONG_LAM_GI / CHUYEN_HET / GOP_VA_THANH_TOAN / HOI. Test.
+- [ ] `util/GioKhachCookie`: cookie `ff_guest` (64 ký tự ngẫu nhiên, HttpOnly, 7 ngày): đọc, đặt, xóa; Hiếu dùng lại khi xóa cookie sau đăng nhập.
+- [ ] `GioHangRepository`: giỏ theo `carts.guest_token` (tạo, tìm, xóa), các thao tác dòng theo `cart_id` thay vì `user_id`.
+- [ ] `GioHangService`: thao tác giỏ cho khách đã đăng nhập hoặc giỏ tạm; `trangThai` trả `{dong, can_hoi_gop, so_dong_gio_tam}`; `chonGop(gop|bo)`; `sauDangNhap(guestToken, userId, tuThanhToan)` cho Hiếu.
+- [ ] `GioHangController` + `BaoMatConfig`: API giỏ mở cho khách chưa đăng nhập (trừ `/gop`); POST `/api/gio-hang/gop`.
+- [ ] JS: `gio-hang.js` (hộp hỏi gộp), `thanh-toan.js` và `demo/cua-hang.js` đọc `dong`; khách chưa đăng nhập thêm được vào giỏ (`cua-hang.js`, `combo-cong-khai.js`, `ui.js` PUBLIC_PATHS có `/gio-hang`).
+
+## Tối ưu tốc độ danh sách sản phẩm công khai (14/12/2026)
+- [x] Đưa lọc sản phẩm đang bán/danh mục hiển thị xuống DB; gom truy vấn biến thể, giá hiện hành, ảnh theo danh sách ID để tránh N+1 qua DB từ xa.
+- [x] Kiểm tra giữ nguyên giá, SKU, ảnh đại diện: test `QuyTacDanhMucTest` (3/3) qua; API trả 35 sản phẩm trong 0,6–1,1 giây qua 4 lần đo (trước đó 6,4–18,4 giây). Homepage và ảnh WebP trả 200.
+- [x] Tối ưu truy vấn catalog từ N+1 sang 3 lượt lấy theo lô sau danh sách sản phẩm; ảnh hero chuyển PNG 2,51 MB sang WebP 189 KB (~92% nhỏ hơn).
+- [x] Nới chiều rộng container desktop từ 1200 lên 1440 px để giảm khoảng trống hai lề trên màn hình lớn; giữ nguyên padding và breakpoint nhỏ.
+
+## Dữ liệu demo liên kết toàn bộ module (14/12/2026)
+- [x] Kiểm tra schema/trigger thật; nhập 1.084 bản ghi mới trên 40 bảng có tiền tố DEMO; không đổi schema hoặc xóa dữ liệu hiện có.
+- [x] Importer thủ công `tools/demo/DuLieuDemo.java` + `Import-Demo.ps1`: hai transaction, hai marker chống trùng; 43 đơn, 28 vận đơn, 38 lô, 9 voucher, 4 combo, trang trại và hậu mãi.
+- [x] Assert số lượng/snapshot tiền và tồn kho; xác minh 53 bảng trước/sau, không có tồn âm; đăng nhập 5 tài khoản và 14 lượt gọi API dữ liệu trả 200; hai lần chạy lại đều bỏ qua. Hướng dẫn tại `docs/DEMO-DATA.md`.
+- [x] Ghi giới hạn: khiếu nại/đánh giá dùng localStorage, một số màn trang trại và thanh toán online chưa nối đầy đủ nên dữ liệu DB chưa hiện hết trên UI. Đã chạy importer thật, assertion DB, kiểm tra cú pháp PowerShell và API.
+
+## Kiểm tra trước khi đẩy future/ngoc (14/12/2026)
+- [x] Sửa test giỏ combo dùng nhầm `users.user_id` thành `users.id`; transaction test rollback sau khi kiểm tra.
+- [x] `mvn -o verify`: BUILD SUCCESS, 121 test qua, không lỗi; đóng gói JAR thành công. `node --check` cho 4 file JS thay đổi và `git diff --check` qua.
+- [x] Chỉ đưa source, ảnh WebP và tài liệu/công cụ demo vào commit; file cấu hình kết nối riêng được Git bỏ qua. Nhánh remote cùng điểm gốc, không cần merge.
+
+## Lọc sản phẩm theo mùa (14/12/2026)
+- [x] `demo/cua-hang.js`: đọc `mua` từ API, lọc sản phẩm nổi bật theo mùa hiện tại và bật bộ lọc `#shopSeason`; giữ nguyên các luồng khác.
+
+## Gộp develop vào future/ngoc để xử lý PR #17 (14/12/2026)
+- [x] Giữ giao diện mới, tải lại khi lỗi, ảnh thay thế và bộ lọc mùa từ develop; danh sách nổi bật lấy tối đa 8 sản phẩm theo mùa, thiếu thì dùng danh sách đang bán.
+- [x] API trả thêm `mua`; fetch mùa cùng truy vấn sản phẩm để giữ tốc độ truy vấn theo lô, không phát sinh một truy vấn cho mỗi sản phẩm.
+- [x] `mvn -o verify`: BUILD SUCCESS, 121 test qua; API trả 35 sản phẩm đều có mùa (~1,3 giây). Kiểm tra JS: lọc sản phẩm theo mùa và fallback khi không có sản phẩm đúng mùa qua; `node --check` và `git diff --check` qua.
+
+## Gộp origin/develop vào Hieu (14/12/2026)
+- [x] Giữ API danh sách theo lô từ develop và route chi tiết sản phẩm Hiếu; ghép UI tải lại khi lỗi với mapping dữ liệu mùa vụ.
+- [x] Gộp test tối ưu danh sách và kiểm tra sản phẩm ẩn; rà conflict và route.

@@ -37,13 +37,22 @@ class TrangChuControllerTest {
                     .andExpect(content().string(containsString("id=\"loginModal\"")))
                     .andExpect(content().string(not(containsString("/dang-xuat"))));
         }
+        mvc.perform(get("/san-pham/1")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-product-id=\"1\"")))
+                .andExpect(content().string(containsString("/js/demo/cua-hang.js")));
     }
 
     @Test
     void anonymousMustLogInFirst() throws Exception {
-        for (String url : new String[] {"/gio-hang", "/admin/tai-khoan", "/field-staff/giao-hang"}) {
+        for (String url : new String[] {"/thanh-toan", "/admin/tai-khoan", "/field-staff/giao-hang"}) {
             mvc.perform(get(url)).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/?required"));
         }
+    }
+
+    /** SPEC feat-dat-hang 2.2: khách chưa đăng nhập dùng giỏ tạm, nên mở được trang giỏ. */
+    @Test
+    void anonymousCanOpenCart() throws Exception {
+        mvc.perform(get("/gio-hang")).andExpect(status().isOk());
     }
 
     @Test

@@ -62,9 +62,9 @@ public class DonHangRepository {
      * Trả kèm `don_guest` = 1 cho đơn không phải của chính khách.
      */
     public List<Map<String, Object>> lichSuMuaGomGuest(long userId, String phone) {
-        return jdbc.sql("SELECT h.*, (h.user_id <> ?) AS don_guest FROM (" + HEADER + """
-                 WHERE (o.user_id = ? OR (o.ship_to_phone = ? AND o.user_id <> ?))) h
-                 ORDER BY h.id DESC""")
+        // Khoảng trắng trước WHERE: HEADER kết thúc không có dấu cách (giống list()).
+        return jdbc.sql("SELECT h.*, (h.user_id <> ?) AS don_guest FROM (" + HEADER
+                        + " WHERE (o.user_id = ? OR (o.ship_to_phone = ? AND o.user_id <> ?))) h ORDER BY h.id DESC")
                 .params(userId, userId, phone, userId).query().listOfRows();
     }
 

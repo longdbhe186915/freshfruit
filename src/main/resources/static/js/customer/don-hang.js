@@ -61,14 +61,24 @@
 
         // Danh sách đơn của khách, lọc theo mã và trạng thái ở trình duyệt.
         // gomDonGuest=true: server trả thêm đơn giao tới SĐT của khách dù thuộc người khác (cờ don_guest).
+        // Ô lọc lấy nhãn từ STATUS (demo/cua-hang.js), đổ trước khi tải để API lỗi vẫn có ô lọc; lỗi tải thì báo trong ô trống.
         async 'ord-my-orders'() {
-            const orders = await get('/api/don-hang?gomDonGuest=true');
             const status = $('#orderStatusFilter');
             status.innerHTML = '<option value="">Tất cả trạng thái</option>' + Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
+            const empty = $('#myOrdersEmpty');
+            let orders;
+            try {
+                orders = await get('/api/don-hang?gomDonGuest=true');
+            } catch {
+                $('#myOrdersEmptyText').textContent = 'Không tải được danh sách đơn hàng. Vui lòng tải lại trang.';
+                empty.hidden = false;
+                return;
+            }
             const draw = () => {
                 const q = $('#orderSearch').value;
                 const rows = orders.filter((o) => (!status.value || o.trang_thai === status.value) && khopTuKhoa(o.ma, q));
-                $('#myOrdersEmpty').hidden = rows.length > 0;
+                $('#myOrdersEmptyText').textContent = orders.length ? 'Không có đơn hàng phù hợp.' : 'Chưa có đơn hàng nào.';
+                empty.hidden = rows.length > 0;
                 $('#myOrdersList').innerHTML = rows.map((o) => `<article class="card"><div class="card-body">
                     <div class="row row-between"><strong>${esc(o.ma)}</strong>${statusBadge(o.trang_thai)}</div>
                     ${o.don_guest ? '<p class="small"><span class="badge badge-info">Đơn khách vãng lai</span> đặt cùng số điện thoại của bạn</p>' : ''}

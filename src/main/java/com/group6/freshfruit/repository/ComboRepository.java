@@ -35,8 +35,8 @@ public class ComboRepository {
     /** Combo kèm danh sách thành phần, dùng cho màn sửa. */
     public record ComboChiTiet(Combo combo, List<ThanhPhan> thanhPhan) {}
 
-    /** Một biến thể đang bán để chọn làm thành phần combo. */
-    public record LuaChonBienThe(long id, String sku, String tenSanPham, String donVi) {}
+    /** Một biến thể đang bán để chọn làm thành phần combo, kèm giá hiện hành. */
+    public record LuaChonBienThe(long id, String sku, String tenSanPham, String donVi, BigDecimal gia) {}
 
     private static final String COT = """
 
@@ -141,15 +141,16 @@ public class ComboRepository {
     /** Biến thể đang bán (chưa ngừng) để chọn thành phần. */
     public List<LuaChonBienThe> bienTheDangBan(long shopId) {
         return jdbc.sql("""
-                        SELECT v.id, v.sku, p.name AS ten_san_pham, wu.name AS don_vi
+                        SELECT v.id, v.sku, p.name AS ten_san_pham, wu.name AS don_vi, cp.price AS gia
                         FROM product_variants v
                         JOIN products p ON p.id = v.product_id
                         JOIN weight_units wu ON wu.id = v.weight_unit_id
+                        JOIN v_current_prices cp ON cp.variant_id = v.id
                         WHERE v.status_code = 'on_sale' AND p.shop_id = ?
                         ORDER BY p.name, v.sku""")
                 .param(shopId)
                 .query((rs, n) -> new LuaChonBienThe(rs.getLong("id"), rs.getString("sku"),
-                        rs.getString("ten_san_pham"), rs.getString("don_vi")))
+                        rs.getString("ten_san_pham"), rs.getString("don_vi"), rs.getBigDecimal("gia")))
                 .list();
     }
 

@@ -17,6 +17,7 @@ import com.group6.freshfruit.repository.ProductImageRepository;
 import com.group6.freshfruit.repository.ProductRepository;
 import com.group6.freshfruit.repository.VariantPriceRepository;
 import com.group6.freshfruit.repository.ProductVariantRepository;
+import com.group6.freshfruit.repository.ProductVariantRepository.SellableLot;
 import com.group6.freshfruit.util.ImageStorage;
 import com.group6.freshfruit.util.DemoProductImages;
 import com.group6.freshfruit.util.TextSearch;
@@ -88,6 +89,7 @@ public class ProductService {
                         VariantPriceRepository.CurrentPriceRow::getVariantId,
                         VariantPriceRepository.CurrentPriceRow::getPrice));
         Map<Long, Long> sellableMap = loadSellable(variantIds);
+        var stockLots = stockByVariant(variantIds);
         var imagesByProduct = images.findByProductIdInOrderByProductIdAscIdAsc(productIds).stream()
                 .collect(Collectors.groupingBy(ProductImage::getProductId));
 
@@ -95,7 +97,7 @@ public class ProductService {
                 .map(product -> toStoreDto(product,
                         variantsByProduct.getOrDefault(product.getId(), List.of()),
                         currentPrices,
-                        sellableMap,
+                        sellableMap, stockLots,
                         imagesByProduct.getOrDefault(product.getId(), List.of())))
                 .filter(Objects::nonNull)
                 .filter(p -> TextSearch.khopMotTrong(tuKhoa, p.ten(), p.ten_danh_muc()))
@@ -166,7 +168,7 @@ public class ProductService {
             }
             priceMap = fallback;
         }
-        var dto = toStoreDto(product, selling, priceMap, loadSellable(ids), images.findByProductIdOrderById(product.getId()));
+        var dto = toStoreDto(product, selling, priceMap, loadSellable(ids), stockByVariant(ids), images.findByProductIdOrderById(product.getId()));
         if (dto == null) throw ApiException.notFound("Không có sản phẩm này.");
         return dto;
     }
@@ -181,23 +183,29 @@ public class ProductService {
                         (a, b) -> a));
     }
 
+    private Map<Long, List<SellableLot>> stockByVariant(List<Long> ids) {
+        return ids.isEmpty() ? Map.of() : variants.sellableLots(ids, StorefrontStock.today()).stream()
+                .collect(Collectors.groupingBy(SellableLot::getVariantId));
+    }
+
     private boolean visibleOnStore(Product product) {
         return product.isOnSale() && product.getCategory().isVisible();
     }
 
-    private static ShopProductDto toStoreDto(Product product, List<ProductVariant> productVariants,
-                                             Map<Long, BigDecimal> priceMap, Map<Long, Long> sellableMap,
+    private ShopProductDto toStoreDto(Product product, List<ProductVariant> productVariants,
+                                             Map<Long, BigDecimal> priceMap, Map<Long, Long> sellableMap, Map<Long, List<SellableLot>> lots,
                                              List<ProductImage> productImages) {
         List<VariantDto> options = productVariants.stream()
                 .filter(ProductVariant::isOnSale)
                 .filter(v -> priceMap.containsKey(v.getId()))
-                .sorted(Comparator.comparing((ProductVariant v) -> priceMap.get(v.getId()))
+                .sorted(Comparator.comparing((ProductVariant v) -> sellableMap.getOrDefault(v.getId(), 0L) <= 0)
+                        .thenComparing(v -> priceMap.get(v.getId()))
                         .thenComparing(ProductVariant::getId))
                 .map(v -> new VariantDto(
                         v.getId(),
                         v.getQuantity().stripTrailingZeros().toPlainString() + " " + v.getUnit().getCode(),
                         priceMap.get(v.getId()),
-                        sellableMap.get(v.getId())))
+                        sellableMap.get(v.getId()), StorefrontStock.variant(lots.getOrDefault(v.getId(), List.of())).expiry()))
                 .toList();
         if (options.isEmpty()) return null;
         var primary = options.get(0);

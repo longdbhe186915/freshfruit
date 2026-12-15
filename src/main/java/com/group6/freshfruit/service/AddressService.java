@@ -4,6 +4,7 @@ import com.group6.freshfruit.repository.UserRepository;
 import com.group6.freshfruit.config.ApiException;
 import com.group6.freshfruit.dto.AddressRequest;
 import com.group6.freshfruit.repository.AddressRepository;
+import com.group6.freshfruit.util.TextSearch;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -39,21 +40,27 @@ public class AddressService {
         return Map.of("vung", addresses.zones(), "khung_gio", addresses.slots());
     }
 
+    @Transactional(readOnly = true)
+    public Map<String, Object> profileDeliveryOptions() {
+        return Map.of("tinh", DeliveryAddressCatalog.PROVINCES,
+                "xa_giao", DeliveryAddressCatalog.deliverable(addresses.zones()));
+    }
+
     public long create(AddressRequest form, String email) {
         long userId = user(email);
-        checkZone(form.vung_id());
+        var address = resolve(form);
         if (addresses.count(userId) >= addresses.maxPerUser(people.shopId())) {
             throw ApiException.conflict(null, "Đã đủ số địa chỉ tối đa, hãy xóa bớt trước khi thêm.");
         }
         boolean first = addresses.count(userId) == 0;
-        long id = addresses.insert(userId, form.ten_nguoi_nhan().trim(), form.sdt(), form.dia_chi().trim(), form.vung_id());
+        long id = addresses.insert(userId, form.ten_nguoi_nhan().trim(), form.sdt(), address.line(), address.zoneId());
         if (first) addresses.setDefault(userId, id);
         return id;
     }
 
     public void update(long id, AddressRequest form, String email) {
-        checkZone(form.vung_id());
-        if (addresses.update(user(email), id, form.ten_nguoi_nhan().trim(), form.sdt(), form.dia_chi().trim(), form.vung_id()) == 0) {
+        var address = resolve(form);
+        if (addresses.update(user(email), id, form.ten_nguoi_nhan().trim(), form.sdt(), address.line(), address.zoneId()) == 0) {
             throw ApiException.notFound("Không có địa chỉ này.");
         }
     }
@@ -68,8 +75,31 @@ public class AddressService {
         addresses.setDefault(userId, id);
     }
 
-    private void checkZone(long zoneId) {
-        addresses.zone(zoneId).orElseThrow(() -> ApiException.invalid("vung_id", "Vùng giao không tồn tại hoặc đã đóng."));
+    private record ResolvedAddress(String line, long zoneId) {}
+
+    private ResolvedAddress resolve(AddressRequest form) {
+        var line = form.dia_chi().trim();
+        if (!hasAddressDetails(line)) {
+            throw ApiException.invalid("dia_chi", "Nhập cả số nhà và tên đường (ví dụ: 12 Phố Huế) hoặc tên thôn, xóm.");
+        }
+        if (form.tinh_ma() != null || form.xa_ma() != null) {
+            var ward = DeliveryAddressCatalog.requireWard(form.tinh_ma(), form.xa_ma(), addresses.zones());
+            var fullLine = line + ", " + ward.name() + ", Hà Nội";
+            if (fullLine.length() > 500) throw ApiException.invalid("dia_chi", "Địa chỉ tối đa 500 ký tự.");
+            return new ResolvedAddress(fullLine, ward.zoneId());
+        }
+        if (form.vung_id() == null || addresses.zone(form.vung_id()).isEmpty()) {
+            throw ApiException.invalid("vung_id", "Vùng giao không tồn tại hoặc đã đóng.");
+        }
+        return new ResolvedAddress(line, form.vung_id());
+    }
+
+    private static boolean hasAddressDetails(String line) {
+        var text = TextSearch.boDau(line).replaceAll("\\s+", " ").strip();
+        if (text.matches("(thon|xom|ap|ban|lang) [a-z]{2,}.*")) return true;
+        if (!text.matches(".*\\d.*")) return false;
+        var name = text.replaceAll("\\b(so|nha|ngo|ngach|hem|duong|pho|thon|xom|ap|ban)\\b", " ");
+        return name.matches(".*\\b[a-z]{2,}\\b.*") || text.matches(".*\\d.*\\b(duong|pho) (so )?\\d+.*");
     }
 
     private long user(String email) {

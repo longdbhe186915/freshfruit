@@ -1,7 +1,6 @@
 package com.group6.freshfruit.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -16,5 +15,10 @@ public record AddressRequest(
         @NotBlank(message = "Nhập địa chỉ nhận hàng.")
         @Size(max = 500, message = "Địa chỉ tối đa 500 ký tự.")
         String dia_chi,
-        @NotNull(message = "Chọn vùng giao.")
-        Long vung_id) {}
+        Long vung_id,
+        @Size(max = 5) String tinh_ma,
+        @Size(max = 5) String xa_ma) {
+    public AddressRequest(String ten, String sdt, String diaChi, Long vungId) {
+        this(ten, sdt, diaChi, vungId, null, null);
+    }
+}

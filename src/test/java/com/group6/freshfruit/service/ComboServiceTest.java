@@ -14,6 +14,7 @@ import com.group6.freshfruit.dto.ComboRequest;
 import com.group6.freshfruit.repository.ComboRepository;
 import com.group6.freshfruit.repository.ComboRepository.Combo;
 import com.group6.freshfruit.repository.ComboRepository.ThanhPhan;
+import com.group6.freshfruit.repository.ProductVariantRepository;
 import com.group6.freshfruit.repository.UserRepository;
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -36,6 +37,7 @@ import org.springframework.mock.web.MockMultipartFile;
 class ComboServiceTest {
 
     @Mock ComboRepository combos;
+    @Mock ProductVariantRepository variants;
     @Mock UserRepository people;
     @InjectMocks ComboService service;
 
@@ -50,6 +52,23 @@ class ComboServiceTest {
 
     private static ComboRequest yeuCau(Map<Long, Integer> thanhPhan) {
         return new ComboRequest("Combo trái cây tuần", "Mô tả", new BigDecimal("150000"), thanhPhan, null);
+    }
+
+    @Test
+    void comboCongKhaiGiuAnhVaThanhPhanKhiHetHang() {
+        var combo = new Combo(4, "Combo cam", "Cam tươi", BigDecimal.TEN, "/uploads/cam.jpg", "active", 1, 0);
+        var item = new ThanhPhan(10, "CAM", "Cam", BigDecimal.ONE, "kg", 2);
+        when(combos.dangBan(1)).thenReturn(List.of(combo));
+        when(combos.dangBanMot(1, 4)).thenReturn(Optional.of(combo));
+        when(combos.publicComponents(List.of(4L))).thenReturn(Map.of(4L, List.of(item)));
+
+        var card = service.dangBan().getFirst();
+        var detail = service.publicDetail(4);
+        assertEquals(combo.anh(), card.anh());
+        assertEquals(combo.anh(), detail.anh());
+        assertEquals(true, card.het_hang());
+        assertEquals(0, detail.so_luong_con_ban());
+        assertEquals(2, detail.thanh_phan().getFirst().so_luong_trong_combo());
     }
 
     @Test

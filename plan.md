@@ -490,3 +490,14 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [x] Giảm nhập liệu quy trình, nhật ký và sự cố. Hiển thị nhà kính bằng biểu tượng trạng thái. Bỏ sản lượng dự kiến. Kiểm soát tiếp nhận lô, phát hành QR và trang truy xuất công khai.
 - [x] Field Staff xác nhận kg đạt từng lần bàn giao. Farm Owner bật/tắt QR. Khách xem quy trình thực tế từ giống tới bàn giao.
 - [x] Rà soát Ponytail Review. mvn verify đạt 164 test, Node đạt 4 test. Chưa in và quét tem bằng điện thoại thật.
+
+## Hồ sơ và cửa hàng công khai
+- [x] Thêm sửa địa chỉ, danh mục 34 tỉnh/thành và ánh xạ các vùng Hà Nội theo tên hành chính của vùng đang mở.
+- [x] Hiện tồn theo biến thể, chi tiết combo, nhãn hết hàng và gợi ý tìm kiếm.
+- [x] `mvn -o verify -DexcludedGroups=db` qua 278 test. Kiểm tra cú pháp ba file JS và `git diff --check` qua. Chưa kiểm thử trên DB thật hoặc trình duyệt.
+- [x] Làm rõ mô tả, mùa vụ và ưu tiên gợi ý cùng loại trên chi tiết sản phẩm. Hai test Node kiểm tra mô tả và gợi ý qua.
+- [x] Lọc sản phẩm liên quan theo loại quả ở cả hai chiều và ẩn mục khi không có sản phẩm cùng loại. 7 test Node qua, đã đối chiếu gợi ý trên 35 sản phẩm mẫu.
+- [x] Bỏ bộ chọn quy cách, hiển thị giá, tồn và hạn theo SKU của API chi tiết. 10 test Node trong `chi-tiet-san-pham.test.js` và 9 test Java liên quan qua, gồm đối chiếu chỉ đọc sản phẩm 44 với DB.
+- [x] Hồ sơ khách hàng đã bỏ menu bên cạnh, chuyển Xóa vào hộp sửa có xác nhận và kiểm tra địa chỉ chi tiết ở cả giao diện và API. Đã rà luồng dùng chung với thanh toán. Maven verify qua 290 test ngoài nhóm DB, Node qua 13 test, gồm 3 test hồ sơ.
+- [x] Mở chi tiết combo từ trang chủ cho cả khách và người đã đăng nhập. Dùng chung form địa chỉ giữa hồ sơ và thanh toán, tự chọn địa chỉ mới và tính lại phí giao. Qua 291 test Java ngoài nhóm DB, 15 test JS và kiểm tra Chrome với dữ liệu mô phỏng.
+- [x] Merge origin/develop (3676ca8) vào Hieu, giữ route hai nhánh và ghép ảnh combo với tồn, hạn dùng. Maven verify qua 299 test ngoài nhóm DB và Node qua 50 test.

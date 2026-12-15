@@ -28,6 +28,7 @@ function mapStore(x) {
         sku_id: Number(v.sku_id),
         unit: v.quy_cach || '',
         price: Number(v.gia),
+        expiry: v.han_gan_nhat || null,
         stock: v.ton_kha_dung === null || v.ton_kha_dung === undefined ? null : Number(v.ton_kha_dung)
     }));
     return {
@@ -41,6 +42,7 @@ function mapStore(x) {
         image: x.anh || null,
         desc: x.mo_ta || '',
         seasons: Array.isArray(x.mua) ? x.mua : [],
+        soldOut: x.het_hang,
         variants,
         status: 'active'
     };
@@ -574,6 +576,35 @@ async function initHome() {
     await loadHomeGroup(true);
 }
 
+function initHomeSuggestions() {
+    const input = $('#headerSearchInput');
+    const host = $('#headerSuggestions');
+    if (!input || !host) return;
+    const form = input.form;
+    let loading = true;
+    function render() {
+        const q = input.value.trim();
+        host.hidden = !q || !form.contains(document.activeElement);
+        if (host.hidden) return;
+        const matches = PRODUCTS.filter((p) => khopTuKhoa(p.name, q)).slice(0, 6);
+        host.innerHTML = loading ? '<p>Đang tải sản phẩm...</p>'
+            : productsError ? '<p>Không tải được gợi ý.</p>'
+            : matches.length ? matches.map((p) => `<a href="/san-pham/${p.id}">${esc(p.name)}${p.soldOut ? ' · Hết hàng' : ''}</a>`).join('')
+            : '<p>Không tìm thấy sản phẩm.</p>';
+    }
+    input.addEventListener('input', render);
+    input.addEventListener('focus', render);
+    form.addEventListener('focusout', (e) => { if (!form.contains(e.relatedTarget)) host.hidden = true; });
+    form.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !host.hidden) {
+            input.focus();
+            host.hidden = true;
+            e.preventDefault();
+        }
+    });
+    productsReady.then(() => { loading = false; render(); });
+}
+
 /* =====================================================================
    DANH SÁCH SẢN PHẨM (Customer)
    ===================================================================== */
@@ -639,6 +670,31 @@ async function initShop() {
 /* =====================================================================
    CHI TIẾT SẢN PHẨM
    ===================================================================== */
+// shortcut: dữ liệu mẫu dùng chung một plant_type_id, chuyển sang mã loại quả khi danh mục có mã riêng.
+const compoundFruits = new Set([
+    'dau tam', 'dau da', 'dua hau', 'dua luoi', 'dua le', 'dua gang', 'dua chuot',
+    'chanh day', 'chanh leo', 'hong xiem', 'tao tau', 'tao meo', 'thanh long',
+    'sau rieng', 'mang cut', 'vu sua', 'chom chom', 'so ri', 'bon bon', 'xuan dao',
+    'ma cau', 'viet quat', 'phuc bon'
+]);
+
+function fruitGroup(name) {
+    const words = String(name ?? '').normalize('NFC').toLowerCase()
+        .replace(/^(quả|trái)\s+/, '').match(/[\p{L}\d]+/gu) || [];
+    if (!words.length) return '';
+    const pair = boDau(words.slice(0, 2).join(' '));
+    if (compoundFruits.has(pair)) return pair;
+    // Bỏ dấu cả ba tên này sẽ cho cùng một khóa "dua".
+    if (['dừa', 'dứa', 'dưa'].includes(words[0])) return words[0];
+    return boDau(words[0]);
+}
+
+function relatedProducts(product, catalog) {
+    const group = fruitGroup(product.name);
+    if (!group) return [];
+    return catalog.filter((candidate) => candidate.id !== product.id && fruitGroup(candidate.name) === group);
+}
+
 async function initProductDetail() {
     const root = $('#detailRoot');
     if (!root) return;
@@ -697,7 +753,7 @@ async function initProductDetail() {
                     return `<button type="button" class="variant-pill${active ? ' active' : ''}${out ? ' is-out' : ''}" data-detail-sku="${v.sku_id}" role="radio" aria-checked="${active ? 'true' : 'false'}">${esc(v.unit)}</button>`;
                 }).join('')}</div>`
                 : `<span class="variant-single">Quy cách: ${esc(p.unit)}</span>`}
-                <div class="mt-8"><span class="stock-badge ${stockMeta.cls}">${esc(stockMeta.text)}</span></div>`;
+                <div class="mt-8"><span class="stock-badge ${stockMeta.cls}">${esc(stockMeta.text)}</span>${chosen?.expiry ? `<span class="small muted"> · Hạn gần nhất: ${esc(fmtDate(chosen.expiry))}</span>` : ''}</div>`;
         }
         const out = chosen && chosen.stock !== null && chosen.stock <= 0;
         addBtn.disabled = !chosen || out;
@@ -1101,6 +1157,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     initHeaderSearch();
     window.addEventListener('cart:changed', updateCartBadge);
     const page = document.body.dataset.page;
+    if (page === 'home') initHomeSuggestions();
+    if (page === 'product-detail') return initProductDetail();
+    await productsReady;
     const routes = {
         home: initHome,
         shop: initShop,

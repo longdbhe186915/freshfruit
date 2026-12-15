@@ -7,15 +7,34 @@
 (() => {
     const strip = $('[data-combo-strip]');
     const list = $('[data-combo-list]');
-    if (!strip || !list) return;
+    const detail = $('[data-combo-detail]');
+    const host = detail || list;
+    if (!host) return;
 
     const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) =>
         ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-    const tien = (n) => Number(n || 0).toLocaleString('vi-VN');
+    const buyButton = (c) => c.het_hang ? '<span class="badge badge-warning">Hết hàng</span>'
+        : `<button class="btn btn-primary btn-sm" type="button" data-combo-add="${Number(c.id)}">Thêm vào giỏ</button>`;
+    function showDetail(c) {
+        const expiry = c.han_gan_nhat ? ` · Hạn gần nhất: ${fmtDate(c.han_gan_nhat + 'T00:00:00')}` : '';
+        detail.innerHTML = `
+            <h1>${esc(c.ten)}</h1>
+            <p class="muted">${esc(c.mo_ta)}</p>
+            <p class="price">${money(c.gia)}</p>
+            <p>${c.het_hang ? 'Hết hàng' : `Còn ${num(c.so_luong_con_ban)} combo${expiry}`}</p>
+            <h2 class="mt-16">Thành phần</h2>
+            <ul>${c.thanh_phan.map((v) => `<li>${esc(v.ten_san_pham)} · ${num(v.so_luong_trong_combo)} gói × ${num(v.so_luong)} ${esc(v.don_vi)}</li>`).join('')}</ul>
+            <div class="row row-wrap mt-16">${c.het_hang ? '' : buyButton(c)}
+                <a href="/gio-hang" class="btn btn-outline">Xem giỏ hàng</a></div>`;
+    }
 
-    fetch('/api/combo/cong-khai')
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error('Không tải được combo.'))))
+    fetch(detail ? `/api/combo/${Number(detail.dataset.comboDetail)}` : '/api/combo/cong-khai')
+        .then((r) => {
+            if (r.ok) return r.json();
+            throw new Error(r.status === 404 ? 'Combo không còn niêm yết.' : 'Không tải được combo.');
+        })
         .then((rows) => {
+            if (detail) return showDetail(rows);
             if (!Array.isArray(rows) || rows.length === 0) return;
             list.innerHTML = rows.map((c) => `
                 <article class="card product-card combo-card">
@@ -27,8 +46,9 @@
                         <p class="small muted">${esc(c.mo_ta || `Gồm ${num(c.so_thanh_phan)} sản phẩm trong combo`)}</p>
                         <div class="foot">
                             <div class="price-row"><span class="price">${money(c.gia)}</span></div>
-                            <button class="btn btn-primary btn-sm" type="button" data-combo-add="${c.id}">Thêm vào giỏ</button>
-                            <div class="card-feedback" data-combo-feedback aria-live="polite" hidden></div>
+                            <a href="/combo/${Number(c.id)}" class="combo-detail-link" aria-label="Xem chi tiết ${esc(c.ten)}">Xem chi tiết</a>
+                            ${buyButton(c)}
+<div class="card-feedback" data-combo-feedback aria-live="polite" hidden></div>
                         </div>
                     </div>
                 </article>`).join('');
@@ -37,9 +57,9 @@
                 navLink.hidden = false;
             });
         })
-        .catch(() => { /* Lỗi mạng: giữ trang bình thường, không chặn khách mua hàng. */ });
+        .catch((err) => { if (detail) detail.textContent = err.message || 'Không tải được combo.'; });
 
-    list.addEventListener('click', async (e) => {
+    host.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-combo-add]');
         if (!b || b.disabled) return;
         const card = b.closest('.combo-card');

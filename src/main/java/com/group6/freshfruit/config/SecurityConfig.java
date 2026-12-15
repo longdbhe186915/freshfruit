@@ -58,6 +58,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.DELETE, "/api/gio-hang", "/api/gio-hang/dong/*").permitAll()
                 // Quản trị tài khoản: chỉ Admin. Đứng trước luật GET /api/quan-tri/** bên dưới.
                 .requestMatchers(ADMIN_ACCOUNT_APIS).hasRole("ADMIN")
+                .requestMatchers("/khieu-nai", "/api/khieu-nai", "/api/khieu-nai/**").hasRole("CUSTOMER")
+                .requestMatchers("/api/quan-tri/khieu-nai", "/api/quan-tri/khieu-nai/**").hasRole("SHOP_OWNER")
                 // Số dư thành viên chỉ Shop Owner; không để Staff đọc qua luật GET quản trị chung.
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/diem/**").hasRole("SHOP_OWNER")
                 // Cấu hình cửa hàng chỉ Shop Owner, kể cả đọc; đứng trước luật GET quản trị chung.

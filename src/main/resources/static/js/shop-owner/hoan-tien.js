@@ -7,11 +7,14 @@
         if(r.redirected || !r.ok || !r.headers.get('Content-Type')?.includes('application/json'))throw new Error('Không tải được dữ liệu. Kiểm tra đăng nhập và thử lại.');
         return r.json();
     }
-    function pick(){const c=candidates[Number($('#refundCandidate').value)];$('#refundAmount').value=c?.muc_hoan||'';$('#refundAmount').max=c?.muc_hoan||'';$('#refundAmount').readOnly=!c?.khieu_nai_id;}
+    function currentCandidate(){const value=$('#refundCandidate').value;return value===''?undefined:candidates[Number(value)];}
+    function pick(){const c=currentCandidate();$('#refundAmount').value=c?.muc_hoan||'';$('#refundAmount').max=c?.muc_hoan||'';$('#refundAmount').readOnly=!c?.khieu_nai_id;}
     async function load(){
         try{
             [candidates,refunds]=await Promise.all([get('/api/quan-tri/hoan-tien/du-dieu-kien'),get('/api/quan-tri/hoan-tien')]);
             $('#refundCandidate').innerHTML=candidates.map((c,i)=>`<option value="${i}">${esc(c.ma_don)} · ${esc(c.loai)} · tối đa ${money(c.muc_hoan)}</option>`).join('')||'<option value="">Chưa có đơn đủ điều kiện</option>';
+            const claim=new URLSearchParams(location.search||'').get('khieu_nai_id');
+            if(claim){const index=candidates.findIndex(c=>String(c.khieu_nai_id)===claim);if(index>=0)$('#refundCandidate').value=String(index);else{$('#refundCandidate').innerHTML='<option value="">Khiếu nại được chọn chưa đủ điều kiện hoàn hoặc đã có phiếu hoàn</option>'+$('#refundCandidate').innerHTML;$('#refundCandidate').value='';}}
             pick();
             $('#refundList').innerHTML=refunds.length?`<div class="card table-wrap"><table class="data-table"><thead><tr><th>Đơn / khách</th><th>Số tiền</th><th>Lý do</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>${refunds.map(r=>`<tr><td>${esc(r.ma_don)}<div class="small muted">${esc(r.khach)}</div></td><td>${money(r.so_tien)}</td><td>${esc(r.ly_do)}</td><td>${r.trang_thai==='completed'?'Đã hoàn tiền':'Chờ chuyển khoản'}<div class="small muted">${esc(time(r.hoan_luc||r.duyet_luc))}</div></td><td>${r.trang_thai==='approved'?`<button class="btn btn-primary btn-sm" type="button" data-refund-complete="${r.id}">Xác nhận chuyển khoản</button>`:`${esc(r.ma_giao_dich)}${safeLink(r.bang_chung)}`}</td></tr>`).join('')}</tbody></table></div>`:'<div class="card empty-state">Chưa có phiếu hoàn tiền.</div>';
         }catch(e){$('#refundList').innerHTML=`<p class="notice notice-danger" role="alert">${esc(e.message)}</p>`;}
@@ -20,7 +23,7 @@
     $('#refundCandidate').addEventListener('change',pick);
     $('#refundReload').addEventListener('click',load);
     $('#refundApprove').addEventListener('submit',async e=>{
-        e.preventDefault();const c=candidates[Number($('#refundCandidate').value)],button=e.submitter||$('#refundApprove button');if(button.disabled)return;
+        e.preventDefault();const c=currentCandidate(),button=e.submitter||$('#refundApprove button');if(button.disabled)return;
         if(!c){toast('Chưa có đơn đủ điều kiện.','error');return;}button.disabled=true;
         try{await postJson('/api/quan-tri/hoan-tien',{don_id:c.don_id,khieu_nai_id:c.khieu_nai_id,so_tien:$('#refundAmount').value,ly_do:$('#refundReason').value.trim()});toast('Đã duyệt hoàn, đang chờ chuyển khoản.');$('#refundReason').value='';await load();}catch(err){toast(err.message,'error');}finally{button.disabled=false;}
     });

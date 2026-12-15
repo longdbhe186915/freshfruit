@@ -8,12 +8,17 @@ import org.springframework.stereotype.Repository;
 public class RefundRepository {
     private final JdbcClient jdbc;
     RefundRepository(JdbcClient jdbc){this.jdbc=jdbc;}
+    // Cổng mô phỏng ghi dấu server trong payload; không biến signature NULL/0 thành chữ ký hợp lệ.
     private static final String ORDER="""
         SELECT o.id AS order_id,o.order_no AS ma_don,o.user_id,o.status_code,o.payment_status_code,o.payment_method_code,
                t.total AS tong_tien,s.status_code AS van_don,
                CASE WHEN o.payment_method_code='cod' THEN
                  (SELECT COALESCE(SUM(a.cod_collected),0) FROM delivery_attempts a JOIN shipments sh ON sh.id=a.shipment_id WHERE sh.order_id=o.id AND a.result_code='success')
-               ELSE (SELECT COALESCE(SUM(p.amount),0) FROM payment_transactions p WHERE p.order_id=o.id AND p.status_code='success' AND p.signature_valid=1) END AS da_thu
+               ELSE (SELECT COALESCE(SUM(p.amount),0) FROM payment_transactions p
+                 WHERE p.order_id=o.id AND p.status_code='success' AND p.exception_code IS NULL
+                   AND (p.signature_valid=1 OR (p.signature_valid IS NULL AND p.gateway_code='vnpay'
+                     AND JSON_EXTRACT(p.payload,'$.gia_lap')=CAST('true' AS JSON)
+                     AND JSON_UNQUOTE(JSON_EXTRACT(p.payload,'$.ket_qua'))='thanh_cong'))) END AS da_thu
         FROM orders o JOIN v_order_totals t ON t.order_id=o.id LEFT JOIN shipments s ON s.order_id=o.id
         """;
     public Optional<Map<String,Object>> order(long id){return jdbc.sql(ORDER+" WHERE o.id=?").param(id).query().listOfRows().stream().findFirst();}
@@ -42,6 +47,7 @@ public class RefundRepository {
         WHERE id=? AND status_code='compensating' AND resolution_type_code='refund' AND refund_amount=? AND compensated_at IS NULL
         """).params(actor,proof,id,amount).update();}
     public int complete(long id,String ref,String proof,long actor){return jdbc.sql("UPDATE order_refunds SET status_code='completed',transfer_ref=?,proof_url=?,completed_by=?,completed_at=NOW(3) WHERE id=? AND status_code='approved'").params(ref,proof,actor,id).update();}
+    public void complaintEvent(long id,long actor,String type,String note){jdbc.sql("INSERT INTO complaint_events(complaint_id,actor_id,event_type_code,note) VALUES(?,?,?,?)").params(id,actor,type,note).update();}
     public int markRefunded(long order){return jdbc.sql("UPDATE orders SET payment_status_code='refunded_outside' WHERE id=? AND payment_status_code='paid'").param(order).update();}
     public List<Map<String,Object>> list(){return jdbc.sql("""
         SELECT r.id,r.order_id,o.order_no AS ma_don,u.full_name AS khach,r.amount AS so_tien,r.reason AS ly_do,r.status_code AS trang_thai,

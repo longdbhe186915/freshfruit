@@ -50,7 +50,7 @@
                 const o = await get(`/api/don-hang/${idParam()}`);
                 root.innerHTML = `<div class="card"><div class="card-body">
                     <p>Mã đơn <strong>${esc(o.ma)}</strong> ${statusBadge(o.trang_thai)}</p>
-                    ${o.phuong_thuc === 'cod' ? '<p class="muted">Cửa hàng sẽ xác nhận đơn sớm. Bạn trả tiền khi nhận hàng.</p>' : '<p class="muted">Đơn chờ thanh toán online.</p>'}
+                    <p class="muted">${esc(DH.nextStep(o))}</p>
                     ${delivery(o)}${itemsOf(o)}${summary(o)}
                     <div class="row mt-16"><a class="btn btn-primary" href="/don-hang-cua-toi/${o.id}">Xem đơn hàng</a>
                     <a class="btn btn-outline" href="/san-pham">Tiếp tục mua sắm</a></div></div></div>`;
@@ -108,7 +108,8 @@
                         <section class="card"><div class="card-header"><h3>Tiến trình</h3></div><div class="card-body">${timeline(o)}</div></section>
                         <div class="row">${payButton(o)}
                         ${canCancel(o) ? '<button class="btn btn-danger" type="button" id="cancelOrder">Hủy đơn</button>' : ''}
-                        ${o.trang_thai === 'delivered' ? '<button class="btn btn-primary" type="button" id="receiveOrder">Đã nhận hàng</button>' : ''}</div></div>`;
+                        ${o.trang_thai === 'delivered' ? '<button class="btn btn-primary" type="button" id="receiveOrder">Đã nhận hàng</button>' : ''}
+                        ${['delivered','completed'].includes(o.trang_thai) ? `<a class="btn btn-outline" href="/khieu-nai?don_id=${encodeURIComponent(o.id)}">Khiếu nại đơn này</a>` : ''}</div></div>`;
                     $('#cancelOrder')?.addEventListener('click', () => openModal('cancelModal'));
                     tick();
                     $('#receiveOrder')?.addEventListener('click', async () => {

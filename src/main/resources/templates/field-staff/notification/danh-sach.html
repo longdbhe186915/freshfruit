@@ -8,11 +8,11 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Thông báo')}"></head>
 <body data-page="notifications">
-<header th:replace="~{layout/customer :: header('')}"></header>
-<main class="container section">
+<header th:replace="~{layout/delivery :: header('notifications')}"></header>
+<main class="container section delivery-page">
     <div class="page-head"><div><h1>Thông báo</h1></div><div class="row row-wrap"><a th:href="@{/field-staff/giao-hang}" class="btn btn-outline">Về đơn được phân công</a><button class="btn btn-outline" type="button" data-read-all>Đánh dấu tất cả đã đọc</button></div></div>
     <section class="notification-list" aria-label="Danh sách thông báo"><p class="card empty-state">Đang tải thông báo...</p></section>
 </main>
-<footer th:replace="~{layout/customer :: footer}"></footer>
+<footer th:replace="~{layout/delivery :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
 </body></html>

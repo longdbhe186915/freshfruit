@@ -8,12 +8,11 @@ import com.group6.freshfruit.repository.DeliveryRepository;
 import com.group6.freshfruit.util.DocumentCode;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Xuất kho một đơn đã duyệt: nhân viên quét mã QR từng lô trên phiếu nhặt, đúng hết thì kho ghi phiếu xuất,
+ * Xuất kho một đơn đã duyệt: nhân viên kiểm tra phiếu nhặt rồi xác nhận ghi phiếu xuất,
  * đơn chuyển nhặt hàng rồi đã xuất kho, và tạo vận đơn chờ phân công.
  * LUỒNG: staff/xuat-kho.js -> DeliveryController -> StockOutService -> OrderRepository + DeliveryRepository.
  *
@@ -49,22 +48,14 @@ public class StockOutService {
         return Map.of("ma_don", order.get("ma"), "ngay_giao", order.get("ngay_giao"), "dong", shipping.pickLines(orderId));
     }
 
-    /** Trả id vận đơn vừa tạo. Mọi lô trên phiếu nhặt phải có mã QR quét khớp. */
+    /** Trả id vận đơn vừa tạo. Lô và số lượng xuất lấy từ hàng đang giữ trong DB. */
     public long export(long orderId, StockOutRequest form, String email) {
         long userId = users.userId(email).orElseThrow(() -> ApiException.invalid(null, "Không xác định được người dùng."));
         var lines = shipping.pickLines(orderId);
         if (lines.isEmpty()) throw ApiException.conflict(null, "Đơn không còn hàng giữ để xuất, có thể đơn đã xuất.");
-        Map<Long, String> scanned = form.quet().stream().collect(Collectors.toMap(StockOutRequest.Quet::lo_id, q -> q.ma_qr().trim(), (a, b) -> b));
-        for (var line : lines) {
-            long lotId = ((Number) line.get("lo_id")).longValue();
-            if (!scanned.containsKey(lotId)) throw ApiException.invalid("ma_qr", "Chưa quét lô " + line.get("ma_lo") + ".");
-            if (!scanned.get(lotId).equals(shipping.lotQr(lotId).orElse(null))) {
-                throw ApiException.invalid("ma_qr", "Mã QR không khớp lô " + line.get("ma_lo") + ", kiểm tra lại hàng nhặt.");
-            }
-        }
         // Hai bước trạng thái liền nhau: DB chỉ cho confirmed -> picking -> shipped_out.
         if (orders.changeStatus(orderId, "confirmed", "picking", null, userId) == 0) throw ApiException.conflict(null, "Đơn không ở trạng thái chờ xuất kho.");
-        orders.changeStatus(orderId, "picking", "shipped_out", null, userId);
+        if (orders.changeStatus(orderId, "picking", "shipped_out", null, userId) == 0) throw ApiException.conflict(null, "Trạng thái đơn đã thay đổi, tải lại trước khi xuất.");
 
         long docId = orders.insertDoc(users.shopId(), DocumentCode.tao("PK"), "issue", orderId, userId);
         for (var h : orders.holds(orderId)) orders.insertDocLine(docId, h.lotId(), h.variantId(), -h.quantity(), orderId);

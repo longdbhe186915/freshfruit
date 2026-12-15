@@ -33,7 +33,7 @@ public class SalesSettingsRepository {
         try {
             var gio = new StoreHours(LocalTime.parse(v.getOrDefault(MO, "07:00").trim()),
                     LocalTime.parse(v.getOrDefault(DONG, "21:00").trim()));
-            return gio.mo().isBefore(gio.dong()) ? gio : StoreHours.MAC_DINH;
+            return gio.caNgay() || gio.mo().isBefore(gio.dong()) ? gio : StoreHours.MAC_DINH;
         } catch (DateTimeParseException e) {
             return StoreHours.MAC_DINH;
         }

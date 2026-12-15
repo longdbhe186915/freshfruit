@@ -50,6 +50,20 @@ class StoreHoursApiPermissionTest {
 
     @Test
     @WithMockUser(roles = "SHOP_OWNER")
+    void luuCaNgayCanCsrfVaTraDungCauHinh() throws Exception {
+        Mockito.when(service.luu("00:00", "00:00")).thenReturn(StoreHours.CA_NGAY);
+        mvc.perform(put("/api/quan-tri/cau-hinh/gio-mo-cua").contentType("application/json")
+                .content("{\"gio_mo\":\"00:00\",\"gio_dong\":\"00:00\"}"))
+                .andExpect(status().isForbidden());
+        Mockito.verifyNoInteractions(service);
+        mvc.perform(put("/api/quan-tri/cau-hinh/gio-mo-cua").with(csrf()).contentType("application/json")
+                .content("{\"gio_mo\":\"00:00\",\"gio_dong\":\"00:00\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.gio_mo").value("00:00"))
+                .andExpect(jsonPath("$.gio_dong").value("00:00"));
+    }
+
+    @Test
+    @WithMockUser(roles = "SHOP_OWNER")
     void maLoiNghiepVuDiVaoErrorCode() throws Exception {
         Mockito.when(service.doc()).thenThrow(ApiException.conflictCode("STORE_CLOSED", "Cửa hàng đang đóng cửa."));
         mvc.perform(get("/api/quan-tri/cau-hinh/gio-mo-cua"))

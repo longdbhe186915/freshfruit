@@ -21,6 +21,7 @@
 ## Giờ mở cửa
 
 - Giờ mở và đóng cửa lấy từ `app_settings`: `store_open_time`, `store_close_time`.
+- Theo yêu cầu ngày 15/12/2026: cấu hình `00:00`–`00:00` là nhận đơn 24/24, không phát sinh `STORE_CLOSED`. Khung giờ khác vẫn áp dụng quy tắc dưới đây. Đây là giờ nhận đơn, không cam kết giao hàng suốt đêm.
 - Ngoài giờ mở cửa: khách vẫn thêm, sửa, xóa giỏ và mở được trang thanh toán, nhưng không lấy được ngày giao, không tính tạm và không đặt được đơn (409 `STORE_CLOSED`). Server kiểm lại giờ ngay trước khi tạo đơn. *(sửa 15/12, Long: chờ nhóm đồng ý)*
 - Đơn online đã đặt trong giờ vẫn được thanh toán tiếp sau giờ đóng cửa, miễn chưa quá `payment_due_at`.
 
@@ -28,6 +29,7 @@
 
 - Giao theo ngày, không chọn giờ; đơn mới không ghi khung giờ (`orders.slot_id` = NULL).
 - Ngày chọn được: từ hôm nay + `lead_time_days` của vùng tới hôm nay + 7 ngày. Hôm nay chỉ chọn được khi còn ít nhất 2 giờ trước `store_close_time`.
+- Với chế độ 24/24, mốc hết ngày là 00:00 ngày kế tiếp: nhận giao hôm nay tới 22:00; sau đó vẫn đặt được cho ngày khác còn chỗ và đủ thời gian chuẩn bị.
 - Sức chứa một ngày = tổng sức chứa các khung `delivery_slots` đang bật (`max_orders`, thiếu thì `max_orders_per_slot`). Ngày đủ đơn thì khóa.
 - Phí ship = (tiền hàng ≥ ngưỡng miễn phí ? 0 : phí vùng) + (đơn lô ? phụ phí lô : 0). Ngưỡng miễn phí lấy của vùng, không có thì `free_ship_threshold`.
 - Đơn lô = tổng khối lượng hàng ≥ 10 kg (combo tính theo thành phần). Ngưỡng 10 kg và phụ phí 20.000 đ để trong `application.yml` tới khi nhóm thêm key vào `app_settings`.

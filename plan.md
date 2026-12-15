@@ -1,5 +1,37 @@
 # plan.md — Việc đang làm
 
+## Gộp và đẩy code lên future/ngoc (16/12/2026)
+- [ ] Lưu toàn bộ thay đổi nhận đơn 24/24, báo cáo doanh thu và đối soát giá vốn; kiểm tra cập nhật origin/future/ngoc và origin/develop, gộp phần mới nếu có.
+- [ ] Kiểm tra bản cuối, commit và push lên future/ngoc theo yêu cầu; không push develop/main.
+
+## Đối soát giá vốn để báo cáo phản ánh đúng số tiền (16/12/2026)
+- [x] Theo yêu cầu làm rõ của người dùng: sửa số liệu báo cáo, giữ nguyên chứng từ và trigger DB. Đã xác minh cả 32 dòng sai x1000 đều có phiếu packing trước đó cùng lô/SKU ghi giá vốn chuẩn.
+- [x] StockCostReconciliation chỉ quy đổi khi khớp lỗi g/kg và có phiếu packing gốc làm bằng chứng; API công khai giá gốc/giá đối soát, vẫn cảnh báo sai lệch không xác minh được. Đồng bộ giá vốn bán, nhận hoàn và đang giao. Ghi chú đối soát thu gọn trong details, bỏ tên bảng kỹ thuật trên giao diện.
+- [x] API thật kỳ 10–16/12/2026: doanh thu thuần 6.800.000đ, giá vốn 2.460.150đ, tổn thất 63.000đ, lãi gộp 4.276.850đ; nhập hoàn đạt 105.000đ, đang giao 1.057.700đ. 11 dòng issue trong báo cáo được đối soát; không còn cảnh báo giá vốn chưa xác minh. Chi tiết theo ngày/sản phẩm khớp tổng.
+- [x] Maven verify loại nhóm DB: 333 test Java qua; nhóm tập trung 25 test qua gồm 4 test DB (đối soát chỉ đọc và luồng nghiệp vụ rollback), 64 test JS qua. Đối chiếu bản sao xác nhận cả 32 dòng gốc và định nghĩa trigger không thay đổi. Chưa kiểm trực quan toàn bộ giao diện; chưa commit/push.
+
+## Sửa dữ liệu giá vốn lịch sử theo yêu cầu (16/12/2026)
+- [x] Đối chiếu đúng DB railway/shop 1: 32 dòng sai x1000 (11 issue, 17 reserve, 3 release, 1 return_in), chỉ xét đơn vị g/hệ số 0.001 và giá cũ khớp chính xác công thức lỗi. Không sửa số lượng hoặc trạng thái đơn.
+- [x] Công cụ bảo trì đã biên dịch và chạy --inspect thành công; giữ riêng tại C:/Users/Admin/.codex/RepairLegacyStockCosts.java. Bản sao đầy đủ 32 dòng và định nghĩa trigger tại C:/Users/Admin/.codex/revenue-data-backups/stock-cost-20261216-004841-821. Chưa chạy --apply, DB chưa thay đổi.
+- [x] Người dùng làm rõ cần số liệu báo cáo hợp lý: chuyển sang đối soát có phiếu packing gốc làm bằng chứng, giữ nguyên trg_stock_document_lines_bu và dữ liệu lịch sử. Không tiếp tục phương án tạm gỡ trigger.
+
+## Báo cáo doanh thu và lãi/lỗ gộp `/shop-owner/doanh-thu` (16/12/2026)
+- [x] Rà soát & sửa nguồn giá vốn: sửa `OrderRepository.insertDocLine()` để nhân thêm `weight_units.factor_to_kg` (khớp `insertPackLine()` và `InventoryService.perUnit()`) và bỏ `COALESCE(..., 0)` tránh mặc định thiếu giá vốn thành 0; rà soát dữ liệu cũ chỉ đọc (11 dòng `issue`, 17 `reserve`, 3 `release`, 1 `return_in` của SKU 500g bị lệch x1000 và 2 lô thu hoạch `unit_cost_per_kg IS NULL`, không tự sửa DB lịch sử).
+- [x] API báo cáo thật cho `SHOP_OWNER`: `RevenueReportController` (`GET /api/quan-tri/doanh-thu?tu=&den=`), `RevenueReportService`, `RevenueReportRepository`, `RevenueReportDto`; khóa quyền `hasRole("SHOP_OWNER")` trong `SecurityConfig` và khóa theo `shop_id` của tài khoản đang đăng nhập (`UserRepository.shopIdOf`).
+- [x] Quy tắc tính `BigDecimal` theo `Asia/Ho_Chi_Minh`: tách truy vấn đơn giao thành công lần đầu (`order_status_history`), dòng đơn/combo (`net_paid_snapshot`), phiếu xuất (`issue`), hoàn tiền (`order_refunds` `completed` vs `approved`, không cộng trùng `complaints`), nhận hoàn (`shipment_returns` / `return_in`), hao hụt/hủy kho (`loss` theo kg, `disposal` theo gói), loại trừ `reserve`/`release`/`packing`/`expiry_lock`; phân bổ hoàn theo `complaint_items` hoặc `Chưa phân bổ`; cảnh báo `"Chưa đủ dữ liệu giá vốn"` khi thiếu hoặc nghi sai; giữ truy vết đơn, lô, phiếu kho, phiếu hoàn và tách riêng khối dòng tiền + phí ship.
+- [x] Giao diện `/shop-owner/doanh-thu`: sửa `templates/shop-owner/report/doanh-thu.html` (chuyển fragment `scripts` vào trong `<body>`, giữ layout Shop Owner xanh) và viết `static/js/shop-owner/doanh-thu.js` + `static/css/admin/admin.css` (bộ lọc Hôm nay / 7 ngày / 30 ngày / Tùy chọn, 4 thẻ tổng, dòng tiền, phí ship tách riêng, ghi chú `"Chưa bao gồm chi phí vận hành và chi phí giao hàng thực tế"`, cảnh báo thiếu/nghi sai giá vốn, bảng theo ngày, theo sản phẩm/SKU/combo, bảng truy vết, trạng thái tải/rỗng/lỗi-thử lại).
+- [x] Cập nhật `docs/api/CRMS-API.md`, `docs/QUY-TAC-DOANH-THU.md` và kiểm tra đầy đủ: `mvn -o verify -DexcludedGroups=db` (333/333 test Java qua, gồm 14 test `RevenueReportCalculationTest` và 7 test `RevenueReportControllerTest`), tổ hợp 7 lớp DB (`StockCostSnapshotDbTest`, `RevenueReportDbTest`, `OrderFlowTest`, `OrderMultiLotTest`, `InventoryFlowTest`, `RefundFlowTest`, `HoanTienGiaLapDbTest`: 18/18 test DB rollback qua), `node --test src/test/js/*.test.*` (63/63 test JS qua), kiểm tra quy ước giao diện và `git diff --check` sạch; chưa kiểm tra trực quan trên trình duyệt; chưa commit/push.
+
+## Nhận đơn 24/24 theo yêu cầu (15/12/2026)
+- [x] Hỗ trợ cấu hình 00:00–00:00 là nhận đơn cả ngày; cập nhật kiểm tra server, lựa chọn 24/24 ở cấu hình chủ shop và nhãn trang chủ/footer. Không đổi schema.
+- [x] Giữ thời gian chuẩn bị, sức chứa ngày giao; chế độ cả ngày tính mốc giao hôm nay tới 22:00 (2 giờ trước hết ngày). Sau đó vẫn đặt đơn cho ngày khác đủ điều kiện.
+- [x] Đã lưu 00:00–00:00 trên DB dùng chung qua API chủ shop có CSRF, đọc lại đúng cấu hình; /api/trang-chu trả dang_mo=true, footer trả nhãn 24/24. Khách lấy được 8 ngày giao (7 ngày chọn được tại thời điểm kiểm tra). Không tạo đơn thử hoặc sửa đơn có sẵn.
+- [x] Kiểm thử giờ Việt Nam qua nửa đêm, quyền/CSRF, mốc giao trong ngày và UI cấu hình. 312 test Java không dùng DB và 61 test JS qua; chưa kiểm thủ công bằng trình duyệt hoặc chạy toàn bộ nhóm test DB; chưa commit/push.
+
+## Áp dụng migration ảnh combo trên DB dùng chung (15/12/2026)
+- [x] Người dùng yêu cầu sửa lỗi thiếu combos.image_url. Kiểm tra đúng DB railway: 4 combo, chưa có cột image_url.
+- [x] Chạy UpdateComboImage bằng java.exe với devtools restart tắt: APPLIED database=railway. Sau sửa vẫn 4 combo, cột varchar(500) NULL=YES; chạy lại trả ALREADY_APPLIED. SalesListRepositoryTest + ComboServiceTest: 11 test qua. API /api/combo/cong-khai (3 combo công khai) và /api/combo/{id} đều 200. Không sửa dữ liệu combo; chỉ cập nhật ghi nhận trong plan.md, chưa commit/push tài liệu. Chưa kiểm trực quan thao tác tải ảnh combo trên trình duyệt.
+
 ## Gộp cập nhật voucher/tìm kiếm phát sinh trong lúc bàn giao (15/12/2026)
 - [x] Gộp develop 1ffbf12 (PR #28), giữ thiết kế header/hero/footer, tích hợp gợi ý tìm kiếm và voucher công khai. Toàn bộ JS: 59 test qua.
 - [x] Bản cuối qua Maven verify loại nhóm DB: 308 test Java, 0 lỗi; diff --check qua. Commit bản gộp để push future/ngoc theo yêu cầu.

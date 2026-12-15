@@ -33,6 +33,7 @@ class LoggedInAdvice {
         var service = storeHours.getIfAvailable();
         var doc = service != null ? service.doc() : null;
         var hours = doc != null ? doc : StoreHours.MAC_DINH;
+        if (hours.caNgay()) return "Nhận đơn 24/24 hằng ngày";
         var c = clock.getIfAvailable(() -> Clock.system(TimeUtil.VN));
         return hours.mo() + " – " + hours.dong() + " hằng ngày ("
                 + (hours.dangMo(c) ? "đang mở cửa" : "ngoài giờ nhận đơn") + ")";

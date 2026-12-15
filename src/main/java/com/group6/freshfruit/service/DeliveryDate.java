@@ -35,8 +35,10 @@ final class DeliveryDate {
         LocalDate homNay = bayGio.toLocalDate();
         if (ngay.isBefore(homNay) || ngay.isAfter(homNay.plusDays(SO_NGAY_TOI_DA))) return NGOAI_KHOANG;
         if (ngay.isBefore(homNay.plusDays(soNgayChuanBi))) return CHUA_DU_NGAY_CHUAN_BI;
-        // So bằng LocalDateTime để 23:00 + 2 giờ không quay vòng về 01:00.
-        if (ngay.equals(homNay) && bayGio.plusHours(GIO_TRUOC_DONG_CUA).isAfter(homNay.atTime(gioDong))) return QUA_GIO_HOM_NAY;
+        // 00:00 là hết ngày trong chế độ 24/24, không phải đầu ngày hiện tại.
+        LocalDateTime hetNgay = gioDong.equals(LocalTime.MIDNIGHT)
+                ? homNay.plusDays(1).atStartOfDay() : homNay.atTime(gioDong);
+        if (ngay.equals(homNay) && bayGio.plusHours(GIO_TRUOC_DONG_CUA).isAfter(hetNgay)) return QUA_GIO_HOM_NAY;
         return null;
     }
 

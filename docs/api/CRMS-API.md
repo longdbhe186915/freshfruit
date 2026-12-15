@@ -224,6 +224,7 @@ Bộ chọn địa chỉ trong hồ sơ và thanh toán
 | GET `/api/quan-tri/diem/khach`                   | Danh sách khách hoạt động và số dư, tìm kiếm, phân trang (`tuKhoa`, `trang`, `kichThuoc`; tối đa 100 dòng/trang) |
 | GET `/api/quan-tri/combo`                        | Danh sách combo                                  |
 | GET `/api/quan-tri/combo/{id}`                   | Chi tiết combo                                   |
+| GET `/api/quan-tri/combo/bien-the`               | Biến thể đang bán để chọn thành phần; mỗi mục kèm `gia` hiện hành |
 | POST `/api/quan-tri/combo`                       | Tạo combo                                        |
 | PUT `/api/quan-tri/combo/{id}`                   | Sửa combo                                        |
 | POST `/api/quan-tri/combo/{id}/anh`              | Tải ảnh đại diện combo (`multipart/form-data`, field `file`) |

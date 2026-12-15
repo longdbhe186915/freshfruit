@@ -11,8 +11,7 @@
 <body data-page="notifications">
 <header th:replace="~{layout/customer :: header('')}"></header>
 <main class="container">
-    <p class="mt-24 small muted"><a th:href="@{/}" class="link-plain">Quay lại trang chủ</a></p>
-    <div class="page-head"><div><h1>Thông báo</h1><p class="muted">Cập nhật về đơn hàng và ưu đãi của bạn.</p></div><button class="btn btn-outline" type="button" data-read-all>Đánh dấu tất cả đã đọc</button></div>
+    <div class="page-head mt-24"><div><h1>Thông báo</h1><p class="muted">Cập nhật về đơn hàng và ưu đãi của bạn.</p></div><div class="row row-wrap"><a th:href="@{/}" class="btn btn-ghost">Về trang chủ</a><button class="btn btn-outline" type="button" data-read-all>Đánh dấu tất cả đã đọc</button></div></div>
     <section class="notification-list" aria-label="Danh sách thông báo"><p class="card empty-state">Chưa có thông báo.</p></section>
 </main>
 <footer th:replace="~{layout/customer :: footer}"></footer>

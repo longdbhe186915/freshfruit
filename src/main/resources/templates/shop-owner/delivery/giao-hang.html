@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /shop-owner/giao-hang
+    -> GiaoHangDemoController trả view (chỉ render khung trang)
+    -> JS: shared/giao-hang-quan-ly.js + shared/giao-hang-chi-tiet.js gọi /api/quan-tri/van-don (GiaoHangController -> GiaoHangService)
+  Dữ liệu: thật, đọc và ghi qua API vào DB.
+*/-->
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/admin :: head('Quản lý giao hàng')}"></head>
+<body data-page="ngoc-delivery" data-admin="true">
+<th:block th:replace="~{shared/giao-hang :: shell('Quản lý giao hàng', 'Theo dõi vận đơn, phân công, xác nhận bàn giao, hẹn giao lại và yêu cầu hoàn kho.', 'owner-giao-hang')}"></th:block>
+</body></html>

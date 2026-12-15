@@ -1,0 +1,39 @@
+'use strict';
+(() => {
+    let candidates = [], refunds = [], selected;
+    const time = v => v ? new Date(v).toLocaleString('vi-VN', {timeZone:'Asia/Ho_Chi_Minh'}) : '—';
+    async function get(url) {
+        const r=await fetch(url,{headers:{Accept:'application/json'}});
+        if(r.redirected || !r.ok || !r.headers.get('Content-Type')?.includes('application/json'))throw new Error('Không tải được dữ liệu. Kiểm tra đăng nhập và thử lại.');
+        return r.json();
+    }
+    function pick(){const c=candidates[Number($('#refundCandidate').value)];$('#refundAmount').value=c?.muc_hoan||'';$('#refundAmount').max=c?.muc_hoan||'';$('#refundAmount').readOnly=!c?.khieu_nai_id;}
+    async function load(){
+        try{
+            [candidates,refunds]=await Promise.all([get('/api/quan-tri/hoan-tien/du-dieu-kien'),get('/api/quan-tri/hoan-tien')]);
+            $('#refundCandidate').innerHTML=candidates.map((c,i)=>`<option value="${i}">${esc(c.ma_don)} · ${esc(c.loai)} · tối đa ${money(c.muc_hoan)}</option>`).join('')||'<option value="">Chưa có đơn đủ điều kiện</option>';
+            pick();
+            $('#refundList').innerHTML=refunds.length?`<div class="card table-wrap"><table class="data-table"><thead><tr><th>Đơn / khách</th><th>Số tiền</th><th>Lý do</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>${refunds.map(r=>`<tr><td>${esc(r.ma_don)}<div class="small muted">${esc(r.khach)}</div></td><td>${money(r.so_tien)}</td><td>${esc(r.ly_do)}</td><td>${r.trang_thai==='completed'?'Đã hoàn tiền':'Chờ chuyển khoản'}<div class="small muted">${esc(time(r.hoan_luc||r.duyet_luc))}</div></td><td>${r.trang_thai==='approved'?`<button class="btn btn-primary btn-sm" type="button" data-refund-complete="${r.id}">Xác nhận chuyển khoản</button>`:`${esc(r.ma_giao_dich)}${safeLink(r.bang_chung)}`}</td></tr>`).join('')}</tbody></table></div>`:'<div class="card empty-state">Chưa có phiếu hoàn tiền.</div>';
+        }catch(e){$('#refundList').innerHTML=`<p class="notice notice-danger" role="alert">${esc(e.message)}</p>`;}
+    }
+    function safeLink(v){try{const u=new URL(v,location.origin);return ['https:','http:'].includes(u.protocol)?`<div><a href="${esc(u.href)}" target="_blank" rel="noopener noreferrer">Xem bằng chứng</a></div>`:'';}catch{return '';}}
+    $('#refundCandidate').addEventListener('change',pick);
+    $('#refundReload').addEventListener('click',load);
+    $('#refundApprove').addEventListener('submit',async e=>{
+        e.preventDefault();const c=candidates[Number($('#refundCandidate').value)],button=e.submitter||$('#refundApprove button');if(button.disabled)return;
+        if(!c){toast('Chưa có đơn đủ điều kiện.','error');return;}button.disabled=true;
+        try{await postJson('/api/quan-tri/hoan-tien',{don_id:c.don_id,khieu_nai_id:c.khieu_nai_id,so_tien:$('#refundAmount').value,ly_do:$('#refundReason').value.trim()});toast('Đã duyệt hoàn, đang chờ chuyển khoản.');$('#refundReason').value='';await load();}catch(err){toast(err.message,'error');}finally{button.disabled=false;}
+    });
+    document.addEventListener('click',e=>{const b=e.target.closest('[data-refund-complete]');if(!b)return;selected=refunds.find(r=>String(r.id)===b.dataset.refundComplete);if(!selected)return;$('#refundComplete').reset();$('#refundConfirmInfo').textContent=`${selected.ma_don} · ${money(selected.so_tien)}. Chỉ xác nhận sau khi đã chuyển khoản cho khách.`;$('#refundConfirmSection').hidden=false;$('#refundConfirmSection').scrollIntoView({behavior:'smooth'});});
+    $('#refundCancel').addEventListener('click',()=>{$('#refundConfirmSection').hidden=true;selected=null;});
+    $('#refundComplete').addEventListener('submit',async e=>{
+        e.preventDefault();const button=e.submitter||$('#refundComplete button[type="submit"]');if(button.disabled||!selected)return;
+        const refund=selected;let proof=$('#refundProof').value.trim();const photo=$('#refundPhoto').files[0];
+        if(!photo&&!proof.startsWith('https://')){toast('Thêm link HTTPS hoặc ảnh bằng chứng.','error');return;}button.disabled=true;
+        try{
+            if(photo){const body=new FormData();body.append('file',photo);const token=document.querySelector('meta[name="_csrf"]')?.content,header=document.querySelector('meta[name="_csrf_header"]')?.content;const r=await fetch('/api/quan-tri/hoan-tien/anh',{method:'POST',headers:token?{[header]:token}:{},body});if(r.redirected||!r.ok||!r.headers.get('Content-Type')?.includes('application/json'))throw new Error('Không tải được ảnh bằng chứng.');proof=(await r.json()).url;}
+            await postJson(`/api/quan-tri/hoan-tien/${refund.id}/xac-nhan`,{ma_giao_dich:$('#refundTransfer').value.trim(),bang_chung:proof});toast('Đã xác nhận hoàn tiền.');$('#refundConfirmSection').hidden=true;selected=null;await load();
+        }catch(err){toast(err.message,'error');}finally{button.disabled=false;}
+    });
+    load();
+})();

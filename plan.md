@@ -1,5 +1,51 @@
 # plan.md — Việc đang làm
 
+## Hoàn tiền thủ công và nhận hoàn tối giản (15/12/2026)
+- [x] Người dùng giao quyền chốt luồng demo, code, kiểm tra và push future/ngoc, sau cùng tắt máy. Đã thêm shipment_returns/order_refunds trên DB chung, backup riêng ngoài Git trước migration; không thay dữ liệu cũ.
+- [x] Kho nhận hàng returning: kiểm đúng số xuất, chỉ nhập lại hàng đạt/lô còn bán được, toàn bộ hỏng vẫn lưu biên bản; đổi returned và đơn delivery_failed cùng transaction với return_in. Chủ shop duyệt hoàn cho đơn đã thu tiền, đủ điều kiện trả hàng/hủy hoặc khiếu nại; xác nhận chuyển khoản bên ngoài có bằng chứng, chống trùng, mỗi đơn một lần.
+- [x] Giao diện theo actor, khách xem trạng thái hoàn tiền; Maven verify BUILD SUCCESS 208 test; sau chỉnh lọc dòng khiếu nại chạy lại nhóm HoanTien (11 test, gồm 2 test unit mới). Node 20 test qua. HTTP thật: trang/API chủ shop 200, staff/customer 403, hoàn tiền âm 400; có 4 trường hợp demo đủ điều kiện. Không chuyển tiền thật, không nhập fixture vào DB chung, test DB rollback.
+- [x] Đã soát các file stage: không có application-local.yml, .env, backup, ảnh upload hoặc mẫu token/khóa riêng; staged diff check qua. Nhánh đích future/ngoc, không force push/main/develop. Commit/push, đối chiếu remote và shutdown theo yêu cầu được thực hiện sau kiểm tra này, kết quả báo trong phản hồi cuối.
+
+## Ngọc: giao diện giao hàng cho chủ shop & kiểm tra điều kiện nhận hàng hoàn (15/12/2026)
+- [x] Task 1 — Bổ sung `/shop-owner/giao-hang`: tạo fragment `templates/shared/giao-hang.html`, JS dùng chung `static/js/shared/giao-hang-quan-ly.js`, view `templates/shop-owner/delivery/giao-hang.html`, route `GiaoHangDemoController` và mục menu `Giao hàng` trong `layout/admin.html` (`owner-`). Giữ nguyên phân quyền `/staff/**` và quyền API hiện có của `SHOP_OWNER`.
+- [x] Task 1 — Kiểm thử: bổ sung test render, menu theo actor và phân quyền route `/shop-owner/giao-hang` vs `/staff/giao-hang` trong `GiaoHangDemoControllerTest`, quyền API `SHOP_OWNER` trong `GiaoHangHoanKhoControllerTest`, cập nhật `giao-hang-ui.test.cjs` dùng `shared/giao-hang-quan-ly.js`.
+- [x] Task 2 — Rà soát tích hợp nhận hàng hoàn (`returning → returned`, `return_in`): dừng triển khai code ghi tồn vì chưa có hàm/hợp đồng `return_in` trong `KhoService` (`shared_context.md`, `feat-kho/SPEC.md`) và schema hiện tại (`stock_documents`, `stock_document_lines`, `shipments`) chưa có cấu trúc lưu số lượng thực nhận, đạt, hỏng, chênh lệch và `returned_by`; đã ghi chi tiết phần cần Tấn/Long/nhóm chốt trong `docs/NGOC-DELIVERY-RETURN.md`. Chưa commit/push.
+
+## Ngọc: yêu cầu hoàn kho sau giao thất bại (15/12/2026)
+- [x] Backend: thêm `YeuCauHoanKhoRequest`, matcher `POST /api/quan-tri/van-don/*/hoan-kho` (`SHOP_OWNER`, `STAFF`, `WAREHOUSE_STAFF` + CSRF) trong `BaoMatConfig`; `GiaoHangRepository.requestReturn` cập nhật có điều kiện `failed -> returning` theo `lan_giao` snapshot và không có lần giao mở; `GiaoHangService.requestReturn` gửi thông báo `order_status` (`delivery_return_requested`) cho người giao trong cùng `@Transactional`; bổ sung `yeu_cau_hoan_*` trong `SHIPMENT`.
+- [x] Frontend: `staff/giao-hang.js` thêm trạng thái/lọc `Chờ hoàn kho` (`returning`), chỉ hiện nút `Yêu cầu hoàn kho` cho `failed`, modal xác nhận có mã vận đơn, người giao, ô lý do có label, chặn rỗng, khóa nút khi gửi và báo lỗi rõ; `field-staff/giao-hang.js` hiện `Chờ hoàn kho`, lý do hoàn và hướng dẫn mang hàng về kho, ẩn nút bắt đầu/kết quả cho `returning`; `giao-hang-chi-tiet.js` hiển thị thời điểm, người yêu cầu và lý do hoàn kho đã escape, giữ lịch sử giao/COD.
+- [x] Kiểm thử & tài liệu: thêm `GiaoHangHoanKhoControllerTest`, `GiaoHangHoanKhoServiceTest`, các ca test DB rollback và lỗi thông báo trong `GiaoHangBanGiaoDbTest`, và test JS trong `giao-hang-ui.test.cjs` + `giao-hang-chi-tiet.test.cjs`; cập nhật `docs/api/CRMS-API.md`, `docs/NGOC-DELIVERY-RETURN.md` (gồm hợp đồng bàn giao cho Tấn). Chưa commit/push.
+
+## Ngọc: xác nhận COD thực thu (15/12/2026)
+- [x] Thêm cod_thu vào request hoàn tất; server so với tổng đơn từ DB, chặn thiếu/sai tiền và thiếu ảnh trước khi ghi; online/thất bại không thu COD. Kiểm CAS vận đơn để rollback nếu trạng thái đã đổi.
+- [x] Form giao thành công hiển thị số phải thu, ô thực thu trống bắt buộc nhập; cập nhật caller/importer theo API mới và giữ nguyên các thay đổi đang ở máy. javac kiểm importer qua, không chạy nhập lại.
+- [x] Maven verify BUILD SUCCESS: 182 test Java qua; 11 test JS qua. DB fixture kiểm tiền đúng/sai, gửi trùng, rollback khi bước đổi trạng thái đơn lỗi. API thật trả 400 cho thiếu/âm/sai COD và thiếu ảnh; so sánh trước/sau dữ liệu vận đơn không đổi. Chưa kiểm tra trực quan mobile; chưa commit/push.
+
+## Cập nhật develop và giữ phần Ngọc đang làm (15/12/2026)
+- [x] Fast-forward future/ngoc tới develop `76c6d09` (3 commit mới); lưu tạm và khôi phục cả file chưa tracked.
+- [x] Gộp thông báo mới với kiểm trạng thái phân công/bàn giao; giữ nút quay lại và các hook đọc thông báo (`data-read-all`, `notificationDetail`). Điều chỉnh unit test cho ThongBaoService mới.
+- [x] Maven verify BUILD SUCCESS: 170 test Java qua; 9 test JS giao hàng qua, không còn conflict. Khôi phục đủ 12 file từng chưa tracked; giữ các thay đổi cục bộ chưa commit/push.
+
+## Sửa bàn giao khi phân công đã đổi (15/12/2026)
+- [x] Gửi ID người giao và mốc phân công đang hiển thị từ hộp xác nhận; kiểm chúng trong cùng UPDATE bàn giao, lệch trả 409. DTO dùng Instant, so sánh DATETIME UTC và giữ độ chính xác mốc trả từ API.
+- [x] Cập nhật mọi caller/test/importer theo hợp đồng mới; kiểm thiếu hoặc sai payload, A đổi B và A đổi B rồi về A; fixture DB rollback. javac biên dịch importer thành công, không chạy nhập dữ liệu.
+- [x] Maven verify BUILD SUCCESS: 157 test Java; 9 test JS qua. API thật trả 400 cho thiếu/sai body, 409 cho mốc phân công cũ; vận đơn và mốc bàn giao không thay đổi. git diff --check qua. Chưa commit/push.
+
+## Ngọc: tách xác nhận bàn giao khỏi bắt đầu giao hàng (15/12/2026)
+- [x] Backend: thêm `POST /api/quan-tri/van-don/{id}/ban-giao` (`SHOP_OWNER`, `STAFF`, `WAREHOUSE_STAFF` trong `BaoMatConfig`), `UPDATE` có điều kiện `assigned -> handed_over` ghi `handed_over_at = NOW(3)` không ghi đè; sửa `GiaoHangService.start()` chỉ nhận `handed_over` hoặc `failed` có dấu bàn giao hợp lệ, bỏ `markHandedOver()`, kiểm số dòng cập nhật trước khi tạo `delivery_attempt`, giữ `shipped_out -> delivering` trong transaction.
+- [x] Frontend: `staff/giao-hang.js` thêm trạng thái `Đã bàn giao`, nút `Xác nhận bàn giao` khi đủ điều kiện có modal xác nhận, khóa nút khi gửi qua `postJson()`, tải lại/báo lỗi; `field-staff/giao-hang.js` hiện `Chờ kho bàn giao` cho `assigned`, nút `Bắt đầu giao` cho `handed_over`, giữ `Giao lại` cho `failed` và ghi kết quả cho `in_transit`; giữ màn chi tiết `giao-hang-chi-tiet.js` và thay đổi nút quay lại đang có.
+- [x] Kiểm thử & tài liệu: bổ sung `GiaoHangBanGiaoControllerTest`, `GiaoHangBanGiaoServiceTest` (gồm race 2 luồng và rollback AOP), `GiaoHangBanGiaoDbTest` (fixture + rollback trên DB thật), cập nhật `DonHangLuongTest`, `giao-hang-chi-tiet.test.cjs` và `giao-hang-ui.test.cjs`; cập nhật `docs/api/CRMS-API.md` và `docs/NGOC-DELIVERY-HANDOVER.md`. Chưa commit hoặc push.
+
+## Ngọc: chi tiết vận đơn và lịch sử lần giao (15/12/2026)
+- [x] Thêm GET chi tiết cho kho và người giao; kiểm phân công trong SQL trước khi đọc lịch sử/dòng hàng. Tái sử dụng schema và quyền hiện có.
+- [x] Thêm Xem chi tiết, giao diện đọc DB với trạng thái tải/rỗng/lỗi và Quay lại danh sách; bảo toàn thay đổi nút quay lại đang ở máy.
+- [x] Maven verify BUILD SUCCESS: 140 test Java; 4 test JS qua (escape, URL ảnh, múi giờ, rỗng, lỗi/retry). DB test tạo fixture và rollback. API thật kiểm tra 5 trạng thái vận đơn, sai người/thiếu vận đơn 404, sai quyền kho 403; hai trang HTML nhúng script mới. Không đánh giá trực quan mobile trong lượt này.
+- [x] Cập nhật API và docs/NGOC-DELIVERY-DETAIL.md. Chưa commit hoặc push phần mới.
+
+## Bổ sung nút quay lại trên toàn bộ màn hình (14/12/2026)
+- [x] Rà soát toàn bộ 57 template và 36 file JS: bổ sung nút/link quay lại cho màn hình xác thực (`dang-nhap`, `dang-ky`, `xac-nhan-otp`), cửa hàng & giỏ/thanh toán (`san-pham`, `san-pham-chi-tiet`, `gio-hang`, `dat-hang-thanh-cong`, `ket-qua-thanh-toan`), khách hàng (`don-hang`, `ho-so`, `diem-thuong`, `kho-voucher`, `thong-bao`, `thong-bao/chi-tiet`, `khieu-nai`, `danh-gia`), nhân viên giao hàng (`field-staff/thong-bao`, nút Hủy trong modal `field-staff/giao-hang.js`), và back-office (`shop-owner/don-hang`, `shop-owner/doanh-thu`, các trang `thong-bao` của admin/shop-owner/staff), kèm xử lý trạng thái lỗi trong `customer/don-hang.js`, `demo/cua-hang.js` và `demo/khieu-nai-danh-gia.js`.
+- [x] Kiểm tra: `node --check` 4 file JS sửa, kiểm tra quy ước giao diện (không icon/inline style), bổ sung kiểm tra render MockMvc trong `TrangChuControllerTest`, `DuongDanActorTest`, `XacThucControllerTest`, `GiaoHangDemoControllerTest`; `mvn -o verify -DexcludedGroups=db` qua (117 test, 0 lỗi, 0 bỏ qua). Chưa chạy kiểm tra trực quan trên trình duyệt và chưa chạy nhóm test `db`.
+
 ## Sắp xếp header thống nhất (14/12/2026)
 - [x] Gộp logo/menu/tìm kiếm/tài khoản vào một hàng desktop; bỏ dải nav xanh đậm, nhấn xanh ở logo/active/giỏ hàng, độ cao 44px; tablet/mobile tách tìm kiếm và menu thu gọn.
 - [x] GiaoHangDemoControllerTest và DuongDanActorTest qua; HTTP trang chủ/sản phẩm/đăng nhập/CSS trả 200. Đăng nhập khách và giỏ hàng trả 200, trạng thái tài khoản đúng, nav không trùng. Browser host vẫn không kết nối được nên chưa xác minh trực quan/responsive. Chưa commit/push.
@@ -229,3 +275,14 @@ Agent cập nhật sau mỗi bước.
 ## Gộp origin/develop vào Hieu (14/12/2026)
 - [x] Giữ API danh sách theo lô từ develop và route chi tiết sản phẩm Hiếu; ghép UI tải lại khi lỗi với mapping dữ liệu mùa vụ.
 - [x] Gộp test tối ưu danh sách và kiểm tra sản phẩm ẩn; rà conflict và route.
+
+## Ngọc: hẹn giao lại (15/12/2026)
+- [x] API/DTO hẹn giờ tương lai, CAS trạng thái và số lần giao; lưu lý do qua thông báo trong cùng transaction, giữ nguyên lần giao cũ.
+- [x] Kho có form hẹn; người giao thấy giờ Việt Nam, chờ đến lịch; chi tiết có lịch sử hẹn.
+- [x] `mvn -o verify`: BUILD SUCCESS, 186 test qua; Node 14 test giao hàng qua. Kiểm tra quyền/CSRF, ngày, hẹn trùng/snapshot cũ, bắt đầu đúng giờ, giữ lịch sử/COD và rollback nếu thông báo lỗi. Hợp đồng: `docs/NGOC-DELIVERY-RESCHEDULE.md`.
+- [x] API thật trên localhost: kho/người giao 200, giờ quá khứ 400 và chi tiết trước/sau không đổi. Hai vận đơn demo thất bại có mốc bàn giao hợp lệ. Chưa commit/push, chưa kiểm tra trực quan trên mobile.
+
+## Tấn nhờ bổ sung hợp đồng/chứng từ DB (15/12/2026)
+- [x] DB Railway 9.7.4, sao lưu JSON + SHOW CREATE TABLE hai bảng trước DDL vào thư mục riêng ngoài Git. Người dùng đã yêu cầu rõ thay schema với 5 cột nullable, HTTPS và thứ tự ngày hợp đồng.
+- [x] Đã áp dụng hai ALTER TABLE, đủ 5 cột và 3 CHECK. Tool/SQL tại tools/db; giữ note, chỉ sao chép link đầu vào document_url trống, xuất link dư/lỗi riêng. DB hiện có 3 NCC/37 phiếu, không có link trong note nên sao chép 0, xử lý tay 0; dữ liệu cũ giữ nguyên, 5 trường mới đều NULL.
+- [x] CHECK HTTPS/ngày/NULL và backfill nhiều link/không ghi đè/link HTTP chạy trên transaction rollback, so sánh toàn bộ hai bảng trước/sau giống nhau. Apply lần hai: 0 ALTER, 0 link; self-test parser và PowerShell qua; `mvn -o verify` BUILD SUCCESS 186 test. Tài liệu: docs/TAN-SUPPLIER-DOCUMENTS.md. Phạm vi DB, chưa thêm form/API nhập các trường này; chưa commit/push.

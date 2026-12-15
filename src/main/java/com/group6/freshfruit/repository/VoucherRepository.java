@@ -77,7 +77,10 @@ public class VoucherRepository {
                                EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id
                                        AND cv.user_id <=> ?) AS da_luu
                         FROM vouchers v
-                        WHERE NOT EXISTS (SELECT 1 FROM customer_vouchers WHERE voucher_id = v.id) AND v.status_code = 'active'
+                        WHERE (v.total_quantity > 1
+                               OR NOT EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id)
+                               OR (SELECT COUNT(*) FROM customer_vouchers cv WHERE cv.voucher_id = v.id) > 1)
+                          AND v.status_code = 'active'
                           AND v.starts_at <= UTC_TIMESTAMP(3) AND v.ends_at > UTC_TIMESTAMP(3)
                         ORDER BY v.ends_at, v.id DESC""")
                 .param(1, userId, java.sql.Types.BIGINT).query().listOfRows();
@@ -129,7 +132,8 @@ public class VoucherRepository {
                         FROM vouchers v
                         WHERE v.id = ? AND v.status_code = 'active'
                           AND v.starts_at <= UTC_TIMESTAMP(3) AND v.ends_at > UTC_TIMESTAMP(3)
-                          AND (NOT EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id)
+                          AND (v.total_quantity > 1
+                               OR NOT EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id)
                                OR EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id AND cv.user_id = ?)
                                OR (SELECT COUNT(*) FROM customer_vouchers cv WHERE cv.voucher_id = v.id) > 1)""")
                 .params(userId, GIOI_HAN_MOI_KHACH, voucherId, userId)

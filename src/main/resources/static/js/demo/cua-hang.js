@@ -57,12 +57,15 @@ function upsertProduct(p) {
     rememberCategory(p, p.catName);
 }
 let productsError = false;
+let productsLoaded = false;
+let productsReady = Promise.resolve();
 async function loadProducts(tuKhoa) {
     if (!tuKhoa) {
         CATEGORIES.length = 0;
         PRODUCTS.length = 0;
     }
     productsError = false;
+    productsLoaded = false;
     try {
         const url = tuKhoa ? `/api/san-pham?tuKhoa=${encodeURIComponent(tuKhoa)}` : '/api/san-pham';
         const res = await fetch(url);
@@ -70,9 +73,10 @@ async function loadProducts(tuKhoa) {
         const list = await res.json();
         if (tuKhoa) return list.map(mapStore);
         list.forEach((x) => upsertProduct(mapStore(x)));
+        productsLoaded = true;
         return PRODUCTS;
     } catch {
-        if (!tuKhoa) productsError = true;
+        if (!tuKhoa) { productsError = true; productsLoaded = true; }
         return null;
     }
 }
@@ -675,21 +679,30 @@ async function initHome() {
 function initHomeSuggestions() {
     const input = $('#headerSearchInput');
     const host = $('#headerSuggestions');
-    if (!input || !host) return;
-    const form = input.form;
-    let loading = true;
+    const form = input?.form || input?.closest('form');
+    if (!input || !host || !form) return;
+    let loading = !productsLoaded;
+    if (loading) productsReady = loadProducts();
     function render() {
         const q = input.value.trim();
         host.hidden = !q || !form.contains(document.activeElement);
         if (host.hidden) return;
-        const matches = PRODUCTS.filter((p) => khopTuKhoa(p.name, q)).slice(0, 6);
+        const normQ = boDau(q);
+        const matches = PRODUCTS
+            .filter((p) => khopTuKhoa(p.name, q))
+            .sort((a, b) => (boDau(a.name).startsWith(normQ) ? 0 : 1) - (boDau(b.name).startsWith(normQ) ? 0 : 1))
+            .slice(0, 6);
         host.innerHTML = loading ? '<p>Đang tải sản phẩm...</p>'
             : productsError ? '<p>Không tải được gợi ý.</p>'
-            : matches.length ? matches.map((p) => `<a href="/san-pham/${p.id}">${esc(p.name)}${p.soldOut ? ' · Hết hàng' : ''}</a>`).join('')
+            : matches.length ? matches.map((p) => `<a href="/san-pham/${p.id}"><span>${esc(p.name)}</span><span class="small muted">${p.soldOut ? 'Hết hàng' : money(p.price)}</span></a>`).join('')
             : '<p>Không tìm thấy sản phẩm.</p>';
     }
     input.addEventListener('input', render);
     input.addEventListener('focus', render);
+    // Giữ focus trên ô tìm kiếm khi bấm gợi ý để click kịp chuyển trang trước khi focusout ẩn dropdown.
+    host.addEventListener('mousedown', (e) => {
+        if (e.target.closest('a')) e.preventDefault();
+    });
     form.addEventListener('focusout', (e) => { if (!form.contains(e.relatedTarget)) host.hidden = true; });
     form.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && !host.hidden) {
@@ -1257,10 +1270,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateCartBadge();
     initHeaderSearch();
     window.addEventListener('cart:changed', updateCartBadge);
+    initHomeSuggestions();
     const page = document.body.dataset.page;
-    if (page === 'home') initHomeSuggestions();
     if (page === 'product-detail') return initProductDetail();
-    await productsReady;
     const routes = {
         home: initHome,
         shop: initShop,

@@ -4,7 +4,7 @@ import java.time.LocalDateTime;
 
 /**
  * Quyết định khi cổng thanh toán báo kết quả (SPEC feat-dat-hang 2.5). Thuần, không đọc DB, để test đủ nhánh.
- * Cổng mô phỏng FreshFruit Pay và IPN cổng thật sau này đi qua cùng hàm này (ThanhToanService.xuLy).
+ * IPN, ReturnUrl VNPay (đã kiểm chữ ký) và nút giả lập thất bại đi qua cùng hàm này (ThanhToanService.xuLy).
  */
 public final class KetQuaThanhToan {
 

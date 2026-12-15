@@ -2,7 +2,7 @@
 <!--/*
   LUỒNG: GET /don-hang-cua-toi/{id}
     -> controller trả view (chỉ render khung trang)
-    -> JS: customer/don-hang.js gọi /api/don-hang/{id}, /huy, /xac-nhan-da-nhan
+    -> JS: customer/don-hang.js gọi /api/don-hang/{id}, /huy, /xac-nhan-da-nhan, /mua-lai
   Dữ liệu: thật, đọc và ghi qua API vào DB.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -10,16 +10,17 @@
 <body data-page="ord-detail" th:attr="data-order-id=${orderId}">
 <header th:replace="~{layout/customer :: header('orders')}"></header>
 
-<main class="container">
-    <div class="page-head mt-24">
+<main class="container ord-page">
+    <div class="ord-head ord-head-row">
         <div>
+            <nav class="ord-crumb small" aria-label="Đường dẫn"><a th:href="@{/don-hang-cua-toi}">Đơn hàng của tôi</a> / <span>Chi tiết</span></nav>
             <h1 id="detailTitle">Chi tiết đơn hàng</h1>
-            <p class="muted" id="detailSub"></p>
+            <div class="ord-sub" id="detailSub"></div>
         </div>
-        <a th:href="@{/don-hang-cua-toi}" class="btn btn-ghost">Về danh sách đơn</a>
+        <div class="ord-actions" id="detailActions"></div>
     </div>
     <div id="detailRoot"></div>
-    <div id="customerRefund" class="mt-24" aria-live="polite" hidden></div>
+    <div id="customerRefund" class="mt-16" aria-live="polite" hidden></div>
 </main>
 
 <div class="modal-backdrop" id="cancelModal">

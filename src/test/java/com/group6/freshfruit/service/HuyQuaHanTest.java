@@ -46,8 +46,8 @@ class HuyQuaHanTest {
         people = mock(NguoiDungRepository.class);
         points = mock(DiemThuongService.class);
         service = new DonHangService(orders, mock(GioHangRepository.class), mock(DiaChiRepository.class), people,
-                mock(VoucherService.class), points, mock(ComboRepository.class), mock(GioMoCuaService.class), CLOCK,
-                notifications = mock(ThongBaoService.class), BigDecimal.TEN, BigDecimal.valueOf(20000));
+                mock(VoucherService.class), points, mock(ComboRepository.class), CLOCK,
+                notifications = mock(ThongBaoService.class), BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
     }
 
     @Test
@@ -63,8 +63,21 @@ class HuyQuaHanTest {
         verify(orders).insertDocLine(50L, 11L, 21L, -2, 9L);
         verify(orders).insertDocLine(50L, 12L, 22L, -1, 9L);
         verify(points).hoanDiemKhiHuy(9L);
-        verify(notifications).gui(eq(7L), eq("order_status"), anyString(), eq("Đơn đã hủy vì quá hạn thanh toán."), anyString());
+        verify(notifications).gui(eq(7L), eq("order_status"), anyString(), eq(com.group6.freshfruit.repository.DonHangRepository.LY_DO_QUA_HAN), anyString());
         verify(notifications, never()).guiChoVaiTro(anyString(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void moDanhSachDonThiHuyLuonDonQuaHanCuaKhach() {
+        when(people.userId("khach@x.vn")).thenReturn(Optional.of(7L));
+        when(orders.overdueOnlineOfUser(7L, BAY_GIO_UTC)).thenReturn(List.of(9L));
+        when(orders.cancelOverdue(9L, BAY_GIO_UTC)).thenReturn(1);
+        when(orders.ownerOf(9L)).thenReturn(Optional.of(7L));
+
+        service.lichSuMua("khach@x.vn", false);
+
+        verify(orders).cancelOverdue(9L, BAY_GIO_UTC);
+        verify(points).hoanDiemKhiHuy(9L);
     }
 
     @Test

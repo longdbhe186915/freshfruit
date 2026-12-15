@@ -1,7 +1,7 @@
 'use strict';
 /*
  * Màn duyệt đơn của chủ shop.
- * LUỒNG: danh sách GET /api/quan-tri/don-hang (lọc ở trình duyệt theo mã, khách, trạng thái, thanh toán);
+ * LUỒNG: danh sách GET /api/quan-tri/don-hang (lọc ở trình duyệt theo mã, khách, trạng thái, thanh toán; mới nhất trước);
  * chi tiết (?id=) GET /api/quan-tri/don-hang/{id}; duyệt POST .../duyet; từ chối POST .../tu-choi {ly_do}.
  * Server kiểm đơn còn "chờ xác nhận"; từ chối thì nhả hàng đang giữ về kho.
  */
@@ -10,8 +10,19 @@
     const { when, payBadge, summary, itemsTable, delivery, timeline } = DH;
     let orders = [], rejecting = null;
 
-    $('#adminOrderStatus').innerHTML = '<option value="">Mọi trạng thái</option>' +
-        Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === 'pending_confirm' ? 'selected' : ''}>${v.label}</option>`).join('');
+    // Trạng thái có ô thống kê ở đầu trang; bộ lọc luôn có các trạng thái này.
+    const STAT_STATUSES = ['pending_confirm', 'pending_payment', 'confirmed', 'rejected'];
+
+    // Bộ lọc trạng thái: mặc định "Mọi trạng thái"; chỉ gồm trạng thái có ô thống kê hoặc đang có đơn,
+    // theo thứ tự của STATUS. Giữ lựa chọn đang chọn nếu vẫn còn.
+    function drawStatusFilter() {
+        const select = $('#adminOrderStatus');
+        const keep = select.value;
+        const used = new Set([...STAT_STATUSES, ...orders.map((o) => o.trang_thai)]);
+        const keys = Object.keys(STATUS).filter((k) => used.has(k));
+        select.innerHTML = '<option value="">Mọi trạng thái</option>' + keys
+            .map((k) => `<option value="${k}" ${k === keep ? 'selected' : ''}>${STATUS[k].label}</option>`).join('');
+    }
 
     async function load() {
         try {
@@ -19,6 +30,7 @@
         } catch {
             toast('Không tải được danh sách đơn', 'error');
         }
+        drawStatusFilter();
         viewing ? await openView(viewing) : draw();
     }
 
@@ -31,21 +43,20 @@
         const q = $('#adminOrderSearch').value;
         const st = $('#adminOrderStatus').value;
         const pay = $('#adminOrderPay').value;
-        // Đơn cũ nhất trước để duyệt theo thứ tự đặt.
+        // Giữ thứ tự server trả: đơn mới nhất trước.
         const list = orders.filter((o) => khopTuKhoa(`${o.ma} ${o.khach || ''}`, q)
-            && (!st || o.trang_thai === st) && (!pay || o.phuong_thuc === pay)).sort((a, b) => a.id - b.id);
+            && (!st || o.trang_thai === st) && (!pay || o.phuong_thuc === pay));
         $('#adminOrderCount').textContent = `${list.length} đơn`;
         $('#adminOrderPagination').innerHTML = '';
         $('#adminOrderTableBody').innerHTML = list.length ? list.map((o) => `<tr>
             <td><strong>${esc(o.ma)}</strong><div class="small muted">${when(o.ngay_dat)}</div></td>
             <td>${esc(o.khach || o.nguoi_nhan)}<div class="small muted">${esc(o.ten_vung)}</div></td>
-            <td>${fmtDate(o.ngay_giao)}<div class="small muted">${esc(o.khung_gio || '')}</div></td>
             <td>${o.phuong_thuc === 'cod' ? 'COD' : 'VNPay'}<div>${payBadge(o.thanh_toan)}</div></td>
             <td><strong>${money(o.tong_tien)}</strong></td><td>${statusBadge(o.trang_thai)}</td>
             <td class="cell-actions"><a class="btn btn-outline btn-sm" href="?id=${o.id}">Xem</a>
                 ${o.trang_thai === 'pending_confirm' ? `<button class="btn btn-primary btn-sm" type="button" data-approve="${o.id}">Duyệt</button>
                 <button class="btn btn-danger btn-sm" type="button" data-reject="${o.id}" data-code="${esc(o.ma)}">Từ chối</button>` : ''}</td></tr>`).join('')
-            : '<tr><td colspan="7" class="empty-state">Không có đơn phù hợp.</td></tr>';
+            : '<tr><td colspan="6" class="empty-state">Không có đơn phù hợp.</td></tr>';
     }
 
     async function openView(id) {

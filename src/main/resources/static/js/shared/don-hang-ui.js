@@ -25,7 +25,6 @@ const DH = (() => {
     const delivery = (o) => `<div class="summary-list">
         <div class="summary-row"><span class="muted">Người nhận</span><strong>${esc(o.nguoi_nhan)} · ${esc(o.sdt)}</strong></div>
         <div class="summary-row"><span class="muted">Địa chỉ</span><span class="ta-right">${esc(o.dia_chi)}, ${esc(o.ten_vung)}</span></div>
-        <div class="summary-row"><span class="muted">Ngày giao</span><span>${fmtDate(o.ngay_giao)}${o.khung_gio ? ' · ' + esc(o.khung_gio) : ''}</span></div>
         <div class="summary-row"><span class="muted">Thanh toán</span><span class="ta-right">${esc(PAY_METHOD[o.phuong_thuc])}<br>${payBadge(o.thanh_toan)}</span></div></div>`;
 
     const timeline = (o) => `<ul class="timeline">${[...o.lich_su].reverse().map((h) => `<li><strong>${esc((STATUS[h.trang_thai] || {}).label || h.trang_thai)}</strong>

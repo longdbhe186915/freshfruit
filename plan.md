@@ -1,5 +1,12 @@
 # plan.md — Việc đang làm
 
+## Long: sửa giỏ hàng, thanh toán, VNPay, duyệt đơn theo danh sách cập nhật (15/12/2026)
+- [x] Giỏ: câu hướng dẫn mới, bỏ phí giao dự kiến và nút quay lại, gõ số lượng 1–99, hỏi trước khi xóa, khung "Thông tin đơn hàng", câu báo cửa hàng đang nghỉ lấy giờ từ `app_settings` (`GioMoCuaService.thongBaoKhiDong`, `GET /api/gio-hang` trả `cua_hang_dong`).
+- [x] Thanh toán: bỏ chọn ngày (tự lấy ngày sớm nhất chọn được, hiện "Ngày giao dự kiến"), bỏ dòng tiền hàng và ghi chú phụ, "Thanh toán VNPay", hạn trả 5 phút qua `freshfruit.thanh-toan.han-phut`.
+- [x] VNPay thật 2.1.0: `CongVnpay` (ký/kiểm HMAC-SHA512), `POST /api/thanh-toan/vnpay/{ma}`, IPN, ReturnUrl; nút giả lập chỉ còn "thất bại". Khóa để trong env/`application-local.yml`, không commit.
+- [x] Duyệt đơn: bỏ câu "Đơn cũ nhất…", lọc mặc định "Mọi trạng thái", chỉ hiện trạng thái có trên trang.
+- [x] Test: `mvn test -DexcludedGroups=db` 268 test qua; test db (DonHangLuongTest…) chưa chạy vì không có MySQL. Chưa commit/push, Long tự làm.
+
 ## Hoàn tiền thủ công và nhận hoàn tối giản (15/12/2026)
 - [x] Người dùng giao quyền chốt luồng demo, code, kiểm tra và push future/ngoc, sau cùng tắt máy. Đã thêm shipment_returns/order_refunds trên DB chung, backup riêng ngoài Git trước migration; không thay dữ liệu cũ.
 - [x] Kho nhận hàng returning: kiểm đúng số xuất, chỉ nhập lại hàng đạt/lô còn bán được, toàn bộ hỏng vẫn lưu biên bản; đổi returned và đơn delivery_failed cùng transaction với return_in. Chủ shop duyệt hoàn cho đơn đã thu tiền, đủ điều kiện trả hàng/hủy hoặc khiếu nại; xác nhận chuyển khoản bên ngoài có bằng chứng, chống trùng, mỗi đơn một lần.

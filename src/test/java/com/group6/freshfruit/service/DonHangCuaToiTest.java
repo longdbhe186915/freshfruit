@@ -48,8 +48,8 @@ class DonHangCuaToiTest {
         when(people.userId(EMAIL)).thenReturn(Optional.of(7L));
         service = new DonHangService(orders, mock(GioHangRepository.class), mock(DiaChiRepository.class), people,
                 mock(VoucherService.class), mock(DiemThuongService.class), combos,
-                mock(GioMoCuaService.class), Clock.systemUTC(), mock(ThongBaoService.class),
-                BigDecimal.TEN, BigDecimal.valueOf(20000));
+                Clock.systemUTC(), mock(ThongBaoService.class),
+                BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
     }
 
     private static Map<String, Object> dong(long id, long userId, int donGuest) {

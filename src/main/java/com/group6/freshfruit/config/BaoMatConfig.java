@@ -56,6 +56,8 @@ public class BaoMatConfig {
                 .requestMatchers(HttpMethod.POST, "/api/gio-hang/dong", "/api/gio-hang/dong/combo", "/api/gio-hang/chap-nhan-gia-moi").permitAll()
                 .requestMatchers(HttpMethod.PATCH, "/api/gio-hang/dong/*").permitAll()
                 .requestMatchers(HttpMethod.DELETE, "/api/gio-hang", "/api/gio-hang/dong/*").permitAll()
+                // PUBLIC ENDPOINT: VNPay gọi IPN từ máy chủ của họ và đưa khách về trang trả về; chỉ tin chữ ký (ThanhToanService).
+                .requestMatchers(HttpMethod.GET, "/api/thanh-toan/vnpay-ipn", "/thanh-toan/vnpay-tra-ve").permitAll()
                 // Quản trị tài khoản: chỉ Admin. Đứng trước luật GET /api/quan-tri/** bên dưới.
                 .requestMatchers(ADMIN_ACCOUNT_APIS).hasRole("ADMIN")
                 // Số dư thành viên chỉ Shop Owner; không để Staff đọc qua luật GET quản trị chung.

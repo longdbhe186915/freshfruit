@@ -2,43 +2,36 @@
 <!--/*
   LUỒNG: GET /don-hang-cua-toi
     -> controller trả view (chỉ render khung trang)
-    -> JS: customer/don-hang.js gọi /api/don-hang
-  Dữ liệu: thật, đọc và ghi qua API vào DB.
+    -> JS: customer/don-hang.js gọi /api/don-hang, /api/don-hang/{id}/mua-lai
+  Dữ liệu: thật, đọc và ghi qua API vào DB. Kiểu dáng: khối "Trang đơn hàng của khách" (.ord-page) trong main.css.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Đơn hàng của tôi')}"></head>
 <body data-page="ord-my-orders">
 <header th:replace="~{layout/customer :: header('orders')}"></header>
 
-<main class="container">
-    <p class="mt-24 small muted"><a th:href="@{/}" class="link-plain">Quay lại trang chủ</a></p>
-    <div class="page-head">
+<main class="container ord-page ord-page-narrow">
+    <div class="ord-head ord-head-row">
         <div>
+            <nav class="ord-crumb small" aria-label="Đường dẫn"><a th:href="@{/}">Trang chủ</a> / <span>Đơn hàng của tôi</span></nav>
             <h1>Đơn hàng của tôi</h1>
-            <p class="muted">Theo dõi trạng thái, thanh toán và hủy đơn.</p>
         </div>
-        <div class="row row-wrap">
-            <a th:href="@{/}" class="btn btn-ghost btn-sm">Về trang chủ</a>
-            <a th:href="@{/khieu-nai}" class="btn btn-outline btn-sm">Khiếu nại của tôi</a>
-            <a th:href="@{/danh-gia}" class="btn btn-outline btn-sm">Đánh giá của tôi</a>
+        <div class="ord-actions">
+            <a th:href="@{/khieu-nai}" class="btn btn-ghost btn-sm">Khiếu nại</a>
+            <a th:href="@{/danh-gia}" class="btn btn-ghost btn-sm">Đánh giá</a>
         </div>
     </div>
 
-    <div class="toolbar">
-        <div class="search">
-            <label class="sr-only" for="orderSearch">Tìm đơn</label>
-            <input class="input" id="orderSearch" type="search" placeholder="Nhập mã đơn...">
-        </div>
-        <div>
-            <label class="sr-only" for="orderStatusFilter">Trạng thái</label>
-            <select class="select" id="orderStatusFilter"></select>
-        </div>
+    <div class="ord-toolbar">
+        <div class="ord-chips" id="orderStatusChips" role="group" aria-label="Lọc theo trạng thái"></div>
+        <label class="sr-only" for="orderSearch">Tìm đơn</label>
+        <input class="input ord-search" id="orderSearch" type="search" placeholder="Tìm theo mã đơn">
     </div>
 
-    <div id="myOrdersList" class="stack"></div>
-    <div class="card empty-state" id="myOrdersEmpty" hidden>
-        <span id="myOrdersEmptyText">Chưa có đơn hàng nào.</span>
-        <div class="mt-16"><a th:href="@{/san-pham}" class="btn btn-primary">Mua sắm ngay</a></div>
+    <div id="myOrdersList" class="ord-orders"></div>
+    <div class="ord-card ord-empty" id="myOrdersEmpty" hidden>
+        <strong id="myOrdersEmptyText">Bạn chưa có đơn hàng nào.</strong>
+        <a th:href="@{/san-pham}" class="btn btn-primary btn-sm">Mua sắm ngay</a>
     </div>
 </main>
 

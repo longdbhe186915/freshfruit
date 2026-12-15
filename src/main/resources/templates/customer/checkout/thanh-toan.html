@@ -2,7 +2,9 @@
 <!--/*
   LUỒNG: GET /thanh-toan
     -> controller trả view (chỉ render khung trang)
-    -> JS: customer/thanh-toan.js gọi /api/gio-hang, /api/ho-so/dia-chi, /api/dat-hang/ngay-giao, /api/don-hang
+    -> JS: customer/thanh-toan.js gọi /api/gio-hang, /api/ho-so/dia-chi, /api/dat-hang/tinh-tam, /api/don-hang
+  Khách không chọn ngày hay giờ giao: cửa hàng sắp xếp giao sau khi duyệt đơn.
+  Kiểu dáng: khối "Trang đơn hàng của khách" (.ord-page) trong main.css.
   Dữ liệu: thật, đọc và ghi qua API vào DB.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -10,92 +12,77 @@
 <body data-page="ord-checkout">
 <header th:replace="~{layout/customer :: header('shop')}"></header>
 
-<main class="container">
-    <div class="page-head mt-24">
-        <div>
-            <h1>Thanh toán</h1>
-            <p class="muted">Chọn địa chỉ, thời gian giao và cách thanh toán. </p>
-        </div>
-        <a th:href="@{/gio-hang}" class="btn btn-ghost">Quay lại giỏ hàng</a>
+<main class="container ord-page">
+    <div class="ord-head">
+        <nav class="ord-crumb small" aria-label="Đường dẫn"><a th:href="@{/gio-hang}">Giỏ hàng</a> / <span>Thanh toán</span></nav>
+        <h1>Thanh toán</h1>
     </div>
 
-    <div id="ckStoreNotice"></div>
     <div id="ckWarnings"></div>
 
-    <form class="checkout-grid" id="checkoutForm" novalidate>
-        <div class="stack">
-            <section class="card">
-                <div class="card-header">
-                    <h3>1. Địa chỉ giao hàng</h3>
+    <form class="ord-layout" id="checkoutForm" novalidate>
+        <div class="ord-stack">
+            <section class="ord-card">
+                <div class="ord-card-head">
+                    <h2><span class="ord-step">1</span>Địa chỉ giao hàng</h2>
                     <button class="btn btn-outline btn-sm" type="button" id="addAddress">Thêm địa chỉ</button>
                 </div>
-                <div class="card-body" id="addrList"></div>
-            </section>
-
-            <section class="card">
-                <div class="card-header"><h3>2. Ngày giao hàng</h3></div>
-                <div class="card-body">
-                    <fieldset class="pay-option-flat">
-                        <legend class="small muted">Chọn ngày giao (giao trong ngày, không chọn giờ)</legend>
-                        <div class="category-chips mt-16" id="ckDates" role="radiogroup"></div>
-                    </fieldset>
-                    <div class="notice notice-warning mt-16" id="ckDateNotice" role="alert" hidden></div>
+                <div class="ord-card-body">
+                    <div class="ord-choices" id="addrList"></div>
+                    <div class="ord-alert ord-alert-warning" id="ckZoneNotice" role="alert" hidden></div>
                 </div>
             </section>
 
-            <section class="card">
-                <div class="card-header"><h3>3. Voucher và điểm thưởng</h3></div>
-                <div class="card-body">
+            <section class="ord-card">
+                <div class="ord-card-head"><h2><span class="ord-step">2</span>Ưu đãi</h2></div>
+                <div class="ord-card-body ord-form-grid">
                     <div class="field">
-                        <label for="ckVoucher">Mã giảm giá của shop</label>
+                        <label for="ckVoucher">Voucher của shop</label>
                         <select class="select" id="ckVoucher"><option value="">Không dùng voucher</option></select>
-                        <small><a th:href="@{/kho-voucher}" target="_blank" rel="noopener">Kho voucher của tôi</a></small>
+                        <small><a th:href="@{/kho-voucher}" target="_blank" rel="noopener">Xem kho voucher</a></small>
                     </div>
-                    <div class="field mt-16">
-                        <label class="pay-option pay-option-flat">
-                            <input type="checkbox" id="ckUsePoints">
-                            <span><strong>Dùng điểm tích lũy</strong><br><small class="muted" id="ckPointHint">Đang tải số dư điểm...</small></span>
+                    <div class="field">
+                        <label class="ord-check" for="ckUsePoints">
+                            <input type="checkbox" id="ckUsePoints"> Dùng điểm tích lũy
                         </label>
-                        <label class="small muted" for="ckPoints">Số điểm dùng</label>
-                        <input class="input" id="ckPoints" type="number" min="0" step="1" value="0" disabled>
+                        <input class="input" id="ckPoints" type="number" min="0" step="1" value="0" disabled aria-label="Số điểm dùng">
+                        <small class="muted" id="ckPointHint">Đang tải số dư điểm...</small>
                         <small id="ckPointNote"></small>
                     </div>
                 </div>
             </section>
 
-            <section class="card">
-                <div class="card-header"><h3>4. Phương thức thanh toán</h3></div>
-                <div class="card-body">
-                    <label class="pay-option">
-                        <input type="radio" name="pay" value="cod" checked>
-                        <span><strong>Thanh toán khi nhận hàng (COD)</strong><br><small class="muted">Trả tiền mặt cho nhân viên giao hàng.</small></span>
-                    </label>
-                    <label class="pay-option">
-                        <input type="radio" name="pay" value="online">
-                        <span><strong>FreshFruit Pay (mô phỏng)</strong><br><small class="muted">Cổng thanh toán mô phỏng, không trừ tiền thật. Đơn được giữ trong thời gian chờ thanh toán, quá hạn sẽ tự hủy.</small></span>
-                    </label>
+            <section class="ord-card">
+                <div class="ord-card-head"><h2><span class="ord-step">3</span>Phương thức thanh toán</h2></div>
+                <div class="ord-card-body">
+                    <div class="ord-choices ord-choices-2">
+                        <label class="ord-choice">
+                            <input type="radio" name="pay" value="cod" checked>
+                            <span><strong>Thanh toán khi nhận hàng</strong><small>Trả tiền mặt cho nhân viên giao hàng (COD).</small></span>
+                        </label>
+                        <label class="ord-choice">
+                            <input type="radio" name="pay" value="online">
+                            <span><strong>VNPay</strong><small>Thẻ ATM hoặc QR ngân hàng. Trả ngay sau khi đặt, quá hạn đơn tự hủy.</small></span>
+                        </label>
+                    </div>
                 </div>
             </section>
-
         </div>
 
-        <aside class="card card-sticky">
-            <div class="card-header"><h3>Đơn hàng của bạn</h3></div>
-            <div class="card-body">
-                <div class="summary-list" id="ckItems"></div>
-                <div class="summary-list mt-16">
-                    <div class="summary-row"><span>Tiền hàng</span><strong id="ckSubtotal">0 đ</strong></div>
-                    <div class="summary-row"><span>Phí giao hàng</span><strong id="ckShipping">0 đ</strong></div>
-                    <div class="summary-row" id="ckLotRow" hidden><span>Phụ phí hàng lô</span><strong id="ckLotFee">0 đ</strong></div>
-                    <p class="small muted" id="ckShipNote"></p>
-                    <p class="small" id="ckFreeHint" hidden></p>
-                    <div class="summary-row" id="ckVoucherRow" hidden><span>Giảm giá voucher</span><strong id="ckVoucherDiscount">0 đ</strong></div>
-                    <div class="summary-row" id="ckPointsRow" hidden><span>Giảm bằng điểm</span><strong id="ckPointsDiscount">0 đ</strong></div>
-                    <div class="summary-row total"><span>Tổng thanh toán</span><span id="ckTotal">0 đ</span></div>
+        <aside class="ord-card ord-summary">
+            <div class="ord-card-head"><h2>Đơn hàng</h2><a th:href="@{/gio-hang}" class="ord-link small">Sửa giỏ</a></div>
+            <div class="ord-card-body">
+                <div class="ord-lines" id="ckItems"></div>
+                <div class="ord-rows">
+                    <div class="ord-row"><span>Tạm tính</span><span id="ckSubtotal">0 đ</span></div>
+                    <div class="ord-row"><span>Phí giao hàng</span><span id="ckShipping">0 đ</span></div>
+                    <div class="ord-row" id="ckLotRow" hidden><span>Phụ phí hàng lô</span><span id="ckLotFee">0 đ</span></div>
+                    <div class="ord-row ord-row-discount" id="ckVoucherRow" hidden><span>Voucher</span><span id="ckVoucherDiscount">0 đ</span></div>
+                    <div class="ord-row ord-row-discount" id="ckPointsRow" hidden><span>Điểm thưởng</span><span id="ckPointsDiscount">0 đ</span></div>
+                    <div class="ord-row ord-row-total"><span>Tổng thanh toán</span><strong id="ckTotal">0 đ</strong></div>
                 </div>
-                <div class="notice notice-warning mt-16" id="ckClosed" role="alert" hidden></div>
-                <button type="submit" class="btn btn-primary btn-block mt-16" id="placeOrder">Đặt hàng</button>
-                <p class="small muted mt-16">Giá, tồn kho, voucher và số dư điểm được kiểm tra lại khi bấm Đặt hàng.</p>
+                <p class="ord-hint" id="ckFreeHint" hidden></p>
+                <button type="submit" class="btn btn-primary btn-block" id="placeOrder">Đặt hàng</button>
             </div>
         </aside>
     </form>

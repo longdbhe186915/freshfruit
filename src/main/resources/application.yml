@@ -41,3 +41,15 @@ server:
 freshfruit:
   # Tạo tài khoản mẫu cho từng actor lúc khởi động (util/TaiKhoanDemo). Đặt DEMO_ACCOUNTS=false khi triển khai.
   demo-accounts: ${DEMO_ACCOUNTS:true}
+  thanh-toan:
+    # Số phút khách được trả online sau khi đặt (SPEC feat-dat-hang 2.5); quá hạn thì job tự hủy đơn.
+    han-phut: ${PAYMENT_HOLD_MINUTES:5}
+  vnpay:
+    # Mã TMN và chuỗi bí mật do VNPay cấp: đặt trong application-local.yml hoặc biến môi trường, KHÔNG ghi vào đây.
+    tmn-code: ${VNPAY_TMN_CODE:}
+    hash-secret: ${VNPAY_HASH_SECRET:}
+    pay-url: ${VNPAY_PAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+    # VNPay đưa khách về đây sau khi trả. IPN (/api/thanh-toan/vnpay-ipn) khai trên trang quản trị VNPay, cần địa chỉ public.
+    return-url: ${VNPAY_RETURN_URL:http://localhost:8080/thanh-toan/vnpay-tra-ve}
+    # Nút "Giả lập thanh toán thất bại" ở trang thanh toán, để thử hết hạn. Đặt false khi chạy thật.
+    gia-lap-that-bai: ${VNPAY_GIA_LAP_THAT_BAI:true}

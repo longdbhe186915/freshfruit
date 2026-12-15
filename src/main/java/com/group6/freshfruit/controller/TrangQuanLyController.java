@@ -23,7 +23,6 @@ public class TrangQuanLyController {
             entry("combo", "shop-owner/catalog/combo"),
             entry("chien-dich", "shop-owner/catalog/chien-dich"),
             entry("cau-hinh-diem", "shop-owner/catalog/cau-hinh-diem"),
-            entry("cau-hinh-ban-hang", "shop-owner/config/cau-hinh-ban-hang"),
             entry("bao-cao", "shop-owner/report/bao-cao"));
 
     static final Map<String, String> STAFF = Map.ofEntries(

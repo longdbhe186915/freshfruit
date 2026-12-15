@@ -40,10 +40,11 @@
                 <article class="card product-card combo-card">
                     <div class="body">
                         <span class="badge badge-success">Combo ${num(c.so_thanh_phan)} món</span>
-                        <h3><a href="/combo/${Number(c.id)}" class="link-plain">${esc(c.ten)}</a></h3>
+                        <h3>${esc(c.ten)}</h3>
                         <p class="small muted">${esc(c.mo_ta || `Gồm ${num(c.so_thanh_phan)} sản phẩm trong combo`)}</p>
                         <div class="foot">
                             <div class="price-row"><span class="price">${money(c.gia)}</span></div>
+                            <a href="/combo/${Number(c.id)}" class="combo-detail-link" aria-label="Xem chi tiết ${esc(c.ten)}">Xem chi tiết</a>
                             ${buyButton(c)}
                         </div>
                     </div>

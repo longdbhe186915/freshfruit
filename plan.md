@@ -432,3 +432,4 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [x] Lọc sản phẩm liên quan theo loại quả ở cả hai chiều và ẩn mục khi không có sản phẩm cùng loại. 7 test Node qua, đã đối chiếu gợi ý trên 35 sản phẩm mẫu.
 - [x] Bỏ bộ chọn quy cách, hiển thị giá, tồn và hạn theo SKU của API chi tiết. 10 test Node trong `chi-tiet-san-pham.test.js` và 9 test Java liên quan qua, gồm đối chiếu chỉ đọc sản phẩm 44 với DB.
 - [x] Hồ sơ khách hàng đã bỏ menu bên cạnh, chuyển Xóa vào hộp sửa có xác nhận và kiểm tra địa chỉ chi tiết ở cả giao diện và API. Đã rà luồng dùng chung với thanh toán. Maven verify qua 290 test ngoài nhóm DB, Node qua 13 test, gồm 3 test hồ sơ.
+- [x] Mở chi tiết combo từ trang chủ cho cả khách và người đã đăng nhập. Dùng chung form địa chỉ giữa hồ sơ và thanh toán, tự chọn địa chỉ mới và tính lại phí giao. Qua 291 test Java ngoài nhóm DB, 15 test JS và kiểm tra Chrome với dữ liệu mô phỏng.

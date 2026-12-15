@@ -1,0 +1,43 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="addressModal" class="modal-backdrop" id="addrModal">
+    <form class="modal" id="addrForm" role="dialog" aria-modal="true" aria-labelledby="addrModalTitle">
+        <div class="modal-header">
+            <h3 id="addrModalTitle">Thêm địa chỉ giao hàng</h3>
+            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-grid">
+                <div class="field">
+                    <label for="addrName">Họ tên người nhận</label>
+                    <input class="input" id="addrName" required>
+                </div>
+                <div class="field">
+                    <label for="addrPhone">Số điện thoại</label>
+                    <input class="input" id="addrPhone" required inputmode="tel" placeholder="09xxxxxxxx">
+                </div>
+                <div class="field full">
+                    <label for="addrLine">Số nhà và tên đường hoặc tên thôn, xóm</label>
+                    <input class="input" id="addrLine" required maxlength="450" aria-describedby="addrLineHint" placeholder="12 Phố Huế">
+                    <small id="addrLineHint">Ví dụ: 12A Phố Huế, 12/3 đường Láng hoặc thôn Đông.</small>
+                </div>
+                <div class="field">
+                    <label for="addrProvince">Tỉnh hoặc thành phố</label>
+                    <select class="select" id="addrProvince" required></select>
+                </div>
+                <div class="field">
+                    <label for="addrWard">Xã, phường hoặc đặc khu</label>
+                    <select class="select" id="addrWard" required disabled></select>
+                    <small id="addrCoverage" aria-live="polite">Chọn tỉnh hoặc thành phố trước.</small>
+                </div>
+                <div class="field">
+                    <label for="addrDefault">Đặt làm mặc định</label>
+                    <input type="checkbox" id="addrDefault">
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer row-wrap">
+            <button class="btn btn-ghost text-danger mr-auto" id="addrDelete" type="button" hidden>Xóa địa chỉ</button>
+            <button class="btn btn-outline" type="button" data-modal-close>Hủy</button>
+            <button class="btn btn-primary" id="addrSubmit" type="submit" disabled>Lưu địa chỉ</button>
+        </div>
+    </form>
+</div>

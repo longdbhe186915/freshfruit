@@ -101,46 +101,11 @@
     </form>
 </main>
 
-<div class="modal-backdrop" id="addrModal">
-    <form class="modal" id="addrForm" role="dialog" aria-modal="true" aria-labelledby="addrModalTitle" novalidate>
-        <div class="modal-header">
-            <h3 id="addrModalTitle">Thêm địa chỉ giao hàng</h3>
-            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
-        </div>
-        <div class="modal-body">
-            <div class="form-grid">
-                <div class="field">
-                    <label for="addrName">Họ tên người nhận</label>
-                    <input class="input" id="addrName" required>
-                </div>
-                <div class="field">
-                    <label for="addrPhone">Số điện thoại</label>
-                    <input class="input" id="addrPhone" required inputmode="tel" placeholder="09xxxxxxxx">
-                </div>
-                <div class="field full">
-                    <label for="addrLine">Số nhà, đường, phường</label>
-                    <input class="input" id="addrLine" required placeholder="12 Phố Huế, phường Ngô Thì Nhậm">
-                </div>
-                <div class="field">
-                    <label for="addrZone">Vùng giao</label>
-                    <select class="select" id="addrZone"></select>
-                    <small>Cửa hàng chỉ giao trong các vùng đã mở.</small>
-                </div>
-                <div class="field">
-                    <label for="addrDefault">Đặt làm mặc định</label>
-                    <input type="checkbox" id="addrDefault">
-                </div>
-            </div>
-        </div>
-        <div class="modal-footer">
-            <button class="btn btn-outline" type="button" data-modal-close>Hủy</button>
-            <button class="btn btn-primary" type="submit">Lưu địa chỉ</button>
-        </div>
-    </form>
-</div>
+<div th:replace="~{shared/dia-chi :: addressModal}"></div>
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/customer/dia-chi.js}"></script>
 <script th:src="@{/js/customer/thanh-toan.js}"></script>
 </body>
 </html>

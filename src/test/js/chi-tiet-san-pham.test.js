@@ -4,6 +4,38 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const vm = require('node:vm');
 
+test('Khách mở chi tiết combo từ trang chủ và vẫn cần đăng nhập khi thanh toán', () => {
+    const clicks = [];
+    const document = {
+        body: { classList: { contains: () => false } },
+        getElementById: (id) => id === 'loginModal' ? {} : null,
+        querySelectorAll: () => [],
+        addEventListener(type, listener) {
+            if (type === 'click') clicks.push(listener);
+        }
+    };
+    const context = vm.createContext({
+        document, URLSearchParams, location: new URL('https://shop.test/'),
+        MutationObserver: class { observe() {} }
+    });
+    vm.runInContext(readFileSync(join(__dirname, '../../main/resources/static/js/shared/ui.js'), 'utf8'), context);
+    const opened = [];
+    context.openModal = (id) => opened.push(id);
+    function clickLink(path) {
+        const link = new URL(path, context.location);
+        const target = {
+            closest: (selector) => selector === 'a[href]' ? link : null,
+            classList: { contains: () => false }
+        };
+        const event = { target, preventDefault() { this.prevented = true; } };
+        clicks.forEach((handler) => handler(event));
+        return Boolean(event.prevented);
+    }
+    assert.equal(clickLink('/combo/19'), false);
+    assert.equal(clickLink('/thanh-toan'), true);
+    assert.deepEqual(opened, ['loginModal']);
+});
+
 async function openProduct(description, selectedId = 1, detail = {}) {
     const scripts = join(__dirname, '../../main/resources/static/js');
     const elements = new Map();

@@ -260,9 +260,9 @@ public class OrderRepository {
     public void insertDocLine(long docId, long lotId, long variantId, int delta, long orderId) {
         jdbc.sql("""
                 INSERT INTO stock_document_lines (document_id, lot_id, variant_id, quantity_delta, kg_delta, unit_cost_snapshot, unit_price_snapshot)
-                SELECT ?, lt.id, v.id, ?, 0, ROUND(COALESCE(lt.unit_cost_per_kg, 0) * v.quantity, 2),
+                SELECT ?, lt.id, v.id, ?, 0, ROUND(lt.unit_cost_per_kg * v.quantity * u.factor_to_kg, 2),
                        (SELECT oi.unit_price_snapshot FROM order_items oi WHERE oi.order_id = ? AND oi.variant_id = v.id LIMIT 1)
-                FROM lots lt, product_variants v WHERE lt.id = ? AND v.id = ?""")
+                FROM lots lt, product_variants v JOIN weight_units u ON u.id = v.weight_unit_id WHERE lt.id = ? AND v.id = ?""")
                 .params(docId, delta, orderId, lotId, variantId).update();
     }
 

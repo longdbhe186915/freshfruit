@@ -50,6 +50,22 @@ class StoreHoursTest {
     }
 
     @Test
+    void caNgayNhanDonCaTruocGioMoSauGioDongVaQuaNuaDemVn() {
+        var gio = StoreHours.tuChuoi("00:00", "00:00");
+        assertEquals(StoreHours.CA_NGAY, gio);
+        var repo = mock(SalesSettingsRepository.class);
+        var people = mock(UserRepository.class);
+        when(people.shopId()).thenReturn(1L);
+        when(repo.gioMoCua(1L)).thenReturn(gio);
+        for (int[] moc : new int[][] {{0, 0}, {6, 59}, {21, 0}, {21, 1}, {23, 59}}) {
+            assertTrue(gio.dangMo(luc(moc[0], moc[1])));
+            new StoreHoursService(repo, people, luc(moc[0], moc[1])).kiemTraDangMo();
+        }
+        assertEquals(gio, new StoreHoursService(repo, people, luc(23, 59)).luu("00:00", "00:00"));
+        verify(repo).luuGioMoCua(1L, gio);
+    }
+
+    @Test
     void tuChuoiSaiBaoDungO() {
         assertEquals("gio_mo", assertThrows(ApiException.class, () -> StoreHours.tuChuoi("7:00", "21:00")).field());
         assertEquals("gio_mo", assertThrows(ApiException.class, () -> StoreHours.tuChuoi(null, "21:00")).field());

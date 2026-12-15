@@ -2,7 +2,7 @@
 /*
  * Giờ mở cửa (templates/shop-owner/config/cau-hinh-ban-hang.html).
  * LUỒNG: GET /api/quan-tri/cau-hinh/gio-mo-cua để đổ giờ hiện tại; PUT cùng đường dẫn khi bấm Lưu.
- * Body gửi: {gio_mo, gio_dong} dạng HH:mm. Server kiểm lại định dạng và giờ mở < giờ đóng,
+ * Body gửi: {gio_mo, gio_dong} dạng HH:mm. Riêng 00:00–00:00 là nhận đơn 24/24.
  * trả {gio_mo, gio_dong} đã ghi → JS vẽ lại bằng số server.
  */
 (() => {
@@ -18,6 +18,7 @@
         BO.app.innerHTML = `<form class="card" id="hoursForm" novalidate>
             <div class="card-header"><h3>Giờ mở cửa</h3></div>
             <div class="card-body">
+                <label class="check-row"><input type="checkbox" id="allDay" ${gio.gio_mo === '00:00' && gio.gio_dong === '00:00' ? 'checked' : ''}> Nhận đơn 24/24 hằng ngày</label>
                 <div class="form-grid">
                     ${BO.input('gio_mo', 'Giờ mở cửa', { type: 'time', value: gio.gio_mo, attrs: 'required',
                         hint: 'Từ giờ này khách bắt đầu đặt được đơn.' })}
@@ -30,13 +31,24 @@
         </form>`;
 
         const form = $('#hoursForm', BO.app);
+        const allDay = $('#allDay', form);
+        const syncHours = () => {
+            ['gio_mo', 'gio_dong'].forEach((name) => {
+                const input = form.elements.namedItem(name);
+                input.disabled = allDay.checked;
+                input.required = !allDay.checked;
+            });
+        };
+        allDay.addEventListener('change', syncHours);
+        syncHours();
         form.onsubmit = async (e) => {
             e.preventDefault();
             BO.clearErrors(form);
             if (!BO.validate(form)) return;
             const values = Object.fromEntries(new FormData(form));
+            if (allDay.checked) values.gio_mo = values.gio_dong = '00:00';
             const button = $('button[type="submit"]', form);
-            if (values.gio_mo >= values.gio_dong) {
+            if (!allDay.checked && values.gio_mo >= values.gio_dong) {
                 BO.fieldError(form, 'gio_dong', 'Giờ đóng cửa phải sau giờ mở cửa.');
                 return;
             }

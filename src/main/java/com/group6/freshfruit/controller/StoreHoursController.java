@@ -30,7 +30,7 @@ class StoreHoursController {
         return json(service.doc());
     }
 
-    /** Lưu rồi trả giá trị đọc lại từ DB. Sai định dạng hoặc mở không trước đóng: 400 kèm `field`. */
+    /** Lưu rồi đọc lại từ DB; 00:00–00:00 là nhận đơn cả ngày, giờ khác phải mở trước đóng. */
     @PutMapping
     Map<String, String> luu(@RequestBody StoreHoursRequest form) {
         return json(service.luu(form.gio_mo(), form.gio_dong()));

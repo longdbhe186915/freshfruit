@@ -351,7 +351,7 @@ Yêu cầu hoàn kho: xem `../NGOC-DELIVERY-RETURN.md`. Body `{ly_do, lan_giao}`
 | GET `/api/quan-tri/cau-hinh`       | Xem cấu hình cửa hàng      |
 | PUT `/api/quan-tri/cau-hinh`       | Lưu cấu hình               |
 | GET `/api/quan-tri/cau-hinh/gio-mo-cua` | Giờ mở, đóng cửa `{gio_mo, gio_dong}` (chủ shop) |
-| PUT `/api/quan-tri/cau-hinh/gio-mo-cua` | Lưu `{gio_mo, gio_dong}` dạng `HH:mm`, giờ mở trước giờ đóng (chủ shop) |
+| PUT `/api/quan-tri/cau-hinh/gio-mo-cua` | Lưu `{gio_mo, gio_dong}` dạng `HH:mm`, giờ mở trước giờ đóng; riêng `00:00`–`00:00` là nhận đơn 24/24 (chủ shop) |
 
 ## Nhóm cần chốt
 
@@ -416,3 +416,14 @@ Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng 
 | POST `/api/giao-hang/anh` | nhân viên giao | multipart `file` -> `{url}` |
 
 Lịch sử chi tiết: `lan_giao`, `bat_dau`, `ket_thuc`, `ket_qua`, `ly_do_that_bai`, `cod_thu`, `anh[]`, `ghi_chu`, `nhan_vien`, xếp lần giao mới nhất trước. Mốc thời gian là ISO UTC có `Z`; giá trị chưa ghi nhận là `null`, ảnh chưa có là `[]`. `dong_hang[]` hỗ trợ cả SKU và combo. Màn chi tiết dùng `?id={id}` tại `/staff/giao-hang`, `/shop-owner/giao-hang` và `/field-staff/giao-hang`. Phạm vi và kiểm tra: `docs/NGOC-DELIVERY-DETAIL.md`.
+
+## Báo cáo doanh thu & lãi/lỗ gộp (`/shop-owner/doanh-thu`)
+
+| Endpoint | Ai dùng | Nội dung |
+|---|---|---|
+| GET `/api/quan-tri/doanh-thu?tu=YYYY-MM-DD&den=YYYY-MM-DD` | chỉ `SHOP_OWNER` | Báo cáo doanh thu thuần, giá vốn hàng bán, tổn thất hàng, lãi/lỗ gộp sau tổn thất, khối dòng tiền (`tiền thực thu`, `tiền thực hoàn`, `chờ hoàn`, `khách trả trước chưa giao`), khối phí vận chuyển tách riêng, cảnh báo thiếu/nghi sai giá vốn (`Chưa đủ dữ liệu giá vốn`), chi tiết `theo_ngay`, `theo_san_pham` (SKU, combo, hao hụt thô, `Chưa phân bổ`) và `truy_vet` về đơn hàng, lô, phiếu kho, phiếu hoàn. Kỳ mặc định 30 ngày gần nhất theo giờ `Asia/Ho_Chi_Minh`. Chi tiết quy tắc: [QUY-TAC-DOANH-THU.md](../QUY-TAC-DOANH-THU.md). |
+
+Kiểm tra đầu vào và quyền:
+- `canh_bao.gia_von_da_doi_soat` liệt kê `{ma_phieu, ma_lo, sku, gia_von_goc, gia_von_doi_soat}` cho lỗi g/kg đã xác minh bằng phiếu packing gốc cùng shop/lô/SKU trước đó. Tổng, chi tiết và giá trị đang giao dùng cùng giá đã đối soát; dữ liệu DB gốc không thay đổi. Sai lệch không có bằng chứng vẫn nằm trong cảnh báo thiếu/nghi sai giá vốn.
+- Chỉ tài khoản có vai trò `SHOP_OWNER` đọc được (vai trò khác nhận `403`, chưa đăng nhập chuyển hướng `302`). Số liệu tự khóa theo `shop_id` của tài khoản đang đăng nhập.
+- `tu`/`den` sai định dạng `YYYY-MM-DD`, `tu > den`, hoặc khoảng vượt quá `366` ngày trả `400`.

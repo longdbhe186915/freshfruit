@@ -563,17 +563,18 @@ async function initHome() {
 
             if (home.cua_hang) {
                 const { gio_mo, gio_dong, dang_mo } = home.cua_hang;
+                const caNgay = gio_mo === '00:00' && gio_dong === '00:00';
                 if (storePill) {
-                    storePill.textContent = dang_mo
+                    storePill.textContent = caNgay ? 'Nhận đơn 24/24 · Giao khu vực Hà Nội' : dang_mo
                         ? `Đang mở cửa · ${gio_mo} – ${gio_dong} · Giao khu vực Hà Nội`
                         : `Ngoài giờ nhận đơn (${gio_mo} – ${gio_dong}) · Vẫn thêm giỏ được`;
                     storePill.classList.toggle('is-closed', !dang_mo);
                 }
                 footerHoursList.forEach((el) => {
-                    el.textContent = `${gio_mo} – ${gio_dong} hằng ngày (${dang_mo ? 'đang mở cửa' : 'ngoài giờ nhận đơn'})`;
+                    el.textContent = caNgay ? 'Nhận đơn 24/24 hằng ngày' : `${gio_mo} – ${gio_dong} hằng ngày (${dang_mo ? 'đang mở cửa' : 'ngoài giờ nhận đơn'})`;
                 });
                 if (hoursText) {
-                    hoursText.textContent = `Cửa hàng nhận đơn từ ${gio_mo} – ${gio_dong} hằng ngày (giờ Việt Nam). Hỗ trợ COD hoặc FreshFruit Pay; hỗ trợ khiếu nại đơn đã giao.`;
+                    hoursText.textContent = `${caNgay ? 'Cửa hàng nhận đơn 24/24 hằng ngày.' : `Cửa hàng nhận đơn từ ${gio_mo} – ${gio_dong} hằng ngày (giờ Việt Nam).`} Chọn ngày giao còn chỗ theo khu vực. Hỗ trợ COD hoặc FreshFruit Pay; hỗ trợ khiếu nại đơn đã giao.`;
                 }
             }
 
@@ -1185,53 +1186,6 @@ function initAdminPromotions() {
 }
 
 /* =====================================================================
-   ADMIN - BÁO CÁO
-   ===================================================================== */
-function initAdminReports() {
-    if (!$('#reportChart')) return;
-    const state = { days: 7 };
-
-    function render() {
-        const data = reportData(state.days);
-        const revenue = data.reduce((s, d) => s + d.revenue, 0);
-        const orders = data.reduce((s, d) => s + d.orders, 0);
-        const completed = data.reduce((s, d) => s + d.completed, 0);
-
-        $('#reportRevenue').textContent = money(revenue);
-        $('#reportOrders').textContent = orders;
-        $('#reportAvg').textContent = money(revenue / Math.max(1, orders));
-        $('#reportRate').textContent = Math.round((completed / Math.max(1, orders)) * 100) + '%';
-
-        renderBarChart($('#reportChart'), data, 'revenue', (d) => d.date.getDate() + '/' + (d.date.getMonth() + 1));
-
-        const byCat = [
-            { name: 'Trái cây tươi', pct: 42 },
-            { name: 'Trái cây nhập khẩu', pct: 31 },
-            { name: 'Giỏ quà', pct: 15 },
-            { name: 'Nước ép', pct: 8 },
-            { name: 'Khô & hạt', pct: 4 }
-        ];
-        $('#reportByCategory').innerHTML = byCat.map((c) => `
-            <div class="mb-16">
-                <div class="summary-row small"><span>${c.name}</span><strong>${c.pct}%</strong></div>
-                <div class="progress mt-8"><span data-width="${c.pct}"></span></div>
-            </div>`).join('');
-
-        $('#reportTableBody').innerHTML = data.slice().reverse().map((d) => `
-            <tr>
-                <td>${fmtDate(d.date)}</td>
-                <td>${d.orders}</td>
-                <td><strong>${money(d.revenue)}</strong></td>
-                <td><span class="badge badge-success">${d.completed}</span></td>
-                <td><span class="badge badge-danger">${d.cancelled}</span></td>
-            </tr>`).join('');
-    }
-
-    $('#reportRange').addEventListener('change', (e) => { state.days = Number(e.target.value); render(); });
-    render();
-}
-
-/* =====================================================================
    KHỞI CHẠY THEO TRANG
    ===================================================================== */
 document.addEventListener('DOMContentLoaded', async () => {
@@ -1248,8 +1202,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         'admin-dashboard': initAdminDashboard,
         'admin-orders': initAdminOrders,
         'admin-customers': initAdminCustomers,
-        'admin-promotions': initAdminPromotions,
-        'admin-reports': initAdminReports
+        'admin-promotions': initAdminPromotions
     };
     if (routes[page]) await routes[page]();
 });

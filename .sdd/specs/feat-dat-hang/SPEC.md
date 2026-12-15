@@ -24,6 +24,7 @@ Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đ
 - IF khách bắt đầu từ nút thanh toán rồi rẽ sang đăng ký THEN THE SYSTEM SHALL đưa khách về trang thanh toán sau khi kích hoạt và đăng nhập.
 
 ### 2.3 Giờ mở cửa
+- Bổ sung theo yêu cầu ngày 15/12/2026: `00:00`–`00:00` là nhận đơn 24/24, bỏ chặn `STORE_CLOSED` trong chế độ này. Hôm nay nhận giao tới 22:00 (2 giờ trước hết ngày); sau mốc đó vẫn nhận đơn cho ngày khác đủ thời gian chuẩn bị và còn chỗ.
 - WHILE ngoài khoảng `store_open_time`–`store_close_time` (giờ Việt Nam) THE SYSTEM SHALL cho khách sửa giỏ và mở trang thanh toán, nhưng từ chối lấy danh sách ngày giao, tính tạm và đặt đơn (HTTP 409, mã `STORE_CLOSED`, kèm giờ mở lại); trang thanh toán hiện thông báo và tắt nút Đặt hàng.
 - WHEN chủ shop lưu giờ mở và đóng cửa THE SYSTEM SHALL kiểm định dạng `HH:mm` và giờ mở trước giờ đóng, rồi ghi `app_settings`.
 - WHILE đơn online đã đặt trong giờ còn hạn `payment_due_at` THE SYSTEM SHALL cho thanh toán dù đã qua giờ đóng cửa.

@@ -28,6 +28,19 @@ class DeliveryDateTest {
     }
 
     @Test
+    void caNgayTinhHanGiaoHomNayTheoCuoiNgayVanDatDuocChoNgayMai() {
+        var midnight = LocalTime.MIDNIGHT;
+        assertNull(DeliveryDate.lyDoKhongChon(HOM_NAY, HOM_NAY.atStartOfDay(), midnight, 0));
+        assertNull(DeliveryDate.lyDoKhongChon(HOM_NAY, HOM_NAY.atTime(21, 1), midnight, 0));
+        assertNull(DeliveryDate.lyDoKhongChon(HOM_NAY, HOM_NAY.atTime(22, 0), midnight, 0));
+        assertEquals(DeliveryDate.QUA_GIO_HOM_NAY,
+                DeliveryDate.lyDoKhongChon(HOM_NAY, HOM_NAY.atTime(22, 1), midnight, 0));
+        assertNull(DeliveryDate.lyDoKhongChon(HOM_NAY.plusDays(1), HOM_NAY.atTime(23, 59), midnight, 0));
+        assertEquals(DeliveryDate.CHUA_DU_NGAY_CHUAN_BI,
+                DeliveryDate.lyDoKhongChon(HOM_NAY, HOM_NAY.atTime(8, 0), midnight, 1));
+    }
+
+    @Test
     void ngaySomNhatTheoSoNgayChuanBiCuaVung() {
         assertEquals(DeliveryDate.CHUA_DU_NGAY_CHUAN_BI, lyDo(HOM_NAY, "08:00", 1));
         assertNull(lyDo(HOM_NAY.plusDays(1), "08:00", 1));

@@ -23,7 +23,7 @@ import org.springframework.stereotype.Repository;
 public class ComboRepository {
 
     /** Một dòng màn danh sách combo (record nội bộ dùng camelCase; JSON do `ComboDto` quyết định). */
-    public record Combo(long id, String ten, String moTa, BigDecimal gia, String trangThai,
+    public record Combo(long id, String ten, String moTa, BigDecimal gia, String anh, String trangThai,
             int soThanhPhan, int daBan) {}
 
     /** Một thành phần combo, kèm thông tin hiển thị của biến thể. */
@@ -38,7 +38,7 @@ public class ComboRepository {
 
     private static final String COT = """
 
-            c.id, c.name, c.description, c.price, c.status_code,
+            c.id, c.name, c.description, c.price, c.image_url, c.status_code,
             (SELECT COUNT(*) FROM combo_items ci WHERE ci.combo_id = c.id) AS so_thanh_phan,
             (SELECT COUNT(*) FROM order_items oi WHERE oi.combo_id = c.id) AS da_ban
             """;
@@ -57,7 +57,7 @@ public class ComboRepository {
                         ORDER BY c.id DESC""")
                 .params(shopId, trangThai, trangThai)
                 .query((rs, n) -> new Combo(rs.getLong("id"), rs.getString("name"), rs.getString("description"),
-                        rs.getBigDecimal("price"), rs.getString("status_code"),
+                        rs.getBigDecimal("price"), rs.getString("image_url"), rs.getString("status_code"),
                         rs.getInt("so_thanh_phan"), rs.getInt("da_ban")))
                 .list().stream()
                 .filter(c -> TextSearch.khop(c.ten(), tuKhoa))
@@ -73,7 +73,7 @@ public class ComboRepository {
                         ORDER BY c.id DESC""")
                 .param(shopId)
                 .query((rs, n) -> new Combo(rs.getLong("id"), rs.getString("name"), rs.getString("description"),
-                        rs.getBigDecimal("price"), rs.getString("status_code"),
+                        rs.getBigDecimal("price"), rs.getString("image_url"), rs.getString("status_code"),
                         rs.getInt("so_thanh_phan"), rs.getInt("da_ban")))
                 .list();
     }
@@ -82,7 +82,7 @@ public class ComboRepository {
         return jdbc.sql("SELECT " + COT + " FROM combos c WHERE c.shop_id = ? AND c.id = ?")
                 .params(shopId, id)
                 .query((rs, n) -> new Combo(rs.getLong("id"), rs.getString("name"), rs.getString("description"),
-                        rs.getBigDecimal("price"), rs.getString("status_code"),
+                        rs.getBigDecimal("price"), rs.getString("image_url"), rs.getString("status_code"),
                         rs.getInt("so_thanh_phan"), rs.getInt("da_ban")))
                 .optional();
     }
@@ -95,7 +95,7 @@ public class ComboRepository {
                           AND EXISTS (SELECT 1 FROM combo_items ci WHERE ci.combo_id = c.id)""")
                 .params(shopId, id)
                 .query((rs, n) -> new Combo(rs.getLong("id"), rs.getString("name"), rs.getString("description"),
-                        rs.getBigDecimal("price"), rs.getString("status_code"),
+                        rs.getBigDecimal("price"), rs.getString("image_url"), rs.getString("status_code"),
                         rs.getInt("so_thanh_phan"), rs.getInt("da_ban")))
                 .optional();
     }
@@ -150,6 +150,13 @@ public class ComboRepository {
                         UPDATE combos SET name = ?, description = ?, price = ?
                         WHERE shop_id = ? AND id = ? AND status_code IN ('draft', 'active')""")
                 .params(name, description, price, shopId, id).update();
+    }
+
+    public int updateImage(long shopId, long id, String imageUrl) {
+        return jdbc.sql("""
+                        UPDATE combos SET image_url = ?
+                        WHERE shop_id = ? AND id = ? AND status_code IN ('draft', 'active')""")
+                .params(imageUrl, shopId, id).update();
     }
 
     public int doiTrangThai(long shopId, long id, String tu, String den) {

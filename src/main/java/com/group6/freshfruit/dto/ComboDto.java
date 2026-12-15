@@ -15,6 +15,7 @@ public record ComboDto(
         String ten,
         String mo_ta,
         BigDecimal gia,
+        String anh,
         String trang_thai,
         int so_thanh_phan,
         int da_ban,
@@ -40,12 +41,12 @@ public record ComboDto(
 
     /** Dòng danh sách: không kèm thành phần (giao diện chỉ hiện số loại). */
     public static ComboDto tu(Combo c) {
-        return new ComboDto(c.id(), c.ten(), c.moTa(), c.gia(), c.trangThai(), c.soThanhPhan(), c.daBan(), List.of());
+        return new ComboDto(c.id(), c.ten(), c.moTa(), c.gia(), c.anh(), c.trangThai(), c.soThanhPhan(), c.daBan(), List.of());
     }
 
     /** Chi tiết để mở form sửa: kèm danh sách thành phần hiện tại. */
     public static ComboDto tu(Combo c, List<ThanhPhan> thanhPhan) {
-        return new ComboDto(c.id(), c.ten(), c.moTa(), c.gia(), c.trangThai(), c.soThanhPhan(), c.daBan(),
+        return new ComboDto(c.id(), c.ten(), c.moTa(), c.gia(), c.anh(), c.trangThai(), c.soThanhPhan(), c.daBan(),
                 thanhPhan.stream().map(ThanhPhanDto::tu).toList());
     }
 }

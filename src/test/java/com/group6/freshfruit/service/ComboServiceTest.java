@@ -16,6 +16,8 @@ import com.group6.freshfruit.repository.ComboRepository.Combo;
 import com.group6.freshfruit.repository.ComboRepository.ThanhPhan;
 import com.group6.freshfruit.repository.UserRepository;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +29,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockMultipartFile;
 
 /** Luật combo: trùng tên, đổi thành phần khi đã bán, không sửa combo đã ngừng, trạng thái hợp lệ. */
 @ExtendWith(MockitoExtension.class)
@@ -42,7 +45,7 @@ class ComboServiceTest {
     }
 
     private static Combo combo(String trangThai, int daBan) {
-        return new Combo(4, "Combo trái cây tuần", "Mô tả", new BigDecimal("150000"), trangThai, 2, daBan);
+        return new Combo(4, "Combo trái cây tuần", "Mô tả", new BigDecimal("150000"), null, trangThai, 2, daBan);
     }
 
     private static ComboRequest yeuCau(Map<Long, Integer> thanhPhan) {
@@ -109,5 +112,19 @@ class ComboServiceTest {
         var error = assertThrows(ApiException.class, () -> service.doiTrangThai(4, "published"));
         assertEquals(HttpStatus.BAD_REQUEST, error.status());
         assertEquals("trang_thai", error.field());
+    }
+
+    @Test
+    void taiAnhComboLuuDuongDanTrongCungShop() throws Exception {
+        when(combos.motCuaShop(1, 4)).thenReturn(Optional.of(combo("active", 0)));
+        when(combos.updateImage(anyLong(), anyLong(), any())).thenReturn(1);
+        var file = new MockMultipartFile("file", "combo.png", "image/png", new byte[]{1, 2, 3});
+
+        service.addImage(4, file);
+
+        var url = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(combos).updateImage(anyLong(), anyLong(), url.capture());
+        assertEquals(true, url.getValue().startsWith("/uploads/"));
+        Files.delete(Path.of(url.getValue().substring(1)));
     }
 }

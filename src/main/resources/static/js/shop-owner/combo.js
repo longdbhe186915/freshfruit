@@ -25,7 +25,7 @@
     }
 
     const table = BO.list(BO.app, {
-        heads: ['Combo', 'Giá', 'Thành phần', 'Đã bán', 'Trạng thái', 'Thao tác'],
+        heads: ['Ảnh', 'Combo', 'Giá', 'Thành phần', 'Đã bán', 'Trạng thái', 'Thao tác'],
         load: () => BO.get('/api/quan-tri/combo'),
         empty: 'Chưa có combo nào.',
         filters: [
@@ -35,6 +35,7 @@
                     Object.entries(NHAN).map(([k, [ten]]) => [k, ten])), test: (v, x) => v.trang_thai === x }
         ],
         row: (v) => `<tr>
+            <td>${v.anh ? `<img class="thumb-sm" src="${esc(v.anh)}" alt="${esc(v.ten)}">` : '<span class="muted small">Chưa có</span>'}</td>
             <td><strong>${esc(v.ten)}</strong>${v.mo_ta ? `<br><span class="small muted">${esc(v.mo_ta)}</span>` : ''}</td>
             <td>${money(v.gia)}</td>
             <td>${BO.num(v.so_thanh_phan)} loại</td>
@@ -70,6 +71,10 @@
                     hint: tao ? '' : (combo.da_ban > 0 ? 'Combo đã có đơn: đổi thành phần phải tạo combo mới với tên khác.' : '') })}
                 ${BO.input('gia', 'Giá combo (đ)', { type: 'number', value: combo?.gia, attrs: 'min="0" step="1000" required' })}
                 ${BO.field('mo_ta', 'Mô tả', `<textarea class="textarea" id="f-mo_ta" name="mo_ta" maxlength="1000" rows="2">${esc(combo?.mo_ta ?? '')}</textarea>`, '', 'full')}
+                ${BO.field('anh', 'Ảnh combo',
+                    `${combo?.anh ? `<img class="thumb-lg" src="${esc(combo.anh)}" alt="${esc(combo.ten)}">` : ''}
+                     <input class="input" id="f-anh" name="anh" type="file" accept="image/jpeg,image/png,image/webp">`,
+                    combo?.anh ? 'Chọn ảnh mới để thay ảnh hiện tại.' : 'Ảnh JPG, PNG hoặc WEBP.', 'full')}
             </div>
             <div class="card-header mt-16"><h3>Thành phần</h3></div>
             <div id="rows">${thanhPhan.map((tp) => dongThanhPhan(items, tao ? null : tp)).join('')}</div>
@@ -117,8 +122,19 @@
             };
             button.disabled = true;
             try {
-                if (tao) await BO.send('/api/quan-tri/combo', body);
+                let saved;
+                if (tao) saved = await BO.send('/api/quan-tri/combo', body);
                 else await BO.send(`/api/quan-tri/combo/${combo.id}`, body, 'PUT');
+                const file = new FormData(f).get('anh');
+                if (file && file.size > 0) {
+                    const image = new FormData();
+                    image.append('file', file);
+                    try {
+                        await BO.upload(`/api/quan-tri/combo/${tao ? saved.id : combo.id}/anh`, image);
+                    } catch (e) {
+                        throw Object.assign(new Error('Đã lưu combo nhưng tải ảnh thất bại. Mở Sửa để thử lại.'), { status: e.status, data: e.data });
+                    }
+                }
                 m.classList.remove('open');
                 toast(tao ? 'Đã tạo combo.' : 'Đã lưu combo.');
                 table.reload();

@@ -506,6 +506,7 @@ Combo san pham ban tron goi
 - `name varchar(200)`
 - `description varchar(1000)`
 - `price decimal(15,2)`
+- `image_url varchar(500)?` — ảnh đại diện combo, lưu đường dẫn `/uploads/...`
 - `status_code varchar(50)` lookup:combo_status
 - Duy nhất: (shop_id,name)
 - CHECK: `(price >= 0)`

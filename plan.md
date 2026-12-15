@@ -1,5 +1,10 @@
 # plan.md — Việc đang làm
 
+## Ảnh combo (15/12/2026)
+- [x] Thêm cột `combos.image_url`, migration idempotent và kiểm tra schema.
+- [x] Nối tải ảnh vào form combo, hiển thị ảnh trong danh sách chủ shop và trang khách.
+- [x] Bổ sung test service, cập nhật API/database docs và chạy kiểm tra; bộ không `db` qua 276 test.
+
 ## Tồn kho: chủ shop chỉ xem (15/12/2026)
 - [x] Chủ shop có màn `/shop-owner/phieu-kho` (lịch sử phiếu kho, chỉ đọc): `shared/phieu-kho.js` (chuyển từ `staff/`), template `shop-owner/inventory/phieu-kho.html`, route trong `ManagementPageController`, mục menu "Phiếu kho". Sửa nhãn cột "Batchại" thành "Loại".
 - [x] Chủ shop có khối "Theo sản phẩm" ở `shared/ton-kho.js`: số biến thể, từng lô (ngày nhập, hạn sử dụng, kg nhập, kg thô còn), lấy từ `GET /bien-the` và `GET /lo`, không đổi backend. Chưa xem trên trình duyệt.

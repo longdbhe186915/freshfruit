@@ -1,5 +1,23 @@
 # plan.md — Việc đang làm
 
+## Bàn giao trang chủ và bộ ảnh catalog (15/12/2026)
+- [x] Fetch origin, xác nhận future/ngoc chưa lệch remote; chuẩn bị commit toàn bộ giao diện trang chủ, tồn khả dụng và 35 ảnh local kèm nguồn/giấy phép.
+- [x] Bản bàn giao qua Maven verify loại nhóm DB (288 test Java), Node (40 test JS), kiểm tra tệp riêng/khóa bí mật và diff --check. Đưa toàn bộ thay đổi vào commit bàn giao trên future/ngoc để push theo yêu cầu; chưa chạy lại nhóm DB hoặc kiểm tra đầy đủ giao diện mobile trong lượt này.
+
+## Thu gọn vùng ảnh sản phẩm (15/12/2026)
+- [x] Khung thẻ 4:3 thay vì vuông, bỏ contain/padding tạo viền trống; căn ảnh dọc cherry/lê theo vị trí quả. Giữ ảnh đầy đủ ở trang chi tiết.
+- [x] Đã đồng bộ CSS cho ứng dụng đang chạy và tải lại Edge: ảnh phủ kín khung, không còn dải trống do contain/padding, lưới 3 cột ở cửa sổ hẹp. git diff --check qua; chưa kiểm trên điện thoại, chưa commit/push.
+
+## Bộ ảnh catalog đúng loại (15/12/2026)
+- [x] Thay ảnh mẫu sai/lặp của 35 sản phẩm bằng tài nguyên local có nguồn/giấy phép; chỉ ánh xạ tên sản phẩm mẫu + đường dẫn ảnh mẫu cũ, giữ ảnh upload/custom. Áp dụng API danh sách/chi tiết/quản trị; không ghi DB. Giữ thay đổi trang chủ đang có.
+- [x] 12 test Java (ảnh/catalog/controller) qua; kiểm tra HTTP thật: 35/35 ảnh mới trả 200, 35 nội dung khác nhau, credits 200. Đã xem ảnh local và chỉnh contain tránh cắt quả. Không sửa DB/commit/push. Chưa kiểm trực quan toàn trang desktop/mobile; ảnh là minh họa, không xác nhận giống/xuất xứ từng lô.
+
+## Thiết kế lại toàn bộ giao diện trang chủ FreshFruit (15/12/2026)
+- [x] Backend công khai: mở rộng `GET /api/trang-chu` (`ShopController` → `HomePageDto`: hỗ trợ lọc nhóm `?danhMucId=` và `?mua=`, giờ mở cửa thực từ `StoreHoursService`, tóm tắt danh mục và tối đa 8 sản phẩm nổi bật); cập nhật `ShopProductDto` và `ProductService` trả đầy đủ danh sách biến thể (`bien_the`) và tồn khả dụng tính bằng công thức `CartRepository.CON_BAN` trong một truy vấn lô (`ProductVariantRepository.sellableByVariantIds`). Cập nhật `docs/api/CRMS-API.md` và unit/MockMvc test (`ShopControllerTest`, `CategoryRuleTest`).
+- [x] Header, Hero & bố cục trang chủ (`templates/layout/customer.html`, `templates/guest/home/index.html`, `static/css/main.css`): nền chính trắng (`#ffffff`), hệ biến màu xanh (`#2e7d32`, `--color-brand-dark: #173b25`, `--color-brand-soft: #f0f6ed`, điểm nhấn ấm `--color-accent-warm: #f4c95d`), container `1360px`, bỏ viền/hộp nặng quanh các khối trang chủ để tách bằng khoảng trắng và nền xen kẽ; header giữ `Trang chủ`, `Sản phẩm`, `Combo` (hiện khi có dữ liệu từ `/api/combo/cong-khai`), `Voucher`, thanh tìm kiếm nhanh có `Xóa`/trạng thái rỗng, mobile xếp tầng gọn và đưa `Đăng nhập`/`Đăng ký` vào menu thu gọn; hero gọn với 1 CTA chính `Mua sắm ngay` và ảnh giỏ trái cây WebP cố định kích thước.
+- [x] Thẻ sản phẩm, bộ lọc, tồn kho & trải nghiệm giỏ hàng (`static/js/demo/cua-hang.js`, `combo-cong-khai.js`, `voucher-cong-khai.js`): ảnh vuông `1 / 1` có `width/height` chống nhảy bố cục và fallback trung tính khi thiếu/lỗi, lưới 4 cột desktop / 3 cột tablet / 2 cột mobile (`360–768px`), thêm tab lọc nhóm sản phẩm trên trang chủ + link `Xem tất cả` đồng bộ, skeleton khi tải, hiển thị tồn theo biến thể và đơn vị `gói` (ngưỡng sắp hết `<= 5`, `ton_kha_dung == null` giữ trạng thái đang cập nhật, tồn `0` khóa nút), đa biến thể chọn quy cách đồng bộ giá/đơn vị/tồn trước khi thêm, xử lý lỗi 409 kèm tự làm mới tồn.
+- [x] Kiểm tra: `mvn -o verify -DexcludedGroups=db` (284 test Java qua), 40 test Node.js (gồm 5 test trong `trang-chu-cua-hang.test.cjs`), kiểm tra HTTP trực tiếp trên `http://localhost:8080/` (`/`, `/san-pham`, `/san-pham/44`, `/gio-hang`, `/dang-nhap`, `/api/trang-chu` lọc theo danh mục/mùa, tìm kiếm có/không kết quả, biến thể nhiều quy cách `Dưa hấu`, giỏ guest + chặn 409 vượt tồn `176`, phiên khách đăng nhập `khach@freshfruit.test`). Chưa kiểm tra trực quan/ảnh chụp trình duyệt ở 1440/1024/768/390/360px do subagent `browser` gặp lỗi hết hạn mức quota (429), chưa chạy nhóm test `db` và chưa commit/push.
+
 ## Đồng bộ và đẩy future/ngoc (15/12/2026)
 - [x] Fetch, fast-forward thêm 2 commit từ develop tới 413865c; giữ bản stash dự phòng, gộp plan.md giữ cả hai phần.
 - [x] Bản gộp qua Maven verify loại nhóm DB: 282 test Java; Node: 35 test JS. Không còn xung đột, kiểm tra file riêng/khóa bí mật và diff --check qua. Toàn bộ thay đổi được đưa vào commit bàn giao trên future/ngoc theo yêu cầu push; giữ stash dự phòng. Chưa chạy lại toàn bộ test DB/kiểm thử giao diện trong lượt đồng bộ này.

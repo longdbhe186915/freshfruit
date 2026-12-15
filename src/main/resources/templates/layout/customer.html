@@ -22,21 +22,30 @@
                        th:attr="aria-current=${active == 'home'} ? 'page' : null">Trang chủ</a>
                     <a th:href="@{/san-pham}" th:classappend="${active == 'shop'} ? 'active' : ''"
                        th:attr="aria-current=${active == 'shop'} ? 'page' : null">Sản phẩm</a>
+                    <a th:href="@{/#home-combos}" data-nav-combo hidden>Combo</a>
                     <a th:href="@{/kho-voucher}" th:classappend="${active == 'voucher'} ? 'active' : ''"
                        th:attr="aria-current=${active == 'voucher'} ? 'page' : null">Voucher</a>
+                    <a th:unless="${signedIn}" th:href="@{/dang-nhap}" class="nav-mobile-only">Đăng nhập</a>
+                    <a th:unless="${signedIn}" th:href="@{/dang-ky}" class="nav-mobile-only">Đăng ký</a>
                 </nav>
             </div>
-            <form class="header-search" th:action="@{/san-pham}" method="get" role="search">
-                <label class="sr-only" for="headerSearchInput">Tìm sản phẩm</label>
-                <input id="headerSearchInput" type="search" name="q" placeholder="Tìm hoa quả theo tên..." autocomplete="off">
-                <button class="btn btn-primary" type="submit">Tìm</button>
-            </form>
+            <div class="header-search-wrap">
+                <form class="header-search" th:action="@{/san-pham}" method="get" role="search">
+                    <label class="sr-only" for="headerSearchInput">Tìm kiếm sản phẩm</label>
+                    <input id="headerSearchInput" type="search" name="q" placeholder="Tìm dâu tây, cam, nho, táo..." autocomplete="off">
+                    <button class="header-search-clear" type="button" data-search-clear hidden>Xóa</button>
+                    <button class="btn btn-primary" type="submit">Tìm</button>
+                </form>
+                <div class="header-search-results" id="headerSearchResults" role="region" aria-label="Kết quả tìm kiếm nhanh" aria-live="polite" hidden></div>
+            </div>
             <div class="header-actions">
                 <a th:unless="${signedIn}" th:href="@{/dang-nhap}" class="header-btn header-auth-btn">Đăng nhập</a>
+                <a th:unless="${signedIn}" th:href="@{/dang-ky}" class="header-btn header-register-btn">Đăng ký</a>
                 <div class="dropdown header-account" th:if="${signedIn}" data-dropdown>
                     <button class="header-btn header-account-btn" type="button"
-                            data-dropdown-toggle aria-haspopup="true" aria-expanded="false">Tài khoản</button>
+                            data-dropdown-toggle aria-haspopup="true" aria-expanded="false">Tài khoản <span class="badge badge-success header-signed-badge">Đã đăng nhập</span></button>
                     <div class="dropdown-menu" role="menu">
+                        <div class="dropdown-status small muted">Đang đăng nhập</div>
                         <a th:href="@{/tai-khoan/ho-so}" role="menuitem">Hồ sơ cá nhân</a>
                         <a th:href="@{/don-hang-cua-toi}" role="menuitem">Đơn hàng của tôi</a>
                         <a th:href="@{/kho-voucher}" role="menuitem">Kho voucher</a>
@@ -85,7 +94,7 @@
                 <a th:href="@{/danh-gia}">Đánh giá của tôi</a>
             </div>
         </div>
-        <div class="copyright">© 2026 FreshFruit · SWP BL5 Group 6</div>
+        <div class="copyright">© 2026 FreshFruit · SWP BL5 Group 6 · <a href="/images/catalog/credits.html">Nguồn ảnh minh họa</a></div>
     </div>
     <div class="modal-backdrop" id="loginModal" th:unless="${signedIn}">
         <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">

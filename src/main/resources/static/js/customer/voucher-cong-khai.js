@@ -31,16 +31,25 @@
         </article>`;
     }
 
+    const section = host.closest('[data-voucher-section]');
+    const hideEmpty = section?.dataset.hideEmpty === 'true';
+
     async function loadVouchers() {
+        if (section) section.hidden = false;
         host.innerHTML = '<p class="muted small home-status">Đang tải mã giảm giá...</p>';
         try {
             const res = await fetch(signedIn ? '/api/voucher' : '/api/voucher/cong-khai');
             if (!res.ok) throw new Error(res.status);
             const rows = await res.json();
+            if (!rows.length && hideEmpty && section) {
+                section.hidden = true;
+                return;
+            }
             host.innerHTML = rows.length
                 ? rows.map(card).join('')
                 : '<div class="home-empty-inline home-status"><span class="muted small">Hiện chưa có mã giảm giá công khai đang phát.</span><a class="link-more small" href="/kho-voucher">Xem kho voucher</a></div>';
         } catch {
+            if (section) section.hidden = false;
             host.innerHTML = '<div class="home-empty-inline home-status"><span class="muted small">Không tải được danh sách mã giảm giá.</span><button class="btn btn-outline btn-sm" type="button" data-retry-vouchers>Thử lại</button></div>';
         }
     }
@@ -51,8 +60,9 @@
             return;
         }
         const btn = e.target.closest('[data-save-voucher]');
-        if (!btn) return;
+        if (!btn || btn.disabled) return;
         btn.disabled = true;
+        btn.textContent = 'Đang lưu...';
         try {
             await postJson(`/api/voucher/${btn.dataset.saveVoucher}/luu`);
             toast('Đã lưu voucher vào kho.');
@@ -60,6 +70,7 @@
         } catch (err) {
             toast(err.message || 'Không lưu được voucher.', 'error');
             btn.disabled = false;
+            btn.textContent = 'Lưu voucher';
         }
     });
 

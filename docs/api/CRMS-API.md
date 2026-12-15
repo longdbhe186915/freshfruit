@@ -151,6 +151,11 @@ Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết m�
 | GET `/api/combo/{id}`             | Chi tiết combo, so giá mua lẻ                   |
 | GET `/api/cua-hang/trang-thai` ★  | Cửa hàng đang mở/đóng                           |
 
+Hiện có:
+- `GET /api/trang-chu` công khai (hỗ trợ lọc nhóm `?danhMucId=` và `?mua=spring|summer|autumn|winter`), trả `{cua_hang: {gio_mo, gio_dong, dang_mo}, danh_muc: [{id, ten, anh, so_san_pham}], san_pham: [...]}` (tối đa 8 sản phẩm nổi bật ưu tiên còn hàng và đúng mùa).
+- `GET /api/san-pham` công khai (hỗ trợ `?tuKhoa=`), trả mảng `{id, ten, mo_ta, danh_muc_id, ten_danh_muc, anh, gia, quy_cach, sku_id, mua, ton_kha_dung, bien_the: [{sku_id, quy_cach, gia, ton_kha_dung}]}`.
+- `GET /api/san-pham/{id}` công khai, trả chi tiết một sản phẩm theo cùng cấu trúc kèm đầy đủ biến thể và tồn khả dụng do backend tính (`CartRepository.sellable`). Chưa có phân trang trên `/api/san-pham`.
+
 Hiện có: `GET /api/san-pham` công khai, nhận `tuKhoa` tùy chọn và trả danh sách sản phẩm đang bán. `GET /api/san-pham/{id}` trả chi tiết sản phẩm công khai theo ID.
 
 Gợi ý trên trang chủ (đề xuất): dùng danh sách từ `GET /api/san-pham` đã tải, lọc tên khi khách nhập và mở `/san-pham/{id}` khi chọn. Hợp đồng API giữ nguyên.

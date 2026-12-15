@@ -92,19 +92,15 @@
     <button class="header-btn sidebar-toggle" type="button" data-body-toggle="sidebar-open">Menu</button>
     <span class="page-title" th:text="${title}">Dashboard</span>
     <div class="right">
-        <div class="admin-search">
-            <input type="search" placeholder="Tìm nhanh..." aria-label="Tìm nhanh">
-        </div>
         <a class="header-btn" th:href="@{${notificationUrl}}">Thông báo <span class="badge badge-warning" data-noti-count hidden>0</span></a>
         <div class="dropdown" data-dropdown>
-            <button class="user-chip" type="button" data-dropdown-toggle>
-                <span class="avatar">KA</span>
+            <button class="user-chip" type="button" data-dropdown-toggle aria-haspopup="true" aria-expanded="false">
+                <span class="avatar">FF</span>
                 <span class="name">Tài khoản</span>
             </button>
-            <div class="dropdown-menu">
-                <a href="#">Hồ sơ cá nhân</a>
-                <a href="#">Cài đặt</a>
-                <form class="contents" th:action="@{/dang-xuat}" method="post"><button type="submit">Đăng xuất</button></form>
+            <div class="dropdown-menu" role="menu">
+                <a th:href="@{${notificationUrl}}" role="menuitem">Thông báo</a>
+                <form class="contents" th:action="@{/dang-xuat}" method="post"><button type="submit" role="menuitem">Đăng xuất</button></form>
             </div>
         </div>
     </div>

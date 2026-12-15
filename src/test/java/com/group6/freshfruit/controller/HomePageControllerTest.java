@@ -87,6 +87,26 @@ class HomePageControllerTest {
     }
 
     @Test
+    void homeAndSharedPagesRenderUpdatedHeroAndFooter() throws Exception {
+        mvc.perform(get("/")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tươi ngon mỗi ngày.")))
+                .andExpect(content().string(containsString("Chọn vị bạn yêu.")))
+                .andExpect(content().string(containsString("href=\"#home-categories\"")))
+                .andExpect(content().string(not(containsString("data-hero-spotlight"))))
+                .andExpect(content().string(not(containsString("data-home-metric-products"))));
+
+        for (String url : new String[] {"/", "/san-pham", "/gio-hang"}) {
+            mvc.perform(get(url)).andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Hỗ trợ mua hàng")))
+                    .andExpect(content().string(containsString("Thông tin cửa hàng")))
+                    .andExpect(content().string(containsString("data-footer-store-hours")))
+                    .andExpect(content().string(containsString("/images/catalog/credits.html")))
+                    .andExpect(content().string(not(containsString("href=\"#\""))))
+                    .andExpect(content().string(not(containsString("<h4>Tài khoản</h4>"))));
+        }
+    }
+
+    @Test
     @WithMockUser(roles = "CUSTOMER")
     void customerCannotOpenStaffAreas() throws Exception {
         for (String url : new String[] {"/admin/tai-khoan", "/shop-owner/don-hang", "/staff/ton-kho", "/field-staff/giao-hang"}) {

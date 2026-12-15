@@ -18,6 +18,30 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
             + "WHERE v.product.id IN :productIds AND v.statusCode = 'on_sale' ORDER BY v.id")
     List<ProductVariant> findSellingByProductIds(@Param("productIds") List<Long> productIds);
 
+    /**
+     * Tồn khả dụng theo từng biến thể (khớp công thức CartRepository.CON_BAN):
+     * gói đã đóng còn rảnh + số gói đóng thêm được từ kg thô của lô đạt còn hạn.
+     */
+    @Query(value = """
+            SELECT v.id AS variantId,
+                   COALESCE((SELECT SUM(COALESCE(s.available, 0)
+                                        + IF(lt.unit_cost_per_kg IS NULL, 0,
+                                             FLOOR(fn_lot_raw_kg(lt.id) / (v.quantity * wu.factor_to_kg))))
+                             FROM lots lt
+                             JOIN weight_units wu ON wu.id = v.weight_unit_id
+                             LEFT JOIN v_stock_by_lot_variant s ON s.lot_id = lt.id AND s.variant_id = v.id
+                             WHERE lt.product_id = v.product_id
+                               AND lt.status_code = 'passed'
+                               AND lt.expires_on >= DATE(UTC_TIMESTAMP() + INTERVAL 7 HOUR)), 0) AS available
+            FROM product_variants v
+            WHERE v.id IN (:ids)""", nativeQuery = true)
+    List<SellableRow> sellableByVariantIds(@Param("ids") List<Long> ids);
+
+    interface SellableRow {
+        Long getVariantId();
+        Long getAvailable();
+    }
+
     long countByProduct_Id(Long productId);
 
     long countByProduct_IdAndStatusCode(Long productId, String statusCode);

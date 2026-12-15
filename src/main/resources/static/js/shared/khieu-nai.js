@@ -38,8 +38,10 @@
         const query = $('#claimSearch').value.trim().toLocaleLowerCase('vi');
         const state = $('#claimState').value;
         const visible = rows.filter(c => (!state || c.trang_thai === state) && `${c.id} ${c.ma_don} ${c.mo_ta} ${c.khach || ''}`.toLocaleLowerCase('vi').includes(query));
-        $('#ngocStats').innerHTML = `<div class="card stat-card"><div><div class="value">${rows.length}</div><div class="label">Khiếu nại</div></div></div><div class="card stat-card"><div><div class="value">${rows.filter(c => [...OPEN,'compensating'].includes(c.trang_thai)).length}</div><div class="label">Đang xử lý</div></div></div>`;
-        $('#ngocContent').innerHTML = visible.length ? `<div class="card table-wrap"><table class="data-table"><thead><tr><th>Khiếu nại / Đơn</th>${shop ? '<th>Khách hàng</th>' : ''}<th>Nội dung</th><th>Trạng thái</th><th>Ngày gửi</th><th>Thao tác</th></tr></thead><tbody>${visible.map(c => `<tr><td>#${esc(c.id)}<div class="small muted">${esc(c.ma_don)}</div></td>${shop ? `<td>${esc(c.khach)}</td>` : ''}<td>${esc(REASONS[c.ly_do] || c.ly_do)}<div class="small muted">${esc(c.mo_ta.slice(0,140))}</div></td><td>${badge(c.trang_thai)}</td><td>${esc(time(c.tao_luc))}</td><td><a class="btn btn-outline btn-sm" href="?id=${encodeURIComponent(c.id)}">Xem chi tiết</a></td></tr>`).join('')}</tbody></table></div>` : '<div class="card empty-state">Chưa có khiếu nại phù hợp.</div>';
+        $('#ngocStats').innerHTML = `<div class="card stat-card"><div><div class="value">${rows.length}</div><div class="label">Tổng khiếu nại</div></div></div><div class="card stat-card"><div><div class="value">${rows.filter(c => OPEN.includes(c.trang_thai)).length}</div><div class="label">Đang xem xét</div></div></div><div class="card stat-card"><div><div class="value">${rows.filter(c => c.trang_thai === 'compensating').length}</div><div class="label">Đang bồi thường</div></div></div><div class="card stat-card"><div><div class="value">${rows.filter(c => c.trang_thai === 'resolved').length}</div><div class="label">Đã giải quyết</div></div></div>`;
+        const countEl = $('#claimCount');
+        if (countEl) countEl.textContent = `${visible.length} / ${rows.length} khiếu nại`;
+        $('#ngocContent').innerHTML = visible.length ? `<div class="card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Khiếu nại / Đơn</th>${shop ? '<th>Khách hàng</th>' : ''}<th>Nội dung</th><th>Trạng thái</th><th>Ngày gửi</th><th>Thao tác</th></tr></thead><tbody>${visible.map(c => `<tr><td>#${esc(c.id)}<div class="small muted">${esc(c.ma_don)}</div></td>${shop ? `<td>${esc(c.khach)}</td>` : ''}<td>${esc(REASONS[c.ly_do] || c.ly_do)}<div class="small muted">${esc(c.mo_ta.slice(0,140))}</div></td><td>${badge(c.trang_thai)}</td><td>${esc(time(c.tao_luc))}</td><td class="cell-actions"><a class="btn btn-outline btn-sm" href="?id=${encodeURIComponent(c.id)}">Xem chi tiết</a></td></tr>`).join('')}</tbody></table></div></div>` : '<div class="card empty-state">Chưa có khiếu nại phù hợp.</div>';
     }
     function detail(data) {
         const c = data.khieu_nai;
@@ -60,6 +62,7 @@
             <section class="mt-24"><h2>Lịch sử xử lý</h2>${data.lich_su.map(e => `<article class="card mt-16"><div class="card-body"><strong>${esc(EVENTS[e.loai] || e.loai)}</strong><p class="small muted">${esc(e.nguoi_gui)} · ${esc(time(e.luc))}</p><p class="ngoc-note">${esc(e.noi_dung)}</p><div class="row row-wrap">${images(e.anh)}</div></div></article>`).join('') || '<div class="card empty-state">Chưa có lịch sử.</div>'}</section>`;
     }
     async function load() {
+        $('#ngocContent').innerHTML = '<div class="card empty-state" role="status">Đang tải khiếu nại...</div>';
         try {
             if (selected !== null) {
                 if (!/^[1-9]\d*$/.test(selected)) throw new Error('Mã khiếu nại không hợp lệ.');
@@ -74,7 +77,7 @@
 
     function modal(title, body, submit) {
         $('#ngocTitle').textContent = title;
-        $('#ngocBody').innerHTML = `<form id="claimForm">${body}<p id="claimError" class="notice notice-danger mt-16" role="alert" hidden></p><div class="row mt-16"><button class="btn btn-outline" type="button" data-modal-close>Hủy</button><button class="btn btn-primary" type="submit" id="claimSubmit">Xác nhận</button></div></form>`;
+        $('#ngocBody').innerHTML = `<form id="claimForm">${body}<p id="claimError" class="notice notice-danger mt-16" role="alert" hidden></p><div class="modal-footer modal-footer-flat"><button class="btn btn-outline" type="button" data-modal-close>Hủy</button><button class="btn btn-primary" type="submit" id="claimSubmit">Xác nhận</button></div></form>`;
         $('#claimForm').addEventListener('submit',async e => {
             e.preventDefault();
             const button = $('#claimSubmit'); if (button.disabled) return;
@@ -135,7 +138,7 @@
             });
             function items() {
                 $('#claimDeadline').textContent = `Hạn gửi (giờ Việt Nam): ${time(order.han_khieu_nai)} · ${order.so_gio} giờ kể từ khi giao.`;
-                $('#claimItems').innerHTML = `<div class="table-wrap"><table class="data-table"><thead><tr><th>Chọn</th><th>Hàng đã mua</th><th>Đã mua</th><th>Số khiếu nại</th></tr></thead><tbody>${order.dong.map((d,i) => `<tr><td><input id="claimCheck${i}" data-claim-line="${i}" type="checkbox" aria-label="Chọn ${esc(d.ten)}" ${flag(d.da_khieu_nai) ? 'disabled' : ''}></td><td>${esc(d.ten)}${flag(d.da_khieu_nai) ? '<div class="small muted">Đã có khiếu nại</div>' : ''}</td><td>${esc(d.da_mua)}</td><td><input class="input" type="number" id="claimQty${i}" min="1" max="${Number(d.da_mua)}" step="1" value="1" required disabled aria-label="Số khiếu nại ${esc(d.ten)}"></td></tr>`).join('')}</tbody></table></div>`;
+                $('#claimItems').innerHTML = `<div class="table-wrap"><table class="data-table"><thead><tr><th>Chọn</th><th>Hàng đã mua</th><th>Đã mua</th><th>Số khiếu nại</th></tr></thead><tbody>${order.dong.map((d,i) => `<tr><td><input id="claimCheck${i}" data-claim-line="${i}" type="checkbox" aria-label="Chọn ${esc(d.ten)}" ${flag(d.da_khieu_nai) ? 'disabled' : ''}></td><td>${esc(d.ten)}${flag(d.da_khieu_nai) ? '<div class="small muted">Đã có khiếu nại</div>' : ''}</td><td>${esc(d.da_mua)}</td><td><input class="input cell-input" type="number" id="claimQty${i}" min="1" max="${Number(d.da_mua)}" step="1" value="1" required disabled aria-label="Số khiếu nại ${esc(d.ten)}"></td></tr>`).join('')}</tbody></table></div>`;
             }
             $('#claimOrder').addEventListener('change',() => { order = eligible.don_hang.find(o => String(o.don_id) === $('#claimOrder').value) || eligible.don_hang[0]; items(); });
             $('#claimOrder').value = String(order.don_id);
@@ -174,7 +177,7 @@
         $('#ngocActions').innerHTML = `<a class="btn btn-outline" href="${esc(location.pathname)}">Quay lại danh sách</a>`;
     } else {
         $('#ngocActions').innerHTML = shop ? '' : '<button class="btn btn-primary" type="button" data-claim-create>Tạo khiếu nại</button>';
-        $('#ngocToolbar').innerHTML = `<input class="input" type="search" id="claimSearch" aria-label="Tìm khiếu nại" placeholder="Tìm mã đơn hoặc nội dung..."><select class="select" id="claimState" aria-label="Lọc trạng thái"><option value="">Mọi trạng thái</option>${Object.entries(STATES).map(([key,label]) => `<option value="${key}">${label}</option>`).join('')}</select>`;
+        $('#ngocToolbar').innerHTML = `<div class="search"><input class="input" type="search" id="claimSearch" aria-label="Tìm khiếu nại" placeholder="Tìm mã đơn hoặc nội dung..."></div><select class="select" id="claimState" aria-label="Lọc trạng thái"><option value="">Mọi trạng thái</option>${Object.entries(STATES).map(([key,label]) => `<option value="${key}">${label}</option>`).join('')}</select><span class="spacer"></span><span class="muted small" id="claimCount"></span>`;
         $('#claimSearch').addEventListener('input',list); $('#claimState').addEventListener('change',list);
     }
     load();

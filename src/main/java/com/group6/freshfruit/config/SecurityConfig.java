@@ -48,8 +48,9 @@ public class SecurityConfig {
                                  "/api/quen-mat-khau/**",
                                  "/css/**", "/js/**", "/images/**", "/uploads/**", "/error").permitAll()
                 // PUBLIC ENDPOINT: khách chưa đăng nhập được xem trang chủ và sản phẩm.
-                .requestMatchers(HttpMethod.GET, "/truy-xuat/*", "/api/truy-xuat/*", "/", "/san-pham", "/san-pham/*", "/api/san-pham",
-                                 "/api/san-pham/*", "/api/voucher/cong-khai", "/combo/*", "/api/combo/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/truy-xuat/*", "/api/truy-xuat/*", "/", "/san-pham", "/san-pham/*",
+                                 "/api/trang-chu", "/api/san-pham", "/api/san-pham/*",
+                                 "/api/voucher/cong-khai", "/api/combo/cong-khai", "/combo/*", "/api/combo/*").permitAll()
                 // PUBLIC ENDPOINT: giỏ tạm của khách chưa đăng nhập (cookie ff_guest, SPEC feat-dat-hang 2.2).
                 // /api/gio-hang/gop KHÔNG nằm ở đây: chỉ khách đã đăng nhập trả lời câu hỏi gộp.
                 .requestMatchers(HttpMethod.GET, "/gio-hang", "/api/gio-hang").permitAll()

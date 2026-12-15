@@ -22,8 +22,8 @@
     height: var(--header-h); background: #fff; border-bottom: 1px solid var(--color-border);
     display: flex; align-items: center; gap: 16px; padding: 0 24px; position: sticky; top: 0; z-index: 30;
 }
-.admin-header .page-title { font-weight: 700; font-size: 18px; }
-.admin-header .right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.admin-header .page-title { font-weight: 700; font-size: 18px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.admin-header .right { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .admin-search { display: flex; align-items: center; gap: 8px; background: var(--color-bg-soft); border-radius: 999px; padding: 8px 14px; min-width: 220px; }
 .admin-search input { border: 0; background: none; outline: none; font: inherit; width: 100%; }
 .user-chip { display: flex; align-items: center; gap: 10px; border: 0; background: none; cursor: pointer; font: inherit; padding: 4px; border-radius: 999px; }
@@ -55,7 +55,8 @@
 }
 @media (max-width: 768px) {
     .admin-content { padding: 16px; }
-    .admin-header { padding: 0 16px; }
+    .admin-header { padding: 0 12px; gap: 10px; }
+    .admin-header .page-title { font-size: 16px; }
     .user-chip .name { display: none; }
 }
 .sidebar-toggle { display: none; }

@@ -136,6 +136,7 @@ test('Khối voucher trang chủ tải và hiển thị voucher công khai cho c
         const host = {
             innerHTML: '',
             listeners: {},
+            closest() { return null; },
             addEventListener(type, fn) { this.listeners[type] = fn; }
         };
         const document = {

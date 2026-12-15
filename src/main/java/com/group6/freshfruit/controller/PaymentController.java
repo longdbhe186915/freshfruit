@@ -1,18 +1,12 @@
 package com.group6.freshfruit.controller;
 
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/controller/ThanhToanController.java
-import com.group6.freshfruit.dto.KetQuaGiaLapRequest;
-import com.group6.freshfruit.dto.TaoLinkThanhToanRequest;
-import com.group6.freshfruit.service.ThanhToanService;
+import com.group6.freshfruit.dto.SimulatedPaymentResultRequest;
+import com.group6.freshfruit.dto.CreatePaymentLinkRequest;
+import com.group6.freshfruit.service.PaymentService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-=======
-import com.group6.freshfruit.dto.SimulatedPaymentResultRequest;
-import com.group6.freshfruit.dto.CreatePaymentLinkRequest;
-import com.group6.freshfruit.service.PaymentService;
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/controller/PaymentController.java
 import jakarta.validation.Valid;
 import java.security.Principal;
 import java.util.Map;
@@ -28,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * API thanh toán online qua VNPay (docs/api/CRMS-API.md, mục "Giỏ hàng, đặt hàng, thanh toán").
  * Quyền: khách đã đăng nhập; service chỉ cho chủ đơn (đơn người khác trả 404).
- * Riêng GET /api/thanh-toan/vnpay-ipn và GET /thanh-toan/vnpay-tra-ve mở công khai (BaoMatConfig): VNPay gọi, chỉ tin chữ ký.
+ * Riêng GET /api/thanh-toan/vnpay-ipn và GET /thanh-toan/vnpay-tra-ve mở công khai (SecurityConfig): VNPay gọi, chỉ tin chữ ký.
  */
 @RestController
 class PaymentController {

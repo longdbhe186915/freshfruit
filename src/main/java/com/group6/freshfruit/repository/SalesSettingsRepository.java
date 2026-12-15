@@ -10,7 +10,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Giờ mở/đóng cửa trong `app_settings` (`store_open_time`, `store_close_time`, `value_text` dạng `HH:mm`).
- * LUỒNG: StoreHoursService -> SalesSettingsRepository -> app_settings.
+ * LUỒNG: StoreHoursService -> SalesSettingsRepository -> app_settings (chỉ đọc, không còn màn cấu hình).
  * LƯU Ý KHI SỬA: thiếu hoặc hỏng thì dùng mặc định 07:00–21:00 (docs/DB/database.md §10), không ném lỗi.
  */
 @Repository
@@ -37,19 +37,5 @@ public class SalesSettingsRepository {
         } catch (DateTimeParseException e) {
             return StoreHours.MAC_DINH;
         }
-    }
-
-    /** Ghi hai khóa; (shop_id, setting_key) là UNIQUE nên chưa có dòng thì tạo. Gọi trong transaction của service. */
-    public void luuGioMoCua(long shopId, StoreHours gio) {
-        ghi(shopId, MO, gio.mo().toString(), "Giờ mở cửa nhận đơn");
-        ghi(shopId, DONG, gio.dong().toString(), "Giờ đóng cửa nhận đơn");
-    }
-
-    private void ghi(long shopId, String key, String value, String moTa) {
-        jdbc.sql("""
-                INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description)
-                VALUES (?, ?, ?, 'time', ?)
-                ON DUPLICATE KEY UPDATE value_text = ?""")
-                .params(shopId, key, value, moTa, value).update();
     }
 }

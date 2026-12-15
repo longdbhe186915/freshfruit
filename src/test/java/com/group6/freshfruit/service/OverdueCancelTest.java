@@ -42,21 +42,12 @@ class OverdueCancelTest {
 
     @BeforeEach
     void setUp() {
-<<<<<<< HEAD:src/test/java/com/group6/freshfruit/service/HuyQuaHanTest.java
-        orders = mock(DonHangRepository.class);
-        people = mock(NguoiDungRepository.class);
-        points = mock(DiemThuongService.class);
-        service = new DonHangService(orders, mock(GioHangRepository.class), mock(DiaChiRepository.class), people,
-                mock(VoucherService.class), points, mock(ComboRepository.class), CLOCK,
-                notifications = mock(ThongBaoService.class), BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
-=======
         orders = mock(OrderRepository.class);
         people = mock(UserRepository.class);
         points = mock(RewardPointService.class);
         service = new OrderService(orders, mock(CartRepository.class), mock(AddressRepository.class), people,
-                mock(VoucherService.class), points, mock(ComboRepository.class), mock(StoreHoursService.class), CLOCK,
-                notifications = mock(NotificationService.class), BigDecimal.TEN, BigDecimal.valueOf(20000));
->>>>>>> origin/develop:src/test/java/com/group6/freshfruit/service/OverdueCancelTest.java
+                mock(VoucherService.class), points, mock(ComboRepository.class), CLOCK,
+                notifications = mock(NotificationService.class), BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
     }
 
     @Test
@@ -72,7 +63,7 @@ class OverdueCancelTest {
         verify(orders).insertDocLine(50L, 11L, 21L, -2, 9L);
         verify(orders).insertDocLine(50L, 12L, 22L, -1, 9L);
         verify(points).hoanDiemKhiHuy(9L);
-        verify(notifications).gui(eq(7L), eq("order_status"), anyString(), eq(com.group6.freshfruit.repository.DonHangRepository.LY_DO_QUA_HAN), anyString());
+        verify(notifications).gui(eq(7L), eq("order_status"), anyString(), eq(com.group6.freshfruit.repository.OrderRepository.LY_DO_QUA_HAN), anyString());
         verify(notifications, never()).guiChoVaiTro(anyString(), anyString(), anyString(), anyString(), anyString());
     }
 

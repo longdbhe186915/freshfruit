@@ -8,15 +8,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/repository/ThanhToanRepository.java
  * Giao dịch thanh toán online (`payment_transactions`) qua cổng VNPay; `gateway_code` = `vnpay`
  * (FK lookup `payment_gateway` có `vnpay`, `momo`).
- * LUỒNG: ThanhToanService -> ThanhToanRepository -> payment_transactions (+ đọc orders, v_order_totals).
-=======
- * Giao dịch thanh toán online (`payment_transactions`). Cổng hiện là FreshFruit Pay (mô phỏng); `gateway_code` vẫn ghi `vnpay`
- * vì FK lookup `payment_gateway` chỉ có `vnpay`, `momo` (mã kỹ thuật, giao diện không hiện).
  * LUỒNG: PaymentService -> PaymentRepository -> payment_transactions (+ đọc orders, v_order_totals).
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/repository/PaymentRepository.java
  * LƯU Ý KHI SỬA:
  * - khoaDon() và khoaGiaoDich() khóa dòng (FOR UPDATE) tới hết transaction: hai lần bấm "thanh toán" hoặc hai lần
  *   báo kết quả cùng lúc phải chờ nhau. Chỉ gọi trong transaction của service.

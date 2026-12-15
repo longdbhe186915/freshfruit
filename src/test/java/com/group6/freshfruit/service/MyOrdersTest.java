@@ -46,17 +46,10 @@ class MyOrdersTest {
         people = mock(UserRepository.class);
         combos = mock(ComboRepository.class);
         when(people.userId(EMAIL)).thenReturn(Optional.of(7L));
-<<<<<<< HEAD:src/test/java/com/group6/freshfruit/service/DonHangCuaToiTest.java
-        service = new DonHangService(orders, mock(GioHangRepository.class), mock(DiaChiRepository.class), people,
-                mock(VoucherService.class), mock(DiemThuongService.class), combos,
-                Clock.systemUTC(), mock(ThongBaoService.class),
-                BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
-=======
         service = new OrderService(orders, mock(CartRepository.class), mock(AddressRepository.class), people,
                 mock(VoucherService.class), mock(RewardPointService.class), combos,
-                mock(StoreHoursService.class), Clock.systemUTC(), mock(NotificationService.class),
-                BigDecimal.TEN, BigDecimal.valueOf(20000));
->>>>>>> origin/develop:src/test/java/com/group6/freshfruit/service/MyOrdersTest.java
+                Clock.systemUTC(), mock(NotificationService.class),
+                BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
     }
 
     private static Map<String, Object> dong(long id, long userId, int donGuest) {

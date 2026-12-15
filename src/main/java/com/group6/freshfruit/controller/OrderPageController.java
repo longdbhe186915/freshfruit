@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 
 /**
  * Controller mỏng cho các trang đặt hàng, thanh toán, duyệt đơn (Long): chỉ render template.
- * Không có nghiệp vụ. Trang VNPay trả về (/thanh-toan/vnpay-tra-ve) nằm ở ThanhToanController vì phải gọi service.
+ * Không có nghiệp vụ. Trang VNPay trả về (/thanh-toan/vnpay-tra-ve) nằm ở PaymentController vì phải gọi service.
  * Trang thanh toán VNPay và kết quả thanh toán gọi API thật (customer/*.js).
  * Màn "Ngoại lệ thanh toán" của chủ shop đã bỏ (ngoài phạm vi, SPEC feat-dat-hang mục 7): không còn route và mục menu.
  * Các trang giỏ hàng, thanh toán, đơn hàng của tôi vẫn do HomePageController trả về.

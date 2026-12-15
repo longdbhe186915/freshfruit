@@ -17,15 +17,9 @@ public record PlaceOrderRequest(
         Long voucher_id,
         @PositiveOrZero(message = "Số điểm không được âm.") Integer diem_su_dung) {
 
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/dto/DatHangRequest.java
     /** Đặt đơn không khuyến mãi, gọn cho test và luồng không dùng voucher, điểm. */
-    public DatHangRequest(Long dia_chi_id, String phuong_thuc, String khoa_chong_trung) {
+    public PlaceOrderRequest(Long dia_chi_id, String phuong_thuc, String khoa_chong_trung) {
         this(dia_chi_id, phuong_thuc, khoa_chong_trung, null, 0);
-=======
-    /** Đặt đơn không khuyến mãi, giữ chữ ký cũ để test và luồng cũ không phải đổi. */
-    public PlaceOrderRequest(Long dia_chi_id, LocalDate ngay_giao, String phuong_thuc, String khoa_chong_trung) {
-        this(dia_chi_id, ngay_giao, phuong_thuc, khoa_chong_trung, null, 0);
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/dto/PlaceOrderRequest.java
     }
 
     /** Số điểm khách muốn dùng; thiếu thì coi như 0. */

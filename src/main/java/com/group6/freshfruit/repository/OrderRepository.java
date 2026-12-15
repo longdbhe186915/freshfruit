@@ -13,7 +13,7 @@ import org.springframework.stereotype.Repository;
 /** Đơn hàng, dòng đơn, lịch sử trạng thái và giữ/xuất tồn theo lô. Trigger DB kiểm tồn và tự ghi lịch sử; cạnh chuyển trạng thái do service kiểm. *
  * LƯU Ý KHI SỬA:
  * - lotsFor() khóa các lô (FOR UPDATE) trước khi đọc tồn để hai đơn cùng lúc không giữ trùng hàng. Bỏ khóa là bán quá tồn; chỉ gọi trong transaction của service.
- * - Đơn mới không ghi khung giờ (slot_id = NULL); delivery_date = ngày đặt (DonHangService.place).
+ * - Đơn mới không ghi khung giờ (slot_id = NULL); delivery_date = ngày đặt (OrderService.place).
  */
 @Repository
 public class OrderRepository {
@@ -100,7 +100,6 @@ public class OrderRepository {
                 WHERE oi.order_id = ? ORDER BY oi.id""").param(orderId).query().listOfRows();
     }
 
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/repository/DonHangRepository.java
     /** Dòng đơn để mua lại: `variant_id` hoặc `combo_id`, `so_luong`, `ten` (tên sản phẩm hoặc combo). */
     public List<Map<String, Object>> dongMuaLai(long orderId) {
         return jdbc.sql("""
@@ -110,7 +109,8 @@ public class OrderRepository {
                 LEFT JOIN products p ON p.id = v.product_id
                 LEFT JOIN combos c ON c.id = oi.combo_id
                 WHERE oi.order_id = ? ORDER BY oi.id""").param(orderId).query().listOfRows();
-=======
+    }
+
     /** Dòng SKU của sản phẩm trong các đơn đã giao hoặc hoàn tất, mới nhất trước. Dòng combo chưa tính. */
     public List<Map<String, Object>> salesOfProduct(long productId) {
         return jdbc.sql("""
@@ -123,7 +123,6 @@ public class OrderRepository {
                 JOIN product_variants v ON v.id = oi.variant_id
                 WHERE v.product_id = ? AND o.status_code IN ('delivered', 'completed')
                 ORDER BY o.id DESC, oi.id""").param(productId).query().listOfRows();
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/repository/OrderRepository.java
     }
 
     public List<Map<String, Object>> timeline(long orderId) {
@@ -206,14 +205,10 @@ public class OrderRepository {
                 .param(shopId).query(Integer.class).single()).map(BigDecimal::valueOf);
     }
 
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/repository/DonHangRepository.java
-    /** Lô đạt, chưa hết hạn trước ngày `deliveryDate` (đơn mới: ngày đặt), còn hàng khả dụng cho biến thể; hạn gần nhất trước (FEFO). */
-=======
     /**
-     * Lô đạt, chưa hết hạn trước ngày giao của sản phẩm chứa biến thể; hạn gần nhất trước (FEFO).
+     * Lô đạt, chưa hết hạn trước ngày `deliveryDate` (đơn mới: ngày đặt) của sản phẩm chứa biến thể; hạn gần nhất trước (FEFO).
      * Mỗi lô kèm số gói đã đóng còn rảnh của biến thể, kg thô còn lại và lô đã có giá nhập chưa (chưa có thì không đóng thêm được).
      */
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/repository/OrderRepository.java
     public List<LoCon> lotsFor(long variantId, LocalDate deliveryDate) {
         // Khóa các lô của sản phẩm tới hết giao dịch: đơn đặt cùng lúc phải chờ rồi đọc tồn đã trừ.
         jdbc.sql("SELECT lt.id FROM lots lt JOIN product_variants v ON v.product_id = lt.product_id WHERE v.id = ? AND lt.status_code = 'passed' FOR UPDATE")

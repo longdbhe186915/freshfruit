@@ -23,11 +23,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/service/DonHangService.java
 import java.util.Set;
-=======
 import java.util.function.LongSupplier;
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/service/OrderService.java
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,27 +37,15 @@ import org.springframework.transaction.annotation.Transactional;
  * LƯU Ý KHI SỬA:
  * - Trạng thái đơn đổi bằng UPDATE có điều kiện "WHERE status_code = trạng thái cũ"; mỗi hàm tự cố định trạng thái đi và đến vì DB không chặn cạnh sai. Trigger DB tự ghi order_status_history, đừng INSERT lịch sử.
  * - Đặt đơn và hủy/từ chối phải ghi phiếu kho giữ/nhả trong CÙNG transaction. Quên nhả hàng khi thêm đường hủy mới sẽ làm hàng bị giữ mãi.
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/service/DonHangService.java
  * - Đơn online: place() ghi `pending_payment`, payment_due_at = bean Clock (UTC) + freshfruit.thanh-toan.han-phut (mặc định 5); khách trả qua
- *   ThanhToanService (cổng giả lập). Đơn quá hạn phải có job hủy và nhả hàng (SPEC 2.6), thiếu job thì hàng bị giữ mãi.
+ *   PaymentService (cổng giả lập). Đơn quá hạn phải có job hủy và nhả hàng (SPEC 2.6), thiếu job thì hàng bị giữ mãi.
  * - Thông báo đơn online: lúc đặt chỉ báo khách hạn trả; shop chỉ được báo "đơn mới" khi đã trả (baoDaThanhToan).
  * - Tiền giảm voucher/điểm ghi vào orders.voucher_discount, points_discount, points_used NGAY LÚC INSERT; đơn và dòng đơn không sửa được sau đó. Tiền giảm được CHIA xuống order_items.net_paid_snapshot (tiền thực trả của dòng); discount_snapshot = 0, nếu ghi giảm vào đó thì v_order_totals trừ hai lần.
  * - Thứ tự khóa khi đặt đơn: voucher -> người dùng (trừ điểm) -> lô hàng. Thêm khóa mới phải giữ thứ tự này để tránh deadlock.
  * - Không có ngày giao, khung giờ hay giờ đóng cửa (Long bỏ ngày 15/12/2026): cửa hàng nhận đơn cả ngày, khách không chọn ngày.
- *   Cột orders.delivery_date bắt buộc nên ghi ngày đặt (giờ Việt Nam); slot_id = NULL. Lô hàng lấy theo hạn từ ngày đặt. Phí ship lẻ/lô ở PhiShip.
+ *   Cột orders.delivery_date bắt buộc nên ghi ngày đặt (giờ Việt Nam); slot_id = NULL. Lô hàng lấy theo hạn từ ngày đặt. Phí ship lẻ/lô ở ShippingFee.
  * - Mua lại (muaLai): đơn đã hủy, bị từ chối, giao thất bại, đã giao hoặc hoàn tất; cho lại vào giỏ phần còn bán và còn hàng, báo phần bỏ qua.
- * - Điểm: trừ điểm khi đặt, cộng điểm khi completed, hoàn điểm khi cancelled — cả ba đi qua DiemThuongService, không ghi thẳng sổ.
-=======
- * - Đơn online: place() ghi `pending_payment`, payment_due_at = bean Clock (UTC) + order_hold_minutes; khách trả qua
- *   PaymentService (cổng giả lập). Đơn quá hạn phải có job hủy và nhả hàng (SPEC 2.6), thiếu job thì hàng bị giữ mãi.
- * - Thông báo đơn online: lúc đặt chỉ báo khách hạn trả; shop chỉ được báo "đơn mới" khi đã trả (baoDaThanhToan).
- * - Tiền giảm voucher/điểm ghi vào orders.voucher_discount, points_discount, points_used NGAY LÚC INSERT; đơn và dòng đơn không sửa được sau đó. Tiền giảm được CHIA xuống order_items.net_paid_snapshot (tiền thực trả của dòng); discount_snapshot = 0, nếu ghi giảm vào đó thì v_order_totals trừ hai lần.
- * - Thứ tự khóa khi đặt đơn: voucher -> khung giờ -> người dùng (trừ điểm) -> lô hàng. Thêm khóa mới phải giữ thứ tự này để tránh deadlock.
- * - Ngày giao (SPEC 2.4): khách chọn ngày, không chọn giờ; đơn mới slot_id = NULL. Sức chứa ngày = tổng sức chứa các khung đang bật;
- *   place() khóa các khung đó (theo id) rồi mới đếm đơn của ngày. Quy tắc chọn ngày nằm ở DeliveryDate, phí ship lẻ/lô ở ShippingFee.
  * - Điểm: trừ điểm khi đặt, cộng điểm khi completed, hoàn điểm khi cancelled — cả ba đi qua RewardPointService, không ghi thẳng sổ.
- * - Ngoài giờ mở cửa: tinhTam() và place() ném 409 STORE_CLOSED qua StoreHoursService; giỏ vẫn sửa được.
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/service/OrderService.java
  * - Spec: .sdd/specs/feat-dat-hang/SPEC.md. Đổi hành vi thì cập nhật spec và docs/api/CRMS-API.md.
  */
 @Service
@@ -74,29 +59,18 @@ public class OrderService {
     private final VoucherService vouchers;
     private final RewardPointService points;
     private final ComboRepository combos;
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/service/DonHangService.java
-=======
-    private final StoreHoursService gioMoCua;
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/service/OrderService.java
     private final Clock clock;
     private final NotificationService notifications;
     private final BigDecimal nguongLoKg;
     private final BigDecimal phuPhiLo;
     private final int hanThanhToanPhut;
 
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/service/DonHangService.java
     /** `hanThanhToanPhut`: số phút khách được trả online sau khi đặt (application.yml, freshfruit.thanh-toan.han-phut). */
-    DonHangService(DonHangRepository orders, GioHangRepository cart, DiaChiRepository addresses, NguoiDungRepository people,
-            VoucherService vouchers, DiemThuongService points, ComboRepository combos, Clock clock,
-            ThongBaoService notifications, @Value("${freshfruit.ship.nguong-lo-kg:10}") BigDecimal nguongLoKg,
+    OrderService(OrderRepository orders, CartRepository cart, AddressRepository addresses, UserRepository people,
+            VoucherService vouchers, RewardPointService points, ComboRepository combos, Clock clock,
+            NotificationService notifications, @Value("${freshfruit.ship.nguong-lo-kg:10}") BigDecimal nguongLoKg,
             @Value("${freshfruit.ship.phu-phi-lo:20000}") BigDecimal phuPhiLo,
             @Value("${freshfruit.thanh-toan.han-phut:5}") int hanThanhToanPhut) {
-=======
-    OrderService(OrderRepository orders, CartRepository cart, AddressRepository addresses, UserRepository people,
-            VoucherService vouchers, RewardPointService points, ComboRepository combos, StoreHoursService gioMoCua, Clock clock,
-            NotificationService notifications, @Value("${freshfruit.ship.nguong-lo-kg:10}") BigDecimal nguongLoKg,
-            @Value("${freshfruit.ship.phu-phi-lo:20000}") BigDecimal phuPhiLo) {
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/service/OrderService.java
         this.orders = orders;
         this.cart = cart;
         this.addresses = addresses;
@@ -127,12 +101,7 @@ public class OrderService {
      * Gọi lại mỗi khi khách đổi địa chỉ, voucher hoặc điểm để số tiền luôn khớp server.
      */
     @Transactional(readOnly = true)
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/service/DonHangService.java
-    public TienDon tinhTam(TinhTamRequest form, String email) {
-=======
     public TienDon tinhTam(OrderPreviewRequest form, String email) {
-        gioMoCua.kiemTraDangMo();
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/service/OrderService.java
         long userId = user(email);
         var items = cart.items(userId);
         if (items.isEmpty()) throw ApiException.conflict(null, "Giỏ hàng đang trống.");
@@ -142,36 +111,6 @@ public class OrderService {
                 form.diem_su_dung() == null ? 0 : form.diem_su_dung());
     }
 
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/service/DonHangService.java
-=======
-    /**
-     * Ngày giao cho trang thanh toán (SPEC 2.4): hôm nay tới +7 ngày, kèm `chon_duoc` và `ly_do`.
-     * Chỉ để hiển thị, không khóa; tinhTam() và place() kiểm lại.
-     */
-    @Transactional(readOnly = true)
-    public List<Map<String, Object>> ngayGiao(Long diaChiId, String email) {
-        gioMoCua.kiemTraDangMo();
-        var zone = zoneOf(diaChiId, user(email));
-        long shopId = people.shopId();
-        LocalDateTime bayGio = bayGioVn();
-        LocalTime dong = gioMoCua.doc().dong();
-        var ngay = DeliveryDate.cacNgay(bayGio.toLocalDate());
-        int sucChua = orders.sucChuaNgay(shopId, false);
-        var daNhan = orders.soDonTheoNgay(shopId, ngay.getFirst(), ngay.getLast());
-        List<Map<String, Object>> rows = new ArrayList<>();
-        for (LocalDate d : ngay) {
-            String lyDo = DeliveryDate.lyDoKhongChon(d, bayGio, dong, soNgayChuanBi(zone));
-            if (lyDo == null && daNhan.getOrDefault(d, 0) >= sucChua) lyDo = DeliveryDate.HET_CHO;
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("ngay", d);
-            row.put("chon_duoc", lyDo == null);
-            if (lyDo != null) row.put("ly_do", lyDo);
-            rows.add(row);
-        }
-        return rows;
-    }
-
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/service/OrderService.java
     /** Đặt đơn từ giỏ. Gửi lại cùng khóa chống trùng thì trả đơn đã tạo, không tạo thêm. */
     public long place(PlaceOrderRequest form, String email) {
         long userId = user(email);
@@ -195,17 +134,11 @@ public class OrderService {
 
         boolean online = "online".equals(form.phuong_thuc());
         long shopId = people.shopId();
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/service/DonHangService.java
-        // Hạn tính từ bean Clock (UTC khi ghi), cùng đồng hồ với ThanhToanService và job hủy quá hạn.
-        LocalDateTime hanThanhToan = online ? ThoiGian.utc(clock).plusMinutes(hanThanhToanPhut) : null;
-        String orderNo = MaChungTu.tao("DH");
+        // Hạn tính từ bean Clock (UTC khi ghi), cùng đồng hồ với PaymentService và job hủy quá hạn.
+        LocalDateTime hanThanhToan = online ? TimeUtil.utc(clock).plusMinutes(hanThanhToanPhut) : null;
+        String orderNo = DocumentCode.tao("DH");
         // delivery_date bắt buộc trong DB: ghi ngày đặt (giờ Việt Nam), khách không chọn ngày giao.
         LocalDate ngayDat = bayGioVn().toLocalDate();
-=======
-        // Hạn tính từ bean Clock (UTC khi ghi), cùng đồng hồ với PaymentService và job hủy quá hạn.
-        LocalDateTime hanThanhToan = online ? TimeUtil.utc(clock).plusMinutes(orders.holdMinutes(shopId)) : null;
-        String orderNo = DocumentCode.tao("DH");
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/service/OrderService.java
         long orderId = orders.insertOrder(shopId, orderNo, userId, address, zoneId,
                 ngayDat, tien.phiShip(), form.phuong_thuc(), online ? "pending_payment" : "pending_confirm", hanThanhToan, form.khoa_chong_trung(),
                 tien.voucherId(), tien.giamVoucher(), tien.diemSuDung(), tien.giamDiem());
@@ -262,11 +195,7 @@ public class OrderService {
         huyDonQuaHanCua(userId);
         var mon = orders.tomTatMon(userId);
         String phone = gomDonGuest ? people.phoneOf(userId).orElse("") : "";
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/service/DonHangService.java
         if (phone.isBlank()) return orders.list(userId, null).stream().map(row -> voiMon(voiHanIso(row), mon)).toList();
-=======
-        if (phone.isBlank()) return orders.list(userId, null).stream().map(OrderService::voiHanIso).toList();
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/service/OrderService.java
         return orders.lichSuMuaGomGuest(userId, phone).stream()
                 .map(row -> {
                     if (((Number) row.get("don_guest")).intValue() != 1) {
@@ -284,13 +213,9 @@ public class OrderService {
     }
 
     public Map<String, Object> detailForCustomer(long id, String email) {
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/service/DonHangService.java
         long userId = user(email);
-        if (!orders.ownerOf(id).filter(o -> o == userId).isPresent()) throw LoiApiException.notFound("Không có đơn này.");
+        if (!orders.ownerOf(id).filter(o -> o == userId).isPresent()) throw ApiException.notFound("Không có đơn này.");
         huyDonQuaHanCua(userId);
-=======
-        if (!orders.ownerOf(id).filter(o -> o == user(email)).isPresent()) throw ApiException.notFound("Không có đơn này.");
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/service/OrderService.java
         return detail(id);
     }
 
@@ -300,7 +225,7 @@ public class OrderService {
      * cùng chạy cũng chỉ một bên hủy.
      */
     private void huyDonQuaHanCua(long userId) {
-        for (long id : orders.overdueOnlineOfUser(userId, ThoiGian.utc(clock))) huyQuaHan(id);
+        for (long id : orders.overdueOnlineOfUser(userId, TimeUtil.utc(clock))) huyQuaHan(id);
     }
 
     /** Khách hủy khi đơn chưa được duyệt. Hoàn điểm đã dùng trong cùng transaction với việc nhả hàng. */
@@ -320,7 +245,6 @@ public class OrderService {
         }
     }
 
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/service/DonHangService.java
     /** Trạng thái đơn được mua lại: đã kết thúc (hủy, bị từ chối, giao thất bại) hoặc đã nhận hàng. */
     static final Set<String> MUA_LAI_DUOC = Set.of("cancelled", "rejected", "delivery_failed", "delivered", "completed");
     /** Trần số lượng một dòng giỏ, như trang giỏ hàng và gộp giỏ. */
@@ -334,9 +258,9 @@ public class OrderService {
     @Transactional
     public Map<String, Object> muaLai(long id, String email) {
         long userId = user(email);
-        if (!orders.ownerOf(id).filter(o -> o == userId).isPresent()) throw LoiApiException.notFound("Không có đơn này.");
-        String status = orders.status(id).orElseThrow(() -> LoiApiException.notFound("Không có đơn này."));
-        if (!MUA_LAI_DUOC.contains(status)) throw LoiApiException.conflict(null, "Chỉ mua lại được đơn đã hủy hoặc đã nhận hàng.");
+        if (!orders.ownerOf(id).filter(o -> o == userId).isPresent()) throw ApiException.notFound("Không có đơn này.");
+        String status = orders.status(id).orElseThrow(() -> ApiException.notFound("Không có đơn này."));
+        if (!MUA_LAI_DUOC.contains(status)) throw ApiException.conflict(null, "Chỉ mua lại được đơn đã hủy hoặc đã nhận hàng.");
         long cartId = cart.cartId(userId);
         long shopId = people.shopId();
         int daThem = 0;
@@ -379,10 +303,7 @@ public class OrderService {
         return out;
     }
 
-    // ---------- Job hủy đơn quá hạn (HuyDonQuaHanJob) ----------
-=======
     // ---------- Job hủy đơn quá hạn (OverdueOrderCancelJob) ----------
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/service/OrderService.java
 
     /** Id đơn online quá hạn còn `pending_payment`, tối đa `toiDa` đơn mỗi lượt. */
     @Transactional(readOnly = true)
@@ -402,7 +323,7 @@ public class OrderService {
         points.hoanDiemKhiHuy(id);
         // Shop chưa từng được báo đơn này (chưa trả tiền), nên chỉ báo khách.
         notifications.gui(owner, "order_status", "Đơn " + orderNo(id) + " đã hủy",
-                DonHangRepository.LY_DO_QUA_HAN, orderPayload(id));
+                OrderRepository.LY_DO_QUA_HAN, orderPayload(id));
         return true;
     }
 
@@ -605,50 +526,21 @@ public class OrderService {
         return ShippingFee.tinh(subtotal, kg, (BigDecimal) zone.get("phi_ship"), nguong, nguongLoKg, phuPhiLo);
     }
 
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/service/DonHangService.java
-=======
-    /**
-     * Ngày giao hợp lệ theo vùng và giờ đóng cửa (400 `ngay_giao`), còn chỗ (409 `DELIVERY_DATE_FULL`).
-     * `khoa` = true (lúc đặt) thì khóa các khung giờ trước khi đếm để hai đơn cùng ngày không vượt sức chứa.
-     */
-    private void kiemTraNgay(Map<String, Object> zone, LocalDate ngay, boolean khoa) {
-        if (ngay == null) throw ApiException.invalid("ngay_giao", "Chọn ngày giao.");
-        LocalTime dong = gioMoCua.doc().dong();
-        String lyDo = DeliveryDate.lyDoKhongChon(ngay, bayGioVn(), dong, soNgayChuanBi(zone));
-        if (lyDo != null) throw ApiException.invalid("ngay_giao", DeliveryDate.loiChoKhach(lyDo, ngay, dong));
-        long shopId = people.shopId();
-        int sucChua = orders.sucChuaNgay(shopId, khoa);
-        if (orders.soDonTheoNgay(shopId, ngay, ngay).getOrDefault(ngay, 0) >= sucChua) {
-            throw ApiException.conflictCode("DELIVERY_DATE_FULL", "Ngày " + ngay.format(NGAY_VN) + " đã đủ đơn, hãy chọn ngày khác.");
-        }
-    }
-
-    private static int soNgayChuanBi(Map<String, Object> zone) {
-        return ((Number) zone.get("so_ngay_chuan_bi")).intValue();
-    }
-
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/service/OrderService.java
     private LocalDateTime bayGioVn() {
         return LocalDateTime.ofInstant(clock.instant(), TimeUtil.VN);
     }
 
     // ---------- Dùng chung ----------
 
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/service/DonHangService.java
-    /** Giữ tồn: mỗi dòng lấy lần lượt từ lô hạn gần nhất (còn hạn tới ngày đặt) đến khi đủ. */
-    private void reserve(long orderId, List<Map<String, Object>> items, LocalDate ngayDat, long shopId, long userId) {
-        long docId = orders.insertDoc(shopId, MaChungTu.tao("PK"), "reserve", orderId, userId);
-=======
     /**
-     * Giữ tồn: mỗi dòng lấy lần lượt từ lô hạn gần nhất đến khi đủ. Thiếu gói đã đóng thì đóng thêm từ kg thô của lô
+     * Giữ tồn: mỗi dòng lấy lần lượt từ lô hạn gần nhất (còn hạn tới ngày đặt) đến khi đủ. Thiếu gói đã đóng thì đóng thêm từ kg thô của lô
      * ngay trong giao dịch này (phiếu đóng gói tạo khi cần), nên nhân viên kho không phải đóng gói trước.
      */
-    private void reserve(long orderId, List<Map<String, Object>> items, PlaceOrderRequest form, long shopId, long userId) {
+    private void reserve(long orderId, List<Map<String, Object>> items, LocalDate ngayDat, long shopId, long userId) {
         long docId = orders.insertDoc(shopId, DocumentCode.tao("PK"), "reserve", orderId, userId);
         long[] packDoc = {0};
         LongSupplier packDocId = () -> packDoc[0] != 0 ? packDoc[0]
                 : (packDoc[0] = orders.insertDoc(shopId, DocumentCode.tao("PK"), "packing", null, userId));
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/service/OrderService.java
         for (var item : items) {
             int soLuong = ((Number) item.get("so_luong")).intValue();
             Object comboId = item.get("combo_id");
@@ -658,32 +550,19 @@ public class OrderService {
                 if (thanhPhan.isEmpty()) throw ApiException.conflict("so_luong", "Combo đã hết thành phần, không đặt được.");
                 for (var tp : thanhPhan) {
                     int need = tp.soLuongTrongCombo() * soLuong;
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/service/DonHangService.java
-                    reserveVariant(docId, tp.variantId(), need, ngayDat, item.get("ten"), orderId);
+                    reserveVariant(docId, packDocId, tp.variantId(), need, ngayDat, item.get("ten"), orderId);
                 }
             } else {
                 long variantId = ((Number) item.get("sku_id")).longValue();
-                reserveVariant(docId, variantId, soLuong, ngayDat, item.get("ten"), orderId);
-=======
-                    reserveVariant(docId, packDocId, tp.variantId(), need, form.ngay_giao(), item.get("ten"), orderId);
-                }
-            } else {
-                long variantId = ((Number) item.get("sku_id")).longValue();
-                reserveVariant(docId, packDocId, variantId, soLuong, form.ngay_giao(), item.get("ten"), orderId);
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/service/OrderService.java
+                reserveVariant(docId, packDocId, variantId, soLuong, ngayDat, item.get("ten"), orderId);
             }
         }
     }
 
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/service/DonHangService.java
-    private void reserveVariant(long docId, long variantId, int need, LocalDate ngayDat, Object ten, long orderId) {
-        for (var lot : orders.lotsFor(variantId, ngayDat)) {
-=======
     // shortcut: gói đã đóng ngầm mà đơn bị hủy vẫn nằm ở SKU đó (phiếu kho không sửa được), kg thô không trả lại; nâng cấp khi DB tính tồn theo kg.
-    private void reserveVariant(long docId, LongSupplier packDocId, long variantId, int need, java.time.LocalDate ngayGiao, Object ten, long orderId) {
+    private void reserveVariant(long docId, LongSupplier packDocId, long variantId, int need, LocalDate ngayDat, Object ten, long orderId) {
         BigDecimal kgPerUnit = orders.kgPerUnit(variantId);
-        for (var lot : orders.lotsFor(variantId, ngayGiao)) {
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/service/OrderService.java
+        for (var lot : orders.lotsFor(variantId, ngayDat)) {
             if (need == 0) break;
             int packed = (int) Math.min(need, lot.available());
             int extra = 0;
@@ -696,11 +575,7 @@ public class OrderService {
             if (take > 0) orders.insertDocLine(docId, lot.lotId(), variantId, take, orderId);
             need -= take;
         }
-<<<<<<< HEAD:src/main/java/com/group6/freshfruit/service/DonHangService.java
-        if (need > 0) throw LoiApiException.conflict("so_luong", ten + " không đủ hàng trong kho.");
-=======
-        if (need > 0) throw ApiException.conflict("so_luong", ten + " không đủ hàng trong kho cho ngày giao đã chọn.");
->>>>>>> origin/develop:src/main/java/com/group6/freshfruit/service/OrderService.java
+        if (need > 0) throw ApiException.conflict("so_luong", ten + " không đủ hàng trong kho.");
     }
 
     /** Nhả toàn bộ phần đang giữ của đơn (hủy, từ chối). */

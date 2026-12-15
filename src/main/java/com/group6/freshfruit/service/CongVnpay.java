@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Cổng VNPay (API thanh toán 2.1.0): tạo URL thanh toán có chữ ký và kiểm chữ ký VNPay gửi về (SPEC feat-dat-hang 2.5).
- * LUỒNG: ThanhToanService.urlVnpay() gọi taoUrl(); ThanhToanService.vnpayBaoKetQua() (IPN và trang trả về) gọi dungChuKy().
+ * LUỒNG: PaymentService.urlVnpay() gọi taoUrl(); PaymentService.vnpayBaoKetQua() (IPN và trang trả về) gọi dungChuKy().
  * LƯU Ý KHI SỬA:
  * - Mã TMN và chuỗi bí mật đọc từ biến môi trường VNPAY_TMN_CODE, VNPAY_HASH_SECRET (đặt trong application-local.yml).
  *   Không ghi giá trị thật vào code hay application.yml.
@@ -117,7 +117,7 @@ public class CongVnpay {
         return ma.replace("-", "");
     }
 
-    /** TT261215AB12CD -> TT-261215-AB12CD (định dạng util/MaChungTu); sai dạng thì trả nguyên. */
+    /** TT261215AB12CD -> TT-261215-AB12CD (định dạng util/DocumentCode); sai dạng thì trả nguyên. */
     static String maTuTxnRef(String txnRef) {
         if (txnRef == null || txnRef.length() != 14 || txnRef.contains("-")) return txnRef;
         return txnRef.substring(0, 2) + "-" + txnRef.substring(2, 8) + "-" + txnRef.substring(8);

@@ -1,13 +1,17 @@
 # plan.md — Việc đang làm
 
-<<<<<<< HEAD
+## Long: gộp develop (tên tiếng Anh) vào LongDB (16/12/2026)
+- [x] Giữ tên lớp và cấu trúc mới của develop, mang thay đổi F4/F5 của Long sang: không chọn ngày giao, không đóng cửa, Mua lại, tự hủy đơn quá hạn thanh toán, VNPay, Hủy thanh toán trên trang thanh toán, nút "Xem chi tiết đơn hàng".
+- [x] Giữ phần mới của develop: tự đóng gói khi giữ tồn, `salesOfProduct`, form địa chỉ dùng chung `initAddressForm`, link "Khiếu nại đơn này", CSS chuyển sang `customer.css`.
+- [x] `StoreHoursService`/`StoreHours` chỉ còn đọc giờ (chân trang và trang chủ dùng); bỏ màn cấu hình giờ bán và kiểm tra đóng cửa khi đặt hàng.
+
 ## Long: sửa giỏ hàng, thanh toán, VNPay, duyệt đơn theo danh sách cập nhật (15/12/2026)
-- [x] Giỏ: câu hướng dẫn mới, bỏ phí giao dự kiến và nút quay lại, gõ số lượng 1–99, hỏi trước khi xóa, khung "Thông tin đơn hàng", câu báo cửa hàng đang nghỉ lấy giờ từ `app_settings` (`GioMoCuaService.thongBaoKhiDong`, `GET /api/gio-hang` trả `cua_hang_dong`).
-- [x] Thanh toán: bỏ chọn ngày (tự lấy ngày sớm nhất chọn được, hiện "Ngày giao dự kiến"), bỏ dòng tiền hàng và ghi chú phụ, "Thanh toán VNPay", hạn trả 5 phút qua `freshfruit.thanh-toan.han-phut`.
-- [x] VNPay thật 2.1.0: `CongVnpay` (ký/kiểm HMAC-SHA512), `POST /api/thanh-toan/vnpay/{ma}`, IPN, ReturnUrl; nút giả lập chỉ còn "thất bại". Khóa để trong env/`application-local.yml`, không commit.
+- [x] Giỏ: câu hướng dẫn mới, bỏ phí giao dự kiến và nút quay lại, gõ số lượng 1–99, hỏi trước khi xóa, khung "Thông tin đơn hàng".
+- [x] Thanh toán: không chọn ngày giao, bỏ dòng tiền hàng và ghi chú phụ, "Thanh toán VNPay", hạn trả 5 phút qua `freshfruit.thanh-toan.han-phut`; quá hạn thì đơn tự hủy với lý do "Đơn đã quá hạn thanh toán, vui lòng đặt lại.".
+- [x] VNPay thật 2.1.0: `CongVnpay` (ký/kiểm HMAC-SHA512), `POST /api/thanh-toan/vnpay/{ma}`, IPN, ReturnUrl; trang thanh toán có "Hủy thanh toán", bỏ nút giả lập. Khóa để trong env/`application-local.yml`, không commit.
+- [x] Đơn hàng của tôi: nút Mua lại, chỉ lọc trạng thái đang có đơn, "Vui lòng thanh toán lại trước …" kèm nút "Thanh toán lại".
 - [x] Duyệt đơn: bỏ câu "Đơn cũ nhất…", lọc mặc định "Mọi trạng thái", chỉ hiện trạng thái có trên trang.
-- [x] Test: `mvn test -DexcludedGroups=db` 268 test qua; test db (DonHangLuongTest…) chưa chạy vì không có MySQL. Chưa commit/push, Long tự làm.
-=======
+
 ## Gộp cập nhật voucher/tìm kiếm phát sinh trong lúc bàn giao (15/12/2026)
 - [x] Gộp develop 1ffbf12 (PR #28), giữ thiết kế header/hero/footer, tích hợp gợi ý tìm kiếm và voucher công khai. Toàn bộ JS: 59 test qua.
 - [x] Bản cuối qua Maven verify loại nhóm DB: 308 test Java, 0 lỗi; diff --check qua. Commit bản gộp để push future/ngoc theo yêu cầu.
@@ -164,7 +168,6 @@
 - [x] Thay màn localStorage bằng API tạo/danh sách/chi tiết khiếu nại; khóa đơn và dòng, kiểm sở hữu, thời hạn cấu hình DB, số lượng, chống trùng và ảnh hàng hỏng/thối. Không sửa schema; lưu complaints + complaint_items + complaint_events cùng transaction.
 - [x] Khách bổ sung/rút theo trạng thái; ảnh upload theo người dùng. Chủ shop đọc/tiếp nhận/yêu cầu bổ sung/từ chối, duyệt bồi thường dùng lại trang hoàn tiền đã có. Giữ màn đánh giá demo tách biệt.
 - [x] Maven verify: 220 test Java qua; Node: 27 test qua; git diff --check qua. Test DB tạo fixture và rollback, kiểm sở hữu/ảnh/số lượng/trùng/thời hạn/lịch sử bồi thường và lỗi thông báo. HTTP thật: trang/API khách và chủ shop 200, sai quyền/CSRF 403, không tồn tại 404, form sai 400. README/API/tài liệu đã cập nhật. Chưa kiểm trực quan mobile; ảnh form hủy chưa tự dọn, danh sách giới hạn 100 yêu cầu mới nhất. Chưa commit/push; không tắt máy trong lượt này.
->>>>>>> origin/develop
 
 ## Hoàn tiền thủ công và nhận hoàn tối giản (15/12/2026)
 - [x] Người dùng giao quyền chốt luồng demo, code, kiểm tra và push future/ngoc, sau cùng tắt máy. Đã thêm shipment_returns/order_refunds trên DB chung, backup riêng ngoài Git trước migration; không thay dữ liệu cũ.

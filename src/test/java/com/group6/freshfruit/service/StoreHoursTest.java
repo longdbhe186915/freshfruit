@@ -4,13 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import com.group6.freshfruit.config.ApiException;
-import com.group6.freshfruit.repository.SalesSettingsRepository;
-import com.group6.freshfruit.repository.UserRepository;
 import com.group6.freshfruit.util.TimeUtil;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -59,33 +54,5 @@ class StoreHoursTest {
         assertEquals(HttpStatus.BAD_REQUEST, bangNhau.status());
         assertEquals("gio_dong", bangNhau.field());
         assertEquals("gio_dong", assertThrows(ApiException.class, () -> StoreHours.tuChuoi("22:00", "06:00")).field());
-    }
-
-    @Test
-    void ngoaiGioNem409StoreClosed() {
-        var repo = mock(SalesSettingsRepository.class);
-        var people = mock(UserRepository.class);
-        when(people.shopId()).thenReturn(1L);
-        when(repo.gioMoCua(1L)).thenReturn(GIO);
-
-        new StoreHoursService(repo, people, luc(10, 0)).kiemTraDangMo();
-
-        var e = assertThrows(ApiException.class, () -> new StoreHoursService(repo, people, luc(22, 0)).kiemTraDangMo());
-        assertEquals(HttpStatus.CONFLICT, e.status());
-        assertEquals("STORE_CLOSED", e.code());
-        assertTrue(e.getMessage().contains("07:00 ngày 14/12/2026"), e.getMessage());
-    }
-
-    @Test
-    void luuSaiKhongGhiDb() {
-        var repo = mock(SalesSettingsRepository.class);
-        var people = mock(UserRepository.class);
-        var service = new StoreHoursService(repo, people, luc(10, 0));
-        assertThrows(ApiException.class, () -> service.luu("21:00", "07:00"));
-        org.mockito.Mockito.verifyNoInteractions(repo);
-
-        when(people.shopId()).thenReturn(1L);
-        service.luu("06:30", "22:00");
-        verify(repo).luuGioMoCua(1L, new StoreHours(LocalTime.of(6, 30), LocalTime.of(22, 0)));
     }
 }

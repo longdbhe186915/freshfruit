@@ -92,9 +92,9 @@
         let ship = zone ? Number(zone.phi_ship) : 0;
         if (zone && zone.mien_phi_tu != null && subtotal >= Number(zone.mien_phi_tu)) ship = 0;
         $('#ckItems').innerHTML = items.map((l) => `<div class="ord-line">
-            <img src="${esc(l.anh || 'data:image/gif;base64,R0lGODlhAQABAAAAACw=')}" alt="">
-            <span class="ord-line-name">${esc(l.ten)}<small>× ${l.so_luong}</small></span>
-            <span>${money(Number(l.gia_hien_tai) * l.so_luong)}</span></div>`).join('')
+            <span class="ord-thumb" aria-hidden="true">${esc((l.ten || '?').trim().charAt(0).toUpperCase())}${l.anh ? `<img src="${esc(l.anh)}" alt="">` : ''}</span>
+            <span class="ord-line-name">${esc(l.ten)}<small>${money(l.gia_hien_tai)} × ${l.so_luong}</small></span>
+            <span class="ord-line-total">${money(Number(l.gia_hien_tai) * l.so_luong)}</span></div>`).join('')
             || '<p class="muted small">Giỏ hàng đang trống.</p>';
         $('#ckSubtotal').textContent = money(subtotal);
         $('#ckShipping').textContent = !zone ? 'Chọn địa chỉ' : ship ? money(ship) : 'Miễn phí';
@@ -126,22 +126,12 @@
         const forAddress = selectedAddress;
         try {
             const quote = await postJson('/api/dat-hang/tinh-tam', {
-<<<<<<< HEAD
-                dia_chi_id: selectedAddress, voucher_id: selectedVoucher(), diem_su_dung: selectedPoints()
-=======
-                dia_chi_id: forAddress, ngay_giao: selectedDate(), voucher_id: selectedVoucher(), diem_su_dung: selectedPoints()
->>>>>>> origin/develop
+                dia_chi_id: forAddress, voucher_id: selectedVoucher(), diem_su_dung: selectedPoints()
             });
             if (forAddress !== selectedAddress) return;
             showQuote(quote);
         } catch (err) {
-<<<<<<< HEAD
-=======
             if (forAddress !== selectedAddress) return;
-            // Không tải lại ngày khi đóng cửa: drawDelivery() gọi lại hàm này, sẽ lặp mãi.
-            if (err.data?.errorCode === 'STORE_CLOSED') return setClosed(err.message);
-            if (isDeliveryError(err)) return handleDeliveryError(err);
->>>>>>> origin/develop
             if (err.data?.field === 'dia_chi_id') return zoneClosed();
             // Voucher/điểm không hợp lệ: bỏ chọn để khách chọn lại, không chặn việc xem đơn.
             toast(err.message, 'error');
@@ -162,35 +152,13 @@
         if (e.target.id === 'ckPoints') refreshQuote();
     });
 
-<<<<<<< HEAD
-    // Thêm địa chỉ mới rồi tải lại danh sách từ DB.
-    $('#addAddress').addEventListener('click', () => openModal('addrModal'));
-    $('#addrForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        try {
-            const created = await postJson('/api/ho-so/dia-chi', {
-                ten_nguoi_nhan: $('#addrName').value.trim(), sdt: $('#addrPhone').value.trim(),
-                dia_chi: $('#addrLine').value.trim(), vung_id: Number($('#addrZone').value)
-            });
-            if ($('#addrDefault').checked) await postJson(`/api/ho-so/dia-chi/${created.id}/mac-dinh`, undefined, 'PATCH');
-            closeModalFrom($('#addrForm'));
-            await load();
-            selectedAddress = created.id;
-            drawAddresses();
-            drawSummary();
-        } catch (err) {
-            toast(err.message, 'error');
-        }
-=======
     initAddressForm(async (id) => {
         const response = await fetch('/api/ho-so/dia-chi');
         if (!response.ok) throw new Error('Đã lưu địa chỉ. Hãy tải lại trang để cập nhật danh sách.');
         addresses = await response.json();
         selectedAddress = id;
         drawAddresses();
-        dateNotice(null);
-        await drawDelivery();
->>>>>>> origin/develop
+        drawSummary();
     });
 
     $('#checkoutForm').addEventListener('submit', async (e) => {

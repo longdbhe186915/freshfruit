@@ -11,12 +11,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.group6.freshfruit.config.LoiApiException;
+import com.group6.freshfruit.config.ApiException;
 import com.group6.freshfruit.repository.ComboRepository;
-import com.group6.freshfruit.repository.DiaChiRepository;
-import com.group6.freshfruit.repository.DonHangRepository;
-import com.group6.freshfruit.repository.GioHangRepository;
-import com.group6.freshfruit.repository.NguoiDungRepository;
+import com.group6.freshfruit.repository.AddressRepository;
+import com.group6.freshfruit.repository.OrderRepository;
+import com.group6.freshfruit.repository.CartRepository;
+import com.group6.freshfruit.repository.UserRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.HashMap;
@@ -26,31 +26,31 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Mua lại (DonHangService.muaLai): chỉ đơn đã kết thúc của chính khách, món hết hàng hay ngừng bán thì bỏ qua. */
+/** Mua lại (OrderService.muaLai): chỉ đơn đã kết thúc của chính khách, món hết hàng hay ngừng bán thì bỏ qua. */
 class MuaLaiTest {
 
     static final String EMAIL = "khach@test.vn";
     static final long KHACH = 7L, DON = 30L, GIO = 5L, SHOP = 1L;
 
-    DonHangRepository orders;
-    GioHangRepository cart;
-    NguoiDungRepository people;
+    OrderRepository orders;
+    CartRepository cart;
+    UserRepository people;
     ComboRepository combos;
-    DonHangService service;
+    OrderService service;
 
     @BeforeEach
     void setUp() {
-        orders = mock(DonHangRepository.class);
-        cart = mock(GioHangRepository.class);
-        people = mock(NguoiDungRepository.class);
+        orders = mock(OrderRepository.class);
+        cart = mock(CartRepository.class);
+        people = mock(UserRepository.class);
         combos = mock(ComboRepository.class);
         when(people.userId(EMAIL)).thenReturn(Optional.of(KHACH));
         when(people.shopId()).thenReturn(SHOP);
         when(orders.ownerOf(DON)).thenReturn(Optional.of(KHACH));
         when(cart.cartId(KHACH)).thenReturn(GIO);
-        service = new DonHangService(orders, cart, mock(DiaChiRepository.class), people,
-                mock(VoucherService.class), mock(DiemThuongService.class), combos,
-                Clock.systemUTC(), mock(ThongBaoService.class), BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
+        service = new OrderService(orders, cart, mock(AddressRepository.class), people,
+                mock(VoucherService.class), mock(RewardPointService.class), combos,
+                Clock.systemUTC(), mock(NotificationService.class), BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
     }
 
     private static Map<String, Object> sku(long variantId, int soLuong, String ten) {
@@ -104,7 +104,7 @@ class MuaLaiTest {
         when(orders.status(DON)).thenReturn(Optional.of("cancelled"));
         when(orders.dongMuaLai(DON)).thenReturn(List.of(combo(40, 2, "Giỏ quà")));
         when(combos.dangBanMot(SHOP, 40)).thenReturn(Optional.of(
-                new ComboRepository.Combo(40, "Giỏ quà", "", new BigDecimal("120000"), "active", 2, 0)));
+                new ComboRepository.Combo(40, "Giỏ quà", "", new BigDecimal("120000"), null, "active", 2, 0)));
         when(combos.thanhPhan(40)).thenReturn(List.of(
                 new ComboRepository.ThanhPhan(11, "SKU", "Táo", BigDecimal.ONE, "kg", 1)));
         when(cart.comboQuantityOf(GIO, 40)).thenReturn(1);
@@ -117,9 +117,9 @@ class MuaLaiTest {
     @Test
     void donDangXuLyHoacCuaNguoiKhacThiTuChoi() {
         when(orders.status(DON)).thenReturn(Optional.of("pending_confirm"));
-        assertThrows(LoiApiException.class, () -> service.muaLai(DON, EMAIL));
+        assertThrows(ApiException.class, () -> service.muaLai(DON, EMAIL));
         when(orders.ownerOf(31L)).thenReturn(Optional.of(99L));
-        assertThrows(LoiApiException.class, () -> service.muaLai(31L, EMAIL));
+        assertThrows(ApiException.class, () -> service.muaLai(31L, EMAIL));
         verify(cart, never()).upsert(anyLong(), anyLong(), anyInt(), any());
     }
 }

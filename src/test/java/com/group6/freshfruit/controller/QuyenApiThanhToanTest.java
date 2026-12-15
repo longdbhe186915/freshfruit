@@ -7,9 +7,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.group6.freshfruit.config.BaoMatConfig;
-import com.group6.freshfruit.service.ThanhToanService;
-import com.group6.freshfruit.service.ThanhToanService.KetQuaVnpay;
+import com.group6.freshfruit.config.SecurityConfig;
+import com.group6.freshfruit.service.PaymentService;
+import com.group6.freshfruit.service.PaymentService.KetQuaVnpay;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
@@ -22,15 +22,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * VNPay gọi IPN và đưa khách về trang trả về mà không cần đăng nhập (chỉ tin chữ ký, kiểm trong ThanhToanService);
+ * VNPay gọi IPN và đưa khách về trang trả về mà không cần đăng nhập (chỉ tin chữ ký, kiểm trong PaymentService);
  * các API thanh toán khác vẫn cần đăng nhập và CSRF.
  */
-@WebMvcTest({ThanhToanController.class, TrangDonHangController.class})
-@Import(BaoMatConfig.class)
+@WebMvcTest({PaymentController.class, OrderPageController.class})
+@Import(SecurityConfig.class)
 class QuyenApiThanhToanTest {
 
     @Autowired MockMvc mvc;
-    @MockitoBean ThanhToanService service;
+    @MockitoBean PaymentService service;
 
     @Test
     void vnpayGoiIpnKhongCanDangNhap() throws Exception {

@@ -1,11 +1,13 @@
 package com.group6.freshfruit.service;
 
 import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.dto.HomePageDto.CategorySummary;
 import com.group6.freshfruit.dto.IdName;
 import com.group6.freshfruit.dto.ImageDto;
 import com.group6.freshfruit.dto.ProductDto;
 import com.group6.freshfruit.dto.ProductRequest;
 import com.group6.freshfruit.dto.ShopProductDto;
+import com.group6.freshfruit.dto.ShopProductDto.VariantDto;
 import com.group6.freshfruit.entity.Product;
 import com.group6.freshfruit.entity.ProductImage;
 import com.group6.freshfruit.entity.ProductVariant;
@@ -15,10 +17,13 @@ import com.group6.freshfruit.repository.ProductImageRepository;
 import com.group6.freshfruit.repository.ProductRepository;
 import com.group6.freshfruit.repository.VariantPriceRepository;
 import com.group6.freshfruit.repository.ProductVariantRepository;
+import com.group6.freshfruit.repository.ProductVariantRepository.SellableLot;
 import com.group6.freshfruit.util.ImageStorage;
+import com.group6.freshfruit.util.DemoProductImages;
 import com.group6.freshfruit.util.TextSearch;
 import java.math.BigDecimal;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.List;
@@ -83,24 +88,63 @@ public class ProductService {
                 : prices.currentPrices(variantIds).stream().collect(Collectors.toMap(
                         VariantPriceRepository.CurrentPriceRow::getVariantId,
                         VariantPriceRepository.CurrentPriceRow::getPrice));
+        Map<Long, Long> sellableMap = loadSellable(variantIds);
+        var stockLots = stockByVariant(variantIds);
         var imagesByProduct = images.findByProductIdInOrderByProductIdAscIdAsc(productIds).stream()
                 .collect(Collectors.groupingBy(ProductImage::getProductId));
 
-        return availableProducts.stream().map(product -> {
-            var cheapest = variantsByProduct.getOrDefault(product.getId(), List.of()).stream()
-                    .filter(v -> currentPrices.containsKey(v.getId()))
-                    .min(Comparator.comparing(v -> currentPrices.get(v.getId())));
-            if (cheapest.isEmpty()) return null;
-            var variant = cheapest.get();
-            return new ShopProductDto(product.getId(), product.getName(), product.getDescription(),
-                    product.getCategory().getId(), product.getCategory().getName(),
-                    primaryImage(imagesByProduct.getOrDefault(product.getId(), List.of())),
-                    currentPrices.get(variant.getId()),
-                    variant.getQuantity().stripTrailingZeros().toPlainString() + " " + variant.getUnit().getCode(),
-                    variant.getId(), List.copyOf(product.getSeasons() == null ? Set.of() : product.getSeasons()));
-        }).filter(Objects::nonNull)
+        return availableProducts.stream()
+                .map(product -> toStoreDto(product,
+                        variantsByProduct.getOrDefault(product.getId(), List.of()),
+                        currentPrices,
+                        sellableMap, stockLots,
+                        imagesByProduct.getOrDefault(product.getId(), List.of())))
+                .filter(Objects::nonNull)
                 .filter(p -> TextSearch.khopMotTrong(tuKhoa, p.ten(), p.ten_danh_muc()))
                 .toList();
+    }
+
+    /** Dữ liệu tóm tắt danh mục và tối đa `limit` sản phẩm nổi bật cho trang chủ (không đẩy cả catalog về client). */
+    @Transactional(readOnly = true)
+    public List<CategorySummary> homepageCategories(List<ShopProductDto> all) {
+        record Acc(Long id, String ten, String anh, int count) {}
+        Map<Long, Acc> grouped = new LinkedHashMap<>();
+        for (var p : all) {
+            grouped.compute(p.danh_muc_id(), (k, cur) -> cur == null
+                    ? new Acc(p.danh_muc_id(), p.ten_danh_muc(), p.anh(), 1)
+                    : new Acc(cur.id(), cur.ten(), cur.anh() != null ? cur.anh() : p.anh(), cur.count() + 1));
+        }
+        return grouped.values().stream()
+                .map(a -> new CategorySummary(a.id(), a.ten(), a.anh(), a.count()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ShopProductDto> featuredProducts(List<ShopProductDto> all, String season, int limit) {
+        return featuredProducts(all, season, null, null, limit);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ShopProductDto> featuredProducts(List<ShopProductDto> all, String season,
+                                                 Long categoryId, String filterSeason, int limit) {
+        String normalizedSeason = filterSeason == null || filterSeason.isBlank() ? null : filterSeason.trim();
+        return all.stream()
+                .filter(p -> categoryId == null || Objects.equals(p.danh_muc_id(), categoryId))
+                .filter(p -> normalizedSeason == null || (p.mua() != null && p.mua().contains(normalizedSeason)))
+                .sorted(Comparator
+                        .comparingInt((ShopProductDto p) -> featuredScore(p, season))
+                        .reversed()
+                        .thenComparing(ShopProductDto::id, Comparator.reverseOrder()))
+                .limit(Math.max(1, limit))
+                .toList();
+    }
+
+    private static int featuredScore(ShopProductDto p, String season) {
+        boolean inSeason = season != null && p.mua() != null && p.mua().contains(season);
+        boolean hasStock = p.bien_the() != null && !p.bien_the().isEmpty()
+                ? p.bien_the().stream().anyMatch(v -> v.ton_kha_dung() == null || v.ton_kha_dung() > 0)
+                : (p.ton_kha_dung() == null || p.ton_kha_dung() > 0);
+        return (hasStock ? 2 : 0) + (inSeason ? 1 : 0);
     }
 
     /** Chi tiết công khai, giữ route sản phẩm của Hiếu; chỉ trả sản phẩm đủ điều kiện hiển thị. */
@@ -108,29 +152,68 @@ public class ProductService {
     public ShopProductDto storefrontProduct(Long id) {
         var product = find(id);
         if (!visibleOnStore(product)) throw ApiException.notFound("Không có sản phẩm này.");
-        var dto = toStoreDto(product);
+        var selling = variants.findByProduct_IdOrderById(product.getId()).stream()
+                .filter(ProductVariant::isOnSale)
+                .toList();
+        var ids = selling.stream().map(ProductVariant::getId).toList();
+        Map<Long, BigDecimal> priceMap = ids.isEmpty() ? Map.of()
+                : prices.currentPrices(ids).stream().collect(Collectors.toMap(
+                        VariantPriceRepository.CurrentPriceRow::getVariantId,
+                        VariantPriceRepository.CurrentPriceRow::getPrice));
+        // Nếu test cũ chỉ mock prices.currentPrice(...) thì fallback đọc từng biến thể.
+        if (priceMap.isEmpty() && !selling.isEmpty()) {
+            var fallback = new LinkedHashMap<Long, BigDecimal>();
+            for (var v : selling) {
+                prices.currentPrice(v.getId()).ifPresent(val -> fallback.put(v.getId(), val));
+            }
+            priceMap = fallback;
+        }
+        var dto = toStoreDto(product, selling, priceMap, loadSellable(ids), stockByVariant(ids), images.findByProductIdOrderById(product.getId()));
         if (dto == null) throw ApiException.notFound("Không có sản phẩm này.");
         return dto;
+    }
+
+    private Map<Long, Long> loadSellable(List<Long> variantIds) {
+        if (variantIds.isEmpty()) return Map.of();
+        return variants.sellableByVariantIds(variantIds).stream()
+                .filter(r -> r.getVariantId() != null && r.getAvailable() != null)
+                .collect(Collectors.toMap(
+                        ProductVariantRepository.SellableRow::getVariantId,
+                        ProductVariantRepository.SellableRow::getAvailable,
+                        (a, b) -> a));
+    }
+
+    private Map<Long, List<SellableLot>> stockByVariant(List<Long> ids) {
+        return ids.isEmpty() ? Map.of() : variants.sellableLots(ids, StorefrontStock.today()).stream()
+                .collect(Collectors.groupingBy(SellableLot::getVariantId));
     }
 
     private boolean visibleOnStore(Product product) {
         return product.isOnSale() && product.getCategory().isVisible();
     }
 
-    private ShopProductDto toStoreDto(Product product) {
-        record Priced(ProductVariant variant, BigDecimal price) {}
-        return variants.findByProduct_IdOrderById(product.getId()).stream()
+    private ShopProductDto toStoreDto(Product product, List<ProductVariant> productVariants,
+                                             Map<Long, BigDecimal> priceMap, Map<Long, Long> sellableMap, Map<Long, List<SellableLot>> lots,
+                                             List<ProductImage> productImages) {
+        List<VariantDto> options = productVariants.stream()
                 .filter(ProductVariant::isOnSale)
-                .flatMap(variant -> prices.currentPrice(variant.getId())
-                        .stream().map(price -> new Priced(variant, price)))
-                .min(Comparator.comparing(Priced::price))
-                .map(candidate -> new ShopProductDto(product.getId(), product.getName(),
-                        product.getDescription(), product.getCategory().getId(), product.getCategory().getName(),
-                        primaryImage(images.findByProductIdOrderById(product.getId())), candidate.price(),
-                        candidate.variant().getQuantity().stripTrailingZeros().toPlainString() + " "
-                                + candidate.variant().getUnit().getCode(), candidate.variant().getId(),
-                        List.copyOf(product.getSeasons() == null ? Set.of() : product.getSeasons())))
-                .orElse(null);
+                .filter(v -> priceMap.containsKey(v.getId()))
+                .sorted(Comparator.comparing((ProductVariant v) -> sellableMap.getOrDefault(v.getId(), 0L) <= 0)
+                        .thenComparing(v -> priceMap.get(v.getId()))
+                        .thenComparing(ProductVariant::getId))
+                .map(v -> new VariantDto(
+                        v.getId(),
+                        v.getQuantity().stripTrailingZeros().toPlainString() + " " + v.getUnit().getCode(),
+                        priceMap.get(v.getId()),
+                        sellableMap.get(v.getId()), StorefrontStock.variant(lots.getOrDefault(v.getId(), List.of())).expiry()))
+                .toList();
+        if (options.isEmpty()) return null;
+        var primary = options.get(0);
+        return new ShopProductDto(product.getId(), product.getName(), product.getDescription(),
+                product.getCategory().getId(), product.getCategory().getName(),
+                DemoProductImages.resolve(product.getName(), primaryImage(productImages)), primary.gia(), primary.quy_cach(), primary.sku_id(),
+                List.copyOf(product.getSeasons() == null ? Set.of() : product.getSeasons()),
+                primary.ton_kha_dung(), options);
     }
 
     private static String primaryImage(List<ProductImage> list) {
@@ -227,8 +310,8 @@ public class ProductService {
     private ProductDto toDto(Product p) {
         var list = images.findByProductIdOrderById(p.getId());
         return new ProductDto(p.getId(), p.getName(), p.getDescription(), p.getCategory().getId(),
-                p.getCategory().getName(), p.getPlantTypeId(), p.isOnSale(), primaryImage(list),
+                p.getCategory().getName(), p.getPlantTypeId(), p.isOnSale(), DemoProductImages.resolve(p.getName(), primaryImage(list)),
                 variants.countByProduct_IdAndStatusCode(p.getId(), "on_sale"), Set.copyOf(p.getSeasons()),
-                list.stream().map(i -> new ImageDto(i.getId(), i.getUrl(), i.isPrimaryImage())).toList());
+                list.stream().map(i -> new ImageDto(i.getId(), DemoProductImages.resolve(p.getName(), i.getUrl()), i.isPrimaryImage())).toList());
     }
 }

@@ -8,11 +8,30 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Đơn được phân công')}"></head>
 <body data-page="ngoc-delivery" data-admin="false">
-<header th:replace="~{layout/customer :: header('orders')}"></header><main class="container section"><div class="page-head"><div><h1>Đơn được phân công</h1><p class="muted">Đơn được phân công cho bạn.</p></div><div id="ngocActions"></div></div>
-<div id="ngocStats" class="stat-grid"></div>
-<div id="ngocToolbar" class="toolbar"></div>
-<div id="ngocContent" aria-live="polite"></div></main><footer th:replace="~{layout/customer :: footer}"></footer>
-<div class="modal-backdrop" id="ngocModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ngocTitle"><div class="modal-header"><h3 id="ngocTitle"></h3><button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button></div><div class="modal-body" id="ngocBody"></div></div></div>
+<header th:replace="~{layout/delivery :: header('delivery')}"></header>
+<main class="container section delivery-page">
+    <div class="page-head">
+        <div>
+            <h1>Đơn được phân công</h1>
+            <p class="muted">Theo dõi điểm giao, xác nhận bắt đầu và cập nhật kết quả giao hàng.</p>
+        </div>
+        <div id="ngocActions" class="row row-wrap"></div>
+    </div>
+    <div id="ngocStats" class="stat-grid"></div>
+    <div id="ngocTabs" class="delivery-tabs" role="group" aria-label="Danh sách giao hàng"></div>
+    <div id="ngocToolbar" class="toolbar delivery-toolbar"></div>
+    <div id="ngocContent" aria-live="polite"></div>
+</main>
+<footer th:replace="~{layout/delivery :: footer}"></footer>
+<div class="modal-backdrop" id="ngocModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ngocTitle">
+        <div class="modal-header">
+            <h3 id="ngocTitle"></h3>
+            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
+        </div>
+        <div class="modal-body" id="ngocBody"></div>
+    </div>
+</div>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
 <script th:src="@{/js/field-staff/giao-hang.js}"></script>
 <script th:src="@{/js/shared/giao-hang-chi-tiet.js}"></script>

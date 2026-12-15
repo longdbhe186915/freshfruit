@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- ===== Header nhân viên giao hàng ===== -->
+<header th:fragment="header(active)" class="site-header site-header-staff">
+    <div class="header-main">
+        <div class="container">
+            <a th:href="@{/field-staff/giao-hang}" class="logo">FreshFruit <span class="badge badge-success">Giao hàng</span></a>
+            <div class="header-nav-bar">
+                <nav class="main-nav" id="customerMainNav" aria-label="Điều hướng nhân viên giao hàng">
+                    <a th:href="@{/field-staff/giao-hang}" th:classappend="${active == 'delivery'} ? 'active' : ''"
+                       th:attr="aria-current=${active == 'delivery'} ? 'page' : null">Đơn được phân công</a>
+                    <a th:href="@{${notificationUrl ?: '/field-staff/thong-bao'}}" th:classappend="${active == 'notifications'} ? 'active' : ''"
+                       th:attr="aria-current=${active == 'notifications'} ? 'page' : null">Thông báo <span class="badge badge-warning" data-noti-count hidden>0</span></a>
+                </nav>
+            </div>
+            <div class="header-actions header-actions-staff">
+                <form class="contents" th:action="@{/dang-xuat}" method="post">
+                    <button class="header-btn" type="submit">Đăng xuất</button>
+                </form>
+                <button class="header-btn nav-toggle" type="button"
+                        data-body-toggle="nav-open" aria-controls="customerMainNav" aria-expanded="false">Menu</button>
+            </div>
+        </div>
+    </div>
+</header>
+
+<!-- ===== Footer nhân viên giao hàng ===== -->
+<footer th:fragment="footer" class="site-footer site-footer-staff">
+    <div class="container">
+        <div class="staff-footer-bar">
+            <a th:href="@{/field-staff/giao-hang}" class="logo">FreshFruit</a>
+            <span class="muted small">Cổng nhân viên giao hàng · © 2026 FreshFruit</span>
+        </div>
+    </div>
+</footer>
+
+</body>
+</html>

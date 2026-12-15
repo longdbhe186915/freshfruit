@@ -90,8 +90,13 @@ public class DeliveryService {
     /** Vận đơn của nhân viên giao hàng đang đăng nhập. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> mine(String email) {
+        return mine(email, false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> mine(String email, boolean includeHistory) {
         return shipping.shipments(null, user(email)).stream()
-                .filter(s -> !s.get("trang_thai").equals("delivered") && !s.get("trang_thai").equals("returned")).toList();
+                .filter(s -> includeHistory || !List.of("delivered", "returned").contains(s.get("trang_thai"))).toList();
     }
 
     public void assign(long shipmentId, long staffId) {

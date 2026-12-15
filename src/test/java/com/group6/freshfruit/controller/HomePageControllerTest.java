@@ -26,12 +26,27 @@ class HomePageControllerTest {
     @Test
     @WithMockUser(roles = "CUSTOMER")
     void signedInUserSeesHomePage() throws Exception {
-        mvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("guest/home/index"));
+        mvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("guest/home/index"))
+                .andExpect(content().string(containsString("data-combo-list")))
+                .andExpect(content().string(containsString("/js/customer/combo-cong-khai.js")));
+        mvc.perform(get("/combo/19")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-combo-detail=\"19\"")))
+                .andExpect(content().string(containsString("/js/customer/combo-cong-khai.js")));
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void checkoutUsesAddressPicker() throws Exception {
+        mvc.perform(get("/thanh-toan")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"addrProvince\"")))
+                .andExpect(content().string(containsString("id=\"addrWard\"")))
+                .andExpect(content().string(containsString("/js/customer/dia-chi.js")))
+                .andExpect(content().string(not(containsString("id=\"addrZone\""))));
     }
 
     @Test
     void guestSeesProductsWithLoginLink() throws Exception {
-        for (String url : new String[] {"/", "/san-pham", "/san-pham/1"}) {
+        for (String url : new String[] {"/", "/san-pham", "/san-pham/1", "/combo/19"}) {
             mvc.perform(get(url)).andExpect(status().isOk())
                     .andExpect(content().string(containsString("href=\"/dang-nhap\"")))
                     .andExpect(content().string(containsString("id=\"loginModal\"")))
@@ -68,6 +83,26 @@ class HomePageControllerTest {
         for (String[] route : routes) {
             mvc.perform(get(route[0])).andExpect(status().isOk())
                     .andExpect(content().string(containsString(route[1])));
+        }
+    }
+
+    @Test
+    void homeAndSharedPagesRenderUpdatedHeroAndFooter() throws Exception {
+        mvc.perform(get("/")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tươi ngon mỗi ngày.")))
+                .andExpect(content().string(containsString("Chọn vị bạn yêu.")))
+                .andExpect(content().string(containsString("href=\"#home-categories\"")))
+                .andExpect(content().string(not(containsString("data-hero-spotlight"))))
+                .andExpect(content().string(not(containsString("data-home-metric-products"))));
+
+        for (String url : new String[] {"/", "/san-pham", "/gio-hang"}) {
+            mvc.perform(get(url)).andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Hỗ trợ mua hàng")))
+                    .andExpect(content().string(containsString("Thông tin cửa hàng")))
+                    .andExpect(content().string(containsString("data-footer-store-hours")))
+                    .andExpect(content().string(containsString("/images/catalog/credits.html")))
+                    .andExpect(content().string(not(containsString("href=\"#\""))))
+                    .andExpect(content().string(not(containsString("<h4>Tài khoản</h4>"))));
         }
     }
 

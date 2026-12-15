@@ -48,8 +48,9 @@ public class SecurityConfig {
                                  "/api/quen-mat-khau/**",
                                  "/css/**", "/js/**", "/images/**", "/uploads/**", "/error").permitAll()
                 // PUBLIC ENDPOINT: khách chưa đăng nhập được xem trang chủ và sản phẩm.
-                .requestMatchers(HttpMethod.GET, "/truy-xuat/*", "/api/truy-xuat/*", "/", "/san-pham", "/san-pham/*", "/api/san-pham",
-                                 "/api/san-pham/*", "/api/voucher/cong-khai", "/api/combo/cong-khai").permitAll()
+                .requestMatchers(HttpMethod.GET, "/truy-xuat/*", "/api/truy-xuat/*", "/", "/san-pham", "/san-pham/*",
+                                 "/api/trang-chu", "/api/san-pham", "/api/san-pham/*",
+                                 "/api/voucher/cong-khai", "/api/combo/cong-khai", "/combo/*", "/api/combo/*").permitAll()
                 // PUBLIC ENDPOINT: giỏ tạm của khách chưa đăng nhập (cookie ff_guest, SPEC feat-dat-hang 2.2).
                 // /api/gio-hang/gop KHÔNG nằm ở đây: chỉ khách đã đăng nhập trả lời câu hỏi gộp.
                 .requestMatchers(HttpMethod.GET, "/gio-hang", "/api/gio-hang").permitAll()
@@ -58,6 +59,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.DELETE, "/api/gio-hang", "/api/gio-hang/dong/*").permitAll()
                 // Quản trị tài khoản: chỉ Admin. Đứng trước luật GET /api/quan-tri/** bên dưới.
                 .requestMatchers(ADMIN_ACCOUNT_APIS).hasRole("ADMIN")
+                .requestMatchers("/khieu-nai", "/api/khieu-nai", "/api/khieu-nai/**").hasRole("CUSTOMER")
+                .requestMatchers("/api/quan-tri/khieu-nai", "/api/quan-tri/khieu-nai/**").hasRole("SHOP_OWNER")
                 // Số dư thành viên chỉ Shop Owner; không để Staff đọc qua luật GET quản trị chung.
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/diem/**").hasRole("SHOP_OWNER")
                 // Cấu hình cửa hàng chỉ Shop Owner, kể cả đọc; đứng trước luật GET quản trị chung.

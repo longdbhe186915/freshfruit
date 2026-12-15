@@ -85,9 +85,14 @@ class CategoryRuleTest {
         var variant = mock(ProductVariant.class);
         when(variant.getId()).thenReturn(21L);
         when(variant.getProduct()).thenReturn(variantProduct);
+        when(variant.isOnSale()).thenReturn(true);
         when(variant.getQuantity()).thenReturn(new BigDecimal("0.500"));
         when(variant.getUnit()).thenReturn(unit);
         when(variants.findSellingByProductIds(List.of(productId))).thenReturn(List.of(variant));
+        var sellable = mock(ProductVariantRepository.SellableRow.class);
+        when(sellable.getVariantId()).thenReturn(21L);
+        when(sellable.getAvailable()).thenReturn(8L);
+        when(variants.sellableByVariantIds(List.of(21L))).thenReturn(List.of(sellable));
 
         var price = mock(VariantPriceRepository.CurrentPriceRow.class);
         when(price.getVariantId()).thenReturn(21L);
@@ -108,9 +113,33 @@ class CategoryRuleTest {
         assertEquals(new BigDecimal("150000.00"), result.get(0).gia());
         assertEquals("0.5 kg", result.get(0).quy_cach());
         assertEquals(21L, result.get(0).sku_id());
+        assertEquals(8L, result.get(0).ton_kha_dung());
+        assertEquals(1, result.get(0).bien_the().size());
+        assertEquals(8L, result.get(0).bien_the().get(0).ton_kha_dung());
         assertEquals(Set.of("winter", "spring"), Set.copyOf(result.get(0).mua()));
         verify(variants).findSellingByProductIds(List.of(productId));
+        verify(variants).sellableByVariantIds(List.of(21L));
         verify(prices).currentPrices(List.of(21L));
         verify(images).findByProductIdInOrderByProductIdAscIdAsc(List.of(productId));
+    }
+
+    @Test
+    void featuredProductsFilterByCategoryAndSeasonWithoutLoadingWholeCatalogToClient() {
+        var service = new ProductService(null, null, null, null, null, null);
+        var p1 = new com.group6.freshfruit.dto.ShopProductDto(
+                1L, "Dâu tây", "", 11L, "Nhập khẩu", "/images/dau.jpg",
+                new BigDecimal("150000"), "500 g", 101L, List.of("spring", "winter"), 5L, List.of());
+        var p2 = new com.group6.freshfruit.dto.ShopProductDto(
+                2L, "Xoài cát", "", 10L, "Nội địa", "/images/xoai.jpg",
+                new BigDecimal("89000"), "1 kg", 102L, List.of("summer"), 10L, List.of());
+        var p3 = new com.group6.freshfruit.dto.ShopProductDto(
+                3L, "Cam vàng", "", 11L, "Nhập khẩu", "/images/cam.jpg",
+                new BigDecimal("72000"), "1 kg", 103L, List.of("winter"), 0L, List.of());
+
+        var byCat = service.featuredProducts(List.of(p1, p2, p3), "winter", 11L, null, 8);
+        assertEquals(List.of(1L, 3L), byCat.stream().map(com.group6.freshfruit.dto.ShopProductDto::id).toList());
+
+        var bySeason = service.featuredProducts(List.of(p1, p2, p3), "winter", null, "summer", 8);
+        assertEquals(List.of(2L), bySeason.stream().map(com.group6.freshfruit.dto.ShopProductDto::id).toList());
     }
 }

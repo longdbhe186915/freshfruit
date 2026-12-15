@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * API combo phía shop, gọi từ static/js/shop-owner/combo.js.
@@ -55,6 +57,12 @@ class ComboController {
     @PutMapping("/{id}")
     Object update(@PathVariable long id, @Valid @RequestBody ComboRequest form) {
         service.update(id, form);
+        return Map.of("ok", true);
+    }
+
+    @PostMapping("/{id}/anh")
+    Object addImage(@PathVariable long id, @RequestParam("file") MultipartFile file) {
+        service.addImage(id, file);
         return Map.of("ok", true);
     }
 

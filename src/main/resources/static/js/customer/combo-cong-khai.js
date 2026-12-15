@@ -19,6 +19,8 @@
             if (!Array.isArray(rows) || rows.length === 0) return;
             list.innerHTML = rows.map((c) => `
                 <article class="card product-card combo-card">
+                    ${c.anh ? `<div class="thumb"><img src="${esc(c.anh)}" alt="${esc(c.ten)}"></div>`
+                        : '<div class="thumb combo-no-image"><span class="small muted">Chưa có ảnh</span></div>'}
                     <div class="body">
                         <span class="badge badge-success">Combo ${num(c.so_thanh_phan)} món</span>
                         <h3>${esc(c.ten)}</h3>

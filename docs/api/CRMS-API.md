@@ -198,6 +198,7 @@ Hiện có: `GET /api/san-pham` công khai, trả mảng `{id, ten, mo_ta, danh_
 | GET `/api/quan-tri/combo/{id}`                   | Chi tiết combo                                   |
 | POST `/api/quan-tri/combo`                       | Tạo combo                                        |
 | PUT `/api/quan-tri/combo/{id}`                   | Sửa combo                                        |
+| POST `/api/quan-tri/combo/{id}/anh`              | Tải ảnh đại diện combo (`multipart/form-data`, field `file`) |
 | PATCH `/api/quan-tri/combo/{id}/trang-thai`      | Ngừng / mở bán combo                             |
 | GET `/api/quan-tri/chien-dich`                   | Danh sách chiến dịch                             |
 | GET `/api/quan-tri/chien-dich/{id}`              | Chi tiết chiến dịch                              |

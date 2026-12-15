@@ -222,15 +222,14 @@ public class DonHangService {
     @Transactional(readOnly = true)
     public List<Map<String, Object>> lichSuMua(String email, boolean gomDonGuest) {
         long userId = user(email);
-        if (!gomDonGuest) return orders.list(userId, null);
-        String phone = people.phoneOf(userId).orElse("");
-        if (phone.isBlank()) return orders.list(userId, null);
+        String phone = gomDonGuest ? people.phoneOf(userId).orElse("") : "";
+        if (phone.isBlank()) return orders.list(userId, null).stream().map(DonHangService::voiHanIso).toList();
         return orders.lichSuMuaGomGuest(userId, phone).stream()
                 .map(row -> {
                     if (((Number) row.get("don_guest")).intValue() != 1) {
-                        var copy = new LinkedHashMap<>(row);
+                        var copy = voiHanIso(row);
                         copy.put("don_guest", false);
-                        return (Map<String, Object>) copy;
+                        return copy;
                     }
                     // Đơn của tài khoản khác giao tới SĐT này: không lộ tên, SĐT, id người đặt hay địa chỉ.
                     var guest = new LinkedHashMap<String, Object>();
@@ -314,10 +313,38 @@ public class DonHangService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> detail(long id) {
-        var order = new LinkedHashMap<>(orders.find(id).orElseThrow(() -> LoiApiException.notFound("Không có đơn này.")));
-        order.put("dong", orders.items(id));
+        var order = voiHanIso(orders.find(id).orElseThrow(() -> LoiApiException.notFound("Không có đơn này.")));
+        order.put("dong", orders.items(id).stream().map(this::kemThanhPhan).toList());
         order.put("lich_su", orders.timeline(id));
         return order;
+    }
+
+    /**
+     * `han_thanh_toan` (cột UTC) đổi sang chuỗi ISO có múi giờ (`...Z`) để trình duyệt đếm ngược đúng ở mọi máy.
+     * null với đơn COD.
+     */
+    static Map<String, Object> voiHanIso(Map<String, Object> row) {
+        var out = new LinkedHashMap<>(row);
+        out.put("han_thanh_toan", hanIso((LocalDateTime) row.get("han_thanh_toan")));
+        return out;
+    }
+
+    static String hanIso(LocalDateTime utc) {
+        return utc == null ? null : utc.toInstant(ZoneOffset.UTC).toString();
+    }
+
+    /**
+     * Dòng combo kèm `thanh_phan` [{ten, sku, so_luong}] = số món trong combo × số combo.
+     * shortcut: đọc combo_items hiện tại vì DB không lưu thành phần lúc đặt; combo bị sửa sau đó thì chi tiết đơn cũ hiện thành phần mới.
+     */
+    private Map<String, Object> kemThanhPhan(Map<String, Object> dong) {
+        if (dong.get("combo_id") == null) return dong;
+        int soCombo = ((Number) dong.get("so_luong")).intValue();
+        var out = new LinkedHashMap<>(dong);
+        out.put("thanh_phan", combos.thanhPhan(((Number) dong.get("combo_id")).longValue()).stream()
+                .map(tp -> Map.<String, Object>of("ten", tp.tenSanPham(), "sku", tp.sku(), "so_luong", tp.soLuongTrongCombo() * soCombo))
+                .toList());
+        return out;
     }
 
     public void approve(long id, String email) {

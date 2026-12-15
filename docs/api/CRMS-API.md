@@ -155,13 +155,13 @@ Hiện có: `GET /api/san-pham` công khai, trả mảng `{id, ten, mo_ta, danh_
 | GET `/api/dat-hang/ngay-giao?dia_chi_id=`        | Các ngày từ hôm nay tới +7: `[{ngay, chon_duoc, ly_do?}]`, `ly_do`: `chua_du_ngay_chuan_bi`, `qua_gio_hom_nay`, `het_cho`. Không chọn giờ. Ngoài giờ mở cửa: 409 `STORE_CLOSED` |
 | POST `/api/dat-hang/tinh-tam`                    | `{dia_chi_id, ngay_giao?, voucher_id?, diem_su_dung?}`: kiểm giỏ, phí ship, voucher, điểm, tổng tiền (gọi khi mở và khi đổi địa chỉ, ngày, voucher, điểm, giỏ). Trả thêm `loai_don` (`le`\|`lo`), `phi_co_ban`, `phu_phi_lo`, `con_thieu_de_mien_phi`, `giai_thich`. Lỗi: 400 `ngay_giao`, 409 `DELIVERY_DATE_FULL`, 409 `STORE_CLOSED` |
 | POST `/api/don-hang`                             | `{dia_chi_id, ngay_giao, phuong_thuc: cod\|online, khoa_chong_trung, voucher_id?, diem_su_dung?}` -> `{id}`. Đặt đơn COD hoặc online (chống trùng); phí ship ghi vào `ship_fee_snapshot`; `khung_gio_id` gửi lên thì bỏ qua. Lỗi: 400 `ngay_giao`, 409 `DELIVERY_DATE_FULL`, 409 `STORE_CLOSED` |
-| GET `/api/don-hang` ★                            | Đơn của tôi + lịch sử mua (gomDonGuest=true để lấy đơn Guest trùng SĐT); dòng `don_guest: true` chỉ có `ma, ngay_dat, ngay_giao, tong_tien, trang_thai` |
-| GET `/api/don-hang/{id}` ★                       | Chi tiết + timeline, `han_thanh_toan` (đơn chờ thanh toán), dòng combo kèm các món thành phần (cả màn đặt thành công) |
+| GET `/api/don-hang` ★                            | Đơn của tôi + lịch sử mua (gomDonGuest=true để lấy đơn Guest trùng SĐT); mỗi dòng có `phuong_thuc`, `han_thanh_toan` (ISO UTC, vd `2026-12-15T03:20:05Z`; null với COD); dòng `don_guest: true` chỉ có `ma, ngay_dat, ngay_giao, tong_tien, trang_thai` |
+| GET `/api/don-hang/{id}` ★                       | Chi tiết + timeline, `han_thanh_toan` (ISO UTC), dòng combo có `combo_id` và `thanh_phan: [{ten, sku, so_luong}]` (theo combo hiện tại) |
 | POST `/api/don-hang/{id}/huy`                    | Hủy đơn                                                                       |
 | POST `/api/don-hang/{id}/xac-nhan-da-nhan`       | Xác nhận đã nhận                                                              |
 | POST `/api/thanh-toan/tao-link`                  | `{don_hang_id}` -> `{ma_giao_dich, url}`: tạo `payment_transactions` (`gateway_code` = `vnpay`, mã kỹ thuật vì FK lookup chỉ có `vnpay`/`momo`) và trả URL trang cổng FreshFruit Pay (mô phỏng) `/thanh-toan/gia-lap?ma=`; dùng cả khi trả lại |
 | POST `/api/thanh-toan/gia-lap/{ma}`              | Cổng FreshFruit Pay (mô phỏng) báo kết quả `{ket_qua: "thanh_cong" \| "that_bai"}`; đi qua cùng hàm xử lý kết quả mà cổng thật sẽ dùng |
-| GET `/api/thanh-toan/ket-qua?ma=`                | Kết quả đọc từ DB, không ghi gì                                               |
+| GET `/api/thanh-toan/ket-qua?ma=`                | Kết quả đọc từ DB, không ghi gì; `han` (giờ VN, hiển thị), `han_thanh_toan` (ISO UTC, đếm ngược) |
 | GET `/api/quan-tri/don-hang?trangThai=` ★        | Danh sách đơn theo trạng thái (chờ duyệt, đã xuất...)                         |
 | GET `/api/quan-tri/don-hang/{id}` ★              | Chi tiết đơn, khách, thanh toán                                               |
 | POST `/api/quan-tri/don-hang/{id}/duyet`         | Duyệt đơn                                                                     |

@@ -265,7 +265,8 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [x] Áp vào SPEC feat-dat-hang (2.3, 2.4, 2.5, 2.6, 2.7, mục mới 2.8 phí ship, 2.9 thông báo, 3–8), `docs/api` (bỏ `khung-gio`, thêm `ngay-giao`, thân `tinh-tam`/`don-hang`, FreshFruit Pay, dòng `don_guest`), business.md (phần của Long, đánh dấu chờ nhóm đồng ý).
 - [x] Code ngày giao + phí ship (15/12): `NgayGiao`, `PhiShip` (+ test thuần); `GET /api/dat-hang/ngay-giao`; `tinh-tam` nhận `ngay_giao`, trả `loai_don, phi_co_ban, phu_phi_lo, con_thieu_de_mien_phi, giai_thich`; `place()` kiểm ngày, khóa `delivery_slots` theo id, sức chứa ngày (không có khung bật thì `max_orders_per_slot`), `slot_id` = NULL, ghi `ship_fee_snapshot`; cấu hình `freshfruit.ship.*` là mặc định trong `@Value` (10 kg, 20.000 đ); ngưỡng miễn phí mặc định qua `fn_setting_int`; test DB `datTheoNgayPhiShipVaNgayDay`.
 - [x] Checkout tối thiểu: bỏ chọn khung giờ, `<select>` ngày tạm (bỏ kết quả cũ khi đổi địa chỉ), dòng giải thích phí ship.
-- [ ] Code còn lại: `han_thanh_toan` + món trong combo ở chi tiết đơn.
+- [x] `han_thanh_toan` (ISO UTC) ở `GET /api/don-hang`, `/{id}`, `ket-qua`; dòng combo kèm `thanh_phan` (đọc combo hiện tại, `shortcut:`); test `DonHangCuaToiTest`.
+- [x] Đơn của tôi: phương thức ở danh sách, "Tiếp tục thanh toán" + đếm ngược (danh sách, chi tiết), món trong combo, bỏ ô SKU trống; cổng FreshFruit Pay (mô phỏng) có đếm ngược; đổi chữ VNPay ở file của Long.
 - [ ] Giao diện (chờ duyệt SPEC): thẻ chọn ngày, dòng phí ship có giải thích, đổi tên cổng "FreshFruit Pay (mô phỏng)" ở file của Long, đếm ngược + "Tiếp tục thanh toán" ở danh sách/chi tiết, cột phương thức, bỏ ô SKU trống.
 - [ ] Chờ người khác: Tấn (chữ VNPay ở `don-hang-ui.js`, màn shop-owner; Q4 phiếu kho), Ngọc (nhãn/màu `STATUS`, lọc vận đơn theo khung giờ), Hiếu (`sauDangNhap`).
 

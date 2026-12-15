@@ -20,6 +20,7 @@ import com.group6.freshfruit.repository.NguoiDungRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,15 +37,17 @@ class DonHangCuaToiTest {
 
     DonHangRepository orders;
     NguoiDungRepository people;
+    ComboRepository combos;
     DonHangService service;
 
     @BeforeEach
     void setUp() {
         orders = mock(DonHangRepository.class);
         people = mock(NguoiDungRepository.class);
+        combos = mock(ComboRepository.class);
         when(people.userId(EMAIL)).thenReturn(Optional.of(7L));
         service = new DonHangService(orders, mock(GioHangRepository.class), mock(DiaChiRepository.class), people,
-                mock(VoucherService.class), mock(DiemThuongService.class), mock(ComboRepository.class),
+                mock(VoucherService.class), mock(DiemThuongService.class), combos,
                 mock(GioMoCuaService.class), Clock.systemUTC(), mock(ThongBaoService.class),
                 BigDecimal.TEN, BigDecimal.valueOf(20000));
     }
@@ -78,6 +81,43 @@ class DonHangCuaToiTest {
         // Đơn của chính khách giữ đủ cột để mở chi tiết.
         assertEquals(false, rows.get(0).get("don_guest"));
         assertTrue(rows.get(0).containsKey("id") && rows.get(0).containsKey("dia_chi"));
+    }
+
+    @Test
+    void hanThanhToanTraIsoUtcODanhSachVaChiTiet() {
+        var row = dong(1L, 7L, 0);
+        row.put("han_thanh_toan", LocalDateTime.of(2026, 12, 15, 3, 20, 5)); // cột UTC
+        when(orders.list(7L, null)).thenReturn(List.of(row));
+        when(orders.ownerOf(1L)).thenReturn(Optional.of(7L));
+        when(orders.find(1L)).thenReturn(Optional.of(row));
+
+        assertEquals("2026-12-15T03:20:05Z", service.lichSuMua(EMAIL, false).get(0).get("han_thanh_toan"));
+        assertEquals("2026-12-15T03:20:05Z", service.detailForCustomer(1L, EMAIL).get("han_thanh_toan"));
+
+        var cod = dong(2L, 7L, 0);
+        cod.put("han_thanh_toan", null);
+        when(orders.list(7L, null)).thenReturn(List.of(cod));
+        assertEquals(null, service.lichSuMua(EMAIL, false).get(0).get("han_thanh_toan"), "đơn COD không có hạn");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void chiTietComboLietKeMonBenTrong() {
+        when(orders.ownerOf(1L)).thenReturn(Optional.of(7L));
+        when(orders.find(1L)).thenReturn(Optional.of(dong(1L, 7L, 0)));
+        Map<String, Object> sku = new HashMap<>(Map.of("id", 10L, "sku", "CAM-1KG", "ten", "Cam", "so_luong", 1));
+        Map<String, Object> combo = new HashMap<>(Map.of("id", 11L, "combo_id", 3L, "ten", "Combo sáng", "so_luong", 2));
+        combo.put("sku", null);
+        when(orders.items(1L)).thenReturn(List.of(sku, combo));
+        when(combos.thanhPhan(3L)).thenReturn(List.of(
+                new ComboRepository.ThanhPhan(21L, "TAO-500G", "Táo", new BigDecimal("500"), "g", 2),
+                new ComboRepository.ThanhPhan(22L, "CAM-1KG", "Cam", BigDecimal.ONE, "kg", 1)));
+
+        var dong = (List<Map<String, Object>>) service.detailForCustomer(1L, EMAIL).get("dong");
+
+        assertTrue(!dong.get(0).containsKey("thanh_phan"), "dòng SKU không có thành phần");
+        assertEquals(List.of(Map.of("ten", "Táo", "sku", "TAO-500G", "so_luong", 4), Map.of("ten", "Cam", "sku", "CAM-1KG", "so_luong", 2)),
+                dong.get(1).get("thanh_phan"), "số món = số trong combo × 2 combo");
     }
 
     @Test

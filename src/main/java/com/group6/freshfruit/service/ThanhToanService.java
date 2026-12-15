@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
  *        -> ThanhToanController -> ThanhToanService -> ThanhToanRepository (payment_transactions), DonHangRepository (orders).
  * LƯU Ý KHI SỬA:
  * - Quyết định nằm ở KetQuaThanhToan.quyetDinh (thuần, có test). Cổng giả lập (giaLap) đi qua xuLy();
- *   khi nối VNPay, IPN kiểm chữ ký trước rồi gọi cùng xuLy(), không viết đường xử lý thứ hai.
+ *   khi nối cổng thật, IPN kiểm chữ ký trước rồi gọi cùng xuLy(), không viết đường xử lý thứ hai.
  * - Khóa: taoLink khóa đơn; xuLy khóa giao dịch + đơn. Báo lại kết quả không xử lý lần hai.
  * - Ngoại lệ `late_payment`, `paid_after_cancel` không mở lại đơn; shop xử lý ngoài hệ thống.
  * - Không còn `amount_mismatch`: cổng giả lập trả đúng `amount` của giao dịch.
@@ -129,6 +129,7 @@ public class ThanhToanService {
         var out = new LinkedHashMap<String, Object>(r);
         out.remove("user_id");
         out.put("han", ThoiGian.sangVn(han));
+        out.put("han_thanh_toan", DonHangService.hanIso(han)); // cho đếm ngược ở cổng mô phỏng
         out.put("co_the_tra_lai", "pending_payment".equals(r.get("trang_thai_don")) && han != null
                 && ThoiGian.utc(clock).isBefore(han));
         return out;

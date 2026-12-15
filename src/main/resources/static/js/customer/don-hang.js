@@ -3,16 +3,44 @@
  * Các màn đơn hàng của khách, chạy theo <body data-page>:
  *  ord-placed    /dat-hang/thanh-cong?id=   GET /api/don-hang/{id}
  *  ord-my-orders /don-hang-cua-toi           GET /api/don-hang
- *  ord-detail    /don-hang-cua-toi/{id}      GET /api/don-hang/{id}, POST /api/don-hang/{id}/huy, POST /api/don-hang/{id}/xac-nhan-da-nhan,
- *                                            đơn online chờ trả: POST /api/thanh-toan/tao-link {don_hang_id} -> {url} cổng giả lập
+ *  ord-detail    /don-hang-cua-toi/{id}      GET /api/don-hang/{id}, POST /api/don-hang/{id}/huy, POST /api/don-hang/{id}/xac-nhan-da-nhan
+ *  Đơn online còn hạn (danh sách và chi tiết): nút "Tiếp tục thanh toán" đếm ngược tới han_thanh_toan (ISO, setInterval),
+ *    về 0 thì ẩn nút; bấm -> POST /api/thanh-toan/tao-link {don_hang_id} -> {url} cổng FreshFruit Pay (mô phỏng).
+ *    Server vẫn kiểm hạn khi tạo link.
  * Phần vẽ dùng chung nằm ở shared/don-hang-ui.js.
  * LUỒNG: JS -> DonHangController -> DonHangService -> DonHangRepository. Số liệu luôn đọc từ DB, không lưu ở trình duyệt.
  */
 (() => {
-    const { when, payBadge, summary, itemsTable, delivery, timeline } = DH;
+    const { when, summary, delivery, timeline } = DH;
     const canCancel = (o) => o.trang_thai === 'pending_payment' || o.trang_thai === 'pending_confirm';
     const get = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error('Không tìm thấy đơn hàng.'))));
     const idParam = () => new URLSearchParams(location.search).get('id');
+    const PAY_METHOD = { cod: 'Trả khi nhận hàng (COD)', online: 'FreshFruit Pay (mô phỏng)' };
+
+    // Nút "Tiếp tục thanh toán": chỉ đơn chờ thanh toán còn hạn. Một setInterval cập nhật mọi nút trên trang.
+    const conHan = (o) => o.trang_thai === 'pending_payment' && o.han_thanh_toan && new Date(o.han_thanh_toan) > Date.now();
+    const payButton = (o) => (conHan(o) ? `<button class="btn btn-primary btn-sm" type="button" data-pay="${o.id}" data-han="${esc(o.han_thanh_toan)}">
+        Tiếp tục thanh toán · còn <span data-countdown></span></button>` : '');
+    const tick = () => document.querySelectorAll('[data-han]').forEach((b) => {
+        const left = new Date(b.dataset.han) - Date.now();
+        if (left <= 0) { b.remove(); return; }
+        const s = Math.floor(left / 1000);
+        b.querySelector('[data-countdown]').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    });
+    setInterval(tick, 1000);
+    document.addEventListener('click', async (e) => {
+        const button = e.target.closest('[data-pay]');
+        if (!button) return;
+        button.disabled = true;
+        try { location.href = (await postJson('/api/thanh-toan/tao-link', { don_hang_id: Number(button.dataset.pay) })).url; } catch (err) { toast(err.message, 'error'); button.disabled = false; }
+    });
+
+    // Bảng món của khách: dòng combo liệt kê món bên trong; dòng không có SKU thì không vẽ ô SKU trống.
+    const itemsOf = (o) => `<div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Sản phẩm</th><th>Đơn giá</th><th>Số lượng</th><th>Thành tiền</th></tr></thead>
+        <tbody>${o.dong.map((i) => `<tr><td><strong>${esc(i.ten)}</strong>${i.sku ? `<div class="small muted">${esc(i.sku)}</div>` : ''}
+            ${i.thanh_phan ? `<ul class="small muted">${i.thanh_phan.map((t) => `<li>${esc(t.ten)} (${esc(t.sku)}) × ${t.so_luong}</li>`).join('')}</ul>` : ''}</td>
+            <td>${money(i.don_gia)}</td><td>${i.so_luong}</td><td><strong>${money(i.thanh_tien)}</strong></td></tr>`).join('')}</tbody></table></div>`;
 
     const pages = {
         // Màn đặt thành công: tóm tắt đơn vừa tạo và bước tiếp theo.
@@ -23,7 +51,7 @@
                 root.innerHTML = `<div class="card"><div class="card-body">
                     <p>Mã đơn <strong>${esc(o.ma)}</strong> ${statusBadge(o.trang_thai)}</p>
                     ${o.phuong_thuc === 'cod' ? '<p class="muted">Cửa hàng sẽ xác nhận đơn sớm. Bạn trả tiền khi nhận hàng.</p>' : '<p class="muted">Đơn chờ thanh toán online.</p>'}
-                    ${delivery(o)}${itemsTable(o)}${summary(o)}
+                    ${delivery(o)}${itemsOf(o)}${summary(o)}
                     <div class="row mt-16"><a class="btn btn-primary" href="/don-hang-cua-toi/${o.id}">Xem đơn hàng</a>
                     <a class="btn btn-outline" href="/san-pham">Tiếp tục mua sắm</a></div></div></div>`;
             } catch (err) {
@@ -44,9 +72,10 @@
                 $('#myOrdersList').innerHTML = rows.map((o) => `<article class="card"><div class="card-body">
                     <div class="row row-between"><strong>${esc(o.ma)}</strong>${statusBadge(o.trang_thai)}</div>
                     ${o.don_guest ? '<p class="small"><span class="badge badge-info">Đơn khách vãng lai</span> đặt cùng số điện thoại của bạn</p>' : ''}
-                    <p class="small muted">Đặt ${when(o.ngay_dat)} · Giao ${fmtDate(o.ngay_giao)}</p>
+                    <p class="small muted">Đặt ${when(o.ngay_dat)} · Giao ${fmtDate(o.ngay_giao)}${o.phuong_thuc ? ' · ' + esc(PAY_METHOD[o.phuong_thuc] || o.phuong_thuc) : ''}</p>
                     <div class="row row-between"><strong>${money(o.tong_tien)}</strong>
-                    ${o.don_guest ? '' : `<a class="btn btn-outline btn-sm" href="/don-hang-cua-toi/${o.id}">Chi tiết</a>`}</div></div></article>`).join('');
+                    ${o.don_guest ? '' : `<div class="row">${payButton(o)}<a class="btn btn-outline btn-sm" href="/don-hang-cua-toi/${o.id}">Chi tiết</a></div>`}</div></div></article>`).join('');
+                tick();
             };
             $('#orderSearch').addEventListener('input', draw);
             status.addEventListener('change', draw);
@@ -65,17 +94,13 @@
                     root.innerHTML = `<div class="stack">
                         ${o.ly_do && ['cancelled', 'rejected'].includes(o.trang_thai) ? `<div class="alert alert-warning">Lý do: ${esc(o.ly_do)}</div>` : ''}
                         <section class="card"><div class="card-header"><h3>Giao hàng</h3></div><div class="card-body">${delivery(o)}</div></section>
-                        <section class="card"><div class="card-header"><h3>Sản phẩm</h3></div>${itemsTable(o)}<div class="card-body">${summary(o)}</div></section>
+                        <section class="card"><div class="card-header"><h3>Sản phẩm</h3></div>${itemsOf(o)}<div class="card-body">${summary(o)}</div></section>
                         <section class="card"><div class="card-header"><h3>Tiến trình</h3></div><div class="card-body">${timeline(o)}</div></section>
-                        <div class="row">${o.phuong_thuc === 'online' && o.trang_thai === 'pending_payment' ? '<button class="btn btn-primary" type="button" id="payOrder">Thanh toán</button>' : ''}
+                        <div class="row">${payButton(o)}
                         ${canCancel(o) ? '<button class="btn btn-danger" type="button" id="cancelOrder">Hủy đơn</button>' : ''}
                         ${o.trang_thai === 'delivered' ? '<button class="btn btn-primary" type="button" id="receiveOrder">Đã nhận hàng</button>' : ''}</div></div>`;
                     $('#cancelOrder')?.addEventListener('click', () => openModal('cancelModal'));
-                    // Server kiểm hạn; quá hạn thì báo lỗi, không tạo link.
-                    $('#payOrder')?.addEventListener('click', async (e) => {
-                        e.target.disabled = true;
-                        try { location.href = (await postJson('/api/thanh-toan/tao-link', { don_hang_id: Number(id) })).url; } catch (err) { toast(err.message, 'error'); e.target.disabled = false; }
-                    });
+                    tick();
                     $('#receiveOrder')?.addEventListener('click', async () => {
                         try { await postJson(`/api/don-hang/${id}/xac-nhan-da-nhan`); } catch (err) { toast(err.message, 'error'); }
                         draw();

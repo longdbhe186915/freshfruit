@@ -244,6 +244,11 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [ ] `GioHangController` + `BaoMatConfig`: API giỏ mở cho khách chưa đăng nhập (trừ `/gop`); POST `/api/gio-hang/gop`.
 - [ ] JS: `gio-hang.js` (hộp hỏi gộp), `thanh-toan.js` và `demo/cua-hang.js` đọc `dong`; khách chưa đăng nhập thêm được vào giỏ (`cua-hang.js`, `combo-cong-khai.js`, `ui.js` PUBLIC_PATHS có `/gio-hang`).
 
+### 6. Test DB luồng online (DonHangLuongTest, method riêng)
+- [ ] `@MockitoBean Clock` trả `Clock.fixed` (mặc định giờ thật nên luồng COD không đổi). Đặt online ở mốc 2000-01-01 UTC để hạn của đơn thử sớm hơn mọi đơn thật trên DB chung, job chỉ hủy đơn thử.
+- [ ] Đặt online → `pending_payment`, hạn = giờ Clock + `order_hold_minutes`, giữ kho, xóa giỏ; `taoLink` → giao dịch `created`; giả lập thành công → `pending_confirm` + `paid`.
+- [ ] Đơn online thứ hai (dùng điểm nếu cấu hình cho phép): đúng mốc hạn job không hủy; hạn + 1 giây job hủy, nhả kho (`created_by` = khách), hoàn điểm.
+
 ## Tối ưu tốc độ danh sách sản phẩm công khai (14/12/2026)
 - [x] Đưa lọc sản phẩm đang bán/danh mục hiển thị xuống DB; gom truy vấn biến thể, giá hiện hành, ảnh theo danh sách ID để tránh N+1 qua DB từ xa.
 - [x] Kiểm tra giữ nguyên giá, SKU, ảnh đại diện: test `QuyTacDanhMucTest` (3/3) qua; API trả 35 sản phẩm trong 0,6–1,1 giây qua 4 lần đo (trước đó 6,4–18,4 giây). Homepage và ảnh WebP trả 200.

@@ -3,6 +3,9 @@ package com.group6.freshfruit.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.when;
 
 import com.group6.freshfruit.config.LoiApiException;
 import com.group6.freshfruit.dto.DatHangRequest;
@@ -17,10 +20,16 @@ import com.group6.freshfruit.dto.PhieuMuaRequest;
 import com.group6.freshfruit.dto.SanPhamRequest;
 import com.group6.freshfruit.dto.ThemNhaCungCapRequest;
 import com.group6.freshfruit.util.MaChungTu;
+import com.group6.freshfruit.util.ThoiGian;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +61,11 @@ class DonHangLuongTest {
     @Autowired jakarta.persistence.EntityManager em;
     // Mock không làm gì = luôn mở cửa, để test không phụ thuộc giờ chạy.
     @MockitoBean GioMoCuaService gioMoCua;
+    // Mọi service đọc giờ qua bean Clock; datGio() đổi giờ giữa các bước của luồng online.
+    @MockitoBean Clock clock;
+    @Autowired ThanhToanService payments;
+    @Autowired DiemThuongService points;
+    @Autowired HuyDonQuaHanJob job;
     private Long testZoneId;
 
     @AfterTransaction
@@ -60,6 +74,18 @@ class DonHangLuongTest {
             assertEquals(0L, jdbc.sql("SELECT COUNT(*) FROM delivery_zones WHERE id = ?")
                     .param(testZoneId).query(Long.class).single());
         }
+    }
+
+    @BeforeEach
+    void gioThat() {
+        datGio(Instant.now());
+    }
+
+    private void datGio(Instant t) {
+        Clock fixed = Clock.fixed(t, ThoiGian.VN);
+        when(clock.instant()).thenReturn(fixed.instant());
+        when(clock.getZone()).thenReturn(fixed.getZone());
+        doAnswer(i -> fixed.withZone(i.getArgument(0))).when(clock).withZone(any()); // doAnswer: không gọi stub cũ khi đặt lại
     }
 
     @Test
@@ -168,6 +194,92 @@ class DonHangLuongTest {
         assertEquals("paid", orders.detail(second).get("thanh_toan"), "COD thu tiền khi giao");
         orders.confirmReceived(second, customer);
         assertEquals("completed", orders.detail(second).get("trang_thai"));
+    }
+
+    @Test
+    void onlineThanhToanVaHuyQuaHan() {
+        String staff = jdbc.sql("SELECT email FROM users WHERE phone = '0900000003'").query(String.class).single();
+        String customer = jdbc.sql("SELECT email FROM users WHERE phone = '0900000005'").query(String.class).single();
+        long customerId = jdbc.sql("SELECT id FROM users WHERE phone = '0900000005'").query(Long.class).single();
+        String owner = jdbc.sql("SELECT email FROM users WHERE phone = '0900000002'").query(String.class).single();
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+
+        // Hàng bán riêng: SKU 1 kg giá 50.000, 5 gói.
+        Long supplier = suppliers.create(new ThemNhaCungCapRequest("NCC " + suffix, "09" + (long) (Math.random() * 1e8), "Địa chỉ thử"));
+        Long category = categories.create("DM " + suffix, null);
+        long plant = jdbc.sql("SELECT id FROM plant_types ORDER BY id LIMIT 1").query(Long.class).single();
+        Long product = products.save(null, new SanPhamRequest("SP " + suffix, "", category, plant, List.of()));
+        Long sku = variants.create(product, BigDecimal.ONE, "kg");
+        variants.setPrice(sku, new BigDecimal("50000"), owner);
+        variants.setSelling(sku, true);
+        products.setSelling(product, true);
+        em.flush();
+        var today = MaChungTu.homNay();
+        Long receipt = receipts.create(new PhieuMuaRequest(supplier,
+                List.of(new DongPhieuMuaRequest(product, new BigDecimal("10"), new BigDecimal("20000"), today.minusDays(1), today.plusDays(9), ""))), staff);
+        long lineId = ((Number) ((List<Map<String, Object>>) receipts.get(receipt).get("dong")).get(0).get("id")).longValue();
+        receipts.check(lineId, new KiemTraRequest(new BigDecimal("10"), BigDecimal.ZERO, null), staff);
+        long lot = ((Number) ((List<Map<String, Object>>) receipts.get(receipt).get("dong")).get(0).get("lo_id")).longValue();
+        kho.create(new PhieuKhoRequest("dong_goi", lot, sku, 5, null, null, null), staff);
+
+        long shop = jdbc.sql("SELECT shop_id FROM users WHERE email = ?").param(owner).query(Long.class).single();
+        var zoneKey = new GeneratedKeyHolder();
+        jdbc.sql("""
+                INSERT INTO delivery_zones (shop_id, name, ship_fee, free_ship_threshold, uses_time_slots, lead_time_days)
+                VALUES (?, ?, 25000, 500000, 0, 1)
+                """).params(shop, "Online test " + suffix).update(zoneKey);
+        testZoneId = zoneKey.getKey().longValue();
+        long addr = addresses.create(new DiaChiRequest("Người nhận", "0912345678", "1 Phố Thử", testZoneId), customer);
+        var date = today.plusDays(1);
+        String conBan = "SELECT available FROM v_stock_by_lot_variant WHERE lot_id = ? AND variant_id = ?";
+
+        // Giờ đặt ở năm 2000: hạn của đơn thử sớm hơn mọi đơn thật trên DB chung, nên job chỉ hủy đơn thử.
+        Instant t0 = Instant.parse("2000-01-01T00:00:00Z");
+        datGio(t0);
+        int hold = jdbc.sql("SELECT fn_setting_int(?, 'order_hold_minutes')").param(shop).query(Integer.class).single();
+        Instant han = t0.plusSeconds(hold * 60L);
+
+        // 1. Đặt online: chờ thanh toán, hạn = giờ Clock + order_hold_minutes, giữ kho, xóa giỏ; tạo link -> giao dịch created.
+        cart.add(new DongGioHangRequest(sku, 2), customer, null);
+        long paid = orders.place(new DatHangRequest(addr, null, date, "online", "o1-" + suffix), customer);
+        assertEquals("pending_payment", orders.detail(paid).get("trang_thai"));
+        assertEquals(LocalDateTime.ofInstant(han, ZoneOffset.UTC), jdbc.sql("SELECT payment_due_at FROM orders WHERE id = ?")
+                .param(paid).query(LocalDateTime.class).single());
+        assertEquals(3L, jdbc.sql(conBan).params(lot, sku).query(Long.class).single(), "5 gói - 2 giữ cho đơn");
+        assertEquals(0, dongGio(customer).size(), "giỏ được xóa sau khi đặt");
+        String ma = payments.taoLink(paid, customer).get("ma_giao_dich");
+        assertEquals("created", jdbc.sql("SELECT status_code FROM payment_transactions WHERE gateway_txn_ref = ?")
+                .param(ma).query(String.class).single());
+
+        // 2. Thanh toán giả lập thành công: chờ xác nhận và đã trả.
+        assertEquals(KetQuaThanhToan.HanhDong.XAC_NHAN_DON, payments.giaLap(ma, "thanh_cong", customer));
+        assertEquals("pending_confirm", orders.detail(paid).get("trang_thai"));
+        assertEquals("paid", orders.detail(paid).get("thanh_toan"));
+
+        // Đơn online thứ hai, dùng điểm nếu cấu hình cho phép.
+        points.dieuChinhDiem(customerId, 1);
+        int diem = Math.min(1, points.tranDiemToiDa(new BigDecimal("50000")));
+        assertTrue(diem > 0, "cấu hình điểm phải cho dùng điểm");
+        cart.add(new DongGioHangRequest(sku, 1), customer, null);
+        long overdue = orders.place(new DatHangRequest(addr, null, date, "online", "o2-" + suffix, null, diem), customer);
+        assertEquals(2L, jdbc.sql(conBan).params(lot, sku).query(Long.class).single());
+
+        // 4. Đúng mốc hạn: chưa quá hạn, job không hủy.
+        datGio(han);
+        job.chay();
+        assertEquals("pending_payment", orders.detail(overdue).get("trang_thai"));
+
+        // 3. Quá hạn 1 giây: job hủy, nhả kho (người tạo phiếu là khách), hoàn điểm đã dùng.
+        datGio(han.plusSeconds(1));
+        job.chay();
+        assertEquals("cancelled", orders.detail(overdue).get("trang_thai"));
+        assertEquals("pending_confirm", orders.detail(paid).get("trang_thai"), "đơn đã trả không bị hủy");
+        assertEquals(3L, jdbc.sql(conBan).params(lot, sku).query(Long.class).single(), "nhả 1 gói của đơn quá hạn");
+        assertEquals(customerId, jdbc.sql("SELECT created_by FROM stock_documents WHERE order_id = ? AND doc_type_code = 'release'")
+                .param(overdue).query(Long.class).single());
+        assertEquals(diem, jdbc.sql("""
+                SELECT COALESCE(SUM(points), 0) FROM loyalty_transactions
+                WHERE order_id = ? AND txn_type_code = 'refund_on_cancel'""").param(overdue).query(Integer.class).single());
     }
 
     @SuppressWarnings("unchecked")

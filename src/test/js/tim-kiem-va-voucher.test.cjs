@@ -6,13 +6,14 @@ const vm = require('node:vm');
 
 const JS_DIR = join(__dirname, '../../main/resources/static/js');
 
-function createSuggestionContext(page = 'home') {
+async function createSuggestionContext(page = 'home') {
     const products = [
         { id: 1, ten: 'Cam sành', danh_muc_id: 1, ten_danh_muc: 'Nội địa', gia: 35000, sku_id: 1, quy_cach: '1 kg', bien_the: [] },
         { id: 2, ten: 'Nho đỏ', danh_muc_id: 2, ten_danh_muc: 'Nhập khẩu', gia: 95000, sku_id: 2, quy_cach: '500 g', bien_the: [] },
         { id: 3, ten: 'Dâu tây Đà Lạt', danh_muc_id: 1, ten_danh_muc: 'Nội địa', gia: 65000, sku_id: 3, quy_cach: '500 g', bien_the: [] },
         { id: 4, ten: 'Đu đủ ruột vàng', danh_muc_id: 1, ten_danh_muc: 'Nội địa', gia: 28000, sku_id: 4, quy_cach: '1 kg', bien_the: [] },
-        { id: 5, ten: 'Dưa hấu', danh_muc_id: 1, ten_danh_muc: 'Nội địa', gia: 22000, sku_id: 5, quy_cach: '1 kg', het_hang: true, bien_the: [] }
+        { id: 5, ten: 'Dưa hấu', danh_muc_id: 1, ten_danh_muc: 'Nội địa', gia: 22000, sku_id: 5, quy_cach: '1 kg', ton_kha_dung: 0, bien_the: [] },
+        { id: 6, ten: 'Táo', danh_muc_id: 2, ten_danh_muc: 'Nhập khẩu', gia: 42000, sku_id: 6, quy_cach: '1 kg' }
     ];
 
     const host = {
@@ -23,29 +24,30 @@ function createSuggestionContext(page = 'home') {
     };
     const input = {
         value: '',
+        focus() { this.listeners.focus(); },
         listeners: {},
         addEventListener(type, fn) { this.listeners[type] = fn; }
     };
-    const form = {
+    const clear = { listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; } };
+    const wrap = {
         listeners: {},
-        contains: (el) => el === input || el === host,
+        contains: (el) => [input, host, clear].includes(el),
         addEventListener(type, fn) { this.listeners[type] = fn; }
     };
-    input.form = form;
+    const layout = readFileSync(join(JS_DIR, '../../templates/layout/customer.html'), 'utf8');
+    const panelId = layout.match(/class="header-search-results" id="([^"]+)"/)[1];
 
     const docListeners = {};
     const document = {
         activeElement: input,
         body: { dataset: { page }, classList: { contains: () => false } },
         addEventListener(type, fn) { (docListeners[type] ||= []).push(fn); },
-        getElementById(id) {
-            if (id === 'headerSearchInput') return input;
-            if (id === 'headerSuggestions') return host;
-            return null;
-        },
+        getElementById(id) { return this.querySelector('#' + id); },
         querySelector(sel) {
             if (sel === '#headerSearchInput') return input;
-            if (sel === '#headerSuggestions') return host;
+            if (sel === '#' + panelId) return host;
+            if (sel === '.header-search-wrap') return wrap;
+            if (sel === '[data-search-clear]') return clear;
             return null;
         },
         querySelectorAll() { return []; }
@@ -65,39 +67,93 @@ function createSuggestionContext(page = 'home') {
 
     vm.runInContext(readFileSync(join(JS_DIR, 'shared/ui.js'), 'utf8'), context);
     vm.runInContext(readFileSync(join(JS_DIR, 'demo/cua-hang.js'), 'utf8'), context);
-    return { context, docListeners, input, host, form };
+    await Promise.all(docListeners.DOMContentLoaded.map((fn) => fn()));
+    return { context, docListeners, input, host, wrap, clear };
 }
+
+test('Mở ô trống gợi ý 5 sản phẩm ngẫu nhiên, Escape đóng và bấm lại mở được', async () => {
+    const { context, input, host, wrap } = await createSuggestionContext();
+    assert.equal(host.hidden, true);
+    vm.runInContext('Math.random = () => 0.99', context);
+    await input.listeners.focus();
+    assert.equal(host.hidden, false);
+    assert.match(host.innerHTML, /Gợi ý cho bạn/);
+    const links = [...host.innerHTML.matchAll(/href="\/san-pham\/(\d+)"/g)].map(m => m[1]);
+    assert.equal(links.length, 5);
+    assert.equal(new Set(links).size, 5);
+    assert.equal(links[0], '6');
+    assert.equal(vm.runInContext('PRODUCTS[0].id', context), 1);
+    wrap.listeners.keydown({ key: 'Escape', preventDefault() {} });
+    assert.equal(host.hidden, true);
+    await input.listeners.click();
+    assert.equal(host.hidden, false);
+    wrap.listeners.focusout({ relatedTarget: host });
+    assert.equal(host.hidden, false);
+    wrap.listeners.focusout({ relatedTarget: {} });
+    assert.equal(host.hidden, true);
+});
 
 test('Gõ chữ d trên tìm kiếm chính ở trang chủ hoặc trang sản phẩm đều hiện dropdown gợi ý đúng', async () => {
     for (const page of ['home', 'shop', 'voucher-wallet']) {
-        const { context, docListeners, input, host, form } = createSuggestionContext(page);
-        await Promise.all((docListeners.DOMContentLoaded || []).map((fn) => fn()));
-        await vm.runInContext('productsReady', context);
+        const { input, host, clear } = await createSuggestionContext(page);
 
         input.value = 'd';
-        input.listeners.input();
+        await input.listeners.input();
 
         assert.equal(host.hidden, false);
-        assert.match(host.innerHTML, /href="\/san-pham\/3".*Dâu tây Đà Lạt/);
-        assert.match(host.innerHTML, /href="\/san-pham\/4".*Đu đủ ruột vàng/);
-        assert.match(host.innerHTML, /href="\/san-pham\/5".*Dưa hấu/);
-        assert.match(host.innerHTML, /href="\/san-pham\/2".*Nho đỏ/);
+        assert.match(host.innerHTML, /href="\/san-pham\/3">[^]*?<strong>Dâu tây Đà Lạt<\/strong>/);
+        assert.match(host.innerHTML, /Đu đủ ruột vàng/);
+        assert.match(host.innerHTML, /Dưa hấu/);
+        assert.match(host.innerHTML, /Hết hàng/);
+        assert.match(host.innerHTML, /Nho đỏ/);
         assert.doesNotMatch(host.innerHTML, /Cam sành/);
         // Sản phẩm bắt đầu bằng d/đ xếp trước sản phẩm chỉ chứa chữ d ở giữa
         assert.ok(host.innerHTML.indexOf('Dâu tây Đà Lạt') < host.innerHTML.indexOf('Nho đỏ'));
 
-        // Bấm chuột vào link gợi ý không làm mất focus trước khi chuyển trang
-        let prevented = false;
-        host.listeners.mousedown({ target: { closest: (s) => (s === 'a' ? {} : null) }, preventDefault() { prevented = true; } });
-        assert.equal(prevented, true);
-
-        // Nhấn Escape ẩn dropdown
-        let escPrevented = false;
-        input.focus = () => {};
-        form.listeners.keydown({ key: 'Escape', preventDefault() { escPrevented = true; } });
-        assert.equal(escPrevented, true);
-        assert.equal(host.hidden, true);
+        for (const q of ['da', 'dâu', 'DAU']) {
+            input.value = q;
+            await input.listeners.input();
+            assert.match(host.innerHTML, /Dâu tây Đà Lạt/);
+            assert.doesNotMatch(host.innerHTML, /Dưa hấu|Nho đỏ/);
+        }
+        input.value = 'zzz';
+        await input.listeners.input();
+        assert.match(host.innerHTML, /Không tìm thấy/);
+        await clear.listeners.click();
+        assert.equal(input.value, '');
+        assert.match(host.innerHTML, /Gợi ý cho bạn/);
     }
+});
+
+test('Gõ khi đang tải chỉ gửi một yêu cầu, giữ từ khóa mới nhất và không tự mở sau khi đóng', async () => {
+    const { context, input, host, docListeners } = await createSuggestionContext();
+    const fetchProducts = context.fetch;
+    let count = 0;
+    context.fetch = (url) => { count++; return fetchProducts(url); };
+    const pending = input.listeners.focus();
+    input.value = 'd';
+    const first = input.listeners.input();
+    input.value = 'da';
+    await Promise.all([pending, first, input.listeners.input()]);
+    assert.equal(count, 1);
+    assert.match(host.innerHTML, /Dâu tây/);
+    assert.doesNotMatch(host.innerHTML, /Dưa hấu/);
+    const last = input.listeners.input();
+    const outside = { closest: () => null, classList: { contains: () => false } };
+    docListeners.click.forEach(fn => fn({ composedPath: () => [outside], target: outside }));
+    await last;
+    assert.equal(host.hidden, true);
+});
+
+test('Tải sản phẩm lỗi thì có thể thử lại ngay trong dropdown', async () => {
+    const { context, input, host } = await createSuggestionContext();
+    const fetchProducts = context.fetch;
+    context.fetch = async () => ({ ok: false, status: 503 });
+    await input.listeners.focus();
+    assert.match(host.innerHTML, /Thử lại/);
+    context.fetch = fetchProducts;
+    await host.listeners.click({ target: { closest: sel => sel === '[data-search-retry]' } });
+    assert.match(host.innerHTML, /Gợi ý cho bạn/);
 });
 
 test('Khối voucher trang chủ tải và hiển thị voucher công khai cho cả khách chưa đăng nhập và đã đăng nhập', async () => {

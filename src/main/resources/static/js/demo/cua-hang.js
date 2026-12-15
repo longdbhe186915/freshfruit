@@ -56,29 +56,23 @@ function upsertProduct(p) {
     else PRODUCTS.push(p);
     rememberCategory(p, p.catName);
 }
-let productsError = false;
-let productsLoaded = false;
-let productsReady = Promise.resolve();
-async function loadProducts(tuKhoa) {
-    if (!tuKhoa) {
-        CATEGORIES.length = 0;
-        PRODUCTS.length = 0;
-    }
-    productsError = false;
-    productsLoaded = false;
-    try {
-        const url = tuKhoa ? `/api/san-pham?tuKhoa=${encodeURIComponent(tuKhoa)}` : '/api/san-pham';
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(res.status);
-        const list = await res.json();
-        if (tuKhoa) return list.map(mapStore);
-        list.forEach((x) => upsertProduct(mapStore(x)));
-        productsLoaded = true;
-        return PRODUCTS;
-    } catch {
-        if (!tuKhoa) { productsError = true; productsLoaded = true; }
-        return null;
-    }
+// Dùng chung cả lần tải đang chờ giữa thanh tìm kiếm và danh sách sản phẩm.
+let productsReady;
+function loadProducts() {
+    productsReady ??= fetch('/api/san-pham')
+        .then((res) => {
+            if (!res.ok) throw new Error(res.status);
+            return res.json();
+        })
+        .then((list) => {
+            list.forEach((x) => upsertProduct(mapStore(x)));
+            return PRODUCTS;
+        })
+        .catch(() => {
+            productsReady = null;
+            return null;
+        });
+    return productsReady;
 }
 
 const CURRENT_CUSTOMER = 'Khách hàng';
@@ -202,7 +196,7 @@ function initHeaderSearch() {
     const clearBtn = $('[data-search-clear]');
     const panel = $('#headerSearchResults');
     const wrap = $('.header-search-wrap');
-    if (!input || !wrap) return;
+    if (!input || !wrap || !panel) return;
 
     const params = new URLSearchParams(location.search);
     if (params.get('q') && !input.value) input.value = params.get('q');
@@ -212,25 +206,36 @@ function initHeaderSearch() {
     };
     syncClear();
 
-    let timer;
     let seq = 0;
 
-    async function runSearch(query) {
-        if (!panel) return;
-        const q = query.trim();
-        if (q.length < 2) {
-            panel.hidden = true;
-            panel.innerHTML = '';
-            return;
-        }
+    async function runSearch() {
+        syncClear();
+        const q = input.value.trim();
         const current = ++seq;
         panel.hidden = false;
-        panel.innerHTML = '<div class="search-result-empty"><span class="small muted">Đang tìm sản phẩm...</span></div>';
-        const rows = await loadProducts(q);
+        if (!productsReady) panel.innerHTML = '<div class="search-result-empty small muted">Đang tải sản phẩm...</div>';
+        const products = await loadProducts();
         if (current !== seq) return;
-        if (!rows) {
+        if (!products) {
             panel.innerHTML = '<div class="search-result-empty"><span class="small text-danger">Không tìm kiếm được lúc này.</span><button class="btn btn-outline btn-sm" type="button" data-search-retry>Thử lại</button></div>';
             return;
+        }
+        if (!products.length) {
+            panel.innerHTML = '<div class="search-result-empty small muted">Chưa có sản phẩm.</div>';
+            return;
+        }
+        const limit = 5;
+        const key = boDau(q);
+        const rows = products.filter((p) => khopTuKhoa(p.name, q) || (q.length >= 2 && khopTuKhoa(p.catName, q)));
+        if (q) {
+            const rank = (p) => boDau(p.name).startsWith(key) ? 0 : khopTuKhoa(p.name, q) ? 1 : 2;
+            rows.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'vi'));
+        } else {
+            // Chỉ xáo trộn bản sao để giữ nguyên thứ tự trên trang sản phẩm.
+            for (let i = 0; i < Math.min(limit, rows.length); i++) {
+                const j = i + Math.floor(Math.random() * (rows.length - i));
+                [rows[i], rows[j]] = [rows[j], rows[i]];
+            }
         }
         if (!rows.length) {
             panel.innerHTML = `<div class="search-result-empty">
@@ -242,8 +247,7 @@ function initHeaderSearch() {
             </div>`;
             return;
         }
-        const top = rows.slice(0, 5);
-        panel.innerHTML = top.map((p) => {
+        const items = rows.slice(0, limit).map((p) => {
             const v = p.variants[0];
             const priceText = v ? `${money(v.price)} / ${esc(v.unit)}` : `${money(p.price)} / ${esc(p.unit)}`;
             const st = v ? stockBadgeMeta(v.stock) : stockBadgeMeta(null);
@@ -254,41 +258,44 @@ function initHeaderSearch() {
                     <span class="search-result-meta">${esc(p.catName || catName(p.cat))} · ${priceText} · ${esc(st.text)}</span>
                 </span>
             </a>`;
-        }).join('') + `<div class="search-result-foot"><span class="muted">${num(rows.length)} kết quả</span><a class="link-more" href="/san-pham?q=${encodeURIComponent(q)}">Xem toàn bộ kết quả</a></div>`;
+        }).join('');
+        panel.innerHTML = q
+            ? items + `<div class="search-result-foot"><span class="muted">${num(rows.length)} kết quả</span><a class="link-more" href="/san-pham?q=${encodeURIComponent(q)}">Xem toàn bộ kết quả</a></div>`
+            : '<div class="search-result-foot"><strong>Gợi ý cho bạn</strong><a class="link-more" href="/san-pham">Xem tất cả</a></div>' + items;
+        panel.scrollTop = 0;
     }
 
-    input.addEventListener('input', () => {
-        syncClear();
-        clearTimeout(timer);
-        timer = setTimeout(() => runSearch(input.value), 220);
-    });
+    function closeSearch() {
+        seq++;
+        panel.hidden = true;
+    }
 
-    clearBtn?.addEventListener('click', () => {
+    function clearSearch() {
         input.value = '';
-        syncClear();
-        if (panel) {
-            panel.hidden = true;
-            panel.innerHTML = '';
-        }
         input.focus();
-    });
+        return runSearch();
+    }
 
-    panel?.addEventListener('click', (e) => {
-        if (e.target.closest('[data-search-retry]')) runSearch(input.value);
-        if (e.target.closest('[data-search-reset]')) {
-            input.value = '';
-            syncClear();
-            panel.hidden = true;
-            panel.innerHTML = '';
-            input.focus();
-        }
+    input.addEventListener('focus', runSearch);
+    input.addEventListener('click', () => { if (panel.hidden) return runSearch(); });
+    input.addEventListener('input', runSearch);
+    clearBtn?.addEventListener('click', clearSearch);
+    panel.addEventListener('click', (e) => {
+        if (e.target.closest('[data-search-retry]')) return runSearch();
+        if (e.target.closest('[data-search-reset]')) return clearSearch();
     });
-
+    wrap.addEventListener('focusout', (e) => {
+        if (e.relatedTarget && !wrap.contains(e.relatedTarget)) closeSearch();
+    });
     document.addEventListener('click', (e) => {
-        if (panel && !wrap.contains(e.target)) panel.hidden = true;
+        if (!e.composedPath().includes(wrap)) closeSearch();
     });
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && panel && !panel.hidden) panel.hidden = true;
+    wrap.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !panel.hidden) {
+            e.preventDefault();
+            input.focus();
+            closeSearch();
+        }
     });
 }
 
@@ -676,44 +683,6 @@ async function initHome() {
     await loadHomeGroup(true);
 }
 
-function initHomeSuggestions() {
-    const input = $('#headerSearchInput');
-    const host = $('#headerSuggestions');
-    const form = input?.form || input?.closest('form');
-    if (!input || !host || !form) return;
-    let loading = !productsLoaded;
-    if (loading) productsReady = loadProducts();
-    function render() {
-        const q = input.value.trim();
-        host.hidden = !q || !form.contains(document.activeElement);
-        if (host.hidden) return;
-        const normQ = boDau(q);
-        const matches = PRODUCTS
-            .filter((p) => khopTuKhoa(p.name, q))
-            .sort((a, b) => (boDau(a.name).startsWith(normQ) ? 0 : 1) - (boDau(b.name).startsWith(normQ) ? 0 : 1))
-            .slice(0, 6);
-        host.innerHTML = loading ? '<p>Đang tải sản phẩm...</p>'
-            : productsError ? '<p>Không tải được gợi ý.</p>'
-            : matches.length ? matches.map((p) => `<a href="/san-pham/${p.id}"><span>${esc(p.name)}</span><span class="small muted">${p.soldOut ? 'Hết hàng' : money(p.price)}</span></a>`).join('')
-            : '<p>Không tìm thấy sản phẩm.</p>';
-    }
-    input.addEventListener('input', render);
-    input.addEventListener('focus', render);
-    // Giữ focus trên ô tìm kiếm khi bấm gợi ý để click kịp chuyển trang trước khi focusout ẩn dropdown.
-    host.addEventListener('mousedown', (e) => {
-        if (e.target.closest('a')) e.preventDefault();
-    });
-    form.addEventListener('focusout', (e) => { if (!form.contains(e.relatedTarget)) host.hidden = true; });
-    form.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !host.hidden) {
-            input.focus();
-            host.hidden = true;
-            e.preventDefault();
-        }
-    });
-    productsReady.then(() => { loading = false; render(); });
-}
-
 /* =====================================================================
    DANH SÁCH SẢN PHẨM (Customer)
    ===================================================================== */
@@ -721,8 +690,7 @@ async function initShop() {
     const grid = $('#shopGrid');
     if (!grid) return;
     grid.innerHTML = '<p class="muted small home-status">Đang tải sản phẩm...</p>';
-    await loadProducts();
-    if (productsError) {
+    if (!await loadProducts()) {
         grid.innerHTML = '<div class="empty-state home-status"><p>Không tải được danh sách sản phẩm.</p><button class="btn btn-outline btn-sm mt-8" type="button" data-retry-shop>Thử lại</button></div>';
         $('[data-retry-shop]', grid)?.addEventListener('click', initShop);
         return;
@@ -1270,7 +1238,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateCartBadge();
     initHeaderSearch();
     window.addEventListener('cart:changed', updateCartBadge);
-    initHomeSuggestions();
     const page = document.body.dataset.page;
     if (page === 'product-detail') return initProductDetail();
     const routes = {

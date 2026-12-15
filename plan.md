@@ -1,5 +1,9 @@
 # plan.md — Việc đang làm
 
+## Sửa gợi ý tìm kiếm chính (16/12/2026, Hiếu)
+- [x] Dùng `#headerSearchResults` trong header, gợi ý tối đa 5 sản phẩm ngẫu nhiên khi ô trống và lọc từ ký tự đầu tiên, ưu tiên tên bắt đầu bằng từ khóa. Dùng lại danh sách từ `/api/san-pham`.
+- [x] Kiểm tra mở, gõ tiếng Việt, xóa, đóng và thử lại khi tải lỗi. 63 test JavaScript và 311 test Java qua (`mvn -o verify -DexcludedGroups=db`). Thử trên Chrome với header thật và dữ liệu mẫu, gõ `d` hiện Dâu tây, `da` thu hẹp kết quả, Xóa và Escape hoạt động.
+
 ## Gộp cập nhật voucher/tìm kiếm phát sinh trong lúc bàn giao (15/12/2026)
 - [x] Gộp develop 1ffbf12 (PR #28), giữ thiết kế header/hero/footer, tích hợp gợi ý tìm kiếm và voucher công khai. Toàn bộ JS: 59 test qua.
 - [x] Bản cuối qua Maven verify loại nhóm DB: 308 test Java, 0 lỗi; diff --check qua. Commit bản gộp để push future/ngoc theo yêu cầu.

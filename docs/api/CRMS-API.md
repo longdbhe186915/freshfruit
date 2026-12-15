@@ -73,7 +73,7 @@ Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết m�
 | DELETE `/api/quan-tri/san-pham/{id}/anh/{anhId}`         | Xóa ảnh                                           |
 | PATCH `/api/quan-tri/san-pham/{id}/anh/{anhId}/dai-dien` | Đặt ảnh đại diện                                  |
 | PUT `/api/quan-tri/san-pham/{id}/mua`                    | Gắn mùa cho sản phẩm                              |
-| GET `/api/quan-tri/loai-cay`                             | Danh sách loại cây (tính hạn dùng)                |
+| GET `/api/quan-tri/loai-cay`                             | Danh sách loại cây; màn sản phẩm không còn dùng, `loai_cay_id` khi lưu sản phẩm là tuỳ chọn (bỏ trống: giữ cũ, sản phẩm mới nhận loại mặc định) |
 | GET `/api/quan-tri/san-pham/{id}/bien-the` ★             | Biến thể: SKU, giá, tồn                           |
 | POST `/api/quan-tri/san-pham/{id}/bien-the`              | Thêm biến thể, tự sinh SKU                        |
 | PUT `/api/quan-tri/bien-the/{id}`                        | Sửa biến thể (giữ SKU)                            |
@@ -90,13 +90,16 @@ Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết m�
 
 | Method và đường dẫn                                | Làm gì                                                                                       |
 |----------------------------------------------------|----------------------------------------------------------------------------------------------|
-| GET `/api/quan-tri/nha-cung-cap`                   | Danh sách nhà cung cấp                                                                       |
-| POST `/api/quan-tri/nha-cung-cap`                  | Thêm (check trùng SĐT)                                                                       |
+| GET `/api/quan-tri/nha-cung-cap`                   | Danh sách nhà cung cấp, mỗi dòng có `so_phieu`, `lan_mua_cuoi` (null nếu chưa mua), `hop_dong_url`, `ngay_ky`, `het_han` (null nếu chưa ghi) |
+| POST `/api/quan-tri/nha-cung-cap`                  | Thêm (check trùng SĐT); nhận thêm `hop_dong_url`, `ngay_ky`, `het_han` tuỳ chọn như PATCH      |
 | PUT `/api/quan-tri/nha-cung-cap/{id}`              | Sửa                                                                                          |
 | PATCH `/api/quan-tri/nha-cung-cap/{id}/trang-thai` | Ngừng nhà cung cấp                                                                           |
-| GET `/api/quan-tri/phieu-mua`                      | Danh sách, lọc theo NCC / ngày                                                               |
-| GET `/api/quan-tri/phieu-mua/{id}`                 | Chi tiết phiếu mua                                                                           |
-| POST `/api/quan-tri/phieu-mua`                     | Lập phiếu, tự sinh lô MN + QR                                                                |
+| GET `/api/quan-tri/nha-cung-cap/{id}/phieu-mua`    | Phiếu mua của nhà cung cấp: `{id, ma, ngay, so_dong, tong_kg, tong_tien, chua_kiem, hop_dong_url, han_giao}`, mới nhất trước |
+| GET `/api/quan-tri/phieu-mua`                      | Danh sách (chủ shop và nhân viên kho): `{id, ma, ncc_id, ten_ncc, ngay, tong_tien, chua_kiem, hop_dong_url}`; `chua_kiem` = số dòng chưa kiểm, 0 là phiếu đã kiểm xong |
+| GET `/api/quan-tri/phieu-mua/{id}`                 | Chi tiết phiếu mua, thêm `hop_dong_url`, `han_giao` = hạn giao hàng (null nếu chưa ghi)                  |
+| POST `/api/quan-tri/phieu-mua`                     | Chỉ chủ shop. `ncc_id`, `dong[]` (mỗi dòng: `san_pham_id`, `khoi_luong_kg`, `don_gia`, `han_dung`; `ngay_thu_hoach` bỏ trống thì lấy ngày lập phiếu, `han_dung` phải sau ngày đó), tuỳ chọn `hop_dong_url` (link https, tối đa 500 ký tự), `han_giao` (ngày giao, từ hôm nay trở đi và trước `han_dung`). Chưa sinh lô; lô sinh khi nhân viên kiểm dòng |
+| PUT `/api/quan-tri/phieu-mua/{id}/chung-tu`        | Chỉ chủ shop. `{url}` -> `{hop_dong_url}`; một link https (hợp đồng mua bán của đợt giao), chuỗi rỗng là xoá. Lưu ở `purchase_receipts.document_url`; không còn ghi vào `note` |
+| PATCH `/api/quan-tri/phieu-mua/dong/{id}`          | Chỉ nhân viên kho: `kg_dat`, `kg_khong_dat`, `ly_do`, `han_dung` (hạn sử dụng thật đọc trên hàng, bỏ trống thì lấy hạn sử dụng trên phiếu); kiểm một lần, có kg đạt thì sinh lô với hạn dùng thật. 400 nếu hạn thật không sau ngày nhập, đã quá hạn, hoặc sớm hơn hạn trên phiếu mà thiếu `ly_do`    |
 | GET `/api/quan-tri/lo` ★                           | Danh sách lô, lọc nguon (THU_HOACH/MUA_NGOAI), trạng thái, sắp hết hạn, mã, sản phẩm, mùa vụ |
 | GET `/api/quan-tri/lo/{id}` ★                      | Chi tiết lô: nguồn gốc, kg đạt, đã đóng, hạn, người thu hoạch, ảnh, lịch sử xử lý            |
 | POST `/api/quan-tri/lo/{id}/kiem-tra`              | Ghi kg đạt / không đạt                                                                       |
@@ -105,13 +108,13 @@ Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết m�
 
 ## Kho, đóng gói, xuất kho
 
-Đã làm (khác bảng bên dưới): `POST /phieu-mua` không sinh lô; lô mua ngoài sinh khi `PATCH /phieu-mua/dong/{id}` ghi kg đạt (DB chỉ cho tạo lô sau khi có kg đạt), giá nhập lấy từ phiếu. `PATCH /lo/{id}` nhập giá nhập lô thu hoạch; `GET /lo/{id}/tem?sku_id=` trả dữ liệu tem, chưa có ảnh QR. Một endpoint `POST /phieu-kho` thay cho `/dong-goi`, `/hao-hut`, `/huy`, `/dieu-chinh`, phân loại bằng `loai` (`dong_goi`, `hao_hut`, `huy`, `dieu_chinh`). Nhân viên kho được POST `/phieu-mua`, `/phieu-kho` và PATCH `/phieu-mua/dong/{id}`. Chưa làm: `hang-doi-xuat`, `phieu-kho/hoan-ve`, `lo/lich-su-khoa`, `lo/{id}/kiem-tra` (cần đơn hàng thật hoặc chưa có màn).
+Đã làm (khác bảng bên dưới): `POST /phieu-mua` không sinh lô; lô mua ngoài sinh khi `PATCH /phieu-mua/dong/{id}` ghi kg đạt (DB chỉ cho tạo lô sau khi có kg đạt), giá nhập lấy từ phiếu. `PATCH /lo/{id}` nhập giá nhập lô thu hoạch; `GET /lo/{id}/tem?sku_id=` trả dữ liệu tem, chưa có ảnh QR. Một endpoint `POST /phieu-kho` thay cho `/dong-goi`, `/hao-hut`, `/huy`, `/dieu-chinh`, phân loại bằng `loai` (`hao_hut`, `huy`, `dieu_chinh`). Đóng gói không có endpoint: `POST /don-hang` tự ghi phiếu `packing` khi cần. `GET /lo` có thêm `kg_con` (kg thô chưa đóng gói, tính bằng `fn_lot_raw_kg`). Chỉ nhân viên kho được POST `/phieu-kho` (chủ shop chỉ xem tồn) và PATCH `/phieu-mua/dong/{id}`; chủ shop lập `/phieu-mua`. Chưa làm: `hang-doi-xuat`, `phieu-kho/hoan-ve`, `lo/lich-su-khoa`, `lo/{id}/kiem-tra` (cần đơn hàng thật hoặc chưa có màn).
 
 | Method và đường dẫn                                     | Làm gì                                        |
 |---------------------------------------------------------|-----------------------------------------------|
 | GET `/api/quan-tri/ton-kho/tong-quan`                   | SKU tồn thấp, số đơn chờ xuất, lô sắp hết hạn |
 | GET `/api/quan-tri/ton-kho?sku=&loId=`                  | Tồn thực tế / đang giữ / khả dụng             |
-| POST `/api/quan-tri/phieu-kho/dong-goi`                 | Đóng gói theo SKU + lô, tăng tồn              |
+| ~~POST `/api/quan-tri/phieu-kho/dong-goi`~~             | Bỏ: đóng gói tự động khi đặt đơn              |
 | POST `/api/quan-tri/phieu-kho/hao-hut`                  | Ghi hao hụt                                   |
 | POST `/api/quan-tri/phieu-kho/huy`                      | Phiếu hủy, trừ tồn                            |
 | POST `/api/quan-tri/phieu-kho/dieu-chinh`               | Điều chỉnh tồn theo thực đếm                  |
@@ -163,6 +166,7 @@ Hiện có: `GET /api/san-pham` công khai, trả mảng `{id, ten, mo_ta, danh_
 | GET `/api/thanh-toan/ket-qua`                    | Kết quả đọc từ DB                                                             |
 | GET `/api/quan-tri/don-hang?trangThai=` ★        | Danh sách đơn theo trạng thái (chờ duyệt, đã xuất...)                         |
 | GET `/api/quan-tri/don-hang/{id}` ★              | Chi tiết đơn, khách, thanh toán                                               |
+| GET `/api/quan-tri/san-pham/{id}/don-mua`        | Đơn mua thành công (`delivered`, `completed`) của sản phẩm, mới nhất trước: `{don_id, ma_don, ngay_dat, khach, sku, so_luong, don_gia, thuc_tra, trang_thai}`. Chỉ dòng SKU, chưa tính dòng combo |
 | POST `/api/quan-tri/don-hang/{id}/duyet`         | Duyệt đơn                                                                     |
 | POST `/api/quan-tri/don-hang/{id}/tu-choi`       | Từ chối đơn kèm lý do                                                         |
 | GET `/api/quan-tri/ngoai-le`                     | Giao dịch ngoại lệ                                                            |
@@ -337,8 +341,8 @@ Kích hoạt bằng OTP (xem `.sdd/specs/feat-auth-otp/SPEC.md`): GET và POST `
 | Đã code | Gửi |
 |---|---|
 | PATCH `/api/quan-tri/danh-muc/{id}` | `ten`, `mo_ta`, `thu_tu`, `hien_thi` (trường nào bỏ trống giữ nguyên) |
-| PATCH `/api/quan-tri/nha-cung-cap/{id}` | `ten`, `sdt`, `dia_chi`, `hoat_dong` |
-| GET, POST `/api/quan-tri/bien-the` | `san_pham_id`, `so_luong`, `don_vi` |
+| PATCH `/api/quan-tri/nha-cung-cap/{id}` | `ten`, `sdt`, `dia_chi`, `hoat_dong`. `sdt` theo số Việt Nam: bắt đầu bằng 0, 10 hoặc 11 chữ số. 409 nếu trùng tên (không phân biệt hoa thường) hoặc trùng SĐT; `hoat_dong:false` bị 409 khi còn dòng phiếu mua chưa kiểm chất lượng. Hợp đồng (chỉ chủ shop): `hop_dong_url` (link https, tối đa 500 ký tự), `ngay_ky`, `het_han` (`yyyy-MM-dd`); bỏ trống thì giữ nguyên, gửi chuỗi rỗng `""` thì xóa; 400 nếu link không bắt đầu bằng `https://` hoặc `het_han` trước `ngay_ky` |
+| GET, POST `/api/quan-tri/bien-the` | GET: không tham số trả mọi biến thể theo `id` tăng dần, `?san_pham_id=` chỉ lấy của một sản phẩm; mỗi dòng có `san_pham_id`, `ten_san_pham`. POST: `san_pham_id`, `so_luong`, `don_vi`, `gia` (tuỳ chọn, ghi cả lịch sử giá). PUT `/bien-the/{id}` cùng thân (`san_pham_id` bỏ qua), `gia` tuỳ chọn |
 | GET `/api/quan-tri/gia?san_pham_id=`, POST `/api/quan-tri/gia` | `sku_id`, `gia` |
 | PATCH `/api/quan-tri/san-pham/{id}/anh/{anhId}` | đặt ảnh đại diện |
 

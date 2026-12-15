@@ -45,11 +45,12 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/diem/**").hasRole("SHOP_OWNER")
                 // API quản lý danh mục: Staff chỉ đọc, ghi là việc của Shop Owner.
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/**").hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF")
-                // Inventory: nhân viên lập phiếu mua, kiểm chất lượng và lập phiếu kho; chủ shop cũng được.
-                .requestMatchers(HttpMethod.POST, "/api/quan-tri/phieu-mua", "/api/quan-tri/phieu-kho")
-                    .hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF")
+                // Nhập hàng: chủ shop quyết định (POST phiếu mua, PUT link hợp đồng rơi xuống luật chủ shop cuối danh sách);
+                // nhân viên kho chỉ thực hiện: kiểm chất lượng từng dòng. Phiếu kho (hao hụt, hủy, điều chỉnh) chỉ nhân viên lập; chủ shop chỉ xem.
+                .requestMatchers(HttpMethod.POST, "/api/quan-tri/phieu-kho")
+                    .hasAnyRole("STAFF", "WAREHOUSE_STAFF")
                 .requestMatchers(HttpMethod.PATCH, "/api/quan-tri/phieu-mua/dong/*")
-                    .hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF")
+                    .hasAnyRole("STAFF", "WAREHOUSE_STAFF")
                 .requestMatchers(HttpMethod.POST, "/api/quan-tri/don-hang/*/xuat-kho", "/api/quan-tri/van-don/*/phan-cong")
                     .hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF")
                 .requestMatchers("/api/quan-tri/**").hasRole("SHOP_OWNER")

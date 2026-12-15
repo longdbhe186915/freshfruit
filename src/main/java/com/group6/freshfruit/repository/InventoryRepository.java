@@ -88,11 +88,12 @@ public class InventoryRepository {
 
     public List<Map<String, Object>> stock() {
         return jdbc.sql("""
-                SELECT v.id AS sku_id, v.sku, p.name AS ten_san_pham, lt.id AS lo_id, lt.lot_code AS ma_lo,
+                SELECT v.id AS sku_id, v.sku, v.quantity AS so_luong, u.code AS don_vi, p.name AS ten_san_pham, lt.id AS lo_id, lt.lot_code AS ma_lo,
                        s.on_hand AS thuc_te, s.reserved AS dang_giu,
                        (s.available <= fn_setting_int(lt.shop_id, 'low_stock_threshold')) AS ton_thap
                 FROM v_stock_by_lot_variant s
                 JOIN product_variants v ON v.id = s.variant_id
+                JOIN weight_units u ON u.id = v.weight_unit_id
                 JOIN lots lt ON lt.id = s.lot_id
                 JOIN products p ON p.id = lt.product_id
                 ORDER BY lt.id DESC, v.id""").query().listOfRows();

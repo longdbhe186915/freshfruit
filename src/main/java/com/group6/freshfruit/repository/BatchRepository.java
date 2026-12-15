@@ -21,6 +21,7 @@ public class BatchRepository {
                    lt.accepted_kg AS kg_dat, lt.unit_cost_per_kg AS gia_nhap_kg,
                    COALESCE((SELECT SUM(sl.kg_delta) FROM stock_document_lines sl JOIN stock_documents d ON d.id = sl.document_id
                               WHERE sl.lot_id = lt.id AND d.doc_type_code = 'packing'), 0) AS kg_da_dong,
+                   fn_lot_raw_kg(lt.id) AS kg_con,
                    (lt.status_code = 'passed') AS dat,
                    (lt.status_code <> 'locked' AND lt.expires_on >= CURDATE()
                       AND DATEDIFF(lt.expires_on, CURDATE()) <= fn_setting_int(lt.shop_id, 'expiry_warning_days')) AS sap_het_han,

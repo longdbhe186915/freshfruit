@@ -7,6 +7,7 @@ import com.group6.freshfruit.dto.PurchaseReceiptRequest;
 import com.group6.freshfruit.repository.InventoryRepository;
 import com.group6.freshfruit.repository.PurchaseReceiptRepository;
 import com.group6.freshfruit.util.DocumentCode;
+import com.group6.freshfruit.util.DriveLink;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,26 +47,48 @@ public class PurchaseReceiptService {
         return detail;
     }
 
+    /** Ghi link hợp đồng mua bán của phiếu (chủ shop); chuỗi rỗng là xóa. Trả link đã lưu, null nếu đã xóa. */
+    public String saveContractLink(long id, String raw) {
+        receipts.find(id).orElseThrow(() -> ApiException.notFound("Không có phiếu mua này."));
+        String url = DriveLink.clean("url", raw, "Link hợp đồng");
+        receipts.updateDocumentUrl(id, url);
+        return url;
+    }
+
     public long create(PurchaseReceiptRequest form, String email) {
         if (!receipts.supplierActive(form.ncc_id())) {
             throw ApiException.invalid("ncc_id", "Nhà cung cấp không tồn tại hoặc đã ngừng.");
         }
         var today = DocumentCode.homNay();
+        String contractUrl = DriveLink.clean("hop_dong_url", form.hop_dong_url(), "Link hợp đồng");
+        if (form.han_giao() != null && form.han_giao().isBefore(today)) {
+            throw ApiException.invalid("han_giao", "Hạn giao hàng không được ở quá khứ.");
+        }
         for (int i = 0; i < form.dong().size(); i++) {
             var line = form.dong().get(i);
             String at = "dong[" + i + "].";
             if (!receipts.productExists(line.san_pham_id())) throw ApiException.invalid(at + "san_pham_id", "Sản phẩm không tồn tại.");
-            if (line.ngay_thu_hoach().isAfter(today)) throw ApiException.invalid(at + "ngay_thu_hoach", "Ngày thu hoạch không được ở tương lai.");
-            if (!line.han_dung().isAfter(line.ngay_thu_hoach())) throw ApiException.invalid(at + "han_dung", "Hạn dùng phải sau ngày thu hoạch.");
+            var harvested = harvestDate(line, today);
+            if (harvested.isAfter(today)) throw ApiException.invalid(at + "ngay_thu_hoach", "Ngày thu hoạch không được ở tương lai.");
+            if (!line.han_dung().isAfter(harvested)) throw ApiException.invalid(at + "han_dung", "Hạn sử dụng phải sau ngày lập phiếu.");
+            if (line.han_dung().isBefore(today)) throw ApiException.invalid(at + "han_dung", "Hạn sử dụng không được ở quá khứ.");
+            if (form.han_giao() != null && !form.han_giao().isBefore(line.han_dung())) {
+                throw ApiException.invalid("han_giao", "Hạn giao hàng phải trước hạn sử dụng.");
+            }
         }
         long userId = user(email);
-        long id = receipts.insertReceipt(people.shopId(), form.ncc_id(), DocumentCode.tao("PM"), today, userId);
+        long id = receipts.insertReceipt(people.shopId(), form.ncc_id(), DocumentCode.tao("PM"), today, userId,
+                contractUrl, form.han_giao());
         for (var line : form.dong()) {
-            String supplierLot = line.ma_lo_ncc() == null || line.ma_lo_ncc().isBlank() ? null : line.ma_lo_ncc().trim();
-            receipts.insertLine(id, line.san_pham_id(), line.khoi_luong_kg(), line.don_gia(), line.ngay_thu_hoach(),
-                    line.han_dung(), supplierLot);
+            receipts.insertLine(id, line.san_pham_id(), line.khoi_luong_kg(), line.don_gia(), harvestDate(line, today),
+                    line.han_dung());
         }
         return id;
+    }
+
+    // shortcut: ngày thu hoạch nằm trong hợp đồng nên không nhập ở form; lô lấy ngày lập phiếu thay, nên ngày thu hoạch của lô là ngày nhập. Đổi khi nhóm cho phép cột harvested_on nhận NULL.
+    private static java.time.LocalDate harvestDate(com.group6.freshfruit.dto.PurchaseReceiptLineRequest line, java.time.LocalDate today) {
+        return line.ngay_thu_hoach() == null ? today : line.ngay_thu_hoach();
     }
 
     /** Ghi kg đạt / không đạt một lần; có kg đạt thì sinh lô. */
@@ -77,8 +100,18 @@ public class PurchaseReceiptService {
         }
         boolean noReason = form.ly_do() == null || form.ly_do().isBlank();
         if (form.kg_khong_dat().signum() > 0 && noReason) throw ApiException.invalid("ly_do", "Cần ghi lý do cho phần không đạt.");
+        // Hạn sử dụng của lô: nhân viên xác nhận hoặc sửa theo hàng thật; bỏ trống thì lấy hạn trên phiếu của chủ shop.
+        var dates = receipts.lineDates(lineId).orElseThrow();
+        var onReceipt = dates[1];
+        var expiry = form.han_dung() == null ? onReceipt : form.han_dung();
+        if (form.kg_dat().signum() > 0) {
+            var harvested = dates[0];
+            if (expiry.isBefore(onReceipt) && noReason) throw ApiException.invalid("ly_do", "Hạn sử dụng thật sớm hơn hạn trên phiếu, cần ghi lý do.");
+            if (!expiry.isAfter(harvested)) throw ApiException.invalid("han_dung", "Hạn sử dụng phải sau ngày nhập.");
+            if (expiry.isBefore(DocumentCode.homNay())) throw ApiException.invalid("han_dung", "Hạn sử dụng đã quá hạn, không thể nhận là hàng đạt.");
+        }
         receipts.markChecked(lineId, form.kg_dat(), form.kg_khong_dat(), noReason ? null : form.ly_do().trim(), user(email));
-        if (form.kg_dat().signum() > 0) receipts.insertLot(lineId, DocumentCode.tao("MN"));
+        if (form.kg_dat().signum() > 0) receipts.insertLot(lineId, DocumentCode.tao("MN"), expiry);
     }
 
     private long user(String email) {

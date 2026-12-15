@@ -10,7 +10,7 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
 /**
- * Phiếu mua và dòng phiếu mua. Mỗi dòng kết quả đặt tên cột đúng tên JSON mà static/js/staff/nhap-hang.js đọc.
+ * Phiếu mua và dòng phiếu mua. Mỗi dòng kết quả đặt tên cột đúng tên JSON mà static/js/shared/nhap-hang.js đọc.
  * shortcut: trả Map thay vì DTO cho dữ liệu chỉ để hiển thị; tạo DTO khi cần kiểm kiểu ở nơi khác.
  */
 @Repository
@@ -26,17 +26,55 @@ public class PurchaseReceiptRepository {
         return jdbc.sql("""
                 SELECT r.id, r.receipt_no AS ma, r.supplier_id AS ncc_id, s.name AS ten_ncc,
                        DATE_FORMAT(r.receipt_date, '%Y-%m-%d') AS ngay,
-                       COALESCE(SUM(l.quantity_kg * l.unit_price_per_kg), 0) AS tong_tien
+                       COALESCE(SUM(l.quantity_kg * l.unit_price_per_kg), 0) AS tong_tien,
+                       COALESCE(SUM(l.passed_kg IS NULL), 0) AS chua_kiem, r.document_url AS hop_dong_url
                 FROM purchase_receipts r
                 JOIN suppliers s ON s.id = r.supplier_id
                 LEFT JOIN purchase_receipt_lines l ON l.receipt_id = r.id
-                GROUP BY r.id, r.receipt_no, r.supplier_id, s.name, r.receipt_date
+                GROUP BY r.id, r.receipt_no, r.supplier_id, s.name, r.receipt_date, r.document_url
                 ORDER BY r.id DESC""").query().listOfRows();
+    }
+
+    /** Phiếu mua của một nhà cung cấp, mới nhất trước: số dòng, tổng kg, tổng tiền và số dòng chưa kiểm chất lượng. */
+    public List<Map<String, Object>> listBySupplier(long supplierId) {
+        return jdbc.sql("""
+                SELECT r.id, r.receipt_no AS ma, DATE_FORMAT(r.receipt_date, '%Y-%m-%d') AS ngay,
+                       COUNT(l.id) AS so_dong, COALESCE(SUM(l.quantity_kg), 0) AS tong_kg,
+                       COALESCE(SUM(l.quantity_kg * l.unit_price_per_kg), 0) AS tong_tien,
+                       COALESCE(SUM(l.passed_kg IS NULL), 0) AS chua_kiem, r.document_url AS hop_dong_url,
+                       DATE_FORMAT(r.supplier_delivered_on, '%Y-%m-%d') AS han_giao
+                FROM purchase_receipts r
+                LEFT JOIN purchase_receipt_lines l ON l.receipt_id = r.id
+                WHERE r.supplier_id = ?
+                GROUP BY r.id, r.receipt_no, r.receipt_date, r.document_url, r.supplier_delivered_on
+                ORDER BY r.id DESC""").param(supplierId).query().listOfRows();
+    }
+
+    /** Số phiếu và ngày phiếu mới nhất của từng nhà cung cấp, khoá theo supplier_id. */
+    public Map<Long, Map<String, Object>> summaryBySupplier() {
+        var out = new java.util.HashMap<Long, Map<String, Object>>();
+        jdbc.sql("""
+                SELECT supplier_id, COUNT(*) AS so_phieu, DATE_FORMAT(MAX(receipt_date), '%Y-%m-%d') AS lan_cuoi
+                FROM purchase_receipts GROUP BY supplier_id""").query().listOfRows()
+                .forEach(r -> out.put(((Number) r.get("supplier_id")).longValue(), r));
+        return out;
+    }
+
+    public void updateDocumentUrl(long id, String url) {
+        jdbc.sql("UPDATE purchase_receipts SET document_url = ? WHERE id = ?").params(url, id).update();
+    }
+
+    /** Số dòng phiếu mua của nhà cung cấp chưa kiểm chất lượng. */
+    public long uncheckedLines(long supplierId) {
+        return jdbc.sql("""
+                SELECT COUNT(*) FROM purchase_receipt_lines l JOIN purchase_receipts r ON r.id = l.receipt_id
+                WHERE r.supplier_id = ? AND l.passed_kg IS NULL""").param(supplierId).query(Long.class).single();
     }
 
     public Optional<Map<String, Object>> find(long id) {
         return jdbc.sql("""
-                SELECT r.id, r.receipt_no AS ma, s.name AS ten_ncc, DATE_FORMAT(r.receipt_date, '%Y-%m-%d') AS ngay
+                SELECT r.id, r.receipt_no AS ma, s.name AS ten_ncc, DATE_FORMAT(r.receipt_date, '%Y-%m-%d') AS ngay,
+                       r.document_url AS hop_dong_url, DATE_FORMAT(r.supplier_delivered_on, '%Y-%m-%d') AS han_giao
                 FROM purchase_receipts r JOIN suppliers s ON s.id = r.supplier_id WHERE r.id = ?""")
                 .param(id).query().listOfRows().stream().findFirst();
     }
@@ -45,7 +83,7 @@ public class PurchaseReceiptRepository {
         return jdbc.sql("""
                 SELECT l.id, p.name AS ten_san_pham, l.quantity_kg AS khoi_luong_kg, l.unit_price_per_kg AS don_gia,
                        DATE_FORMAT(l.harvested_on, '%Y-%m-%d') AS ngay_thu_hoach, DATE_FORMAT(l.expires_on, '%Y-%m-%d') AS han_dung,
-                       l.supplier_lot_code AS ma_lo_ncc, lt.id AS lo_id, lt.lot_code AS ma_lo,
+                       lt.id AS lo_id, lt.lot_code AS ma_lo, DATE_FORMAT(lt.expires_on, '%Y-%m-%d') AS han_dung_lo,
                        l.passed_kg AS kg_dat, l.failed_kg AS kg_khong_dat, l.fail_reason AS ly_do
                 FROM purchase_receipt_lines l
                 JOIN products p ON p.id = l.product_id
@@ -62,27 +100,34 @@ public class PurchaseReceiptRepository {
         return jdbc.sql("SELECT COUNT(*) FROM products WHERE id = ?").param(productId).query(Long.class).single() > 0;
     }
 
-    public long insertReceipt(long shopId, long supplierId, String receiptNo, LocalDate date, long userId) {
+    public long insertReceipt(long shopId, long supplierId, String receiptNo, LocalDate date, long userId,
+                              String documentUrl, LocalDate deliveredOn) {
         var key = new GeneratedKeyHolder();
         jdbc.sql("""
-                INSERT INTO purchase_receipts (shop_id, supplier_id, receipt_no, receipt_date, created_by)
-                VALUES (?, ?, ?, ?, ?)""").params(shopId, supplierId, receiptNo, date, userId).update(key);
+                INSERT INTO purchase_receipts (shop_id, supplier_id, receipt_no, receipt_date, created_by, document_url, supplier_delivered_on)
+                VALUES (?, ?, ?, ?, ?, ?, ?)""").params(shopId, supplierId, receiptNo, date, userId, documentUrl, deliveredOn).update(key);
         return key.getKey().longValue();
     }
 
     public void insertLine(long receiptId, long productId, BigDecimal kg, BigDecimal pricePerKg, LocalDate harvested,
-                           LocalDate expires, String supplierLotCode) {
+                           LocalDate expires) {
         jdbc.sql("""
                 INSERT INTO purchase_receipt_lines
-                    (receipt_id, product_id, quantity_kg, unit_price_per_kg, harvested_on, expires_on, supplier_lot_code)
-                VALUES (?, ?, ?, ?, ?, ?, ?)""")
-                .params(receiptId, productId, kg, pricePerKg, harvested, expires, supplierLotCode).update();
+                    (receipt_id, product_id, quantity_kg, unit_price_per_kg, harvested_on, expires_on)
+                VALUES (?, ?, ?, ?, ?, ?)""")
+                .params(receiptId, productId, kg, pricePerKg, harvested, expires).update();
     }
 
     /** Khối lượng nhập của dòng chưa kiểm; rỗng nếu dòng không có hoặc đã kiểm. */
     public Optional<BigDecimal> uncheckedQuantity(long lineId) {
         return jdbc.sql("SELECT quantity_kg FROM purchase_receipt_lines WHERE id = ? AND passed_kg IS NULL")
                 .param(lineId).query(BigDecimal.class).optional();
+    }
+
+    /** Ngày thu hoạch (ngày nhập) và hạn cam kết của dòng: {harvested_on, expires_on}. */
+    public Optional<LocalDate[]> lineDates(long lineId) {
+        return jdbc.sql("SELECT harvested_on, expires_on FROM purchase_receipt_lines WHERE id = ?").param(lineId)
+                .query((rs, i) -> new LocalDate[] {rs.getObject(1, LocalDate.class), rs.getObject(2, LocalDate.class)}).optional();
     }
 
     public void markChecked(long lineId, BigDecimal passed, BigDecimal failed, String reason, long userId) {
@@ -93,13 +138,13 @@ public class PurchaseReceiptRepository {
     }
 
     /** Lô mua ngoài sinh từ dòng đã kiểm: giá nhập lấy từ phiếu, trạng thái đạt (DB chỉ cho tạo lô sau khi có passed_kg). */
-    public void insertLot(long lineId, String lotCode) {
+    public void insertLot(long lineId, String lotCode, LocalDate expiresOn) {
         jdbc.sql("""
                 INSERT INTO lots (shop_id, lot_code, source_code, purchase_line_id, product_id, harvested_on, expires_on,
                                   accepted_kg, unit_cost_per_kg, status_code, qr_code)
-                SELECT r.shop_id, ?, 'purchased', l.id, l.product_id, l.harvested_on, l.expires_on,
+                SELECT r.shop_id, ?, 'purchased', l.id, l.product_id, l.harvested_on, ?,
                        l.passed_kg, l.unit_price_per_kg, 'passed', ?
                 FROM purchase_receipt_lines l JOIN purchase_receipts r ON r.id = l.receipt_id WHERE l.id = ?""")
-                .params(lotCode, "FF-" + lotCode, lineId).update();
+                .params(lotCode, expiresOn, "FF-" + lotCode, lineId).update();
     }
 }

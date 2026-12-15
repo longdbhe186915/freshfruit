@@ -68,6 +68,11 @@ class OrderController {
         return service.listForShop(status);
     }
 
+    @GetMapping("/api/quan-tri/san-pham/{id}/don-mua")
+    Object salesOfProduct(@PathVariable Long id) {
+        return service.salesOfProduct(id);
+    }
+
     @GetMapping("/api/quan-tri/don-hang/{id}")
     Object detail(@PathVariable Long id) {
         return service.detail(id);

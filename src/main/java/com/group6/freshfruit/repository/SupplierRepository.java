@@ -11,4 +11,6 @@ public interface SupplierRepository extends JpaRepository<Supplier, Long> {
     List<Supplier> findAllByOrderByName();
 
     Optional<Supplier> findByPhone(String phone);
+
+    Optional<Supplier> findByNameIgnoreCase(String name);
 }

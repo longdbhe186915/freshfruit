@@ -23,6 +23,11 @@ class SupplierController {
         return service.list();
     }
 
+    @GetMapping("/quan-tri/nha-cung-cap/{id}/phieu-mua")
+    Object receipts(@PathVariable Long id) {
+        return service.receiptsOf(id);
+    }
+
     @PostMapping("/quan-tri/nha-cung-cap")
     Object create(@Valid @RequestBody AddSupplierRequest form) {
         return Map.of("id", service.create(form));

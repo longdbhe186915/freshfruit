@@ -61,7 +61,7 @@
         BO.form('Tạo tài khoản nhân viên hoặc khách',
             `<div class="form-grid">
                 ${BO.input('hoTen', 'Họ và tên', { attrs: 'required maxlength="150"' })}
-                ${BO.input('soDienThoai', 'Số điện thoại', { attrs: 'required inputmode="tel" maxlength="11"', hint: '10 hoặc 11 chữ số, bắt đầu bằng 0.' })}
+                ${BO.input('soDienThoai', 'Số điện thoại', { attrs: 'required inputmode="tel" maxlength="11"' })}
                 ${BO.input('email', 'Email', { type: 'email', attrs: 'required maxlength="255"', cls: 'full' })}
                 ${BO.select('vaiTro', 'Vai trò', VAI_TRO, 'customer', { attrs: 'required' })}
             </div>

@@ -5,11 +5,12 @@
 const BO = (() => {
     const MESSAGES = {
         401: 'Phiên đăng nhập đã hết, hãy tải lại trang.',
-        403: 'Bạn không có quyền thực hiện thao tác này.',
+        403: 'Bạn không có quyền thực hiện thao tác này, hoặc phiên đăng nhập đã hết. Hãy tải lại trang hoặc đăng nhập lại.',
         404: 'Máy chủ chưa có chức năng hoặc dữ liệu này (404).'
     };
+    // Lỗi của API mình có errorCode và message tiếng Việt; lỗi của Spring Security hay /error chỉ có chữ tiếng Anh ("Forbidden"), nên dùng câu mặc định.
     const fail = (status, data) => Object.assign(
-        new Error(data?.message || MESSAGES[status] || `Máy chủ báo lỗi (${status}).`), { status, data });
+        new Error((data?.errorCode && data?.message) || MESSAGES[status] || data?.message || `Máy chủ báo lỗi (${status}).`), { status, data });
 
     async function parse(res) {
         const data = res.headers.get('Content-Type')?.includes('json') ? await res.json() : null;
@@ -153,6 +154,12 @@ const BO = (() => {
     function serverError(root, e, anchor) {
         if (!fieldError(root, e.data?.field, e.message)) showError(anchor, e.message);
     }
+    // Lỗi chung của cả form (không thuộc ô nào) hiện ở đầu form để người dùng thấy ngay, không nằm dưới nút Lưu.
+    function topError(form, e) {
+        if (fieldError(form, e.data?.field, e.message)) return;
+        form.insertAdjacentHTML('afterbegin', `<div class="callout danger" data-err role="alert">${esc(e.message)}</div>`);
+        form.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
 
     // Kiểm tra theo required / min / max của ô nhập, báo tiếng Việt.
     function validate(form) {
@@ -213,9 +220,17 @@ const BO = (() => {
             const b = e.target.closest('[data-act]');
             if (!b || b.disabled || !handlers[b.dataset.act]) return;
             clearErrors(b.closest('tr,.card') || root);
+            $$('[data-top-err]', root).forEach((e) => e.remove());
             b.disabled = true;
             try { await handlers[b.dataset.act](b.dataset.id, b); }
-            catch (err) { if (!(err.status >= 0)) console.error(err); showError(b.closest('.cell-actions') ? b.parentElement.lastElementChild : b, err.message); }
+            catch (err) {
+                if (!(err.status >= 0)) console.error(err);
+                // Nút trong bảng: lỗi hiện thành dải trên đầu trang, không chèn vào ô thao tác làm vỡ hàng.
+                if (b.closest('.cell-actions')) {
+                    root.insertAdjacentHTML('afterbegin', `<div class="callout danger" data-top-err role="alert">${esc(err.message)}</div>`);
+                    root.scrollIntoView({ block: 'start' });
+                } else showError(b, err.message);
+            }
             b.disabled = false;
         });
     }
@@ -224,7 +239,7 @@ const BO = (() => {
 
     return {
         get, send, upload, num, kg, date, today, badge, params, setParam, view, clear, list, field, input, select, options,
-        filter, search, clearErrors, showError, fieldError, serverError, validate, modal, form, confirm, on, button,
+        filter, search, clearErrors, showError, fieldError, serverError, topError, validate, modal, form, confirm, on, button,
         app: $('#boApp'), actions: $('#boActions'), owner: document.body.dataset.page.startsWith('owner-')
     };
 })();

@@ -6,12 +6,14 @@ import com.group6.freshfruit.dto.WeightUnitDto;
 import com.group6.freshfruit.dto.ProductVariantDto;
 import com.group6.freshfruit.entity.ProductVariant;
 import com.group6.freshfruit.entity.WeightUnit;
+import com.group6.freshfruit.repository.CartRepository;
 import com.group6.freshfruit.repository.ProductRepository;
 import com.group6.freshfruit.repository.VariantPriceRepository;
 import com.group6.freshfruit.repository.ProductVariantRepository;
 import com.group6.freshfruit.repository.WeightUnitRepository;
 import java.math.BigDecimal;
 import java.util.List;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,9 +29,11 @@ public class ProductVariantService {
     private final VariantPriceRepository prices;
     private final ProductRepository products;
     private final WeightUnitRepository units;
+    private final CartRepository cart;
 
     ProductVariantService(ProductVariantRepository variants, VariantPriceRepository prices, ProductRepository products,
-                   WeightUnitRepository units) {
+                   WeightUnitRepository units, CartRepository cart) {
+        this.cart = cart;
         this.variants = variants;
         this.prices = prices;
         this.products = products;
@@ -38,10 +42,12 @@ public class ProductVariantService {
 
     @Transactional(readOnly = true)
     public List<ProductVariantDto> list(Long productId) {
-        return variants.findByProduct_IdOrderById(productId).stream()
+        // shortcut: tính "còn bán được" từng biến thể bằng một truy vấn riêng, đủ cho vài trăm biến thể; gộp thành một truy vấn khi nhiều hơn.
+        var rows = productId == null ? variants.findAll(Sort.by("id")) : variants.findByProduct_IdOrderById(productId);
+        return rows.stream()
                 .map(v -> new ProductVariantDto(v.getId(), v.getSku(), v.getQuantity(), v.getUnit().getCode(),
-                        prices.currentPrice(v.getId()).orElse(null), v.isOnSale(), variants.stockOnHand(v.getId()),
-                        variants.usageCount(v.getId()) > 0))
+                        prices.currentPrice(v.getId()).orElse(null), v.isOnSale(), BigDecimal.valueOf(cart.available(v.getId())),
+                        variants.usageCount(v.getId()) > 0, v.getProduct().getId(), v.getProduct().getName()))
                 .toList();
     }
 
@@ -52,7 +58,7 @@ public class ProductVariantService {
     }
 
     /** SKU = FF-<mã sản phẩm>-<số thứ tự>, đặt một lần và không đổi (trigger DB cũng chặn). */
-    public Long create(Long productId, BigDecimal quantity, String unitCode) {
+    public Long create(Long productId, BigDecimal quantity, String unitCode, BigDecimal price, String email) {
         var product = products.findById(productId == null ? 0L : productId)
                 .orElseThrow(() -> ApiException.notFound("Không có sản phẩm này."));
         checkSpec(product.getId(), quantity, unitCode, null);
@@ -62,10 +68,12 @@ public class ProductVariantService {
         variant.setQuantity(quantity);
         variant.setUnit(unit(unitCode));
         variant.setStatusCode("on_sale");
-        return variants.save(variant).getId();
+        Long id = variants.save(variant).getId();
+        if (price != null) prices.add(id, price, email);
+        return id;
     }
 
-    public void update(Long id, BigDecimal quantity, String unitCode) {
+    public void update(Long id, BigDecimal quantity, String unitCode, BigDecimal price, String email) {
         var variant = find(id);
         if (variants.usageCount(id) > 0) {
             throw ApiException.conflict("so_luong", "Biến thể đã phát sinh, không đổi quy cách được.");
@@ -73,6 +81,7 @@ public class ProductVariantService {
         checkSpec(variant.getProduct().getId(), quantity, unitCode, id);
         variant.setQuantity(quantity);
         variant.setUnit(unit(unitCode));
+        if (price != null) prices.add(id, price, email);
     }
 
     public void setSelling(Long id, boolean selling) {

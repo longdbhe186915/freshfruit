@@ -1,5 +1,11 @@
 /* FreshFruit - design system dùng chung. Phần riêng: customer/customer.css (guest, customer, field-staff), admin/admin.css (admin, shop-owner, staff).
    Màu chủ đạo: xanh lá, trắng, điểm nhấn tự nhiên của hoa quả. */
+@font-face {
+    font-family: "Inter";
+    src: url("fonts/InterVariable.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+}
 :root {
     --color-primary: #2e7d32;
     --color-primary-dark: #1b5e20;
@@ -27,7 +33,7 @@
     --shadow-sm: 0 1px 2px rgba(16, 24, 40, .06);
     --shadow: 0 4px 16px rgba(16, 24, 40, .08);
     --shadow-lg: 0 16px 40px rgba(16, 24, 40, .18);
-    --font: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     --header-h: 68px;
     --sidebar-w: 248px;
 }
@@ -160,6 +166,17 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .toast.warning { border-left-color: var(--color-accent); }
 @keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: none; opacity: 1; } }
 .dropdown { position: relative; }
+.dropdown-menu {
+    position: absolute; right: 0; top: calc(100% + 6px); min-width: 180px; background: #fff;
+    border: 1px solid var(--color-border); border-radius: var(--radius-sm); box-shadow: var(--shadow);
+    padding: 6px; display: none; z-index: 50;
+}
+.dropdown.open .dropdown-menu { display: block; }
+.dropdown-menu a, .dropdown-menu button {
+    display: block; width: 100%; text-align: left; padding: 9px 12px; border: 0; background: none;
+    font: inherit; color: var(--color-text); text-decoration: none; border-radius: 6px; cursor: pointer;
+}
+.dropdown-menu a:hover, .dropdown-menu button:hover { background: var(--color-bg-soft); }
 .header-btn { position: relative; display: inline-grid; place-items: center; height: 40px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--color-bg-soft); cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--color-text); white-space: nowrap; }
 .header-btn:hover { background: var(--color-primary-light); }
 /* ---------- Trang Customer ---------- */

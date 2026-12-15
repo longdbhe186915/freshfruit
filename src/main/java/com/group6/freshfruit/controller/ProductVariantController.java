@@ -26,18 +26,18 @@ class ProductVariantController {
     }
 
     @GetMapping("/quan-tri/bien-the")
-    Object list(@RequestParam("san_pham_id") Long productId) {
+    Object list(@RequestParam(value = "san_pham_id", required = false) Long productId) {
         return service.list(productId);
     }
 
     @PostMapping("/quan-tri/bien-the")
-    Object create(@Valid @RequestBody ProductVariantRequest form) {
-        return Map.of("id", service.create(form.san_pham_id(), form.so_luong(), form.don_vi()));
+    Object create(@Valid @RequestBody ProductVariantRequest form, Principal user) {
+        return Map.of("id", service.create(form.san_pham_id(), form.so_luong(), form.don_vi(), form.gia(), user.getName()));
     }
 
     @PutMapping("/quan-tri/bien-the/{id}")
-    Object update(@PathVariable Long id, @Valid @RequestBody ProductVariantRequest form) {
-        service.update(id, form.so_luong(), form.don_vi());
+    Object update(@PathVariable Long id, @Valid @RequestBody ProductVariantRequest form, Principal user) {
+        service.update(id, form.so_luong(), form.don_vi(), form.gia(), user.getName());
         return Map.of("ok", true);
     }
 

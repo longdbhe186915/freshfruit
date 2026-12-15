@@ -6,4 +6,9 @@ public record SupplierDto(
         String ten,
         String sdt,
         String dia_chi,
-        boolean hoat_dong) {}
+        boolean hoat_dong,
+        long so_phieu,
+        String lan_mua_cuoi,
+        String hop_dong_url,
+        String ngay_ky,
+        String het_han) {}

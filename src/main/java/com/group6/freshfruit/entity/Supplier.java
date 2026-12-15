@@ -26,6 +26,21 @@ public class Supplier {
     @Column(name = "is_active")
     private boolean active;
 
+    @Column(name = "contract_url")
+    private String contractUrl;
+
+    @Column(name = "contract_signed_on")
+    private java.time.LocalDate contractSignedOn;
+
+    @Column(name = "contract_valid_to")
+    private java.time.LocalDate contractValidTo;
+
+    public String getContractUrl() { return contractUrl; }
+    public void setContractUrl(String contractUrl) { this.contractUrl = contractUrl; }
+    public java.time.LocalDate getContractSignedOn() { return contractSignedOn; }
+    public void setContractSignedOn(java.time.LocalDate contractSignedOn) { this.contractSignedOn = contractSignedOn; }
+    public java.time.LocalDate getContractValidTo() { return contractValidTo; }
+    public void setContractValidTo(java.time.LocalDate contractValidTo) { this.contractValidTo = contractValidTo; }
     public Long getId() { return id; }
     public Long getShopId() { return shopId; }
     public void setShopId(Long shopId) { this.shopId = shopId; }

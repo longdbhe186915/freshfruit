@@ -1,5 +1,63 @@
 # plan.md — Việc đang làm
 
+## Tồn kho: chủ shop chỉ xem (15/12/2026)
+- [x] Chủ shop có màn `/shop-owner/phieu-kho` (lịch sử phiếu kho, chỉ đọc): `shared/phieu-kho.js` (chuyển từ `staff/`), template `shop-owner/inventory/phieu-kho.html`, route trong `ManagementPageController`, mục menu "Phiếu kho". Sửa nhãn cột "Batchại" thành "Loại".
+- [x] Chủ shop có khối "Theo sản phẩm" ở `shared/ton-kho.js`: số biến thể, từng lô (ngày nhập, hạn sử dụng, kg nhập, kg thô còn), lấy từ `GET /bien-the` và `GET /lo`, không đổi backend. Chưa xem trên trình duyệt.
+- [x] `SecurityConfig`: `POST /phieu-kho` chỉ STAFF/WAREHOUSE_STAFF; `shared/ton-kho.js` ẩn Hủy hàng, Điều chỉnh, Ghi hao hụt với chủ shop. Chưa làm bước duyệt (cần cột trạng thái trên phiếu kho). Chưa có test riêng cho luật này.
+
+## Hạn giao hàng và hạn sử dụng từng dòng (15/12/2026)
+- [x] Đầu phiếu: "Hạn giao hàng" (`han_giao`, không ở quá khứ). Mỗi dòng: "Hạn sử dụng" (`han_dung`, bắt buộc, sau hôm nay và sau hạn giao hàng). Bỏ ô Hạn kết thúc chung. Nhân viên thấy hạn sử dụng trên phiếu, giữ hoặc sửa lúc kiểm; sớm hơn thì cần lý do; lô lấy hạn đã xác nhận.
+
+## Nhân viên xác nhận hạn dùng thật khi kiểm (15/12/2026)
+- [x] `PATCH /phieu-mua/dong/{id}` nhận `han_dung`; `PurchaseReceiptService.check` kiểm (sau ngày nhập, chưa quá hạn, sớm hơn cam kết thì cần lý do) rồi `insertLot` dùng hạn thật; dòng phiếu giữ hạn cam kết. `shared/nhap-hang.js`: hộp thoại Kiểm có ô Hạn dùng thật (mặc định hạn cam kết), bảng chi tiết thêm cột Hạn dùng thật. Test: InventoryFlowTest.
+
+## Khóa lô hết hạn tự động (15/12/2026)
+- [x] `service/ExpiredLotScheduler`: `@Scheduled` 00:05 giờ Việt Nam gọi `BatchService.lockExpired` (cùng tác vụ với nút Khóa lô hết hạn ngay). Không thêm test riêng; chỉ kiểm context nạp được. Giới hạn: tắt ứng dụng đúng giờ đó thì bỏ lượt (có `shortcut:`).
+
+## Nhập hàng: chủ shop lập phiếu và dán link hợp đồng, nhân viên chỉ kiểm (15/12/2026)
+- [x] Quyền: `POST /phieu-mua`, `PUT /phieu-mua/{id}/chung-tu` chỉ chủ shop; `PATCH /phieu-mua/dong/*` chỉ nhân viên kho (`SecurityConfig`). Link: một link https ở `purchase_receipts.document_url` + `supplier_delivered_on`, không ghi `note` nữa (`PurchaseReceiptRequest`, `PurchaseReceiptRepository`, `PurchaseReceiptService`, `SupplierService.receiptsOf`). Dùng chung `util/DriveLink`.
+- [x] Giao diện: `shared/nhap-hang.js` thay `staff/nhap-hang.js`, chia theo `BO.owner`: chủ shop có Lập phiếu + ô link, nhân viên chỉ xem link và nút Kiểm. Thêm `/shop-owner/nhap-hang` (template, map trong `ManagementPageController`, nav). Phiếu xong khi `chua_kiem = 0`. Sửa test, `SPEC feat-kho`, `docs/api`. Test qua: InventoryFlowTest, OrderFlowTest, CategoryRuleTest, PurchaseReceiptApiPermissionTest. Chưa xem trên trình duyệt; link cũ trong `note` không tự chuyển sang `document_url`.
+
+## Nhà cung cấp: link hợp đồng, ngày ký, hiệu lực (15/12/2026)
+- [x] DB đã có `suppliers.contract_url/contract_signed_on/contract_valid_to` (đã kiểm). `Supplier` thêm 3 trường; `UpdateSupplierRequest` thêm `hop_dong_url`, `ngay_ky`, `het_han` (null giữ nguyên, chuỗi rỗng xóa); `SupplierService.update` kiểm link `https://` và `het_han` không trước `ngay_ky`; `SupplierDto` trả 3 trường. `nha-cung-cap.js`: form Sửa có 3 ô, bảng có cột Hợp đồng. Chỉ chủ shop ghi (luật `/api/quan-tri/**`). Chưa đụng phiếu mua (`document_url`, `supplier_delivered_on`).
+
+## Lô hàng: tìm kiếm và lọc (15/12/2026)
+- [x] `shared/lo.js` (dùng cho `/shop-owner/lo` và `/staff/lo`): ô tìm theo mã lô, sản phẩm, nhà cung cấp; lọc theo sản phẩm, nguồn, trạng thái, khoảng hạn dùng; thêm cột Nhà cung cấp. Chỉ sửa JS, API `/lo` và `/san-pham` giữ nguyên. Lọc chạy trong trình duyệt trên toàn bộ lô đã tải. Chưa xem trên trình duyệt.
+
+## Phiếu mua: link chứng từ không đổi schema (15/12/2026)
+- [x] `PUT /phieu-mua/{id}/chung-tu` (`PurchaseReceiptController` → `PurchaseReceiptService.saveLinks` → `PurchaseReceiptRepository.updateNote`): link https lưu ở `purchase_receipts.note`, mỗi dòng một link, tối đa 5; `GET /phieu-mua/{id}` trả `chung_tu[]`. `nhap-hang.js` có ô nhập link. Đã bỏ phương án tải file lên (file nằm riêng từng máy, không dùng chung). Hạn chế: note là ghi chú chung, link ngoài có thể hỏng; RFC-001 là phương án cột riêng.
+
+## Nhà cung cấp: chặn trùng tên, lịch sử mua, chặn ngừng khi chưa kiểm (15/12/2026)
+- [x] `SupplierService`: trùng tên (không phân biệt hoa thường) bị 409; `hoat_dong:false` bị 409 khi còn dòng phiếu mua `passed_kg IS NULL`; `GET /nha-cung-cap/{id}/phieu-mua` (`PurchaseReceiptRepository.listBySupplier`). `nha-cung-cap.js`: nút Lịch sử mua mở hộp thoại, có cột Chứng từ (link do nhân viên nhập ở phiếu mua). Thêm: SĐT chỉ nhận số Việt Nam (0 đầu, 10 hoặc 11 chữ số), cột Số phiếu mua / Lần mua cuối, lọc trạng thái, tìm theo địa chỉ. Test: InventoryFlowTest. Ghi vào `docs/api`.
+
+## Màn Biến thể: đặt giá ngay trong form thêm/sửa (15/12/2026)
+- [x] `bien-the.js`: form có ô Giá bán, bỏ nút "Đặt giá" ở danh sách. `ProductVariantRequest.gia` tuỳ chọn, `ProductVariantService.create/update` ghi giá cùng transaction. Biến thể đã phát sinh đơn: nút Sửa chỉ hiện ô giá, gọi `POST /gia`. Chưa có test riêng cho nhánh có giá.
+
+## Bỏ ô Loại cây khỏi màn Sản phẩm (15/12/2026)
+- [x] `san-pham.js`: bỏ ô chọn, bỏ điều kiện thiếu loại cây khi bật bán, bỏ dòng Loại cây ở màn chi tiết. `ProductRequest.loai_cay_id` tuỳ chọn; `ProductService.save` giữ loại cây cũ, sản phẩm mới nhận loại đầu tiên đang dùng (cột `plant_type_id` bắt buộc trong DB). InventoryFlowTest kiểm sản phẩm không chọn loại cây vẫn lưu được. Chưa xem trên trình duyệt, chưa commit.
+
+## Chi tiết sản phẩm: lịch sử đơn mua thay lịch sử giá (15/12/2026)
+- [x] `GET /quan-tri/san-pham/{id}/don-mua` (`OrderController` → `OrderService.salesOfProduct` → `OrderRepository.salesOfProduct`): dòng SKU của đơn `delivered`/`completed`, mới nhất trước; chưa tính combo; ghi vào `docs/api`. `san-pham.js` hiện bảng này thay khối Lịch sử giá (vẫn xem được giá ở nút Lịch sử giá trong màn Biến thể và giá). OrderFlowTest kiểm đơn chưa giao không vào, đơn hoàn tất vào, đơn hủy không vào.
+
+## Màn Biến thể và giá: danh sách toàn bộ (15/12/2026)
+- [x] `GET /quan-tri/bien-the` bỏ `san_pham_id` thì trả mọi biến thể theo id tăng dần, thêm `san_pham_id`, `ten_san_pham` (`ProductVariantController` → `ProductVariantService.list`); ghi vào `docs/api`.
+- [x] `bien-the.js`: một bảng duy nhất, tìm theo tên sản phẩm hoặc SKU (`BO.search` như màn Sản phẩm), lọc trạng thái, Thêm biến thể chọn sản phẩm trong form, Lịch sử giá mở hộp thoại theo SKU. OrderFlowTest, CategoryRuleTest qua; chưa xem trên trình duyệt, chưa commit.
+
+## Bỏ thao tác đóng gói, tự đóng gói khi đặt đơn (15/12/2026)
+- [x] `OrderService.reserve`: thiếu gói đã đóng thì ghi phiếu `packing` (không gắn đơn) từ kg thô của lô rồi mới `reserve`, cùng transaction; kg mỗi gói = quy cách × hệ số kg (`OrderRepository.kgPerUnit`, `insertPackLine`, `lotsFor` trả cả lô chưa đóng).
+- [x] `CartRepository.sellable`: số gói còn bán được = gói rảnh + floor(kg thô ÷ kg mỗi gói) theo lô đạt còn hạn; dùng cho giỏ, combo và cột Còn bán được của biến thể.
+- [x] Bỏ loại phiếu `dong_goi` (`InventoryService`, `StockSlipRequest`, nút ở `ton-kho.js`); `GET /lo` thêm `kg_con`; màn chi tiết sản phẩm hiện lô và kg còn lại.
+- [x] Sửa `SPEC feat-kho` và `docs/api/CRMS-API.md`. Giới hạn: hủy đơn không trả kg thô, gói đã đóng ở lại SKU đó (có `shortcut:` trong code).
+- [x] InventoryFlowTest, OrderFlowTest (thêm SKU 5 kg trừ đúng 5 kg, thiếu kg thô thì chặn) qua trên DB thật.
+
+## Chi tiết sản phẩm + lỗi thao tác bảng (14/12/2026)
+- [x] `san-pham.js`: thêm cột ID, nút Chi tiết (`?xem=<id>`) hiện ảnh, thông tin, biến thể, tồn theo lô, lịch sử giá; chỉ dùng API có sẵn, không thêm endpoint.
+- [x] Ảnh chuyển vào form thêm/sửa sản phẩm, mỗi sản phẩm một ảnh: chọn 1 file, lưu xong mới tải lên; tải ảnh mới thì `ProductService.addImage` thay ảnh cũ. Bỏ màn `?anh=<id>`, nút Ảnh và khối Ảnh ở màn chi tiết. CategoryRuleTest qua.
+- [x] `bo.js` `BO.on`: lỗi từ nút trong bảng hiện dải `callout danger` đầu trang thay vì chèn vào ô thao tác. `node --check` qua; chưa chạy trên trình duyệt, chưa commit.
+
+## Đổi font giao diện sang Inter (14/12/2026)
+- [x] Thêm Inter v4.1 (OFL) tại `static/css/fonts/`, khai báo `@font-face` và `--font` trong `main.css`, cập nhật `docs/ui/STYLE-GUIDE.md`.
+
 ## Sắp xếp header thống nhất (14/12/2026)
 - [x] Gộp logo/menu/tìm kiếm/tài khoản vào một hàng desktop; bỏ dải nav xanh đậm, nhấn xanh ở logo/active/giỏ hàng, độ cao 44px; tablet/mobile tách tìm kiếm và menu thu gọn.
 - [x] GiaoHangDemoControllerTest và DuongDanActorTest qua; HTTP trang chủ/sản phẩm/đăng nhập/CSS trả 200. Đăng nhập khách và giỏ hàng trả 200, trạng thái tài khoản đúng, nav không trùng. Browser host vẫn không kết nối được nên chưa xác minh trực quan/responsive. Chưa commit/push.

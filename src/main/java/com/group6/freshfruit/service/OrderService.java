@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.LongSupplier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -182,6 +183,11 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
+    public List<Map<String, Object>> salesOfProduct(long productId) {
+        return orders.salesOfProduct(productId);
+    }
+
+    @Transactional(readOnly = true)
     public Map<String, Object> detail(long id) {
         var order = new LinkedHashMap<>(orders.find(id).orElseThrow(() -> ApiException.notFound("Không có đơn này.")));
         order.put("dong", orders.items(id));
@@ -271,9 +277,15 @@ public class OrderService {
 
     // ---------- Dùng chung ----------
 
-    /** Giữ tồn: mỗi dòng lấy lần lượt từ lô hạn gần nhất đến khi đủ. */
+    /**
+     * Giữ tồn: mỗi dòng lấy lần lượt từ lô hạn gần nhất đến khi đủ. Thiếu gói đã đóng thì đóng thêm từ kg thô của lô
+     * ngay trong giao dịch này (phiếu đóng gói tạo khi cần), nên nhân viên kho không phải đóng gói trước.
+     */
     private void reserve(long orderId, List<Map<String, Object>> items, PlaceOrderRequest form, long shopId, long userId) {
         long docId = orders.insertDoc(shopId, DocumentCode.tao("PK"), "reserve", orderId, userId);
+        long[] packDoc = {0};
+        LongSupplier packDocId = () -> packDoc[0] != 0 ? packDoc[0]
+                : (packDoc[0] = orders.insertDoc(shopId, DocumentCode.tao("PK"), "packing", null, userId));
         for (var item : items) {
             int soLuong = ((Number) item.get("so_luong")).intValue();
             Object comboId = item.get("combo_id");
@@ -283,20 +295,29 @@ public class OrderService {
                 if (thanhPhan.isEmpty()) throw ApiException.conflict("so_luong", "Combo đã hết thành phần, không đặt được.");
                 for (var tp : thanhPhan) {
                     int need = tp.soLuongTrongCombo() * soLuong;
-                    reserveVariant(docId, tp.variantId(), need, form.ngay_giao(), item.get("ten"), orderId);
+                    reserveVariant(docId, packDocId, tp.variantId(), need, form.ngay_giao(), item.get("ten"), orderId);
                 }
             } else {
                 long variantId = ((Number) item.get("sku_id")).longValue();
-                reserveVariant(docId, variantId, soLuong, form.ngay_giao(), item.get("ten"), orderId);
+                reserveVariant(docId, packDocId, variantId, soLuong, form.ngay_giao(), item.get("ten"), orderId);
             }
         }
     }
 
-    private void reserveVariant(long docId, long variantId, int need, java.time.LocalDate ngayGiao, Object ten, long orderId) {
+    // shortcut: gói đã đóng ngầm mà đơn bị hủy vẫn nằm ở SKU đó (phiếu kho không sửa được), kg thô không trả lại; nâng cấp khi DB tính tồn theo kg.
+    private void reserveVariant(long docId, LongSupplier packDocId, long variantId, int need, java.time.LocalDate ngayGiao, Object ten, long orderId) {
+        BigDecimal kgPerUnit = orders.kgPerUnit(variantId);
         for (var lot : orders.lotsFor(variantId, ngayGiao)) {
             if (need == 0) break;
-            int take = (int) Math.min(need, lot.available());
-            orders.insertDocLine(docId, lot.lotId(), variantId, take, orderId);
+            int packed = (int) Math.min(need, lot.available());
+            int extra = 0;
+            if (need > packed && lot.hasCost()) {
+                long fit = lot.rawKg().divideToIntegralValue(kgPerUnit).longValue();
+                extra = (int) Math.min(need - packed, fit);
+                if (extra > 0) orders.insertPackLine(packDocId.getAsLong(), lot.lotId(), variantId, extra);
+            }
+            int take = packed + extra;
+            if (take > 0) orders.insertDocLine(docId, lot.lotId(), variantId, take, orderId);
             need -= take;
         }
         if (need > 0) throw ApiException.conflict("so_luong", ten + " không đủ hàng trong kho cho ngày giao đã chọn.");

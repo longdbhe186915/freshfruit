@@ -1,7 +1,6 @@
 package com.group6.freshfruit.repository;
 
 import com.group6.freshfruit.entity.ProductVariant;
-import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -20,10 +19,6 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
     long countByProduct_Id(Long productId);
 
     long countByProduct_IdAndStatusCode(Long productId, String statusCode);
-
-    /** Tồn thực tế lấy từ view của DB (cộng mọi lô). */
-    @Query(value = "SELECT COALESCE(SUM(on_hand), 0) FROM v_stock_by_lot_variant WHERE variant_id = :id", nativeQuery = true)
-    BigDecimal stockOnHand(@Param("id") Long variantId);
 
     /** Biến thể đã vào phiếu kho hoặc đơn hàng thì không được đổi quy cách. */
     @Query(value = """

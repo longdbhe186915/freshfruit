@@ -6,9 +6,9 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
-/** Lập phiếu kho. Trường nào cần tùy loại: đóng gói (sku_id, so_luong), hao hụt (khoi_luong_kg), hủy (sku_id, so_luong), điều chỉnh (sku_id, so_dem). */
+/** Lập phiếu kho. Trường nào cần tùy loại: hao hụt (khoi_luong_kg), hủy (sku_id, so_luong), điều chỉnh (sku_id, so_dem). */
 public record StockSlipRequest(
-        @NotBlank @Pattern(regexp = "dong_goi|hao_hut|huy|dieu_chinh") String loai,
+        @NotBlank @Pattern(regexp = "hao_hut|huy|dieu_chinh") String loai,
         @NotNull Long lo_id,
         Long sku_id,
         Integer so_luong,

@@ -154,10 +154,17 @@ public class ProductService {
         product.setDescription(form.mo_ta() == null ? "" : form.mo_ta());
         product.setCategory(categories.findById(form.danh_muc_id())
                 .orElseThrow(() -> ApiException.invalid("danh_muc_id", "Danh mục không tồn tại.")));
-        product.setPlantTypeId(form.loai_cay_id());
+        // Cột plant_type_id bắt buộc trong DB nhưng màn sản phẩm không hỏi loại cây: giữ giá trị cũ, sản phẩm mới nhận loại đầu tiên đang dùng.
+        if (form.loai_cay_id() != null) product.setPlantTypeId(form.loai_cay_id());
+        else if (product.getPlantTypeId() == null) product.setPlantTypeId(defaultPlantType());
         product.getSeasons().clear();
         if (form.mua() != null) product.getSeasons().addAll(form.mua());
         return products.save(product).getId();
+    }
+
+    private Long defaultPlantType() {
+        return plantTypes.findByActiveTrueOrderByName().stream().findFirst().map(t -> t.getId())
+                .orElseThrow(() -> ApiException.conflict(null, "Chưa có loại cây nào để gán cho sản phẩm."));
     }
 
     /** Chỉ bật bán được khi có ít nhất một biến thể đang bán. */
@@ -170,10 +177,15 @@ public class ProductService {
         if (selling || product.isOnSale()) product.setStatusCode(selling ? "on_sale" : "off_sale");
     }
 
-    /** Lưu file vào uploads/ (config/UploadConfig phát file), rồi ghi đường dẫn vào DB. */
+    /**
+     * Mỗi sản phẩm một ảnh: lưu file vào uploads/ (config/UploadConfig phát file), thay các dòng ảnh cũ rồi ghi đường dẫn mới.
+     * Xóa hàng loạt chạy ngay để không đụng ràng buộc một ảnh chính khi thêm dòng mới.
+     */
     public void addImage(Long productId, MultipartFile file) {
         find(productId);
-        attachImage(productId, ImageStorage.luu(file));
+        String url = ImageStorage.luu(file);
+        images.deleteAllInBatch(images.findByProductIdOrderById(productId));
+        attachImage(productId, url);
     }
 
     /** Ảnh đầu tiên của sản phẩm tự thành ảnh đại diện. */

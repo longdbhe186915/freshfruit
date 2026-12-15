@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Màn phiếu kho: GET /api/quan-tri/phieu-kho -> bảng; Chi tiết -> GET /phieu-kho/{id} -> hộp thoại chỉ đọc.
+ * Màn phiếu kho (chủ shop và staff dùng chung, chỉ đọc): GET /api/quan-tri/phieu-kho -> bảng; Chi tiết -> GET /phieu-kho/{id} -> hộp thoại chỉ đọc.
  */
 (() => {
     const TYPES = {
@@ -10,7 +10,7 @@
     const type = (t) => TYPES[t] || t;
 
     const table = BO.list(BO.app, {
-        heads: ['Mã phiếu', 'Batchại', 'Ngày lập', 'Người lập', 'Thao tác'],
+        heads: ['Mã phiếu', 'Loại', 'Ngày lập', 'Người lập', 'Thao tác'],
         load: () => BO.get('/api/quan-tri/phieu-kho'),
         empty: 'Không có phiếu phù hợp.',
         filters: [

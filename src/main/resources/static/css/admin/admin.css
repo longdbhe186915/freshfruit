@@ -1,16 +1,5 @@
 /* Giao diện khu quản trị: sidebar, header admin, thống kê, back-office, báo cáo. Nạp sau main.css bởi layout/admin.html. */
 .check-row { display: flex; flex-wrap: wrap; gap: 16px; }
-.dropdown-menu {
-    position: absolute; right: 0; top: calc(100% + 6px); min-width: 180px; background: #fff;
-    border: 1px solid var(--color-border); border-radius: var(--radius-sm); box-shadow: var(--shadow);
-    padding: 6px; display: none; z-index: 50;
-}
-.dropdown.open .dropdown-menu { display: block; }
-.dropdown-menu a, .dropdown-menu button {
-    display: block; width: 100%; text-align: left; padding: 9px 12px; border: 0; background: none;
-    font: inherit; color: var(--color-text); text-decoration: none; border-radius: 6px; cursor: pointer;
-}
-.dropdown-menu a:hover, .dropdown-menu button:hover { background: var(--color-bg-soft); }
 /* ---------- Layout Admin ---------- */
 .admin-shell { display: flex; min-height: 100vh; background: var(--color-bg-soft); }
 .sidebar {
@@ -83,6 +72,13 @@
 .image-tile.primary { border-color: var(--color-primary); }
 .image-tile img { width: 100%; aspect-ratio: 1; object-fit: cover; }
 .image-tile .body { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.field .thumb-lg { display: block; margin-bottom: 8px; }
+.detail-head { display: flex; gap: 20px; align-items: flex-start; }
+.detail-head > div { min-width: 0; flex: 1; }
+.detail-noimg { display: flex; align-items: center; justify-content: center; border: 1px dashed var(--color-border); flex: 0 0 120px; }
+.detail-kv { display: grid; gap: 12px 24px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); margin: 0; }
+.detail-kv dd { margin: 0; font-weight: 600; }
+@media (max-width: 600px) { .detail-head { flex-direction: column; } }
 @media print {
     .sidebar, .admin-header, .no-print, .toast-stack, .sidebar-backdrop { display: none !important; }
     .admin-content:has(.sticker) .card:not(:has(.sticker)), .admin-content:has(.sticker) .page-head, .admin-content:has(.sticker) .toolbar, #print { display: none !important; }

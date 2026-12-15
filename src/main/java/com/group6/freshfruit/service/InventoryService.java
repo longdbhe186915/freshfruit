@@ -16,7 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Sổ kho: tồn theo lô và phiếu kho đóng gói, hao hụt, hủy, điều chỉnh. Phiếu đã lập không sửa, không xóa.
+ * Sổ kho: tồn theo lô và phiếu kho hao hụt, hủy, điều chỉnh. Phiếu đã lập không sửa, không xóa.
+ * Đóng gói không còn là thao tác của nhân viên: OrderService ghi phiếu `packing` khi đặt đơn, đúng số gói đơn cần.
  * Kiểm trước các điều kiện để báo lỗi rõ; trigger DB là lớp chặn cuối.
  * LUỒNG: shared/ton-kho.js, staff/phieu-kho.js, staff/tong-quan.js -> InventoryController -> InventoryService -> InventoryRepository.
  *
@@ -74,17 +75,6 @@ public class InventoryService {
         int quantity = 0;
         BigDecimal kg = BigDecimal.ZERO, cost;
         switch (form.loai()) {
-            case "dong_goi" -> {
-                type = "packing";
-                var variant = variantOf(form, lot);
-                quantity = positive(form.so_luong(), "so_luong");
-                kg = variant.kgPerUnit().multiply(BigDecimal.valueOf(quantity));
-                if (!"passed".equals(lot.status())) throw ApiException.conflict("lo_id", "Lô chưa đạt hoặc đã bị khóa.");
-                BigDecimal left = kho.rawKg(lot.id());
-                if (kg.compareTo(left) > 0) throw ApiException.invalid("so_luong", "Vượt kg còn lại của lô, chỉ còn " + left.stripTrailingZeros().toPlainString() + " kg.");
-                variantId = form.sku_id();
-                cost = perUnit(lot, variant);
-            }
             case "hao_hut" -> {
                 type = "loss";
                 kg = form.khoi_luong_kg() == null || form.khoi_luong_kg().signum() <= 0 ? bad("khoi_luong_kg") : form.khoi_luong_kg();
@@ -140,7 +130,7 @@ public class InventoryService {
     }
 
     private static String required(String reason) {
-        if (reason == null) throw ApiException.invalid("ly_do", "Batchại phiếu này cần lý do.");
+        if (reason == null) throw ApiException.invalid("ly_do", "Loại phiếu này cần lý do.");
         return reason;
     }
 

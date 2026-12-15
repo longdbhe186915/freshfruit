@@ -17,7 +17,7 @@ import org.springframework.stereotype.Repository;
 public class OrderRepository {
 
     /** Một lô còn hàng của biến thể, xếp hạn dùng gần nhất trước. */
-    public record LoCon(long lotId, long available) {}
+    public record LoCon(long lotId, long available, BigDecimal rawKg, boolean hasCost) {}
 
     /** Số lượng đang giữ cho đơn theo lô và biến thể. */
     public record Giu(long lotId, long variantId, int quantity) {}
@@ -83,6 +83,20 @@ public class OrderRepository {
                 WHERE oi.order_id = ? ORDER BY oi.id""").param(orderId).query().listOfRows();
     }
 
+    /** Dòng SKU của sản phẩm trong các đơn đã giao hoặc hoàn tất, mới nhất trước. Dòng combo chưa tính. */
+    public List<Map<String, Object>> salesOfProduct(long productId) {
+        return jdbc.sql("""
+                SELECT o.id AS don_id, o.order_no AS ma_don, DATE_FORMAT(DATE_ADD(o.created_at, INTERVAL 7 HOUR), '%Y-%m-%d') AS ngay_dat,
+                       u.full_name AS khach, v.sku, oi.quantity AS so_luong, oi.unit_price_snapshot AS don_gia,
+                       oi.net_paid_snapshot AS thuc_tra, o.status_code AS trang_thai
+                FROM order_items oi
+                JOIN orders o ON o.id = oi.order_id
+                JOIN users u ON u.id = o.user_id
+                JOIN product_variants v ON v.id = oi.variant_id
+                WHERE v.product_id = ? AND o.status_code IN ('delivered', 'completed')
+                ORDER BY o.id DESC, oi.id""").param(productId).query().listOfRows();
+    }
+
     public List<Map<String, Object>> timeline(long orderId) {
         return jdbc.sql("""
                 SELECT h.to_code AS trang_thai, h.reason AS ly_do, h.changed_at AS thoi_diem, u.full_name AS nguoi_doi
@@ -146,16 +160,36 @@ public class OrderRepository {
                 FROM delivery_slots s WHERE s.id = ? AND s.is_active = 1""").params(date, slotId).query().listOfRows().stream().findFirst().orElse(null);
     }
 
-    /** Lô đạt, chưa hết hạn trước ngày giao, còn hàng khả dụng cho biến thể; hạn gần nhất trước (FEFO). */
+    /**
+     * Lô đạt, chưa hết hạn trước ngày giao của sản phẩm chứa biến thể; hạn gần nhất trước (FEFO).
+     * Mỗi lô kèm số gói đã đóng còn rảnh của biến thể, kg thô còn lại và lô đã có giá nhập chưa (chưa có thì không đóng thêm được).
+     */
     public List<LoCon> lotsFor(long variantId, LocalDate deliveryDate) {
         // Khóa các lô của sản phẩm tới hết giao dịch: đơn đặt cùng lúc phải chờ rồi đọc tồn đã trừ.
         jdbc.sql("SELECT lt.id FROM lots lt JOIN product_variants v ON v.product_id = lt.product_id WHERE v.id = ? AND lt.status_code = 'passed' FOR UPDATE")
                 .param(variantId).query().listOfRows();
         return jdbc.sql("""
-                SELECT s.lot_id, s.available FROM v_stock_by_lot_variant s JOIN lots lt ON lt.id = s.lot_id
-                WHERE s.variant_id = ? AND s.available > 0 AND lt.status_code = 'passed' AND lt.expires_on >= ?
+                SELECT lt.id, COALESCE(s.available, 0), fn_lot_raw_kg(lt.id), (lt.unit_cost_per_kg IS NOT NULL)
+                FROM lots lt JOIN product_variants v ON v.product_id = lt.product_id
+                LEFT JOIN v_stock_by_lot_variant s ON s.lot_id = lt.id AND s.variant_id = v.id
+                WHERE v.id = ? AND lt.status_code = 'passed' AND lt.expires_on >= ?
                 ORDER BY lt.expires_on, lt.id""").params(variantId, deliveryDate)
-                .query((rs, n) -> new LoCon(rs.getLong(1), rs.getLong(2))).list();
+                .query((rs, n) -> new LoCon(rs.getLong(1), rs.getLong(2), rs.getBigDecimal(3), rs.getBoolean(4))).list();
+    }
+
+    /** Kg của một đơn vị bán: quy cách nhân hệ số đổi ra kg. */
+    public BigDecimal kgPerUnit(long variantId) {
+        return jdbc.sql("SELECT v.quantity * u.factor_to_kg FROM product_variants v JOIN weight_units u ON u.id = v.weight_unit_id WHERE v.id = ?")
+                .param(variantId).query(BigDecimal.class).single();
+    }
+
+    /** Dòng phiếu đóng gói: tăng số gói, trừ kg thô của lô; giá vốn một gói = giá nhập mỗi kg nhân kg mỗi gói. */
+    public void insertPackLine(long docId, long lotId, long variantId, int quantity) {
+        jdbc.sql("""
+                INSERT INTO stock_document_lines (document_id, lot_id, variant_id, quantity_delta, kg_delta, unit_cost_snapshot)
+                SELECT ?, lt.id, v.id, ?, ? * v.quantity * u.factor_to_kg, ROUND(lt.unit_cost_per_kg * v.quantity * u.factor_to_kg, 2)
+                FROM lots lt, product_variants v JOIN weight_units u ON u.id = v.weight_unit_id WHERE lt.id = ? AND v.id = ?""")
+                .params(docId, quantity, quantity, lotId, variantId).update();
     }
 
     /** Số đang giữ của đơn còn lại sau khi trừ phần đã nhả hoặc đã xuất. */
@@ -167,7 +201,8 @@ public class OrderRepository {
                 .query((rs, n) -> new Giu(rs.getLong(1), rs.getLong(2), rs.getInt(3))).list();
     }
 
-    public long insertDoc(long shopId, String docNo, String type, long orderId, long userId) {
+    /** orderId = null cho phiếu không gắn đơn (đóng gói). */
+    public long insertDoc(long shopId, String docNo, String type, Long orderId, long userId) {
         var keys = new GeneratedKeyHolder();
         jdbc.sql("INSERT INTO stock_documents (shop_id, doc_no, doc_type_code, order_id, created_by) VALUES (?, ?, ?, ?, ?)")
                 .params(shopId, docNo, type, orderId, userId).update(keys);

@@ -12,10 +12,23 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class CartRepository {
 
-    /** Số lượng còn bán được của một biến thể: tồn khả dụng của các lô đạt, chưa hết hạn. */
-    public static final String CON_BAN = """
-            COALESCE((SELECT SUM(s.available) FROM v_stock_by_lot_variant s JOIN lots lt ON lt.id = s.lot_id
-                       WHERE s.variant_id = v.id AND lt.status_code = 'passed' AND lt.expires_on >= CURDATE()), 0)""";
+    /**
+     * Số gói còn bán được của biến thể `v` (bí danh bảng product_variants): với mỗi lô đạt, chưa hết hạn của sản phẩm,
+     * gói đã đóng còn rảnh cộng số gói đóng thêm được từ kg thô còn lại của lô (lô chưa có giá nhập thì không đóng thêm được).
+     * Các biến thể cùng sản phẩm dùng chung kg thô nên cộng số bán được của chúng lại sẽ cao hơn thực tế.
+     */
+    public static String sellable(String v) {
+        return """
+            COALESCE((SELECT SUM(COALESCE(s.available, 0)
+                                 + IF(lt.unit_cost_per_kg IS NULL, 0, FLOOR(fn_lot_raw_kg(lt.id) / (V.quantity * wu.factor_to_kg))))
+                      FROM lots lt
+                      JOIN weight_units wu ON wu.id = V.weight_unit_id
+                      LEFT JOIN v_stock_by_lot_variant s ON s.lot_id = lt.id AND s.variant_id = V.id
+                      WHERE lt.product_id = V.product_id AND lt.status_code = 'passed' AND lt.expires_on >= CURDATE()), 0)"""
+                .replace("V.", v + ".");
+    }
+
+    public static final String CON_BAN = sellable("v");
 
     /** Số combo còn có thể bán: thành phần thiếu nhất quyết định, mỗi phần chia theo định lượng của combo. */
     public static final String CON_BAN_COMBO = """
@@ -23,10 +36,8 @@ public class CartRepository {
                       FROM combo_items ci
                       JOIN product_variants tv ON tv.id = ci.variant_id
                       JOIN products tp ON tp.id = tv.product_id
-                      JOIN (SELECT sl.variant_id, SUM(sl.available) AS available
-                            FROM v_stock_by_lot_variant sl JOIN lots tl ON tl.id = sl.lot_id
-                            WHERE tl.status_code = 'passed' AND tl.expires_on >= CURDATE()
-                            GROUP BY sl.variant_id) s ON s.variant_id = ci.variant_id
+                      JOIN (SELECT sv.id AS variant_id, """ + sellable("sv") + """
+ AS available FROM product_variants sv) s ON s.variant_id = ci.variant_id
                       WHERE ci.combo_id = c2.id AND ci.quantity > 0
                         AND tp.status_code = 'on_sale' AND tv.status_code = 'on_sale'), 0)""";
 

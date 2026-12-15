@@ -155,7 +155,7 @@ class SampleProducts implements ApplicationRunner {
                 @SuppressWarnings("unchecked")
                 List<String> seasons = (List<String>) row[7];
                 productId = productService.save(null, new ProductRequest(name, (String) row[2], categoryId, plantId, seasons));
-                Long skuId = variants.create(productId, new BigDecimal((String) row[3]), (String) row[4]);
+                Long skuId = variants.create(productId, new BigDecimal((String) row[3]), (String) row[4], null, null);
                 variants.setPrice(skuId, new BigDecimal((String) row[5]), OWNER);
                 productService.setSelling(productId, true);
                 created++;

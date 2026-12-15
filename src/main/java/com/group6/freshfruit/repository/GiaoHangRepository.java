@@ -1,6 +1,9 @@
 package com.group6.freshfruit.repository;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -17,9 +20,30 @@ public class GiaoHangRepository {
                    o.ship_to_name AS nguoi_nhan, o.ship_to_phone AS sdt, o.ship_to_line AS dia_chi, z.name AS ten_vung,
                    o.delivery_date AS ngay_giao, o.payment_method_code AS phuong_thuc, o.payment_status_code AS thanh_toan,
                    t.total AS tong_tien, s.delivery_staff_id AS nhan_vien_id, u.full_name AS nhan_vien,
+                   DATE_FORMAT(s.assigned_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS phan_cong_luc,
+                   DATE_FORMAT(s.handed_over_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS ban_giao_luc,
+                   DATE_FORMAT(s.rescheduled_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS hen_lai_luc,
+                   rr.yeu_cau_hoan_ly_do, rr.yeu_cau_hoan_boi, rr.yeu_cau_hoan_luc,
                    (SELECT COUNT(*) FROM delivery_attempts a WHERE a.shipment_id = s.id) AS so_lan_giao
             FROM shipments s JOIN orders o ON o.id = s.order_id JOIN v_order_totals t ON t.order_id = o.id
-            JOIN delivery_zones z ON z.id = o.zone_id LEFT JOIN users u ON u.id = s.delivery_staff_id""";
+            JOIN delivery_zones z ON z.id = o.zone_id LEFT JOIN users u ON u.id = s.delivery_staff_id
+            LEFT JOIN (
+                SELECT JSON_EXTRACT(n.payload, '$.shipment_id') AS shipment_id,
+                       n.user_id,
+                       JSON_UNQUOTE(JSON_EXTRACT(n.payload, '$.ly_do')) AS yeu_cau_hoan_ly_do,
+                       JSON_UNQUOTE(JSON_EXTRACT(n.payload, '$.nguoi_yeu_cau')) AS yeu_cau_hoan_boi,
+                       DATE_FORMAT(n.created_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS yeu_cau_hoan_luc
+                FROM notifications n
+                WHERE n.type_code = 'order_status'
+                  AND JSON_UNQUOTE(JSON_EXTRACT(n.payload, '$.event')) = 'delivery_return_requested'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM notifications n2
+                      WHERE n2.type_code = 'order_status'
+                        AND JSON_UNQUOTE(JSON_EXTRACT(n2.payload, '$.event')) = 'delivery_return_requested'
+                        AND JSON_EXTRACT(n2.payload, '$.shipment_id') = JSON_EXTRACT(n.payload, '$.shipment_id')
+                        AND n2.id > n.id
+                  )
+            ) rr ON rr.shipment_id = s.id AND rr.user_id = s.delivery_staff_id""";
 
     private final JdbcClient jdbc;
 
@@ -71,6 +95,58 @@ public class GiaoHangRepository {
         return jdbc.sql(SHIPMENT + " WHERE s.id = ?").param(id).query().listOfRows().stream().findFirst();
     }
 
+    /** Kiểm phân công ngay trong truy vấn; không đọc dữ liệu của người giao khác. */
+    public Optional<Map<String, Object>> shipmentForStaff(long id, long staffId) {
+        return jdbc.sql(SHIPMENT + " WHERE s.id = ? AND s.delivery_staff_id = ?")
+                .params(id, staffId).query().listOfRows().stream().findFirst();
+    }
+
+    public Map<String, Object> milestones(long id) {
+        return jdbc.sql("""
+                SELECT o.status_code AS trang_thai_don,
+                       TIME_FORMAT(sl.start_time, '%H:%i') AS khung_tu, TIME_FORMAT(sl.end_time, '%H:%i') AS khung_den,
+                       DATE_FORMAT(s.assigned_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS phan_cong_luc,
+                       DATE_FORMAT(s.handed_over_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS ban_giao_luc,
+                       DATE_FORMAT(s.rescheduled_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS hen_lai_luc,
+                       DATE_FORMAT(s.returned_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS hoan_kho_luc
+                FROM shipments s JOIN orders o ON o.id=s.order_id
+                LEFT JOIN delivery_slots sl ON sl.id=o.slot_id WHERE s.id=?
+                """).param(id).query().singleRow();
+    }
+
+    public Map<String,Object> returnReceipt(long id) {
+        return jdbc.sql("""
+            SELECT DATE_FORMAT(r.received_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS nhan_hoan_luc,
+                   u.full_name AS nhan_hoan_boi,r.note AS nhan_hoan_ghi_chu,CAST(r.line_details AS CHAR) AS bien_ban_dong
+            FROM shipment_returns r JOIN users u ON u.id=r.received_by WHERE r.shipment_id=?
+            """).param(id).query().listOfRows().stream().findFirst().orElseGet(Map::of);
+    }
+
+    public List<Map<String, Object>> shipmentItems(long id) {
+        return jdbc.sql("""
+                SELECT oi.id, COALESCE(p.name,c.name) AS ten, v.sku, oi.quantity AS so_luong,
+                       v.quantity AS quy_cach, u.code AS don_vi, oi.unit_price_snapshot AS don_gia,
+                       oi.net_paid_snapshot AS thuc_tra, (oi.combo_id IS NOT NULL) AS la_combo
+                FROM shipments s JOIN order_items oi ON oi.order_id=s.order_id
+                LEFT JOIN product_variants v ON v.id=oi.variant_id LEFT JOIN products p ON p.id=v.product_id
+                LEFT JOIN weight_units u ON u.id=v.weight_unit_id LEFT JOIN combos c ON c.id=oi.combo_id
+                WHERE s.id=? ORDER BY oi.id
+                """).param(id).query().listOfRows();
+    }
+
+    public List<Map<String, Object>> attempts(long id) {
+        return jdbc.sql("""
+                SELECT a.id, a.attempt_no AS lan_giao,
+                       DATE_FORMAT(a.started_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS bat_dau,
+                       DATE_FORMAT(a.ended_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS ket_thuc,
+                       a.result_code AS ket_qua, a.failure_reason_code AS ly_do_that_bai,
+                       a.cod_collected AS cod_thu, CAST(a.proof_photos AS CHAR) AS anh,
+                       a.note AS ghi_chu, u.full_name AS nhan_vien
+                FROM delivery_attempts a JOIN users u ON u.id=a.delivery_staff_id
+                WHERE a.shipment_id=? ORDER BY a.attempt_no DESC, a.id DESC
+                """).param(id).query().listOfRows();
+    }
+
     public List<Map<String, Object>> deliveryStaff() {
         return jdbc.sql("""
                 SELECT u.id, u.full_name AS ten FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
@@ -86,12 +162,83 @@ public class GiaoHangRepository {
         return jdbc.sql("UPDATE shipments SET status_code = ? WHERE id = ? AND status_code = ?").params(to, id, from).update();
     }
 
-    public void assign(long id, long staffId) {
-        jdbc.sql("UPDATE shipments SET delivery_staff_id = ?, assigned_at = NOW(3) WHERE id = ?").params(staffId, id).update();
+    public int assign(long id, long staffId) {
+        return jdbc.sql("""
+                UPDATE shipments SET delivery_staff_id = ?, assigned_at = NOW(3)
+                WHERE id = ? AND status_code IN ('created', 'assigned') AND handed_over_at IS NULL""")
+                .params(staffId, id).update();
     }
 
-    public void markHandedOver(long id) {
-        jdbc.sql("UPDATE shipments SET handed_over_at = COALESCE(handed_over_at, NOW(3)) WHERE id = ?").param(id).update();
+    /** Xác nhận kho đã bàn giao vận đơn cho người giao; không đổi người giao và không ghi đè mốc đã có. */
+    public int handOver(long id, long expectedStaffId, Instant expectedAssignedAt) {
+        return jdbc.sql("""
+                UPDATE shipments
+                SET status_code = 'handed_over', handed_over_at = NOW(3)
+                WHERE id = ?
+                  AND status_code = 'assigned'
+                  AND delivery_staff_id = ?
+                  AND assigned_at = ?
+                  AND handed_over_at IS NULL""")
+                .params(id, expectedStaffId, LocalDateTime.ofInstant(expectedAssignedAt, ZoneOffset.UTC)).update();
+    }
+
+    // shortcut: lịch sử hẹn dựa vào thông báo còn lưu; tách bảng sự kiện khi nhóm duyệt migration.
+    public List<Map<String, Object>> schedulingHistory(long id) {
+        return jdbc.sql("""
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(n.payload, '$.hen_lai_luc')) AS hen_lai_luc,
+                       JSON_UNQUOTE(JSON_EXTRACT(n.payload, '$.ly_do')) AS ly_do,
+                       JSON_UNQUOTE(JSON_EXTRACT(n.payload, '$.nguoi_hen')) AS nguoi_hen,
+                       JSON_EXTRACT(n.payload, '$.lan_giao') AS lan_giao
+                FROM notifications n JOIN shipments s ON s.delivery_staff_id=n.user_id
+                WHERE s.id=? AND n.type_code='order_status'
+                  AND JSON_UNQUOTE(JSON_EXTRACT(n.payload, '$.event'))='delivery_rescheduled'
+                  AND JSON_EXTRACT(n.payload, '$.shipment_id')=s.id
+                ORDER BY n.id DESC
+                """).param(id).query().listOfRows();
+    }
+
+    public int reschedule(long id, long attempts, Instant appointment) {
+        var time = LocalDateTime.ofInstant(appointment, ZoneOffset.UTC);
+        return jdbc.sql("""
+                UPDATE shipments s SET status_code='rescheduled', rescheduled_at=?
+                WHERE s.id=? AND s.status_code='failed' AND ? > NOW(3)
+                  AND s.delivery_staff_id IS NOT NULL AND s.assigned_at IS NOT NULL
+                  AND s.handed_over_at >= s.assigned_at
+                  AND (SELECT MAX(a.attempt_no) FROM delivery_attempts a WHERE a.shipment_id=s.id)=?
+                  AND EXISTS (SELECT 1 FROM delivery_attempts a WHERE a.shipment_id=s.id
+                              AND a.attempt_no=? AND a.result_code='failed' AND a.ended_at IS NOT NULL)
+                  AND NOT EXISTS (SELECT 1 FROM delivery_attempts a WHERE a.shipment_id=s.id AND a.result_code IS NULL)
+                """).params(time, id, time, attempts, attempts).update();
+    }
+
+    // shortcut: thông tin yêu cầu hoàn kho lưu qua thông báo kèm payload; tách bảng sự kiện khi nhóm duyệt migration.
+    public int requestReturn(long id, long attempts) {
+        return jdbc.sql("""
+                UPDATE shipments s SET status_code = 'returning'
+                WHERE s.id = ? AND s.status_code = 'failed'
+                  AND s.delivery_staff_id IS NOT NULL AND s.assigned_at IS NOT NULL
+                  AND s.handed_over_at IS NOT NULL AND s.handed_over_at >= s.assigned_at
+                  AND s.returned_at IS NULL
+                  AND (SELECT MAX(a.attempt_no) FROM delivery_attempts a WHERE a.shipment_id = s.id) = ?
+                  AND EXISTS (SELECT 1 FROM delivery_attempts a WHERE a.shipment_id = s.id
+                              AND a.attempt_no = ? AND a.result_code = 'failed' AND a.ended_at IS NOT NULL)
+                  AND NOT EXISTS (SELECT 1 FROM delivery_attempts a WHERE a.shipment_id = s.id AND a.result_code IS NULL)
+                """).params(id, attempts, attempts).update();
+    }
+
+    /** Kiểm giờ hẹn trong UPDATE để yêu cầu trước giờ không thể mở lần giao mới. */
+    public int startDelivery(long id, long staffId, String fromStatus) {
+        return jdbc.sql("""
+                UPDATE shipments
+                SET status_code = 'in_transit'
+                WHERE id = ?
+                  AND status_code = ?
+                  AND (status_code = 'handed_over' OR (status_code = 'rescheduled' AND rescheduled_at <= NOW(3)))
+                  AND delivery_staff_id = ?
+                  AND assigned_at IS NOT NULL
+                  AND handed_over_at IS NOT NULL
+                  AND handed_over_at >= assigned_at""")
+                .params(id, fromStatus, staffId).update();
     }
 
     // ---------- Lần giao ----------

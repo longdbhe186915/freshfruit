@@ -9,7 +9,7 @@
 <head th:replace="~{layout/admin :: head('Thông báo')}"></head>
 <body data-page="notifications">
 <div class="admin-shell"><aside th:replace="~{layout/admin :: sidebar('staff-thong-bao')}"></aside><div class="admin-main"><header th:replace="~{layout/admin :: header('Thông báo')}"></header><main class="admin-content">
-    <div class="page-head"><div><h1>Thông báo</h1></div><button class="btn btn-outline" type="button" data-read-all>Đánh dấu tất cả đã đọc</button></div>
+    <div class="page-head"><div><h1>Thông báo</h1></div><div class="row row-wrap"><a th:href="@{/staff/tong-quan}" class="btn btn-outline">Về tổng quan</a><button class="btn btn-outline" type="button" data-read-all>Đánh dấu tất cả đã đọc</button></div></div>
     <section class="notification-list" aria-label="Danh sách thông báo"><p class="card empty-state">Đang tải thông báo...</p></section>
 </main></div></div>
 <th:block th:replace="~{layout/admin :: scripts}"></th:block>

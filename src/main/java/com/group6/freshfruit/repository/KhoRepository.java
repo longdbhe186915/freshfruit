@@ -57,6 +57,14 @@ public class KhoRepository {
         return key.getKey().longValue();
     }
 
+    public long insertReturnDoc(long shopId,long orderId,String docNo,String reason,long actor) {
+        var key=new GeneratedKeyHolder();
+        jdbc.sql("INSERT INTO stock_documents (shop_id,order_id,doc_no,doc_type_code,reason,created_by) VALUES (?,?,?,'return_in',?,?)")
+                .params(shopId,orderId,docNo,reason,actor).update(key);
+        return key.getKey().longValue();
+    }
+    public void restoreDepleted(long id){jdbc.sql("UPDATE lots SET status_code='passed' WHERE id=? AND status_code='depleted'").param(id).update();}
+
     public void insertLine(long docId, long lotId, Long variantId, int quantityDelta, BigDecimal kgDelta, BigDecimal cost) {
         jdbc.sql("""
                 INSERT INTO stock_document_lines (document_id, lot_id, variant_id, quantity_delta, kg_delta, unit_cost_snapshot)

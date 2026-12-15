@@ -21,13 +21,15 @@
             <div class="nav-label">Shop Owner</div>
             <a th:href="@{/shop-owner/tong-quan}" class="nav-item" th:classappend="${active == 'owner-tong-quan'} ? 'active' : ''">Tổng quan</a>
             <a th:href="@{/shop-owner/don-hang}" class="nav-item" th:classappend="${active == 'owner-don-hang'} ? 'active' : ''">Duyệt đơn</a>
-            <a th:href="@{/shop-owner/ngoai-le-thanh-toan}" class="nav-item" th:classappend="${active == 'owner-ngoai-le'} ? 'active' : ''">Ngoại lệ thanh toán</a>
+            <a th:href="@{/shop-owner/giao-hang}" class="nav-item" th:classappend="${active == 'owner-giao-hang'} ? 'active' : ''">Giao hàng</a>
+            <a th:href="@{/shop-owner/hoan-tien}" class="nav-item" th:classappend="${active == 'owner-hoan-tien'} ? 'active' : ''">Hoàn tiền</a>
             <a th:href="@{/shop-owner/khieu-nai}" class="nav-item" th:classappend="${active == 'owner-khieu-nai'} ? 'active' : ''">Khiếu nại</a>
             <a th:href="@{/shop-owner/danh-gia}" class="nav-item" th:classappend="${active == 'owner-danh-gia'} ? 'active' : ''">Đánh giá</a>
             <a th:href="@{/shop-owner/khuyen-mai}" class="nav-item" th:classappend="${active == 'owner-khuyen-mai'} ? 'active' : ''">Khuyến mãi</a>
             <a th:href="@{/shop-owner/combo}" class="nav-item" th:classappend="${active == 'owner-combo'} ? 'active' : ''">Combo</a>
             <a th:href="@{/shop-owner/chien-dich}" class="nav-item" th:classappend="${active == 'owner-chien-dich'} ? 'active' : ''">Chiến dịch</a>
             <a th:href="@{/shop-owner/cau-hinh-diem}" class="nav-item" th:classappend="${active == 'owner-cau-hinh-diem'} ? 'active' : ''">Quy tắc điểm thưởng</a>
+            <a th:href="@{/shop-owner/cau-hinh-ban-hang}" class="nav-item" th:classappend="${active == 'owner-cau-hinh-ban-hang'} ? 'active' : ''">Giờ mở cửa</a>
             <a th:href="@{/shop-owner/danh-muc}" class="nav-item" th:classappend="${active == 'owner-danh-muc'} ? 'active' : ''">Danh mục</a>
             <a th:href="@{/shop-owner/san-pham}" class="nav-item" th:classappend="${active == 'owner-san-pham'} ? 'active' : ''">Sản phẩm</a>
             <a th:href="@{/shop-owner/bien-the}" class="nav-item" th:classappend="${active == 'owner-bien-the'} ? 'active' : ''">Biến thể và giá</a>
@@ -73,7 +75,6 @@
             <div class="nav-label">Quản trị hệ thống</div>
             <a th:href="@{/admin/tai-khoan}" class="nav-item" th:classappend="${active == 'accounts'} ? 'active' : ''">Tài khoản và phân quyền</a>
             <a th:href="@{/admin/khach-hang}" class="nav-item" th:classappend="${active == 'customers'} ? 'active' : ''">Khách hàng</a>
-            <a th:href="@{/admin/cau-hinh-ban-hang}" class="nav-item" th:classappend="${active == 'sales-settings'} ? 'active' : ''">Cấu hình bán hàng</a>
         </th:block>
 
         <div class="nav-label">Khác</div>

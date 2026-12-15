@@ -1,5 +1,7 @@
 # API dự án CRMS
 
+Luồng nhận hàng hoàn và hoàn tiền thủ công mới: [HOAN-TIEN-DEMO.md](../HOAN-TIEN-DEMO.md). API, quyền, dữ liệu và giới hạn mô tả trong tài liệu này; chỉ chủ shop được duyệt/xác nhận hoàn tiền. Nhận hoàn cho kho/chủ shop, khách chỉ đọc phiếu thuộc đơn của mình. Chạy migration `tools/db/20261215-manual-refunds.sql` trước khi chạy phiên bản mới.
+
 Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết một lần, phần khác gọi lại.
 
 ## Quy ước
@@ -145,30 +147,31 @@ Hiện có: `GET /api/san-pham` công khai, trả mảng `{id, ten, mo_ta, danh_
 
 | Method và đường dẫn                              | Làm gì                                                                        |
 |--------------------------------------------------|-------------------------------------------------------------------------------|
-| GET `/api/gio-hang`                              | Xem giỏ, báo đổi giá / ngừng bán                                              |
+| GET `/api/gio-hang`                              | Xem giỏ, báo đổi giá / ngừng bán. Khách chưa đăng nhập dùng giỏ theo cookie `ff_guest`; trả thêm `can_hoi_gop`, `so_dong_gio_tam` khi cần hỏi gộp |
 | POST `/api/gio-hang/dong`                        | Thêm SKU hoặc combo                                                           |
 | PATCH `/api/gio-hang/dong/{id}`                  | Sửa số lượng                                                                  |
 | DELETE `/api/gio-hang/dong/{id}`                 | Xóa dòng                                                                      |
 | DELETE `/api/gio-hang`                           | Xóa toàn bộ giỏ                                                               |
 | POST `/api/gio-hang/dong/{id}/chap-nhan-gia-moi` | Chấp nhận giá mới                                                             |
-| GET `/api/dat-hang/khung-gio`                    | Khung giờ giao còn chỗ                                                        |
-| POST `/api/dat-hang/tinh-tam`                    | Kiểm giỏ, phí ship, voucher, điểm, tổng tiền (gọi khi mở và khi đổi lựa chọn) |
-| POST `/api/don-hang`                             | Đặt đơn (chống trùng)                                                         |
-| GET `/api/don-hang` ★                            | Đơn của tôi + lịch sử mua (gomDonGuest=true để lấy đơn Guest trùng SĐT)       |
-| GET `/api/don-hang/{id}` ★                       | Chi tiết + timeline, hạn giữ hàng (cả màn đặt thành công)                     |
+| POST `/api/gio-hang/gop`                         | Khách đã đăng nhập chọn `{lua_chon: "gop" \| "bo"}` cho giỏ tạm (sau khi được hỏi) |
+| GET `/api/dat-hang/ngay-giao?dia_chi_id=`        | Các ngày từ hôm nay tới +7: `[{ngay, chon_duoc, ly_do?}]`, `ly_do`: `chua_du_ngay_chuan_bi`, `qua_gio_hom_nay`, `het_cho`. Không chọn giờ. Ngoài giờ mở cửa: 409 `STORE_CLOSED` |
+| POST `/api/dat-hang/tinh-tam`                    | `{dia_chi_id, ngay_giao?, voucher_id?, diem_su_dung?}`: kiểm giỏ, phí ship, voucher, điểm, tổng tiền (gọi khi mở và khi đổi địa chỉ, ngày, voucher, điểm, giỏ). Trả thêm `loai_don` (`le`\|`lo`), `phi_co_ban`, `phu_phi_lo`, `con_thieu_de_mien_phi`, `giai_thich`. Lỗi: 400 `ngay_giao`, 409 `DELIVERY_DATE_FULL`, 409 `STORE_CLOSED` |
+| POST `/api/don-hang`                             | `{dia_chi_id, ngay_giao, phuong_thuc: cod\|online, khoa_chong_trung, voucher_id?, diem_su_dung?}` -> `{id}`. Đặt đơn COD hoặc online (chống trùng); phí ship ghi vào `ship_fee_snapshot`; `khung_gio_id` gửi lên thì bỏ qua. Lỗi: 400 `ngay_giao`, 409 `DELIVERY_DATE_FULL`, 409 `STORE_CLOSED` |
+| GET `/api/don-hang` ★                            | Đơn của tôi + lịch sử mua (gomDonGuest=true để lấy đơn Guest trùng SĐT); mỗi dòng có `phuong_thuc`, `han_thanh_toan` (ISO UTC, vd `2026-12-15T03:20:05Z`; null với COD); dòng `don_guest: true` chỉ có `ma, ngay_dat, ngay_giao, tong_tien, trang_thai` |
+| GET `/api/don-hang/{id}` ★                       | Chi tiết + timeline, `han_thanh_toan` (ISO UTC), dòng combo có `combo_id` và `thanh_phan: [{ten, sku, so_luong}]` (theo combo hiện tại) |
 | POST `/api/don-hang/{id}/huy`                    | Hủy đơn                                                                       |
 | POST `/api/don-hang/{id}/xac-nhan-da-nhan`       | Xác nhận đã nhận                                                              |
-| POST `/api/thanh-toan/tao-link`                  | Tạo link thanh toán, dùng cả khi trả lại (hủy giao dịch cũ)                   |
-| POST `/api/thanh-toan/ipn`                       | Cổng thanh toán gọi về (kiểm chữ ký)                                          |
-| GET `/api/thanh-toan/ket-qua`                    | Kết quả đọc từ DB                                                             |
+| POST `/api/thanh-toan/tao-link`                  | `{don_hang_id}` -> `{ma_giao_dich, url}`: tạo `payment_transactions` (`gateway_code` = `vnpay`, mã kỹ thuật vì FK lookup chỉ có `vnpay`/`momo`) và trả URL trang cổng FreshFruit Pay (mô phỏng) `/thanh-toan/gia-lap?ma=`; dùng cả khi trả lại |
+| POST `/api/thanh-toan/gia-lap/{ma}`              | Cổng FreshFruit Pay (mô phỏng) báo kết quả `{ket_qua: "thanh_cong" \| "that_bai"}`; đi qua cùng hàm xử lý kết quả mà cổng thật sẽ dùng |
+| GET `/api/thanh-toan/ket-qua?ma=`                | Kết quả đọc từ DB, không ghi gì; `han` (giờ VN, hiển thị), `han_thanh_toan` (ISO UTC, đếm ngược) |
 | GET `/api/quan-tri/don-hang?trangThai=` ★        | Danh sách đơn theo trạng thái (chờ duyệt, đã xuất...)                         |
 | GET `/api/quan-tri/don-hang/{id}` ★              | Chi tiết đơn, khách, thanh toán                                               |
 | POST `/api/quan-tri/don-hang/{id}/duyet`         | Duyệt đơn                                                                     |
 | POST `/api/quan-tri/don-hang/{id}/tu-choi`       | Từ chối đơn kèm lý do                                                         |
-| GET `/api/quan-tri/ngoai-le`                     | Giao dịch ngoại lệ                                                            |
-| POST `/api/quan-tri/ngoai-le/{id}/xu-ly`         | Đánh dấu đã xử lý                                                             |
+| ~~GET `/api/quan-tri/ngoai-le`~~                 | Bỏ (15/12): màn ngoại lệ thanh toán ngoài phạm vi; giao dịch vẫn ghi `exception_code` |
+| ~~POST `/api/quan-tri/ngoai-le/{id}/xu-ly`~~     | Bỏ (15/12), như trên                                                          |
 | POST `/api/quan-tri/tac-vu/huy-don-qua-han`      | Chạy ngay hủy đơn quá hạn                                                     |
-| POST `/api/quan-tri/tac-vu/tu-hoan-tat-don`      | Chạy ngay tự hoàn tất đơn                                                     |
+| POST `/api/quan-tri/tac-vu/tu-hoan-tat-don`      | Chạy ngay tự hoàn tất đơn (làm nếu còn thời gian)                             |
 
 ## Voucher, điểm, combo, chiến dịch
 
@@ -271,6 +274,9 @@ Hiện có: `GET /api/san-pham` công khai, trả mảng `{id, ten, mo_ta, danh_
 | POST `/api/quan-tri/van-don/{id}/giao-lai`     | Hẹn giao lại                             |
 | POST `/api/quan-tri/van-don/{id}/hoan-kho`     | Chuyển chờ hoàn                          |
 
+Hẹn giao lại: xem `../NGOC-DELIVERY-RESCHEDULE.md`. Body `{hen_lai_luc, ly_do, lan_giao}`; chỉ kho/chủ shop, CSRF; `failed -> rescheduled`, giữ nhân viên hiện tại. Bắt đầu giao chỉ từ `handed_over` hoặc `rescheduled` đã đến lịch, không từ `failed` trực tiếp.
+Yêu cầu hoàn kho: xem `../NGOC-DELIVERY-RETURN.md`. Body `{ly_do, lan_giao}`; chỉ kho/chủ shop, CSRF; `failed -> returning`, giữ nguyên người giao, lịch sử giao/COD và không ghi `returned_at`.
+
 ## Khiếu nại
 
 | Method và đường dẫn                                 | Làm gì                                    |
@@ -310,6 +316,8 @@ Hiện có: `GET /api/san-pham` công khai, trả mảng `{id, ten, mo_ta, danh_
 | PATCH `/api/thong-bao/doc-tat-ca`  | Đọc tất cả                 |
 | GET `/api/quan-tri/cau-hinh`       | Xem cấu hình cửa hàng      |
 | PUT `/api/quan-tri/cau-hinh`       | Lưu cấu hình               |
+| GET `/api/quan-tri/cau-hinh/gio-mo-cua` | Giờ mở, đóng cửa `{gio_mo, gio_dong}` (chủ shop) |
+| PUT `/api/quan-tri/cau-hinh/gio-mo-cua` | Lưu `{gio_mo, gio_dong}` dạng `HH:mm`, giờ mở trước giờ đóng (chủ shop) |
 
 ## Nhóm cần chốt
 
@@ -346,24 +354,31 @@ Quyền: GET `/api/quan-tri/**` cho Shop Owner và Staff; ghi chỉ Shop Owner.
 
 ## Đã làm: giỏ hàng, đơn hàng, xuất kho, giao hàng
 
-Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng Việt; chưa có voucher, điểm thưởng, thanh toán online (cần khóa VNPay), đơn Guest.
+Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng Việt; đã có voucher, điểm thưởng, thanh toán online mô phỏng FreshFruit Pay; chưa có đơn Guest.
 
 | Endpoint | Ai dùng | Nội dung |
 |---|---|---|
 | GET `/api/ho-so/tuy-chon-giao-hang` | khách | `{vung[{id,ten,phi_ship,mien_phi_tu,dung_khung_gio,so_ngay_chuan_bi}], khung_gio[{id,tu,den}]}` |
 | GET/POST `/api/ho-so/dia-chi`, PATCH/DELETE `/{id}`, PATCH `/{id}/mac-dinh` | khách | Body thêm/sửa: `{ten_nguoi_nhan, sdt, dia_chi, vung_id}` |
-| GET `/api/gio-hang` | khách | Dòng: `{id, sku_id, ten, so_luong, gia_luc_them, gia_hien_tai, con_ban, ton_kha_dung}` |
+| GET `/api/gio-hang` | khách | `{dong, can_hoi_gop, so_dong_gio_tam}`; mỗi dòng `{id, sku_id, combo_id, ten, so_luong, gia_luc_them, gia_hien_tai, con_ban, ton_kha_dung}` |
 | POST `/api/gio-hang/dong` | khách | `{sku_id, so_luong}` cộng dồn; lỗi 409 nếu ngừng bán hoặc vượt tồn |
 | PATCH/DELETE `/api/gio-hang/dong/{id}`, DELETE `/api/gio-hang`, POST `/api/gio-hang/chap-nhan-gia-moi` | khách | Đổi số lượng `{so_luong}`, xóa, xóa hết, nhận giá mới |
-| POST `/api/don-hang` | khách | `{dia_chi_id, khung_gio_id?, ngay_giao, phuong_thuc: cod|online, khoa_chong_trung}` -> `{id}`. Giữ tồn theo lô hạn gần nhất |
+| POST `/api/don-hang` | khách | `{dia_chi_id, ngay_giao, phuong_thuc: cod|online, khoa_chong_trung, voucher_id?, diem_su_dung?}` -> `{id}`. Giữ tồn theo lô hạn gần nhất; không còn `khung_gio_id` |
 | GET `/api/don-hang`, `/{id}` | khách | Danh sách; chi tiết kèm `dong[]`, `lich_su[]` |
 | POST `/api/don-hang/{id}/huy` `{ly_do}`, `/xac-nhan-da-nhan` | khách | Hủy khi chưa duyệt (nhả hàng); xác nhận khi đã giao |
 | GET `/api/quan-tri/don-hang?trangThai=`, `/{id}` | shop, kho | Danh sách, chi tiết |
 | POST `/api/quan-tri/don-hang/{id}/duyet`, `/tu-choi` `{ly_do}` | chủ shop | Từ chối nhả hàng đang giữ |
 | GET `/api/quan-tri/hang-doi-xuat`, `/don-hang/{id}/phieu-nhat` | kho | Đơn chờ xuất; dòng cần nhặt theo lô |
 | POST `/api/quan-tri/don-hang/{id}/xuat-kho` | kho | `{quet:[{lo_id, ma_qr}]}` mã QR phải khớp từng lô; ghi phiếu xuất, đơn sang đã xuất kho, tạo vận đơn |
-| GET `/api/quan-tri/van-don?trangThai=`, `/nhan-vien-giao-hang` | kho | Vận đơn; nhân viên giao đang hoạt động |
+| GET `/api/quan-tri/van-don?trangThai=`, `/nhan-vien-giao-hang` | kho | Vận đơn (kèm `phan_cong_luc`, `ban_giao_luc`, `hen_lai_luc`, `yeu_cau_hoan_ly_do`, `yeu_cau_hoan_boi`, `yeu_cau_hoan_luc`); nhân viên giao đang hoạt động |
 | POST `/api/quan-tri/van-don/{id}/phan-cong` | kho | `{nhan_vien_id}` |
-| GET `/api/giao-hang` | nhân viên giao | Vận đơn của tôi |
-| POST `/api/giao-hang/{id}/bat-dau`, `/hoan-tat` | nhân viên giao | Kết quả `{ket_qua: success|failed, ly_do_that_bai?, anh[], ghi_chu}`; thành công cần ảnh, thất bại cần lý do; COD thành công thì ghi đã thu |
+| POST `/api/quan-tri/van-don/{id}/ban-giao` | shop, kho | `{nhan_vien_id, phan_cong_luc}` chụp từ hộp xác nhận (mốc ISO UTC đầy đủ); UPDATE chỉ khi người giao và mốc phân công còn khớp. Chuyển `assigned -> handed_over`, ghi `handed_over_at`; trả `{ok: true}`, thiếu/sai payload 400, thiếu vận đơn 404, đã đổi phân công/sai trạng thái/trùng 409 |
+| POST `/api/quan-tri/van-don/{id}/giao-lai` | shop, kho | `{hen_lai_luc, ly_do, lan_giao}`; hẹn giờ tương lai cho vận đơn `failed -> rescheduled`, giữ nhân viên hiện tại, gửi thông báo cho người giao |
+| POST `/api/quan-tri/van-don/{id}/hoan-kho` | shop, kho | `{ly_do, lan_giao}` (`ly_do` bắt buộc 1–500 ký tự, `lan_giao` > 0); chuyển `failed -> returning` nếu snapshot `lan_giao` và trạng thái khớp, lưu thông báo `delivery_return_requested` cho người giao trong cùng transaction; trả `{ok: true}`, sai input 400, thiếu vận đơn 404, sai trạng thái/snapshot cũ/trùng 409 |
+| GET `/api/giao-hang` | nhân viên giao | Vận đơn của tôi (kèm `phan_cong_luc`, `ban_giao_luc`, `hen_lai_luc`, `yeu_cau_hoan_ly_do`, `yeu_cau_hoan_boi`, `yeu_cau_hoan_luc`) |
+| GET `/api/quan-tri/van-don/{id}` | shop, kho | `{van_don, dong_hang[], lich_su[]}`; chi tiết vận đơn và lịch sử từng lần giao |
+| GET `/api/giao-hang/{id}` | nhân viên giao | Cùng cấu trúc chi tiết; chỉ vận đơn được phân công cho chính người gọi, sai người/không tồn tại trả 404; xem được cả vận đơn đã giao |
+| POST `/api/giao-hang/{id}/bat-dau`, `/hoan-tat` | nhân viên giao | `bat-dau`: chỉ từ `handed_over` hoặc `rescheduled` đã đến giờ của chính người giao (assigned/failed/trước giờ trả 409). `hoan-tat`: `{ket_qua: success|failed, ly_do_that_bai?, anh[], ghi_chu?, cod_thu?}`; thành công cần ảnh, COD bắt buộc cod_thu đúng tổng đơn từ DB; online/thất bại không gửi cod_thu. Sai tiền/thiếu ảnh trả 400, không đổi trạng thái; gửi trùng trả 409. Chi tiết: docs/NGOC-DELIVERY-COD.md |
 | POST `/api/giao-hang/anh` | nhân viên giao | multipart `file` -> `{url}` |
+
+Lịch sử chi tiết: `lan_giao`, `bat_dau`, `ket_thuc`, `ket_qua`, `ly_do_that_bai`, `cod_thu`, `anh[]`, `ghi_chu`, `nhan_vien`, xếp lần giao mới nhất trước. Mốc thời gian là ISO UTC có `Z`; giá trị chưa ghi nhận là `null`, ảnh chưa có là `[]`. `dong_hang[]` hỗ trợ cả SKU và combo. Màn chi tiết dùng `?id={id}` tại `/staff/giao-hang`, `/shop-owner/giao-hang` và `/field-staff/giao-hang`. Phạm vi và kiểm tra: `docs/NGOC-DELIVERY-DETAIL.md`.

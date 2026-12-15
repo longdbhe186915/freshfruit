@@ -15,6 +15,7 @@ import com.group6.freshfruit.repository.ProductImageRepository;
 import com.group6.freshfruit.repository.ProductRepository;
 import com.group6.freshfruit.repository.VariantPriceRepository;
 import com.group6.freshfruit.repository.ProductVariantRepository;
+import com.group6.freshfruit.repository.ProductVariantRepository.SellableLot;
 import com.group6.freshfruit.util.ImageStorage;
 import com.group6.freshfruit.util.TextSearch;
 import java.math.BigDecimal;
@@ -85,20 +86,12 @@ public class ProductService {
                         VariantPriceRepository.CurrentPriceRow::getPrice));
         var imagesByProduct = images.findByProductIdInOrderByProductIdAscIdAsc(productIds).stream()
                 .collect(Collectors.groupingBy(ProductImage::getProductId));
+        var stock = stockByVariant(variantIds);
 
-        return availableProducts.stream().map(product -> {
-            var cheapest = variantsByProduct.getOrDefault(product.getId(), List.of()).stream()
-                    .filter(v -> currentPrices.containsKey(v.getId()))
-                    .min(Comparator.comparing(v -> currentPrices.get(v.getId())));
-            if (cheapest.isEmpty()) return null;
-            var variant = cheapest.get();
-            return new ShopProductDto(product.getId(), product.getName(), product.getDescription(),
-                    product.getCategory().getId(), product.getCategory().getName(),
-                    primaryImage(imagesByProduct.getOrDefault(product.getId(), List.of())),
-                    currentPrices.get(variant.getId()),
-                    variant.getQuantity().stripTrailingZeros().toPlainString() + " " + variant.getUnit().getCode(),
-                    variant.getId(), List.copyOf(product.getSeasons() == null ? Set.of() : product.getSeasons()));
-        }).filter(Objects::nonNull)
+        return availableProducts.stream().map(product -> shopDto(product,
+                        variantsByProduct.getOrDefault(product.getId(), List.of()), currentPrices, stock,
+                        imagesByProduct.getOrDefault(product.getId(), List.of()), false))
+                .filter(Objects::nonNull)
                 .filter(p -> TextSearch.khopMotTrong(tuKhoa, p.ten(), p.ten_danh_muc()))
                 .toList();
     }
@@ -118,19 +111,36 @@ public class ProductService {
     }
 
     private ShopProductDto toStoreDto(Product product) {
-        record Priced(ProductVariant variant, BigDecimal price) {}
-        return variants.findByProduct_IdOrderById(product.getId()).stream()
-                .filter(ProductVariant::isOnSale)
-                .flatMap(variant -> prices.currentPrice(variant.getId())
-                        .stream().map(price -> new Priced(variant, price)))
-                .min(Comparator.comparing(Priced::price))
-                .map(candidate -> new ShopProductDto(product.getId(), product.getName(),
-                        product.getDescription(), product.getCategory().getId(), product.getCategory().getName(),
-                        primaryImage(images.findByProductIdOrderById(product.getId())), candidate.price(),
-                        candidate.variant().getQuantity().stripTrailingZeros().toPlainString() + " "
-                                + candidate.variant().getUnit().getCode(), candidate.variant().getId(),
-                        List.copyOf(product.getSeasons() == null ? Set.of() : product.getSeasons())))
-                .orElse(null);
+        var selling = variants.findSellingByProductIds(List.of(product.getId()));
+        var ids = selling.stream().map(ProductVariant::getId).toList();
+        var current = ids.isEmpty() ? Map.<Long, BigDecimal>of() : prices.currentPrices(ids).stream()
+                .collect(Collectors.toMap(VariantPriceRepository.CurrentPriceRow::getVariantId,
+                        VariantPriceRepository.CurrentPriceRow::getPrice));
+        return shopDto(product, selling, current, stockByVariant(ids),
+                images.findByProductIdOrderById(product.getId()), true);
+    }
+
+    private Map<Long, List<SellableLot>> stockByVariant(List<Long> ids) {
+        if (ids.isEmpty()) return Map.of();
+        return variants.sellableLots(ids, StorefrontStock.today()).stream()
+                .collect(Collectors.groupingBy(SellableLot::getVariantId));
+    }
+
+    private ShopProductDto shopDto(Product product, List<ProductVariant> selling, Map<Long, BigDecimal> currentPrices,
+                                  Map<Long, List<SellableLot>> stock, List<ProductImage> photos, boolean detail) {
+        var choices = selling.stream().filter(v -> currentPrices.containsKey(v.getId())).map(v -> {
+            var available = StorefrontStock.variant(stock.getOrDefault(v.getId(), List.of()));
+            return new ShopProductDto.Variant(v.getId(),
+                    v.getQuantity().stripTrailingZeros().toPlainString() + " " + v.getUnit().getCode(),
+                    currentPrices.get(v.getId()), available.quantity(), available.expiry());
+        }).sorted(Comparator.comparing((ShopProductDto.Variant v) -> v.so_luong_con_ban() <= 0)
+                .thenComparing(ShopProductDto.Variant::gia)).toList();
+        if (choices.isEmpty()) return null;
+        var first = choices.getFirst();
+        return new ShopProductDto(product.getId(), product.getName(), product.getDescription(),
+                product.getCategory().getId(), product.getCategory().getName(), primaryImage(photos),
+                first.gia(), first.quy_cach(), first.sku_id(), List.copyOf(product.getSeasons() == null
+                ? Set.of() : product.getSeasons()), first.so_luong_con_ban() <= 0, detail ? choices : List.of());
     }
 
     private static String primaryImage(List<ProductImage> list) {

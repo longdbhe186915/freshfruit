@@ -151,7 +151,22 @@ Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết m�
 | GET `/api/combo/{id}`             | Chi tiết combo, so giá mua lẻ                   |
 | GET `/api/cua-hang/trang-thai` ★  | Cửa hàng đang mở/đóng                           |
 
-Hiện có: `GET /api/san-pham` công khai, trả mảng `{id, ten, mo_ta, danh_muc_id, ten_danh_muc, anh, gia, quy_cach}` của mọi sản phẩm đang bán (`gia`, `quy_cach` theo biến thể rẻ nhất). Chưa có tìm, lọc, phân trang, tồn khả dụng, `/api/san-pham/{id}`.
+Hiện có: `GET /api/san-pham` công khai, nhận `tuKhoa` tùy chọn và trả danh sách sản phẩm đang bán. `GET /api/san-pham/{id}` trả chi tiết sản phẩm công khai theo ID.
+
+Gợi ý trên trang chủ (đề xuất): dùng danh sách từ `GET /api/san-pham` đã tải, lọc tên khi khách nhập và mở `/san-pham/{id}` khi chọn. Hợp đồng API giữ nguyên.
+
+Tồn và chi tiết catalog:
+
+- `GET /api/san-pham` và `GET /api/combo/cong-khai`: mỗi mục có thêm `het_hang`. Mục còn niêm yết vẫn xuất hiện khi hết hàng.
+- `GET /api/san-pham/{id}` trả `sku_id`, `gia`, `quy_cach` của SKU có giá thấp nhất còn hàng. Nếu hết hàng toàn bộ, vẫn hiển thị giá thấp nhất đang niêm yết. Trang chi tiết lấy `so_luong_con_ban` và `han_gan_nhat` từ phần tử `bien_the` có cùng `sku_id`. Giá lấy từ `v_current_prices`. Tồn gồm gói khả dụng và gói đóng thêm được từ lô đạt còn hạn. Hạn gần nhất chỉ xét lô cấp được ít nhất một gói.
+- `GET /api/combo/{id}`: trả thông tin công khai, `thanh_phan` kèm quy cách và số gói trong combo, `so_luong_con_ban`, `han_gan_nhat`, `het_hang`. Hạn trả theo `YYYY-MM-DD` hoặc null; mục không công khai trả 404.
+
+Bộ chọn địa chỉ trong hồ sơ và thanh toán
+
+- Khi thêm hoặc sửa, `dia_chi` phải có số nhà và tên đường/phố hoặc tên thôn, xóm, ấp, bản. Chỉ nhập số nhà như `12` trả HTTP 400 với `field=dia_chi` trước khi ghép xã/phường.
+- `GET /api/ho-so/danh-muc-dia-chi` trả `tinh` và `xa_giao` cho cả hai màn hình. Thanh toán dùng thêm `tuy-chon-giao-hang` để ước tính phí giao.
+- `POST /api/ho-so/dia-chi` và `PATCH /api/ho-so/dia-chi/{id}` nhận `tinh_ma`, `xa_ma`, địa chỉ tự nhập và thông tin người nhận. Server tra vùng từ mã hành chính, trả 400 nếu ngoài vùng hoặc mã không khớp. API vẫn hỗ trợ `vung_id` cho các phiên bản cũ.
+- Danh mục đóng gói tại `src/main/resources/vietnam-addresses.tsv`, lấy mã và tên từ [Province Open API v2](https://provinces.open-api.vn/). Vùng cấp cuối đang mở có tên trùng tên hành chính đầy đủ thì áp dụng cho đơn vị đó. Vùng cấp cuối `Hà Nội` hoặc `Hà Nội (demo)` áp dụng toàn thành phố. Tên quận hoặc vùng tùy chỉnh cần đối chiếu với danh mục trước khi bật trong hồ sơ.
 
 ## Giỏ hàng, đặt hàng, thanh toán
 

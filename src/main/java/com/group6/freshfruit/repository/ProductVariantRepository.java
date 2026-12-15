@@ -1,6 +1,8 @@
 package com.group6.freshfruit.repository;
 
 import com.group6.freshfruit.entity.ProductVariant;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -25,4 +27,30 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
             SELECT (SELECT COUNT(*) FROM stock_document_lines WHERE variant_id = :id)
                  + (SELECT COUNT(*) FROM order_items WHERE variant_id = :id)""", nativeQuery = true)
     long usageCount(@Param("id") Long variantId);
+
+    interface SellableLot {
+        long getVariantId();
+        long getLotId();
+        LocalDate getExpiry();
+        long getPacked();
+        BigDecimal getRawKg();
+        BigDecimal getPackKg();
+    }
+
+    @Query(value = """
+            SELECT v.id AS variantId, lt.id AS lotId, lt.expires_on AS expiry,
+                   GREATEST(0, COALESCE(s.available, 0)) AS packed,
+                   CASE WHEN lt.unit_cost_per_kg IS NULL THEN 0
+                        ELSE GREATEST(0, COALESCE(fn_lot_raw_kg(lt.id), 0)) END AS rawKg,
+                   v.quantity * wu.factor_to_kg AS packKg
+            FROM product_variants v
+            JOIN products p ON p.id = v.product_id
+            JOIN weight_units wu ON wu.id = v.weight_unit_id
+            JOIN lots lt ON lt.product_id = p.id
+            LEFT JOIN v_stock_by_lot_variant s ON s.lot_id = lt.id AND s.variant_id = v.id
+            WHERE v.id IN :ids AND p.status_code = 'on_sale' AND v.status_code = 'on_sale'
+              AND lt.status_code = 'passed' AND lt.expires_on >= :today
+            ORDER BY lt.expires_on, lt.id, v.id
+            """, nativeQuery = true)
+    List<SellableLot> sellableLots(@Param("ids") List<Long> ids, @Param("today") LocalDate today);
 }

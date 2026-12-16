@@ -1,6 +1,7 @@
 package com.group6.freshfruit.controller;
 
 import com.group6.freshfruit.dto.CostPriceRequest;
+import com.group6.freshfruit.dto.SalesPausedRequest;
 import com.group6.freshfruit.service.BatchService;
 import jakarta.validation.Valid;
 import java.util.Map;
@@ -42,6 +43,13 @@ class BatchController {
     @PatchMapping("/lo/{id}")
     Object setCost(@PathVariable Long id, @Valid @RequestBody CostPriceRequest form) {
         service.setCost(id, form);
+        return Map.of("ok", true);
+    }
+
+    /** Chủ shop tạm dừng hoặc mở bán lại một lô; đơn mới không lấy hàng từ lô đang dừng. Hạn dùng vẫn chạy. */
+    @PatchMapping("/lo/{id}/tam-dung")
+    Object setSalesPaused(@PathVariable Long id, @Valid @RequestBody SalesPausedRequest form) {
+        service.setSalesPaused(id, form.tam_dung());
         return Map.of("ok", true);
     }
 

@@ -53,6 +53,13 @@ public class BatchService {
         }
     }
 
+    public void setSalesPaused(long id, boolean paused) {
+        find(id);
+        if (lots.setSalesPaused(id, paused) == 0) {
+            throw ApiException.conflict("tam_dung", "Chỉ lô còn dùng được mới tạm dừng hoặc mở bán lại được.");
+        }
+    }
+
     public Map<String, Object> lockExpired() {
         return Map.of("so_lo_khoa", lots.lockExpired());
     }

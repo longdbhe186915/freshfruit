@@ -65,7 +65,12 @@
 
 ## Chi tiết tồn kho theo sản phẩm (16/12/2026)
 - [x] `GET /ton-kho/san-pham/{id}/chi-tiet` (`InventoryController` -> `InventoryService.productDetail` -> `InventoryRepository`), trang `/shop-owner/chi-tiet-ton-kho` và `/staff/chi-tiet-ton-kho` (`shared/chi-tiet-ton-kho.js`), nút "Chi tiết" ở thẻ sản phẩm trong `shared/ton-kho.js`. Chủ shop thấy doanh thu, giá vốn, lãi; nhân viên không. Test phân quyền (7) và test DB chỉ đọc (3) qua. Chưa xem trên trình duyệt.
-- [ ] Demo biên lãi dự kiến (chỉ chủ shop) trong `shared/chi-tiet-ton-kho.js`: giá vốn gói từng lô, giá vốn bình quân tồn, cảnh báo dưới ngưỡng lãi tối thiểu (ngưỡng lưu ở trình duyệt, chưa ghi DB). Chưa xem trên trình duyệt; chờ chủ shop chốt ngưỡng chung hay theo quy cách.
+- [x] Đã bỏ phần biên lãi (%) và ngưỡng lãi tối thiểu khỏi `shared/chi-tiet-ton-kho.js` theo chủ shop; còn giá vốn gói, giá vốn bình quân tồn, doanh thu, giá vốn, lãi bằng tiền.
+- [x] Tắt biến thể cuối cùng đang bán thì sản phẩm tự chuyển `off_sale` (`ProductVariantService.setSelling`), test trong `CategoryRuleTest`. Bật lại biến thể không tự mở bán sản phẩm.
+- [x] Chặn vai trò khác khách mua hàng: `SecurityConfig` đặt `hasRole("CUSTOMER")` cho đặt đơn, thanh toán, đơn của tôi, voucher, điểm, địa chỉ; giỏ chỉ mở cho khách chưa đăng nhập và khách hàng. Test trong `OrderApiPermissionTest`. Chưa ẩn nút Giỏ hàng/Tài khoản ở header cho vai trò khác.
+- [x] Bỏ bán theo gam: `ProductVariantService` từ chối đơn vị `g` khi tạo/sửa và bỏ `g` khỏi danh sách đơn vị; dữ liệu mẫu `SampleProducts` đổi 500 g thành 0,5 kg. Biến thể gam đã có vẫn chạy. Test `CategoryRuleTest.cannotCreateVariantInGrams`.
+- [x] Tự hủy hàng lô quá hạn lúc 00:05: `ExpiredLotScheduler` gọi `InventoryService.disposeExpired` (phiếu hủy cho gói chưa giữ, phiếu hao hụt cho kg thô, chủ shop đứng tên) rồi mới khóa lô. Lô chưa có giá nhập bị bỏ qua và báo chủ shop. Test `ExpiredStockDisposalTest`. Chưa chạy trên DB thật; spec `feat-kho` cần cập nhật và Tấn duyệt.
+- [x] "Điều chỉnh" chỉ làm việc với kg của cả lô (`shared/ton-kho.js` gửi số kg đếm thực, `InventoryService.adjustLot` tự tính): đếm dư cộng kg thô (`adjustment`), đếm thiếu trừ kg thô (`loss`), chưa đủ thì hủy gói rảnh (`disposal`) và cộng lại kg dư; không động tới gói đang giữ cho đơn. Bỏ nút "Ghi hao hụt" ở đầu màn. Test `StockAdjustByKgTest` (mock). Chưa chạy DB thật: còn phụ thuộc cờ `lookup_values` của `adjustment`, `loss`, `disposal`.
 
 ## Gộp và đẩy code lên future/ngoc (16/12/2026)
 - [x] Lưu toàn bộ thay đổi nhận đơn 24/24, báo cáo doanh thu và đối soát giá vốn tại commit 90f5c1c. Gộp develop e223d99 (12 commit mới) vào future/ngoc; chỉ xung đột plan.md, giữ ghi nhận của cả hai phía. Có stash dự phòng trước khi gộp.

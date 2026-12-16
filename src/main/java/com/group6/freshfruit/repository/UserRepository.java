@@ -37,6 +37,13 @@ public class UserRepository {
         return jdbc.sql("SELECT id FROM shops ORDER BY id LIMIT 1").query(Long.class).single();
     }
 
+    /** Chủ shop đang hoạt động đầu tiên: tác giả của phiếu kho do hệ thống tự lập (phiếu kho bắt buộc có người lập). */
+    public Optional<Long> ownerId() {
+        return jdbc.sql("""
+                SELECT u.id FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
+                WHERE r.code = 'shop_owner' AND u.status_code = 'active' ORDER BY u.id LIMIT 1""").query(Long.class).optional();
+    }
+
     /** Cửa hàng gắn với tài khoản đang đăng nhập. */
     public Optional<Long> shopIdOf(String email) {
         return jdbc.sql("SELECT shop_id FROM users WHERE email = ?").param(email).query(Long.class).optional();

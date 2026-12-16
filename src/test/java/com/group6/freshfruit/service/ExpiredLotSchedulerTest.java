@@ -18,7 +18,7 @@ class ExpiredLotSchedulerTest {
     final InventoryRepository inventory = mock(InventoryRepository.class);
     final PurchaseReceiptRepository receipts = mock(PurchaseReceiptRepository.class);
     final NotificationService notifications = mock(NotificationService.class);
-    final ExpiredLotScheduler scheduler = new ExpiredLotScheduler(mock(BatchService.class), inventory, receipts, notifications);
+    final ExpiredLotScheduler scheduler = new ExpiredLotScheduler(mock(BatchService.class), mock(InventoryService.class), inventory, receipts, notifications);
 
     @Test
     void nothingToDoSendsNothing() {

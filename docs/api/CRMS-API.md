@@ -213,6 +213,8 @@ Bộ chọn địa chỉ trong hồ sơ và thanh toán
 
 ## Giảm giá theo quy cách
 
+Xem [API khuyến mãi theo quy cách](product-promotions.md) để biết cách trang chủ hiển thị lịch sắp diễn ra và cách Shop Owner xem hạn dùng, chọn sự kiện tùy ý qua `chien_dich_id`.
+
 - Shop Owner mở `GET /shop-owner/khuyen-mai` để xem sản phẩm từ `GET /api/quan-tri/san-pham`, quy cách và lịch giảm từ `GET /api/quan-tri/bien-the`. Trang `GET /shop-owner/voucher` quản lý mã giảm giá qua các API voucher hiện có.
 - Chỉ Shop Owner được ghi lịch trên màn `/shop-owner/khuyen-mai`, có CSRF. `GET /api/quan-tri/bien-the` giữ `gia` gốc và có thêm `khuyen_mai` gồm `so_tien_giam`, `bat_dau`, `ket_thuc` hoặc null.
 - `PUT /api/quan-tri/bien-the/{id}/khuyen-mai` đặt hoặc thay lịch của SKU. Gửi `{so_tien_giam, bat_dau, ket_thuc}` với số nguyên đồng dương không vượt giá gốc, thời gian địa phương Việt Nam dạng `yyyy-MM-ddTHH:mm`. Lịch có hiệu lực từ đầu đến trước mốc kết thúc. `DELETE` cùng URL gỡ lịch. Trả `{ok:true}`, 400 nếu tiền hoặc thời gian sai, 404 nếu SKU ngoài shop, 409 nếu chưa có giá bán.

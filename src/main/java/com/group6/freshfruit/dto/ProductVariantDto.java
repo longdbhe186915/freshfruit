@@ -1,6 +1,7 @@
 package com.group6.freshfruit.dto;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /** Một dòng ở màn biến thể. */
 public record ProductVariantDto(
@@ -15,4 +16,6 @@ public record ProductVariantDto(
         Long san_pham_id,
         String ten_san_pham,
         BigDecimal gia_von_toi_da,
-        Promotion khuyen_mai) {}
+        Promotion khuyen_mai,
+        LocalDate han_gan_nhat,
+        boolean sap_het_han) {}

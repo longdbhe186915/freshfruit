@@ -3,7 +3,6 @@ package com.group6.freshfruit.repository;
 import com.group6.freshfruit.entity.VariantPrice;
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -29,10 +28,7 @@ public interface VariantPriceRepository extends JpaRepository<VariantPrice, Long
     @Query(value = "DELETE FROM app_settings WHERE shop_id = :shop AND setting_key = CONCAT('promotion_variant_', :id)", nativeQuery = true)
     void removePromotion(@Param("shop") long shop, @Param("id") long id);
 
-    @Query(value = "SELECT price FROM v_current_prices WHERE variant_id = :id", nativeQuery = true)
-    Optional<BigDecimal> currentPrice(@Param("id") Long variantId);
-
-    /** Giá hiện hành cho nhiều biến thể, dùng cùng view với currentPrice để giữ quy tắc giá. */
+    /** Giá gốc hiện hành và lịch giảm theo quy cách. */
     @Query(value = """
             SELECT cp.variant_id AS variantId, cp.price AS price, promo.value_text AS promotion
             FROM v_current_prices cp

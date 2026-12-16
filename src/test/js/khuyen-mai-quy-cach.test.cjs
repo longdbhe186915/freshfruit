@@ -53,18 +53,52 @@ test('Voucher chỉ tải danh sách mã và giữ thao tác tạo, bồi thư�
     assert.match(actions.innerHTML, /Tạo voucher/);
 });
 
+test('Ưu tiên hạn gần nhất trước phân trang, giữ thứ tự khi cùng hạn và lọc hàng cận hạn', async () => {
+    const { table } = openPage('khuyen-mai', {
+        '/api/quan-tri/san-pham': [{ id: 1, ten: 'Nho' }],
+        '/api/quan-tri/bien-the': Array.from({ length: 12 }, (_, id) => ({
+            id, san_pham_id: 1, gia: 40000, sap_het_han: id >= 9,
+            han_gan_nhat: id < 9 ? null : id === 9 ? '2026-12-20' : '2026-12-19'
+        }))
+    });
+    const rows = await table.load();
+    assert.deepEqual(Array.from(rows, v => v.id), [10, 11, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    assert.match(table.row(rows[0]), /2026-12-19[\s\S]*Sắp hết hạn/);
+    assert.match(table.row(rows[3]), /Chưa có hàng đủ điều kiện/);
+    assert.equal(rows.filter(table.filters.find(f => f.name === 'han_dung').test).length, 3);
+});
+
 test('Chủ shop xem trước giá, cập nhật và gỡ lịch riêng của quy cách', async () => {
     const schedule = { so_tien_giam: 10000, bat_dau: '2026-12-18T09:00', ket_thuc: '2026-12-18T11:00' };
     const variant = { id: 82, ten_san_pham: 'Nho', gia: 50000, so_luong: 500, don_vi: 'g', khuyen_mai: schedule };
     const amount = { value: '10000', addEventListener(event, fn) { this[event] = fn; } };
-    const preview = {};
+    const preview = {}, select = { disabled: true }, retry = {};
+    let failed = true;
     let actions, save;
     const requests = [];
     const BO = {
         app: {}, actions: {}, num: String, search() {}, filter() {},
         on(root, handlers) { actions = handlers; },
         list() { return { find: (id) => id === variant.id ? variant : null, reload() {} }; },
-        form(title, body, handler) { save = handler; return {}; },
+        form(title, body, handler) {
+            assert.match(body, /Giá giảm áp dụng cho cả quy cách/);
+            save = handler;
+            return {};
+        },
+        select() { return ''; }, date: String,
+        async get(url) {
+            assert.equal(url, '/api/quan-tri/chien-dich');
+            if (failed) throw new Error('Offline');
+            return ['active', 'ended'].map((trang_thai, i) => ({
+                id: i + 12, ten: 'Tết', trang_thai, bat_dau: '2099-01-01T00:00', ket_thuc: '2099-01-05T00:00'
+            }));
+        },
+        options(items, current, label) {
+            assert.equal(label, 'Không chọn sự kiện');
+            assert.equal(items.length, 1);
+            assert.equal(items[0][0], 12);
+            return items[0][1];
+        },
         input(name, label, options) {
             if (name === 'so_tien_giam') assert.match(options.attrs, /max="50000" step="1"/);
             assert.equal(options.value, schedule[name]);
@@ -74,7 +108,9 @@ test('Chủ shop xem trước giá, cập nhật và gỡ lịch riêng của qu
         async send(url, body, method) { requests.push({ url, body, method }); }
     };
     vm.runInNewContext(fs.readFileSync('src/main/resources/static/js/shop-owner/khuyen-mai.js', 'utf8'), {
-        BO, money: String, toast() {}, $: (key) => key === '[name="so_tien_giam"]' ? amount : preview
+        BO, money: String, toast() {}, $: (key) => ({
+            '[name="so_tien_giam"]': amount, '[name="chien_dich_id"]': select, '[data-retry-campaigns]': retry
+        })[key] || preview
     });
 
     actions.promotion(82);
@@ -83,11 +119,21 @@ test('Chủ shop xem trước giá, cập nhật và gỡ lịch riêng của qu
     amount.input();
     assert.equal(preview.textContent, '');
     await save({ ...schedule, so_tien_giam: '12000' });
+    assert.equal(retry.hidden, false);
+    assert.equal(select.disabled, true);
+    failed = false;
+    await retry.onclick();
+    assert.equal(select.disabled, false);
+    assert.match(select.innerHTML, /Tết/);
+    await save({ ...schedule, chien_dich_id: '12' });
+    await save({ ...schedule, chien_dich_id: '' });
+    assert.equal(requests[1].body.chien_dich_id, 12);
+    assert.equal(requests[2].body.chien_dich_id, null);
     await actions.removeSale(82);
     const url = '/api/quan-tri/bien-the/82/khuyen-mai';
     assert.deepEqual({ ...requests[0].body }, { ...schedule, so_tien_giam: 12000 });
     assert.equal(requests[0].url, url);
     assert.equal(requests[0].method, 'PUT');
-    assert.deepEqual(requests[1], { url, body: undefined, method: 'DELETE' });
+    assert.deepEqual(requests[3], { url, body: undefined, method: 'DELETE' });
     assert.equal(variant.gia, 50000);
 });

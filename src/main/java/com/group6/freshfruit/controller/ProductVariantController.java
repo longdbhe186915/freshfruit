@@ -2,10 +2,11 @@ package com.group6.freshfruit.controller;
 
 import com.group6.freshfruit.dto.CostCeilingRequest;
 import com.group6.freshfruit.dto.PriceRequest;
-import com.group6.freshfruit.dto.Promotion;
+import com.group6.freshfruit.dto.PromotionRequest;
 import com.group6.freshfruit.dto.SellingStatusRequest;
 import com.group6.freshfruit.dto.ProductVariantRequest;
 import com.group6.freshfruit.service.ProductVariantService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.security.Principal;
 import java.util.Map;
@@ -28,8 +29,8 @@ class ProductVariantController {
     }
 
     @GetMapping("/quan-tri/bien-the")
-    Object list(@RequestParam(value = "san_pham_id", required = false) Long productId) {
-        return service.list(productId);
+    Object list(@RequestParam(value = "san_pham_id", required = false) Long productId, HttpServletRequest request) {
+        return service.list(productId, request.isUserInRole("SHOP_OWNER"));
     }
 
     @PostMapping("/quan-tri/bien-the")
@@ -56,7 +57,7 @@ class ProductVariantController {
     }
 
     @PutMapping("/quan-tri/bien-the/{id}/khuyen-mai")
-    Object setPromotion(@PathVariable Long id, @Valid @RequestBody Promotion form) {
+    Object setPromotion(@PathVariable Long id, @Valid @RequestBody PromotionRequest form) {
         service.setPromotion(id, form);
         return Map.of("ok", true);
     }

@@ -65,6 +65,33 @@ function createHarness({ fetchImpl, postImpl } = {}) {
     return { ctx, node, docListeners, toasts };
 }
 
+test('Xem trước đúng quy cách và ngày Việt Nam, đến giờ mới lấy giá thật từ máy chủ', async () => {
+    const sale = { san_pham_id: 8, sku_id: 82, ten: 'Nho', quy_cach: '500 g', gia: 50000,
+        gia_du_kien: 40000, bat_dau: '2030-01-03T17:05:00Z' };
+    const start = Date.parse(sale.bat_dau);
+    let now = start - 60000;
+    const { ctx, node } = createHarness({ fetchImpl: async () => ({ ok: true, json: async () =>
+        now < start ? { khuyen_mai_sap_dien_ra: [sale] } : { khuyen_mai: [{ id: 8, ten: 'Nho', bien_the: [
+            { sku_id: 82, quy_cach: '500 g', gia: 39000, gia_goc: 50000, ket_thuc_khuyen_mai: '2030-01-04T17:05:00Z' }
+        ] }] }
+    }) });
+    ctx.Date = class extends Date { static now() { return now; } };
+    const scheduled = [];
+    ctx.setTimeout = (fn, delay) => scheduled.push({ fn, delay });
+    await ctx.initHome();
+    const html = node('[data-upcoming-products]').innerHTML;
+    assert.match(html, /san-pham\/8\?sku=82/);
+    assert.match(html, /500 g[\s\S]*50000 đ[\s\S]*40000 đ/);
+    assert.match(html, /Bắt đầu lúc 00:05 ngày 04\/01\/2030/);
+    assert.doesNotMatch(html, /data-add-card|<s>|Hạn dùng/);
+    assert.equal(node('#home-promotions').hidden, true);
+    assert.equal(scheduled[0].delay, 60000);
+    now = start;
+    await scheduled[0].fn();
+    assert.equal(node('#home-upcoming').hidden, true);
+    assert.match(node('[data-promotion-products]').innerHTML, /39000 đ/);
+});
+
 test('Trang chủ chọn đúng SKU giảm, hiện hạn cố định theo giờ Việt Nam và tự ẩn khi hết hạn', async () => {
     const end = '2030-01-03T17:05:00Z';
     const offer = { id: 8, ten: 'Nho', gia: 25000, sku_id: 81, quy_cach: '250 g', bien_the: [

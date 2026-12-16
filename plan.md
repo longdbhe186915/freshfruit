@@ -1,5 +1,19 @@
 # plan.md — Việc đang làm
 
+## Triển khai ba thay đổi khuyến mãi trên Hieu (17/12/2026)
+- [x] Trang chủ hiển thị quy cách sắp giảm, giá dự kiến và giờ bắt đầu. Đến giờ tải lại giá từ máy chủ.
+- [x] Khuyến mãi của Shop Owner hiển thị hạn gần nhất, xếp trước và lọc hàng cận hạn, chọn sự kiện tùy ý. Đã kiểm tra lô đủ bán, quyền và lịch cũ.
+- [x] Rà soát ponytail-review branch. Qua 369 test Java với Maven verify loại nhóm db và 92 test JavaScript. Chưa kiểm tra với MySQL hoặc trình duyệt thật. Giữ nguyên luồng voucher, đơn hàng, kho và schema.
+
+## Mở rộng khuyến mãi theo quy cách (17/12/2026, Hiếu)
+- [x] Bổ sung vào bản nháp ngày giờ bắt đầu ở trang chủ Customer. Shop Owner thấy hạn gần nhất của từng quy cách, hàng cận hạn xếp trước khi phân trang và sự kiện có sẵn để chọn hoặc bỏ trống.
+- [x] Đối chiếu giá theo SKU, trang chủ, đơn hàng, lô, voucher và thông báo trên develop tại 35f006d.
+- [x] Soạn đặc tả và API cho phần độc lập gồm tạm dừng, tiếp tục và báo trước ưu đãi. Kiểm tra lịch cũ, biên thời gian và quyền truy cập.
+- [x] Hiếu chọn giữ nguyên DB. Khi có giới hạn suất, báo lượng còn được mua và yêu cầu khách chỉnh số lượng.
+- [x] Hiếu chọn tạm dừng, tiếp tục và mục Sắp diễn ra có nút Nhắc tôi theo từng ưu đãi. Chỉ nhắc người đã bấm. Tách giới hạn suất, lịch sử, thống kê và giữ đích danh lô khỏi đợt này.
+- [x] Rà soát theo mẫu đặc tả và ponytail-review branch. Đối chiếu quyền, ràng buộc giá, thời gian, tương thích lịch cũ, người nhận, chống trùng, điều kiện đủ bán của lô và lựa chọn sự kiện. Các câu hỏi cần Long, Tấn xác nhận chỉ thuộc đợt sau.
+- [ ] Bản nháp tổng thể còn chờ duyệt. Phạm vi đã làm trực tiếp theo yêu cầu trên Hieu ghi ở mục trên. Tạm dừng, tiếp tục và Nhắc tôi vẫn là đề xuất.
+
 ## Hiện thời hạn khuyến mãi cố định cho khách (16/12/2026, Hiếu)
 - [x] Thay đếm ngược bằng giờ và ngày kết thúc theo giờ Việt Nam trên trang chủ, danh sách và chi tiết sản phẩm. Hẹn cập nhật giá tại mốc hết hạn.
 - [x] Kiểm tra hiển thị qua ngày, nhiều hạn khác nhau và giá sau khi hết hạn. Giữ nguyên luồng giỏ hàng, thanh toán và voucher.

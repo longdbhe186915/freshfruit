@@ -46,6 +46,20 @@ class PromotionApiPermissionTest {
 
     @Test
     @WithMockUser(roles = "SHOP_OWNER")
+    void ownerGetsExpiryForPromotions() throws Exception {
+        mvc.perform(get("/api/quan-tri/bien-the")).andExpect(status().isOk());
+        org.mockito.Mockito.verify(variants).list(null, true);
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void staffVariantListDoesNotRequestPromotionExpiry() throws Exception {
+        mvc.perform(get("/api/quan-tri/bien-the")).andExpect(status().isOk());
+        org.mockito.Mockito.verify(variants).list(null, false);
+    }
+
+    @Test
+    @WithMockUser(roles = "SHOP_OWNER")
     void ownerCanSetAndRemoveFixedDiscountWithCsrf() throws Exception {
         mvc.perform(put(SALE).contentType("application/json").content(BODY)).andExpect(status().isForbidden());
         mvc.perform(put(SALE).with(csrf()).contentType("application/json").content(BODY)).andExpect(status().isOk());

@@ -215,15 +215,16 @@ Bộ chọn địa chỉ trong hồ sơ và thanh toán
 
 | Method và đường dẫn                              | Làm gì                                           |
 |--------------------------------------------------|--------------------------------------------------|
-| GET `/api/voucher` ★                             | Voucher đang phát của shop                       |
-| POST `/api/voucher/{id}/luu`                     | Lưu voucher vào kho                              |
-| GET `/api/ho-so/voucher` ★                       | Kho voucher cá nhân (trang tài khoản + checkout) |
+| GET `/api/voucher` ★                             | Voucher đang phát phù hợp hạng hiện tại (đăng nhập) |
+| GET `/api/voucher/cong-khai`                     | Voucher áp dụng mọi hạng cho khách chưa đăng nhập |
+| POST `/api/voucher/{id}/luu`                     | Lưu voucher; server kiểm tra hạng hiện tại        |
+| GET `/api/ho-so/voucher` ★                       | Kho voucher phù hợp hạng hiện tại + bồi thường của khách |
 | GET `/api/ho-so/diem` ★                          | Số dư điểm                                       |
 | GET `/api/ho-so/diem/lich-su`                    | Lịch sử cộng/trừ/hoàn điểm                       |
 | GET `/api/quan-tri/voucher`                      | Danh sách, lọc, tìm voucher                      |
 | GET `/api/quan-tri/voucher/{id}`                 | Chi tiết voucher                                 |
-| POST `/api/quan-tri/voucher`                     | Tạo voucher (kể cả voucher riêng)                |
-| PUT `/api/quan-tri/voucher/{id}`                 | Sửa voucher                                      |
+| POST `/api/quan-tri/voucher`                     | Tạo voucher (kể cả voucher riêng), tùy chọn `hang_duoc_dung`; response/list/detail trả danh sách đã chọn và cờ bồi thường |
+| PATCH `/api/quan-tri/voucher/{id}`                 | Sửa voucher; thiếu hoặc `[]` = mọi hạng, đủ bốn mã cũng = mọi hạng; voucher bồi thường không nhận cấu hình hạng |
 | PATCH `/api/quan-tri/voucher/{id}/trang-thai`    | Bật / tạm dừng / kết thúc                        |
 | GET `/api/quan-tri/voucher/{id}/thong-ke`        | Thống kê lượt lưu, dùng, tổng giảm               |
 | GET `/api/quan-tri/quy-tac-diem`                 | Xem quy tắc tích điểm                            |
@@ -398,6 +399,16 @@ Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng 
 | Endpoint | Ai dùng | Nội dung |
 |---|---|---|
 | GET `/api/ho-so/tuy-chon-giao-hang` | khách | `{vung[{id,ten,phi_ship,mien_phi_tu,dung_khung_gio,so_ngay_chuan_bi}], khung_gio[{id,tu,den}]}` |
+| GET `/api/ho-so/diem` | khách | `{soDu, daTich, daDung, diemMoiVnd, vndMoiDiem, tranPhanTram, diemXetHang, hangThanhVien:{ma,ten,heSo}}`; `daTich` và điểm xét hạng chỉ cộng `earn` trọn đời, hạng không giảm khi tiêu điểm |
+| GET `/api/ho-so/diem/lich-su` | khách | `{soDu, lichSu[{id, loai, diem, order_id, ma_don, thoi_diem}]}` |
+| GET `/api/quan-tri/quy-tac-diem` | chỉ Shop Owner | `{diemMoiVnd, vndMoiDiem, tranPhanTram, hangThanhVien[]}`; mỗi hạng `{ma,ten,diemToiThieu,heSo}`; bốn hạng cố định, ngưỡng và hệ số đọc từ cấu hình shop |
+| PUT `/api/quan-tri/quy-tac-diem` | chỉ Shop Owner | `{diem_moi_vnd, vnd_moi_diem, tran_phan_tram, hang_thanh_vien:[{ma,diem_toi_thieu,he_so}]}`; lưu cả quy tắc điểm và cấu hình hạng nguyên tử, hệ số từ x0,01 đến x10, ngưỡng tăng theo thứ tự và không vượt giới hạn số nguyên an toàn của JavaScript |
+| GET `/api/voucher/cong-khai` | guest | Chỉ voucher không giới hạn hạng |
+| GET `/api/voucher`, `/api/ho-so/voucher` | khách | Chỉ voucher phù hợp hạng hiện tại; voucher bồi thường đúng người nhận luôn được giữ; voucher riêng khác vẫn xét hạng |
+| POST `/api/voucher/{id}/luu` | khách | Lưu voucher công khai còn hiệu lực và phù hợp hạng; khác hạng trả lỗi |
+| POST `/api/dat-hang/tinh-tam`, `/api/don-hang` | khách | Server kiểm tra lại hạng voucher trước khi tính tiền/đặt đơn |
+| POST `/api/quan-tri/voucher` | Shop Owner | Body có thể thêm `hang_duoc_dung: ["silver","gold"]`; thiếu, `[]` hoặc đủ bốn mã = mọi hạng; response có `hang_duoc_dung` và `voucher_boi_thuong` |
+| PATCH `/api/quan-tri/voucher/{id}` | Shop Owner | `hang_duoc_dung` thiếu = giữ cấu hình; `[]` hoặc đủ bốn mã = mọi hạng; voucher bồi thường không thể giới hạn theo hạng |
 | GET/POST `/api/ho-so/dia-chi`, PATCH/DELETE `/{id}`, PATCH `/{id}/mac-dinh` | khách | Body thêm/sửa: `{ten_nguoi_nhan, sdt, dia_chi, vung_id}` |
 | GET `/api/gio-hang` | khách | `{dong, can_hoi_gop, so_dong_gio_tam}`; mỗi dòng `{id, sku_id, combo_id, ten, so_luong, gia_luc_them, gia_hien_tai, con_ban, ton_kha_dung}` |
 | POST `/api/gio-hang/dong` | khách | `{sku_id, so_luong}` cộng dồn; lỗi 409 nếu ngừng bán hoặc vượt tồn |

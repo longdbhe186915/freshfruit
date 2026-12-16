@@ -49,6 +49,12 @@ DB `crms_swp` không có bảng hay trigger chặn cạnh chuyển sai: mỗi h�
 | Tạo thông báo (`notifications`) | Hiếu | Khi đổi trạng thái đơn | |
 | Thêm địa chỉ (`addresses`) | Hiếu | Thêm địa chỉ trong checkout | |
 
+### Hợp đồng giữa voucher và điểm thưởng
+
+| Hàm | Người viết | Gọi ở | Hợp đồng |
+|---|---|---|---|
+| `RewardPointService.hangThanhVien(userId)` | Khánh | `VoucherService` | Trả mã hạng hiện tại (`member`, `silver`, `gold`, `diamond`) từ tổng điểm `earn` dương và ngưỡng đang cấu hình; không truy cập repository điểm trực tiếp |
+
 ## 5. Dữ liệu của người khác Long chỉ đọc
 
 - `complaints.status_code` (`submitted`, `reviewing`, `awaiting_customer`, `compensating`): job tự hoàn tất (nếu làm) bỏ qua đơn có khiếu nại đang mở.

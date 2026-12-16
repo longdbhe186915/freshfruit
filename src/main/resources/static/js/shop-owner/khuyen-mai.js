@@ -17,8 +17,21 @@
         ended: ['Đã kết thúc', 'danger']
     };
     const LOAI = { percent: 'Giảm theo %', fixed: 'Giảm số tiền' };
+    const HANG = {
+        member: 'Thành viên',
+        silver: 'Bạc',
+        gold: 'Vàng',
+        diamond: 'Kim cương'
+    };
 
     const nhan = (tt) => BO.badge(...(NHAN[tt] || [tt, '']));
+    const nhanHang = (v) => {
+        if (v.voucher_boi_thuong) return BO.badge('Bồi thường', 'warning');
+        const tiers = v.hang_duoc_dung || [];
+        return !tiers.length || tiers.length === Object.keys(HANG).length
+            ? BO.badge('Mọi hạng', 'success')
+            : BO.badge(tiers.map((tier) => HANG[tier]).join(', '), 'info');
+    };
     const giam = (v) => v.loai === 'percent'
         ? `${Number(v.gia_tri)}%${v.tran_giam ? ` · tối đa ${money(v.tran_giam)}` : ''}`
         : money(v.gia_tri);
@@ -38,7 +51,7 @@
         ],
         row: (v) => `<tr>
             <td><strong>${esc(v.ma)}</strong>${v.voucher_rieng ? ' ' + BO.badge('Riêng', 'info') : ''}</td>
-            <td>${esc(v.ten)}${v.nguoi_nhan ? `<br><span class="small muted">cho ${esc(v.nguoi_nhan)}</span>` : ''}</td>
+            <td>${esc(v.ten)}<br>${nhanHang(v)}${v.nguoi_nhan ? `<br><span class="small muted">cho ${esc(v.nguoi_nhan)}</span>` : ''}</td>
             <td>${giam(v)}</td>
             <td>${v.don_toi_thieu ? money(v.don_toi_thieu) : '—'}</td>
             <td>${BO.num(v.da_dung)} / ${BO.num(v.so_luong)}</td>
@@ -56,6 +69,14 @@
     /* ---------------- Tạo / sửa ---------------- */
     function form(v) {
         const tao = !v;
+        const hangDuocDung = v?.voucher_boi_thuong
+            ? `<div class="field full"><label>Hạng được dùng</label><p class="muted">Voucher bồi thường không giới hạn theo hạng.</p></div>`
+            : `<fieldset class="field full" data-field="hang_duoc_dung"><legend>Hạng được dùng</legend>
+                <div class="check-row">${Object.entries(HANG).map(([ma, ten]) =>
+                    `<label><input type="checkbox" name="hang_duoc_dung" value="${ma}" ${v?.hang_duoc_dung?.includes(ma) ? 'checked' : ''}> ${ten}</label>`
+                ).join('')}</div>
+                <small>Không chọn hoặc chọn đủ các hạng nghĩa là mọi khách hàng đều được dùng.</small>
+              </fieldset>`;
         BO.form(tao ? 'Tạo voucher' : `Sửa voucher ${v.ma}`,
             `<div class="form-grid">
              ${tao ? BO.input('ma', 'Mã voucher', { value: '', attrs: 'required maxlength="50" class="input uppercase"' })
@@ -77,8 +98,11 @@
              ${tao ? BO.input('bat_dau', 'Bắt đầu', { type: 'datetime-local', value: today() + 'T00:00', attrs: 'required' })
                    : BO.field('bat_dau', 'Bắt đầu', `<input class="input" id="f-bat_dau" value="${esc(forInput(v.bat_dau))}" readonly>`)}
              ${BO.input('ket_thuc', 'Kết thúc', { type: 'datetime-local', value: forInput(v?.ket_thuc), attrs: 'required' })}
+             ${hangDuocDung}
             </div>`,
-            async (values) => {
+            async (values, modalForm) => {
+                const hang = [...modalForm.querySelectorAll('input[name="hang_duoc_dung"]:checked')]
+                    .map((input) => input.value);
                 const body = {
                     ten: values.ten,
                     so_luong: Number(values.so_luong),
@@ -89,6 +113,7 @@
                 if (tao) {
                     await BO.send('/api/quan-tri/voucher', {
                         ...body,
+                        hang_duoc_dung: hang,
                         ma: values.ma.trim().toUpperCase(),
                         loai: values.loai,
                         gia_tri: Number(values.gia_tri),
@@ -96,7 +121,10 @@
                         bat_dau: values.bat_dau
                     });
                 } else {
-                    await BO.send(`/api/quan-tri/voucher/${v.id}`, body, 'PATCH');
+                    await BO.send(`/api/quan-tri/voucher/${v.id}`, {
+                        ...body,
+                        ...(v.voucher_boi_thuong ? {} : { hang_duoc_dung: hang })
+                    }, 'PATCH');
                 }
                 toast(tao ? 'Đã tạo voucher.' : 'Đã lưu thay đổi.');
                 table.reload();

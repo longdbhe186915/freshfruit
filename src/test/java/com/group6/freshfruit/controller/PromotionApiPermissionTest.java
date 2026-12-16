@@ -60,10 +60,31 @@ class PromotionApiPermissionTest {
         var rule = new com.group6.freshfruit.repository.PointConfigRepository.QuyTacDiem(10000, 1000, 20);
         org.mockito.Mockito.when(points.doc()).thenReturn(rule);
         org.mockito.Mockito.when(points.luu(org.mockito.ArgumentMatchers.any())).thenReturn(rule);
-        mvc.perform(get("/api/quan-tri/quy-tac-diem")).andExpect(status().isOk());
+        mvc.perform(get("/api/quan-tri/quy-tac-diem")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.hangThanhVien[3].ma").value("diamond"));
         mvc.perform(put("/api/quan-tri/quy-tac-diem").with(csrf()).contentType("application/json")
-                .content("{\"diem_moi_vnd\":10000,\"vnd_moi_diem\":1000,\"tran_phan_tram\":20}"))
+                .content("{\"diem_moi_vnd\":10000,\"vnd_moi_diem\":1000,\"tran_phan_tram\":20,"
+                        + "\"hang_thanh_vien\":["
+                        + "{\"ma\":\"member\",\"diem_toi_thieu\":0,\"he_so\":1},"
+                        + "{\"ma\":\"silver\",\"diem_toi_thieu\":500,\"he_so\":1.2},"
+                        + "{\"ma\":\"gold\",\"diem_toi_thieu\":1000,\"he_so\":1.5},"
+                        + "{\"ma\":\"diamond\",\"diem_toi_thieu\":2000,\"he_so\":2}]}"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(roles = "SHOP_OWNER")
+    void cauHinhDiemTuChoiHeSoVuotTran() throws Exception {
+        mvc.perform(put("/api/quan-tri/quy-tac-diem").with(csrf()).contentType("application/json")
+                .content("{\"diem_moi_vnd\":10000,\"vnd_moi_diem\":1000,\"tran_phan_tram\":20,"
+                        + "\"hang_thanh_vien\":["
+                        + "{\"ma\":\"member\",\"diem_toi_thieu\":0,\"he_so\":1},"
+                        + "{\"ma\":\"silver\",\"diem_toi_thieu\":500,\"he_so\":1.2},"
+                        + "{\"ma\":\"gold\",\"diem_toi_thieu\":1000,\"he_so\":1.5},"
+                        + "{\"ma\":\"diamond\",\"diem_toi_thieu\":2000,\"he_so\":10.01}]}"))
+                .andExpect(status().isBadRequest());
+        org.mockito.Mockito.verify(points, org.mockito.Mockito.never())
+                .luu(org.mockito.ArgumentMatchers.any());
     }
 
     @Test
@@ -71,7 +92,8 @@ class PromotionApiPermissionTest {
     void adminKhongSuaDuocQuyTacDiem() throws Exception {
         mvc.perform(get("/api/quan-tri/quy-tac-diem")).andExpect(status().isForbidden());
         mvc.perform(put("/api/quan-tri/quy-tac-diem").with(csrf()).contentType("application/json")
-                .content("{\"diem_moi_vnd\":10000,\"vnd_moi_diem\":1000,\"tran_phan_tram\":20}"))
+                .content("{\"diem_moi_vnd\":10000,\"vnd_moi_diem\":1000,\"tran_phan_tram\":20,"
+                        + "\"hang_thanh_vien\":[] }"))
                 .andExpect(status().isForbidden());
     }
 

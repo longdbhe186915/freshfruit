@@ -4,13 +4,13 @@ Status: Draft | Author: TanPTH | Reviewer: Tấn (`inventory`), Ngọc (`deliver
 
 ## 1. Bối cảnh
 
-Đơn đã duyệt cần nhặt đúng lô, xuất kho, rồi giao đến khách. Kho xác nhận bằng cách quét mã QR từng lô. Nhân viên giao hàng ghi kết quả từng lần giao kèm ảnh bằng chứng. Spec viết bổ sung sau khi code đã làm xong, để duyệt cùng PR.
+Đơn đã duyệt cần nhặt đúng lô, xuất kho, rồi giao đến khách. Kho kiểm tra danh sách lô và số lượng trên phiếu nhặt rồi xác nhận xuất; không yêu cầu quét QR (cập nhật theo yêu cầu người dùng 15/12/2026). Nhân viên giao hàng ghi kết quả từng lần giao kèm ảnh bằng chứng. Spec viết bổ sung sau khi code đã làm xong, để duyệt cùng PR.
 
 ## 2. Acceptance Criteria
 
 - WHEN mở hàng đợi xuất THE SYSTEM SHALL liệt kê đơn `confirmed`, ngày giao sớm xếp trước.
 - WHEN mở phiếu nhặt của đơn THE SYSTEM SHALL trả các dòng theo lô và SKU với số lượng đang giữ cho đơn.
-- WHEN kho gửi xuất kho với mã QR khớp mọi lô trên phiếu nhặt THE SYSTEM SHALL chuyển đơn `confirmed → picking → shipped_out`, ghi phiếu `issue` (số lượng âm, trừ cả tồn lẫn phần giữ) và tạo vận đơn `created` với mã `VD-yyMMdd-XXXXXX`, trong một transaction.
+- WHEN kho xác nhận xuất đơn đã duyệt, dùng lô và số lượng đang giữ trong DB THE SYSTEM SHALL chuyển đơn `confirmed → picking → shipped_out`, ghi phiếu `issue` (số lượng âm, trừ cả tồn lẫn phần giữ) và tạo vận đơn `created` với mã `VD-yyMMdd-XXXXXX`, trong một transaction.
 - IF thiếu mã quét cho một lô hoặc mã không khớp `lots.qr_code` THEN THE SYSTEM SHALL không đổi gì và báo lô sai (HTTP 400, `field` = `ma_qr`).
 - IF đơn không còn ở `confirmed` hoặc không còn hàng giữ THEN THE SYSTEM SHALL trả HTTP 409.
 - WHEN kho phân công vận đơn `created` hoặc `assigned` cho người có vai `delivery_staff` đang hoạt động THE SYSTEM SHALL ghi nhân viên, chuyển `assigned`. IF vận đơn đã giao đi THEN trả 409.

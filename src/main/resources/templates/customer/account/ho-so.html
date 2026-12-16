@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /tai-khoan/ho-so
-    -> GiaoDienMauController (trả view)
+    -> SampleUiController (trả view)
     -> templates/customer/account/ho-so.html
     -> JS: customer/ho-so.js
   JS gọi: GET /api/ho-so, PATCH /api/ho-so {ho_ten, sdt}, POST /api/mat-khau/doi,
-          GET/POST/PATCH/DELETE /api/ho-so/dia-chi, GET /api/ho-so/tuy-chon-giao-hang.
+          GET/POST/PATCH/DELETE /api/ho-so/dia-chi, GET /api/ho-so/danh-muc-dia-chi.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Hồ sơ cá nhân')}"></head>
@@ -13,15 +13,7 @@
 <header th:replace="~{layout/customer :: header('')}"></header>
 <main class="container">
     <div class="page-head mt-24"><div><h1>Tài khoản của tôi</h1><p class="muted">Quản lý hồ sơ và thông tin nhận hàng.</p></div><a th:href="@{/}" class="btn btn-ghost">Về trang chủ</a></div>
-    <div class="account-layout">
-        <nav class="card card-body" aria-label="Menu tài khoản">
-            <p class="mt-16"><a th:href="@{/tai-khoan/ho-so}">Hồ sơ cá nhân</a></p>
-            <p class="mt-16"><a href="#dia-chi">Sổ địa chỉ</a></p>
-            <p class="mt-16"><a th:href="@{/don-hang-cua-toi}">Lịch sử mua hàng</a></p>
-            <p class="mt-16"><a th:href="@{/kho-voucher}">Kho voucher của tôi</a></p>
-            <p class="mt-16"><a th:href="@{/diem-thuong}">Điểm thưởng</a></p>
-            <p class="mt-16"><a href="#doi-mat-khau">Đổi mật khẩu</a></p>
-        </nav>
+    <div class="stack">
         <section class="card"><div class="card-header"><h2>Thông tin cá nhân</h2><span class="badge badge-info">Email không thể thay đổi</span></div>
             <div class="card-body"><form class="form-grid">
                 <div class="field"><label for="profileName">Họ và tên</label><input class="input" id="profileName"></div>
@@ -64,46 +56,11 @@
     </div>
 </main>
 
-<div class="modal-backdrop" id="addrModal">
-    <form class="modal" id="addrForm" role="dialog" aria-modal="true" aria-labelledby="addrModalTitle" novalidate>
-        <div class="modal-header">
-            <h3 id="addrModalTitle">Thêm địa chỉ giao hàng</h3>
-            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
-        </div>
-        <div class="modal-body">
-            <div class="form-grid">
-                <div class="field">
-                    <label for="addrName">Họ tên người nhận</label>
-                    <input class="input" id="addrName" required>
-                </div>
-                <div class="field">
-                    <label for="addrPhone">Số điện thoại</label>
-                    <input class="input" id="addrPhone" required inputmode="tel" placeholder="09xxxxxxxx">
-                </div>
-                <div class="field full">
-                    <label for="addrLine">Số nhà, đường, phường</label>
-                    <input class="input" id="addrLine" required placeholder="12 Phố Huế, phường Ngô Thì Nhậm">
-                </div>
-                <div class="field">
-                    <label for="addrZone">Vùng giao</label>
-                    <select class="select" id="addrZone"></select>
-                    <small>Cửa hàng chỉ giao trong các vùng đã mở.</small>
-                </div>
-                <div class="field">
-                    <label for="addrDefault">Đặt làm mặc định</label>
-                    <input type="checkbox" id="addrDefault">
-                </div>
-            </div>
-        </div>
-        <div class="modal-footer">
-            <button class="btn btn-outline" type="button" data-modal-close>Hủy</button>
-            <button class="btn btn-primary" type="submit">Lưu địa chỉ</button>
-        </div>
-    </form>
-</div>
+<div th:replace="~{shared/dia-chi :: addressModal}"></div>
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/customer/dia-chi.js}"></script>
 <script th:src="@{/js/customer/ho-so.js}"></script>
 </body>
 </html>

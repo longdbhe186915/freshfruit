@@ -1,14 +1,13 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /shop-owner/doanh-thu
-    -> TrangAdminController (chỉ trả view, chưa có service / repository)
-    -> templates/shop-owner/report/doanh-thu.html
-    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="admin-reports"
-  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+    -> AdminPageController -> templates/shop-owner/report/doanh-thu.html
+    -> JS: static/js/shop-owner/doanh-thu.js gọi GET /api/quan-tri/doanh-thu?tu=&den= (RevenueReportController -> RevenueReportService)
+  Dữ liệu: thật 100% từ DB, tính bằng BigDecimal theo múi giờ Asia/Ho_Chi_Minh.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/admin :: head('Báo cáo doanh thu')}"></head>
-<body data-page="admin-reports">
+<body data-page="owner-doanh-thu">
 <div class="admin-shell">
     <aside th:replace="~{layout/admin :: sidebar('owner-doanh-thu')}"></aside>
     <div class="admin-main">
@@ -17,49 +16,106 @@
         <main class="admin-content">
             <div class="page-head">
                 <div>
-                    <h1>Báo cáo doanh thu</h1>
-                    <p>Doanh thu theo ngày, danh mục và phương thức thanh toán.</p>
+                    <h1>Báo cáo doanh thu &amp; lãi/lỗ gộp</h1>
+                    <p class="muted" id="reportScopeNote">Số liệu theo giờ Việt Nam (Asia/Ho_Chi_Minh). Chưa bao gồm chi phí vận hành và chi phí giao hàng thực tế.</p>
                 </div>
-                <div class="row row-wrap">
-                    <a th:href="@{/shop-owner/tong-quan}" class="btn btn-outline">Về tổng quan</a>
-                    <select class="select w-auto" id="reportRange">
-                        <option value="7">7 ngày gần nhất</option>
-                        <option value="14">14 ngày gần nhất</option>
-                        <option value="30">30 ngày gần nhất</option>
-                    </select>
-                </div>
+                <button class="btn btn-outline" id="reportReload" type="button">Làm mới</button>
             </div>
 
-            <div class="stat-grid">
-                <div class="card stat-card"><div><div class="value" id="reportRevenue">0đ</div><div class="label">Tổng doanh thu</div></div></div>
-                <div class="card stat-card"><div><div class="value" id="reportOrders">0</div><div class="label">Tổng đơn</div></div></div>
-                <div class="card stat-card"><div><div class="value" id="reportAvg">0đ</div><div class="label">Giá trị đơn TB</div></div></div>
-                <div class="card stat-card"><div><div class="value" id="reportRate">0%</div><div class="label">Tỷ lệ hoàn tất</div></div></div>
-            </div>
-
-            <div class="dash-grid">
-                <section class="card">
-                    <div class="card-header"><h3>Doanh thu theo ngày</h3></div>
-                    <div class="card-body"><div class="bar-chart" id="reportChart"></div></div>
-                </section>
-                <section class="card">
-                    <div class="card-header"><h3>Doanh thu theo danh mục</h3></div>
-                    <div class="card-body" id="reportByCategory"></div>
-                </section>
-            </div>
-
-            <section class="card mt-24">
-                <div class="card-header"><h3>Chi tiết theo ngày</h3></div>
-                <div class="table-wrap">
-                    <table class="data-table">
-                        <thead><tr><th>Ngày</th><th>Số đơn</th><th>Doanh thu</th><th>Hoàn tất</th><th>Đã hủy</th></tr></thead>
-                        <tbody id="reportTableBody"></tbody>
-                    </table>
+            <section class="card">
+                <div class="card-body report-filters">
+                    <div class="report-presets" role="group" aria-label="Chọn nhanh khoảng ngày">
+                        <button class="chip" type="button" data-range-preset="today">Hôm nay</button>
+                        <button class="chip" type="button" data-range-preset="7">7 ngày</button>
+                        <button class="chip active" type="button" data-range-preset="30">30 ngày</button>
+                    </div>
+                    <form id="reportFilterForm" class="report-dates">
+                        <div class="report-date-field">
+                            <label for="reportFrom">Từ ngày</label>
+                            <input id="reportFrom" class="input" type="date" required>
+                        </div>
+                        <div class="report-date-field">
+                            <label for="reportTo">Đến ngày</label>
+                            <input id="reportTo" class="input" type="date" required>
+                        </div>
+                        <button class="btn btn-primary" type="submit">Xem báo cáo</button>
+                    </form>
                 </div>
             </section>
+
+            <div id="reportWarnings" class="mt-16" aria-live="polite"></div>
+            <div id="reportStatus" class="mt-16" aria-live="polite"></div>
+
+            <div id="reportBody" hidden>
+                <div id="reportStats" class="stat-grid mt-16"></div>
+
+                <div class="dash-grid">
+                    <section class="card">
+                        <div class="card-header">
+                            <h2>Dòng tiền thực tế</h2>
+                            <span class="small muted">Tách khỏi lãi bán hàng</span>
+                        </div>
+                        <div class="card-body">
+                            <div id="reportCashflow" class="summary-list"></div>
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="card-header">
+                            <h2>Phí vận chuyển &amp; hàng luân chuyển</h2>
+                            <span class="small muted">Tách riêng</span>
+                        </div>
+                        <div class="card-body">
+                            <div id="reportShipping" class="summary-list"></div>
+                            <p id="reportShippingNote" class="small muted mt-16"></p>
+                        </div>
+                    </section>
+                </div>
+
+                <section class="card mt-24">
+                    <div class="card-header">
+                        <h2>Chi tiết theo ngày</h2>
+                        <span class="small muted" id="dailyRangeLabel"></span>
+                    </div>
+                    <div id="reportDailyWrap"></div>
+                </section>
+
+                <section class="card mt-24">
+                    <div class="card-header">
+                        <h2>Chi tiết theo sản phẩm / SKU / Combo</h2>
+                        <div class="report-trace-filter">
+                            <input id="productSearch" class="input" type="search" placeholder="Tìm sản phẩm, SKU hoặc combo...">
+                        </div>
+                    </div>
+                    <div id="reportProductWrap"></div>
+                </section>
+
+                <section class="card mt-24" id="traceSection">
+                    <div class="card-header">
+                        <h2>Truy vết đơn hàng, lô, phiếu kho &amp; hoàn tiền</h2>
+                        <div class="report-trace-filter">
+                            <span id="traceItemBadge" class="badge badge-info" hidden></span>
+                            <button id="traceItemClear" class="btn btn-ghost btn-sm" type="button" hidden>Bỏ lọc mặt hàng</button>
+                            <select id="traceType" class="select" aria-label="Lọc loại chứng từ">
+                                <option value="">Tất cả sự kiện</option>
+                                <option value="BAN_HANG">Bán hàng đã giao</option>
+                                <option value="HOAN_TIEN">Hoàn tiền đơn đã giao</option>
+                                <option value="TON_THAT_HOAN_KHO">Tổn thất hoàn kho</option>
+                                <option value="TON_THAT_KHO">Tổn thất kho (hủy/hao hụt)</option>
+                                <option value="NHAP_HOAN_DAT">Nhập hoàn hàng đạt</option>
+                                <option value="CHO_HOAN">Chờ hoàn (chưa CK)</option>
+                                <option value="HOAN_TIEN_CHUA_GIAO">Hoàn trả trước đơn chưa giao</option>
+                            </select>
+                            <input id="traceSearch" class="input" type="search" placeholder="Tìm mã đơn, lô, phiếu...">
+                        </div>
+                    </div>
+                    <div id="reportTraceWrap"></div>
+                </section>
+            </div>
         </main>
     </div>
 </div>
+<th:block th:replace="~{layout/admin :: scripts}"></th:block>
+<script th:src="@{/js/shop-owner/doanh-thu.js}"></script>
 </body>
 </html>
-<th:block th:replace="~{layout/admin :: scripts}"></th:block>

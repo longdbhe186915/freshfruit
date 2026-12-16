@@ -2,7 +2,7 @@
 <!--/*
   LUỒNG: GET /shop-owner/don-hang
     -> controller trả view (chỉ render khung trang)
-    -> JS: shop-owner/don-hang.js gọi /api/quan-tri/don-hang (DonHangController -> DonHangService)
+    -> JS: shop-owner/don-hang.js gọi /api/quan-tri/don-hang (OrderController -> OrderService)
   Dữ liệu: thật, đọc và ghi qua API vào DB.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -17,7 +17,7 @@
             <div class="page-head">
                 <div>
                     <h1>Đơn hàng</h1>
-                    <p>Duyệt hoặc từ chối đơn đang chờ xác nhận. Đơn cũ nhất nằm trên cùng.</p>
+                    <p>Duyệt hoặc từ chối đơn đang chờ xác nhận.</p>
                 </div>
             </div>
 
@@ -55,7 +55,7 @@
                 <div class="table-wrap">
                     <table class="data-table">
                         <thead>
-                        <tr><th>Mã đơn</th><th>Khách hàng</th><th>Giao hàng</th><th>Thanh toán</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr>
+                        <tr><th>Mã đơn</th><th>Khách hàng</th><th>Thanh toán</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr>
                         </thead>
                         <tbody id="adminOrderTableBody"></tbody>
                     </table>

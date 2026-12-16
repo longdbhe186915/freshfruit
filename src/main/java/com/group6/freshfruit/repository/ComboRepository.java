@@ -1,7 +1,9 @@
 package com.group6.freshfruit.repository;
 
-import com.group6.freshfruit.util.TimKiem;
+import com.group6.freshfruit.util.TextSearch;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,7 +25,7 @@ import org.springframework.stereotype.Repository;
 public class ComboRepository {
 
     /** Một dòng màn danh sách combo (record nội bộ dùng camelCase; JSON do `ComboDto` quyết định). */
-    public record Combo(long id, String ten, String moTa, BigDecimal gia, String trangThai,
+    public record Combo(long id, String ten, String moTa, BigDecimal gia, String anh, String trangThai,
             int soThanhPhan, int daBan) {}
 
     /** Một thành phần combo, kèm thông tin hiển thị của biến thể. */
@@ -33,12 +35,12 @@ public class ComboRepository {
     /** Combo kèm danh sách thành phần, dùng cho màn sửa. */
     public record ComboChiTiet(Combo combo, List<ThanhPhan> thanhPhan) {}
 
-    /** Một biến thể đang bán để chọn làm thành phần combo. */
-    public record LuaChonBienThe(long id, String sku, String tenSanPham, String donVi) {}
+    /** Một biến thể đang bán để chọn làm thành phần combo, kèm giá hiện hành. */
+    public record LuaChonBienThe(long id, String sku, String tenSanPham, String donVi, BigDecimal gia) {}
 
     private static final String COT = """
 
-            c.id, c.name, c.description, c.price, c.status_code,
+            c.id, c.name, c.description, c.price, c.image_url, c.status_code,
             (SELECT COUNT(*) FROM combo_items ci WHERE ci.combo_id = c.id) AS so_thanh_phan,
             (SELECT COUNT(*) FROM order_items oi WHERE oi.combo_id = c.id) AS da_ban
             """;
@@ -57,10 +59,10 @@ public class ComboRepository {
                         ORDER BY c.id DESC""")
                 .params(shopId, trangThai, trangThai)
                 .query((rs, n) -> new Combo(rs.getLong("id"), rs.getString("name"), rs.getString("description"),
-                        rs.getBigDecimal("price"), rs.getString("status_code"),
+                        rs.getBigDecimal("price"), rs.getString("image_url"), rs.getString("status_code"),
                         rs.getInt("so_thanh_phan"), rs.getInt("da_ban")))
                 .list().stream()
-                .filter(c -> TimKiem.khop(c.ten(), tuKhoa))
+                .filter(c -> TextSearch.khop(c.ten(), tuKhoa))
                 .toList();
     }
 
@@ -73,7 +75,7 @@ public class ComboRepository {
                         ORDER BY c.id DESC""")
                 .param(shopId)
                 .query((rs, n) -> new Combo(rs.getLong("id"), rs.getString("name"), rs.getString("description"),
-                        rs.getBigDecimal("price"), rs.getString("status_code"),
+                        rs.getBigDecimal("price"), rs.getString("image_url"), rs.getString("status_code"),
                         rs.getInt("so_thanh_phan"), rs.getInt("da_ban")))
                 .list();
     }
@@ -82,7 +84,7 @@ public class ComboRepository {
         return jdbc.sql("SELECT " + COT + " FROM combos c WHERE c.shop_id = ? AND c.id = ?")
                 .params(shopId, id)
                 .query((rs, n) -> new Combo(rs.getLong("id"), rs.getString("name"), rs.getString("description"),
-                        rs.getBigDecimal("price"), rs.getString("status_code"),
+                        rs.getBigDecimal("price"), rs.getString("image_url"), rs.getString("status_code"),
                         rs.getInt("so_thanh_phan"), rs.getInt("da_ban")))
                 .optional();
     }
@@ -95,7 +97,7 @@ public class ComboRepository {
                           AND EXISTS (SELECT 1 FROM combo_items ci WHERE ci.combo_id = c.id)""")
                 .params(shopId, id)
                 .query((rs, n) -> new Combo(rs.getLong("id"), rs.getString("name"), rs.getString("description"),
-                        rs.getBigDecimal("price"), rs.getString("status_code"),
+                        rs.getBigDecimal("price"), rs.getString("image_url"), rs.getString("status_code"),
                         rs.getInt("so_thanh_phan"), rs.getInt("da_ban")))
                 .optional();
     }
@@ -117,18 +119,38 @@ public class ComboRepository {
                 .list();
     }
 
+    public Map<Long, List<ThanhPhan>> publicComponents(List<Long> comboIds) {
+        if (comboIds.isEmpty()) return Map.of();
+        var items = new HashMap<Long, List<ThanhPhan>>();
+        jdbc.sql("""
+                SELECT ci.combo_id, v.id, v.sku, p.name, v.quantity, wu.name AS unit, ci.quantity AS amount
+                FROM combo_items ci
+                JOIN product_variants v ON v.id = ci.variant_id
+                JOIN products p ON p.id = v.product_id
+                JOIN weight_units wu ON wu.id = v.weight_unit_id
+                WHERE ci.combo_id IN (:ids)
+                ORDER BY ci.combo_id, p.name, v.sku
+                """).param("ids", comboIds).query(rs -> {
+            items.computeIfAbsent(rs.getLong("combo_id"), id -> new ArrayList<>())
+                    .add(new ThanhPhan(rs.getLong("id"), rs.getString("sku"), rs.getString("name"),
+                            rs.getBigDecimal("quantity"), rs.getString("unit"), rs.getInt("amount")));
+        });
+        return items;
+    }
+
     /** Biến thể đang bán (chưa ngừng) để chọn thành phần. */
     public List<LuaChonBienThe> bienTheDangBan(long shopId) {
         return jdbc.sql("""
-                        SELECT v.id, v.sku, p.name AS ten_san_pham, wu.name AS don_vi
+                        SELECT v.id, v.sku, p.name AS ten_san_pham, wu.name AS don_vi, cp.price AS gia
                         FROM product_variants v
                         JOIN products p ON p.id = v.product_id
                         JOIN weight_units wu ON wu.id = v.weight_unit_id
+                        JOIN v_current_prices cp ON cp.variant_id = v.id
                         WHERE v.status_code = 'on_sale' AND p.shop_id = ?
                         ORDER BY p.name, v.sku""")
                 .param(shopId)
                 .query((rs, n) -> new LuaChonBienThe(rs.getLong("id"), rs.getString("sku"),
-                        rs.getString("ten_san_pham"), rs.getString("don_vi")))
+                        rs.getString("ten_san_pham"), rs.getString("don_vi"), rs.getBigDecimal("gia")))
                 .list();
     }
 
@@ -150,6 +172,13 @@ public class ComboRepository {
                         UPDATE combos SET name = ?, description = ?, price = ?
                         WHERE shop_id = ? AND id = ? AND status_code IN ('draft', 'active')""")
                 .params(name, description, price, shopId, id).update();
+    }
+
+    public int updateImage(long shopId, long id, String imageUrl) {
+        return jdbc.sql("""
+                        UPDATE combos SET image_url = ?
+                        WHERE shop_id = ? AND id = ? AND status_code IN ('draft', 'active')""")
+                .params(imageUrl, shopId, id).update();
     }
 
     public int doiTrangThai(long shopId, long id, String tu, String den) {

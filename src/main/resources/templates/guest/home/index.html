@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /
-    -> TrangChuController
+    -> HomePageController
     -> templates/guest/home/index.html
-    -> JS: demo/cua-hang.js (/api/san-pham), customer/combo-cong-khai.js (/api/combo/cong-khai),
+    -> JS: demo/cua-hang.js (/api/trang-chu, /api/san-pham),
+           customer/combo-cong-khai.js (/api/combo/cong-khai),
            customer/voucher-cong-khai.js (/api/voucher/cong-khai hoặc /api/voucher)
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
@@ -11,71 +12,175 @@
 <body data-page="home">
 <header th:replace="~{layout/customer :: header('home')}"></header>
 
-<main class="container home-main">
-    <section class="home-hero" aria-labelledby="home-hero-title">
-        <div class="home-hero-copy">
-            <span class="home-eyebrow">FreshFruit · Giao hàng Hà Nội</span>
-            <h1 id="home-hero-title">Tươi ngon mỗi ngày.<br><span>Chọn vị bạn yêu.</span></h1>
-            <p class="home-hero-lead">Từ loại quả quen thuộc đến những combo đầy màu sắc. Chọn món bạn thích cho bữa ăn và những khoảnh khắc mỗi ngày.</p>
-            <div class="home-hero-actions">
-                <a th:href="@{/san-pham}" class="btn btn-primary home-hero-cta">Mua sắm ngay</a>
-                <a href="#home-categories-title" class="home-hero-secondary">Khám phá danh mục</a>
+<main class="home-main">
+    <section class="home-hero-band" aria-labelledby="home-hero-title">
+        <div class="container">
+            <div class="home-hero">
+                <div class="home-hero-copy">
+                    <div class="home-store-pill" data-store-status>Giao hàng khu vực Hà Nội</div>
+                    <h1 id="home-hero-title">Tươi ngon mỗi ngày.<br><span>Chọn vị bạn yêu.</span></h1>
+                    <p class="home-hero-lead">Khám phá trái cây nội địa và nhập khẩu, chọn quy cách phù hợp và đặt giao tại Hà Nội.</p>
+                    <div class="home-hero-actions">
+                        <a th:href="@{/san-pham}" class="btn btn-primary home-hero-cta">Mua sắm ngay</a>
+                        <a href="#home-categories" class="btn btn-outline home-hero-secondary">Khám phá danh mục</a>
+                    </div>
+                </div>
+
+                <div class="home-hero-media">
+                    <img class="home-hero-photo" th:src="@{/images/hero-fruit-basket.webp}"
+                         width="1536" height="1024" fetchpriority="high" decoding="async"
+                         alt="Giỏ trái cây tươi gồm cam, xoài, nho, táo, dâu tây và kiwi">
+                </div>
             </div>
-        </div>
-        <div class="home-hero-media">
-            <img class="home-hero-photo" th:src="@{/images/hero-fruit-basket.webp}"
-                 width="1536" height="1024" fetchpriority="high"
-                 alt="Giỏ trái cây nhiều màu sắc với cam, xoài, nho, táo, dâu và kiwi">
         </div>
     </section>
 
-    <section class="home-section home-categories" aria-labelledby="home-categories-title">
-        <div class="section-head">
-            <div>
-                <h2 id="home-categories-title">Danh mục sản phẩm</h2>
-                <p class="muted small">Chọn nhóm trái cây phù hợp với khẩu vị của bạn</p>
+    <section class="home-band home-discover" id="home-categories" aria-labelledby="home-categories-title">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <span class="home-eyebrow">Khám phá nhanh</span>
+                    <h2 id="home-categories-title">Danh mục &amp; mùa vụ thu hoạch</h2>
+                    <p class="muted small">Chọn nhóm nguồn hàng hoặc lọc nhanh trái cây đang đúng vụ</p>
+                </div>
+                <a th:href="@{/san-pham}" class="home-section-link">Xem tất cả sản phẩm</a>
             </div>
-            <a th:href="@{/san-pham}" class="home-section-link">Xem tất cả</a>
-        </div>
-        <div class="home-category-grid" data-category-tiles aria-live="polite">
-            <p class="muted small home-status">Đang tải danh mục...</p>
+            <div class="home-discover-grid">
+                <div class="home-category-grid" data-category-tiles aria-live="polite">
+                    <div class="home-cat-skeleton" aria-hidden="true"></div>
+                    <div class="home-cat-skeleton" aria-hidden="true"></div>
+                </div>
+                <aside class="home-season-panel" aria-labelledby="home-season-panel-title">
+                    <div class="home-season-panel-head">
+                        <h3 id="home-season-panel-title">Lọc nhanh theo mùa vụ</h3>
+                        <span class="small muted">Cập nhật lưới bên dưới</span>
+                    </div>
+                    <div class="home-season-grid" data-season-picker>
+                        <button type="button" class="home-season-tile" data-season-pick="spring" aria-pressed="false">
+                            <span class="home-season-top"><strong>Vụ Xuân</strong><span class="home-season-now" data-season-now="spring" hidden>Hiện tại</span></span>
+                            <span class="small muted">Tháng 1 – 3</span>
+                        </button>
+                        <button type="button" class="home-season-tile" data-season-pick="summer" aria-pressed="false">
+                            <span class="home-season-top"><strong>Vụ Hạ</strong><span class="home-season-now" data-season-now="summer" hidden>Hiện tại</span></span>
+                            <span class="small muted">Tháng 4 – 6</span>
+                        </button>
+                        <button type="button" class="home-season-tile" data-season-pick="autumn" aria-pressed="false">
+                            <span class="home-season-top"><strong>Vụ Thu</strong><span class="home-season-now" data-season-now="autumn" hidden>Hiện tại</span></span>
+                            <span class="small muted">Tháng 7 – 9</span>
+                        </button>
+                        <button type="button" class="home-season-tile" data-season-pick="winter" aria-pressed="false">
+                            <span class="home-season-top"><strong>Vụ Đông</strong><span class="home-season-now" data-season-now="winter" hidden>Hiện tại</span></span>
+                            <span class="small muted">Tháng 10 – 12</span>
+                        </button>
+                    </div>
+                </aside>
+            </div>
         </div>
     </section>
 
-    <section class="home-section home-products" aria-labelledby="home-featured-title">
-        <div class="section-head">
-            <div>
-                <h2 id="home-featured-title">Sản phẩm nổi bật</h2>
-                <p class="muted small">Khám phá những loại quả đang có tại cửa hàng</p>
+    <section class="home-band home-band-soft home-products" id="home-featured" aria-labelledby="home-featured-title">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <span class="home-eyebrow">Cửa hàng trực tuyến</span>
+                    <h2 id="home-featured-title">Sản phẩm nổi bật</h2>
+                    <p class="muted small" data-featured-subtitle>Ưu tiên sản phẩm còn hàng và phù hợp mùa hiện tại</p>
+                </div>
+                <a th:href="@{/san-pham}" class="home-section-link" data-featured-view-all>Xem tất cả</a>
             </div>
-            <a th:href="@{/san-pham}" class="home-section-link">Xem tất cả</a>
-        </div>
-        <div class="product-grid home-product-grid" data-featured-products aria-live="polite">
-            <p class="muted small home-status">Đang tải sản phẩm...</p>
+            <div class="home-filter-tabs" data-home-filters role="tablist" aria-label="Lọc nhanh sản phẩm nổi bật" hidden></div>
+            <div class="product-grid home-product-grid" data-featured-products aria-live="polite">
+                <div class="skeleton-card" aria-hidden="true">
+                    <div class="skeleton-thumb"></div>
+                    <div class="skeleton-body"><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>
+                </div>
+                <div class="skeleton-card" aria-hidden="true">
+                    <div class="skeleton-thumb"></div>
+                    <div class="skeleton-body"><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>
+                </div>
+                <div class="skeleton-card" aria-hidden="true">
+                    <div class="skeleton-thumb"></div>
+                    <div class="skeleton-body"><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>
+                </div>
+                <div class="skeleton-card" aria-hidden="true">
+                    <div class="skeleton-thumb"></div>
+                    <div class="skeleton-body"><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>
+                </div>
+            </div>
         </div>
     </section>
 
-    <section class="home-section home-combos" hidden data-combo-strip aria-labelledby="home-combos-title">
-        <div class="section-head">
-            <div>
-                <h2 id="home-combos-title">Combo đang mở bán</h2>
-                <p class="muted small">Gói trái cây kết hợp sẵn, thêm nhanh vào giỏ hàng</p>
+    <section class="home-band home-band-dark home-season-spotlight" id="home-season-spotlight" hidden aria-labelledby="home-season-title">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <span class="home-eyebrow home-eyebrow-light">Đúng vụ thu hoạch</span>
+                    <h2 id="home-season-title" data-season-heading>Gợi ý trái cây đúng mùa</h2>
+                    <p class="home-dark-lead" data-season-lead>Các mặt hàng đang vào vụ và còn khả dụng tại kho</p>
+                </div>
+                <a th:href="@{/san-pham}" class="btn home-dark-cta" data-season-cta>Xem tất cả đúng vụ</a>
             </div>
-            <a th:href="@{/san-pham}" class="home-section-link">Xem thêm tại cửa hàng</a>
+            <div class="home-spotlight-grid" data-season-spotlight aria-live="polite"></div>
         </div>
-        <div class="product-grid home-product-grid" data-combo-list aria-live="polite"></div>
     </section>
 
-    <section class="home-section home-vouchers" id="home-vouchers" aria-labelledby="home-vouchers-title">
-        <div class="section-head">
-            <div>
-                <h2 id="home-vouchers-title">Mã giảm giá đang phát</h2>
-                <p class="muted small">Lưu mã vào kho cá nhân để áp dụng khi thanh toán</p>
+    <section class="home-band home-combos" id="home-combos" hidden data-combo-strip aria-labelledby="home-combos-title">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <span class="home-eyebrow">Gói tiết kiệm</span>
+                    <h2 id="home-combos-title">Combo đang mở bán</h2>
+                    <p class="muted small">Gói trái cây kết hợp sẵn, thêm nhanh vào giỏ hàng</p>
+                </div>
+                <a th:href="@{/san-pham}" class="home-section-link">Xem tất cả</a>
             </div>
-            <a th:href="@{/kho-voucher}" class="home-section-link">Kho voucher của tôi</a>
+            <div class="product-grid home-product-grid" data-combo-list aria-live="polite"></div>
         </div>
-        <div class="voucher-grid" data-voucher-strip aria-live="polite">
-            <p class="muted small home-status">Đang tải mã giảm giá...</p>
+    </section>
+
+    <section class="home-band home-band-warm home-vouchers" id="home-vouchers" data-voucher-section data-hide-empty="true" aria-labelledby="home-vouchers-title">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <span class="home-eyebrow">Ưu đãi hiện hành</span>
+                    <h2 id="home-vouchers-title">Voucher đang áp dụng</h2>
+                    <p class="muted small">Lưu mã vào kho cá nhân để dùng ở bước thanh toán</p>
+                </div>
+                <a th:href="@{/kho-voucher}" class="home-section-link">Xem tất cả</a>
+            </div>
+            <div class="voucher-grid" data-voucher-strip aria-live="polite">
+                <p class="muted small home-status">Đang tải mã giảm giá...</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="home-band home-guide" id="home-guide" aria-labelledby="home-guide-title">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <span class="home-eyebrow">Minh bạch đơn hàng</span>
+                    <h2 id="home-guide-title">Thông tin giao hàng &amp; mua hàng</h2>
+                    <p class="muted small">Thông tin minh bạch theo quy định và cấu hình hiện tại của cửa hàng</p>
+                </div>
+                <a th:href="@{/gio-hang}" class="home-section-link">Đi tới giỏ hàng</a>
+            </div>
+            <div class="home-guide-grid">
+                <article class="home-guide-card">
+                    <span class="home-guide-num">01</span>
+                    <h3>Quy cách &amp; tồn kho thực tế</h3>
+                    <p class="muted small">Giá bán và số lượng còn bán hiển thị theo từng quy cách, tính trực tiếp từ các lô đạt chuẩn và còn hạn sử dụng.</p>
+                </article>
+                <article class="home-guide-card">
+                    <span class="home-guide-num">02</span>
+                    <h3>Giao hàng khu vực Hà Nội</h3>
+                    <p class="muted small">Phục vụ các vùng giao đang mở tại Hà Nội trong 7 ngày tới; miễn phí phí vùng khi đạt ngưỡng đơn hàng.</p>
+                </article>
+                <article class="home-guide-card">
+                    <span class="home-guide-num">03</span>
+                    <h3>Giờ nhận đơn, thanh toán &amp; hỗ trợ</h3>
+                    <p class="muted small" data-store-hours-text>Hỗ trợ thanh toán COD hoặc FreshFruit Pay. Chọn ngày giao theo khu vực; hỗ trợ khiếu nại sau khi nhận hàng.</p>
+                </article>
+            </div>
         </div>
     </section>
 </main>

@@ -5,16 +5,30 @@
 <header th:replace="~{layout/admin :: header('Hoàn tiền')}"></header><main class="admin-content">
 <div class="page-head"><div><h1>Hoàn tiền</h1><p class="muted">Duyệt hoàn và xác nhận chuyển khoản cho khách.</p></div><button class="btn btn-outline" id="refundReload" type="button">Tải lại</button></div>
 <div class="notice notice-info">Mỗi đơn được lập một phiếu hoàn. Chỉ xác nhận đã hoàn sau khi chuyển khoản bên ngoài và có bằng chứng.</div>
-<section class="card"><div class="card-body"><h2>Duyệt hoàn tiền</h2><form id="refundApprove" class="form-grid mt-16">
-<div class="field full"><label for="refundCandidate">Đơn / khiếu nại đủ điều kiện</label><select id="refundCandidate" class="select" required></select></div>
-<div class="field"><label for="refundAmount">Số tiền hoàn (đ)</label><input id="refundAmount" class="input" type="number" min="0.01" step="0.01" required></div>
-<div class="field"><label for="refundReason">Lý do duyệt hoàn</label><input id="refundReason" class="input" maxlength="500" required></div>
-<p class="small muted full">Đơn không giao được hoàn đủ tiền thực thu. Khiếu nại hoàn tối đa phần hàng được duyệt, không gồm phí giao hàng.</p>
-<div class="full"><button class="btn btn-primary" type="submit">Duyệt hoàn</button></div></form></div></section>
-<div id="refundList" class="mt-24" aria-live="polite"></div>
-<section class="card mt-24" id="refundConfirmSection" hidden><div class="card-body"><h2>Xác nhận đã chuyển khoản</h2><p id="refundConfirmInfo"></p>
-<form id="refundComplete" class="form-grid"><div class="field full"><label for="refundTransfer">Mã giao dịch chuyển khoản</label><input id="refundTransfer" class="input" maxlength="100" required></div>
-<div class="field full"><label for="refundProof">Link bằng chứng HTTPS</label><input id="refundProof" class="input" type="url" maxlength="500" placeholder="https://..."></div>
-<div class="field full"><label for="refundPhoto">Hoặc tải ảnh bằng chứng</label><input id="refundPhoto" class="input" type="file" accept="image/jpeg,image/png,image/webp"></div>
-<div class="full row"><button class="btn btn-outline" type="button" id="refundCancel">Hủy</button><button class="btn btn-primary" type="submit">Xác nhận đã hoàn tiền</button></div></form></div></section>
+<section class="card">
+    <div class="card-header"><h2>Duyệt hoàn tiền</h2></div>
+    <div class="card-body">
+        <form id="refundApprove" class="form-grid">
+            <div class="field full"><label for="refundCandidate">Đơn / khiếu nại đủ điều kiện</label><select id="refundCandidate" class="select" required></select></div>
+            <div class="field"><label for="refundAmount">Số tiền hoàn (đ)</label><input id="refundAmount" class="input" type="number" min="0.01" step="0.01" required></div>
+            <div class="field"><label for="refundReason">Lý do duyệt hoàn</label><input id="refundReason" class="input" maxlength="500" required></div>
+            <p class="small muted full">Đơn không giao được hoàn đủ tiền thực thu. Khiếu nại hoàn tối đa phần hàng được duyệt, không gồm phí giao hàng.</p>
+            <div class="full"><button class="btn btn-primary" type="submit">Duyệt hoàn</button></div>
+        </form>
+    </div>
+</section>
+<div id="refundStats" class="stat-grid mt-24"></div>
+<div id="refundList" class="mt-16" aria-live="polite"></div>
+<section class="card mt-24" id="refundConfirmSection" hidden>
+    <div class="card-header"><h2>Xác nhận đã chuyển khoản</h2></div>
+    <div class="card-body">
+        <p id="refundConfirmInfo"></p>
+        <form id="refundComplete" class="form-grid mt-16">
+            <div class="field full"><label for="refundTransfer">Mã giao dịch chuyển khoản</label><input id="refundTransfer" class="input" maxlength="100" required></div>
+            <div class="field full"><label for="refundProof">Link bằng chứng HTTPS</label><input id="refundProof" class="input" type="url" maxlength="500" placeholder="https://..."></div>
+            <div class="field full"><label for="refundPhoto">Hoặc tải ảnh bằng chứng</label><input id="refundPhoto" class="input" type="file" accept="image/jpeg,image/png,image/webp"></div>
+            <div class="full modal-footer modal-footer-flat"><button class="btn btn-outline" type="button" id="refundCancel">Hủy</button><button class="btn btn-primary" type="submit">Xác nhận đã hoàn tiền</button></div>
+        </form>
+    </div>
+</section>
 </main></div></div><th:block th:replace="~{layout/admin :: scripts}"></th:block><script th:src="@{/js/shop-owner/hoan-tien.js}"></script></body></html>

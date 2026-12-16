@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /san-pham/{id}
-    -> TrangChuController (chỉ trả view, chưa có service / repository)
+    -> HomePageController (trả view)
     -> templates/guest/product/san-pham-chi-tiet.html
     -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="product-detail"
-  Dữ liệu: GET /api/san-pham/{id} (JS demo/cua-hang.js), fallback GET /api/san-pham.
+  Dữ liệu: GET /api/san-pham/{id} cho chi tiết và GET /api/san-pham cho sản phẩm liên quan.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Chi tiết sản phẩm')}"></head>
@@ -14,36 +14,37 @@
 <main class="container">
     <p class="mt-24"><a th:href="@{/san-pham}" class="btn btn-ghost">Quay lại danh sách</a></p>
 
-    <section class="detail-grid mt-16" id="detailRoot">
+    <section class="detail-grid mt-16" id="detailRoot" aria-busy="true">
         <div class="detail-gallery">
-            <img id="detailImage" alt="Ảnh sản phẩm" th:src="@{/images/tao.jpg}">
+            <img id="detailImage" alt="" hidden>
         </div>
         <div class="detail-info">
-            <span class="badge badge-success" id="detailCategory">Danh mục</span>
-            <h1 class="mt-16" id="detailName">Sản phẩm</h1>
+            <span class="badge badge-success" id="detailCategory" hidden></span>
+            <h1 class="mt-16" id="detailName">Đang tải sản phẩm...</h1>
             <div class="muted" id="detailMeta"></div>
-            <div class="price" id="detailPrice">0 đ <small>/kg</small></div>
-            <p class="muted" id="detailDesc"></p>
+            <div class="price" id="detailPrice"></div>
+            <p id="detailStock" class="mt-16" aria-live="polite"></p>
 
             <div class="row row-wrap row-lg buy-row">
                 <div class="qty-input">
-                    <button type="button" data-qty="-1" aria-label="Giảm">−</button>
-                    <input id="detailQty" type="number" value="1" min="1" max="50" aria-label="Số lượng">
-                    <button type="button" data-qty="1" aria-label="Tăng">+</button>
+                    <button type="button" data-qty="-1" aria-label="Giảm" disabled>−</button>
+                    <input id="detailQty" type="number" value="1" min="1" aria-label="Số lượng" disabled>
+                    <button type="button" data-qty="1" aria-label="Tăng" disabled>+</button>
                 </div>
-                <button class="btn btn-primary" id="detailAdd" type="button">Thêm vào giỏ</button>
+                <button class="btn btn-primary" id="detailAdd" type="button" disabled>Thêm vào giỏ</button>
                 <a th:href="@{/gio-hang}" class="btn btn-outline">Xem giỏ hàng</a>
             </div>
 
-            <div class="card card-body small muted">
-                <div>Giao trong ngày nội thành Hà Nội</div>
-                <div class="mt-16">Bảo quản nơi khô ráo, dùng trong 3–5 ngày</div>
-                <div class="mt-16">Đổi trả nếu hoa quả hư hỏng khi nhận</div>
-            </div>
+            <section class="card card-body mt-16" aria-labelledby="detailInfoHeading">
+                <h2 id="detailInfoHeading">Thông tin sản phẩm</h2>
+                <p class="mt-16"><strong>Mô tả sản phẩm</strong></p>
+                <p id="detailDesc" class="product-description muted">Đang tải mô tả...</p>
+                <p id="detailSeasons" class="mt-16 muted" hidden></p>
+            </section>
         </div>
     </section>
 
-    <section class="section">
+    <section class="section" id="relatedProducts" hidden>
         <div class="section-head"><h2>Sản phẩm liên quan</h2></div>
         <div class="product-grid" id="relatedGrid"></div>
     </section>
@@ -52,7 +53,7 @@
     <section class="card mt-24">
         <div class="card-header">
             <h2>Mã giảm giá đang phát</h2>
-            <a th:href="@{/kho-voucher}" class="btn btn-outline btn-sm">Kho voucher của tôi</a>
+            <a th:href="@{/kho-voucher}" class="btn btn-outline btn-sm">Inventory voucher của tôi</a>
         </div>
         <div class="card-body"><div class="voucher-grid" data-voucher-strip></div></div>
     </section>

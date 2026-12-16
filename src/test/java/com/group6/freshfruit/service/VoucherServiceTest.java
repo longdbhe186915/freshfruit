@@ -8,8 +8,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.group6.freshfruit.config.LoiApiException;
-import com.group6.freshfruit.repository.NguoiDungRepository;
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.repository.UserRepository;
 import com.group6.freshfruit.repository.VoucherRepository;
 import com.group6.freshfruit.repository.VoucherRepository.VoucherApDung;
 import java.math.BigDecimal;
@@ -28,7 +28,7 @@ class VoucherServiceTest {
     private static final BigDecimal TIEN_HANG = new BigDecimal("200000");
 
     @Mock VoucherRepository vouchers;
-    @Mock NguoiDungRepository people;
+    @Mock UserRepository people;
     @InjectMocks VoucherService service;
 
     private static VoucherApDung voucher(String loai, String giaTri, String tran, String toiThieu,
@@ -67,7 +67,7 @@ class VoucherServiceTest {
     @Test
     void hetLuotTraConflict() {
         when(vouchers.apDungDuoc(5, 1)).thenReturn(Optional.of(voucher("fixed", "20000", null, "0", null, 2, 2)));
-        var error = assertThrows(LoiApiException.class, () -> service.kiemTra(1, 5L, TIEN_HANG));
+        var error = assertThrows(ApiException.class, () -> service.kiemTra(1, 5L, TIEN_HANG));
         assertEquals(HttpStatus.CONFLICT, error.status());
     }
 
@@ -75,7 +75,7 @@ class VoucherServiceTest {
     void khachDaDungDuVoucherVuotGioiHanTraConflict() {
         when(vouchers.apDungDuoc(5, 1)).thenReturn(Optional.of(
                 voucher("fixed", "20000", null, "0", null, 10, 4, 2, 2)));
-        var error = assertThrows(LoiApiException.class, () -> service.kiemTra(1, 5L, TIEN_HANG));
+        var error = assertThrows(ApiException.class, () -> service.kiemTra(1, 5L, TIEN_HANG));
         assertEquals(HttpStatus.CONFLICT, error.status());
         assertEquals("voucher_id", error.field());
     }
@@ -96,21 +96,21 @@ class VoucherServiceTest {
     @Test
     void duoiDonToiThieuTraBadRequest() {
         when(vouchers.apDungDuoc(5, 1)).thenReturn(Optional.of(voucher("fixed", "20000", null, "300000", null, 5, 0)));
-        var error = assertThrows(LoiApiException.class, () -> service.kiemTra(1, 5L, TIEN_HANG));
+        var error = assertThrows(ApiException.class, () -> service.kiemTra(1, 5L, TIEN_HANG));
         assertEquals(HttpStatus.BAD_REQUEST, error.status());
     }
 
     @Test
     void voucherKhongTonTaiHoacSaiNguoiTraBadRequest() {
         when(vouchers.apDungDuoc(9, 1)).thenReturn(Optional.empty());
-        var error = assertThrows(LoiApiException.class, () -> service.kiemTra(1, 9L, TIEN_HANG));
+        var error = assertThrows(ApiException.class, () -> service.kiemTra(1, 9L, TIEN_HANG));
         assertEquals(HttpStatus.BAD_REQUEST, error.status());
     }
 
     @Test
     void luuVoucherHetLuotTraConflict() {
         when(vouchers.apDungDuoc(5, 1)).thenReturn(Optional.of(voucher("fixed", "20000", null, "0", null, 1, 1)));
-        var error = assertThrows(LoiApiException.class, () -> service.luu(1, 5));
+        var error = assertThrows(ApiException.class, () -> service.luu(1, 5));
         assertEquals(HttpStatus.CONFLICT, error.status());
         verify(vouchers, never()).luu(anyLong(), anyLong());
     }

@@ -24,14 +24,11 @@
             <div class="card-body">
                 <div class="form-grid">
                     ${BO.input('diem_moi_vnd', 'Số tiền hàng để được 1 điểm (đồng)', {
-                        type: 'number', value: rule.diem_moi_vnd, attrs: 'min="1" step="1000" required',
-                        hint: 'Ví dụ 10.000: đơn 200.000đ được 20 điểm.' })}
+                        type: 'number', value: rule.diem_moi_vnd, attrs: 'min="1" step="1000" required' })}
                     ${BO.input('vnd_moi_diem', '1 điểm trừ được (đồng)', {
-                        type: 'number', value: rule.vnd_moi_diem, attrs: 'min="1" step="100" required',
-                        hint: 'Ví dụ 100: 20 điểm trừ 2.000đ khi thanh toán.' })}
+                        type: 'number', value: rule.vnd_moi_diem, attrs: 'min="1" step="100" required' })}
                     ${BO.input('tran_phan_tram', 'Trần trừ điểm (% giá trị hàng)', {
-                        type: 'number', value: rule.tran_phan_tram, attrs: 'min="0" max="100" step="1" required',
-                        hint: 'Tối đa 100%. Ví dụ 50: đơn 200.000đ chỉ trừ được tối đa 100.000đ bằng điểm.' })}
+                        type: 'number', value: rule.tran_phan_tram, attrs: 'min="0" max="100" step="1" required' })}
                 </div>
                 <p class="small muted mt-16">Thay đổi áp dụng ngay cho lần tính tiền tiếp theo; đơn đã đặt giữ nguyên điểm đã dùng.</p>
             </div>

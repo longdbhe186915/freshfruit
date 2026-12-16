@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /thanh-toan/ket-qua?ma=
-    -> TrangDonHangController (chỉ trả view)
+    -> OrderPageController (chỉ trả view)
     -> templates/customer/payment/ket-qua-thanh-toan.html
     -> JS: customer/ket-qua-thanh-toan.js
   JS gọi: GET /api/thanh-toan/ket-qua?ma= (chỉ đọc); "Thanh toán lại" gọi POST /api/thanh-toan/tao-link {don_hang_id}
@@ -26,6 +26,7 @@
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/shared/don-hang-ui.js}"></script>
 <script th:src="@{/js/customer/ket-qua-thanh-toan.js}"></script>
 </body>
 </html>

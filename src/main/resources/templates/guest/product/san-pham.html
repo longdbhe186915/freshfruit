@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /san-pham
-    -> TrangChuController (chỉ trả view, chưa có service / repository)
+    -> HomePageController (chỉ trả view, chưa có service / repository)
     -> templates/guest/product/san-pham.html
     -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="shop"
   Dữ liệu sản phẩm: GET /api/san-pham (JS demo/cua-hang.js). Lọc tên, danh mục, mùa, sắp xếp ở trình duyệt.
@@ -23,6 +23,7 @@
 
     <div class="toolbar">
         <div class="search">
+            <label class="sr-only" for="shopSearch">Tìm theo tên sản phẩm</label>
             <input class="input" type="search" id="shopSearch" placeholder="Tìm theo tên sản phẩm...">
         </div>
         <select class="select" id="shopCategory">
@@ -61,15 +62,15 @@
     <section class="card mt-24">
         <div class="card-header">
             <h2>Mã giảm giá đang phát</h2>
-            <a th:href="@{/kho-voucher}" class="btn btn-outline btn-sm">Kho voucher của tôi</a>
+            <a th:href="@{/kho-voucher}" class="btn btn-outline btn-sm">Inventory voucher của tôi</a>
         </div>
         <div class="card-body"><div class="voucher-grid" data-voucher-strip></div></div>
     </section>
 </main>
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
-</body>
-</html>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
 <script th:src="@{/js/customer/voucher-cong-khai.js}"></script>
 <script th:src="@{/js/customer/combo-cong-khai.js}"></script>
+</body>
+</html>

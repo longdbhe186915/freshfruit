@@ -8,6 +8,7 @@ Stack: Java 25 · Spring Boot 4.2.0 · Thymeleaf · HTML/CSS/JS · MySQL 9.7 · 
 
 - Kho/chủ shop: Giao hàng → phân công → bàn giao → giao lại hoặc nhận hàng hoàn. Biên bản nhận hoàn lưu thực nhận/đạt/hỏng/thiếu; chỉ hàng đạt được cộng lại tồn.
 - Chủ shop: `/shop-owner/hoan-tien` → duyệt hoàn cho đơn đủ điều kiện → sau khi chuyển khoản bên ngoài, nhập mã giao dịch và bằng chứng để xác nhận. Mỗi đơn một lần hoàn, không chuyển tiền tự động. Khách xem trạng thái trong chi tiết đơn.
+- Khiếu nại: khách vào `/khieu-nai` để chọn đơn đã giao còn trong hạn, dòng hàng/số lượng, lý do và ảnh; theo dõi, bổ sung theo yêu cầu hoặc rút khi còn mở. Chủ shop vào `/shop-owner/khieu-nai` để tiếp nhận, yêu cầu bổ sung, từ chối có lý do hoặc chuyển sang hoàn tiền. Toàn bộ lưu DB và có lịch sử/thông báo; hướng dẫn tại [NGOC-COMPLAINTS.md](docs/NGOC-COMPLAINTS.md).
 - DB Railway dùng chung đã có migration nhận hoàn/hoàn tiền. DB riêng cần chạy migration trước bản code mới; hướng dẫn và giới hạn tại [HOAN-TIEN-DEMO.md](docs/HOAN-TIEN-DEMO.md). Không commit cấu hình DB hoặc bằng chứng thật.
 
 ## Chạy trên máy

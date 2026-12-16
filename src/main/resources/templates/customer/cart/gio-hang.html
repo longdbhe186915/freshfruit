@@ -2,58 +2,46 @@
 <!--/*
   LUỒNG: GET /gio-hang
     -> controller trả view (chỉ render khung trang)
-    -> JS: customer/gio-hang.js gọi /api/gio-hang (GioHangController -> GioHangService -> GioHangRepository)
-  Dữ liệu: thật, đọc và ghi qua API vào DB.
+    -> JS: customer/gio-hang.js gọi /api/gio-hang (CartController -> CartService -> CartRepository)
+  Dữ liệu: thật, đọc và ghi qua API vào DB. Kiểu dáng: khối "Trang đơn hàng của khách" (.ord-page) trong main.css.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Giỏ hàng')}"></head>
 <body data-page="ord-cart">
 <header th:replace="~{layout/customer :: header('shop')}"></header>
 
-<main class="container">
-    <p class="mt-24 small muted"><a th:href="@{/san-pham}" class="link-plain">Quay lại sản phẩm</a></p>
-    <div class="page-head">
-        <div>
-            <h1>Giỏ hàng</h1>
-            <p class="muted">Kiểm tra sản phẩm trước khi thanh toán. Giá chốt ở bước đặt hàng.</p>
-        </div>
-        <a th:href="@{/san-pham}" class="btn btn-ghost">Quay lại mua sắm</a>
+<main class="container ord-page">
+    <div class="ord-head">
+        <nav class="ord-crumb small" aria-label="Đường dẫn"><a th:href="@{/}">Trang chủ</a> / <span>Giỏ hàng</span></nav>
+        <h1>Giỏ hàng <span class="ord-count" id="cartCount"></span></h1>
     </div>
 
-    <div id="storeNotice"></div>
     <div id="cartWarnings"></div>
 
-    <div class="checkout-grid">
-        <section class="card">
-            <div class="table-wrap" id="cartTableWrap">
-                <table class="data-table">
-                    <thead>
-                    <tr><th>Sản phẩm</th><th>Đơn giá</th><th>Số lượng</th><th>Tạm tính</th><th>Thao tác</th></tr>
-                    </thead>
-                    <tbody id="cartBody"></tbody>
-                </table>
+    <div class="ord-layout">
+        <section class="ord-card">
+            <div class="ord-card-head">
+                <h2>Sản phẩm</h2>
+                <a th:href="@{/san-pham}" class="ord-link small">Tiếp tục mua sắm</a>
             </div>
-            <div class="empty-state" id="cartEmpty" hidden>
-                Giỏ hàng đang trống.
-                <div class="mt-16"><a th:href="@{/san-pham}" class="btn btn-primary">Mua sắm ngay</a></div>
+            <div id="cartBody"></div>
+            <div class="ord-empty" id="cartEmpty" hidden>
+                <strong>Giỏ hàng đang trống</strong>
+                <p class="muted small">Chọn vài loại quả tươi để bắt đầu nhé.</p>
+                <a th:href="@{/san-pham}" class="btn btn-primary btn-sm">Mua sắm ngay</a>
             </div>
         </section>
 
-        <aside class="card">
-            <div class="card-header"><h3>Tóm tắt giỏ hàng</h3></div>
-            <div class="card-body">
-                <div class="summary-list">
-                    <div class="summary-row"><span>Tạm tính</span><strong id="sumSubtotal">0 đ</strong></div>
-                    <div class="summary-row"><span>Phí giao hàng dự kiến</span><strong id="sumShipping">0 đ</strong></div>
-                    <div class="summary-row total"><span>Tổng tạm tính</span><span id="sumTotal">0 đ</span></div>
+        <aside class="ord-card ord-summary">
+            <div class="ord-card-head"><h2>Tóm tắt</h2></div>
+            <div class="ord-card-body">
+                <div class="ord-rows">
+                    <div class="ord-row"><span>Số lượng</span><span id="sumCount">0</span></div>
+                    <div class="ord-row ord-row-total"><span>Tạm tính</span><strong id="sumTotal">0 đ</strong></div>
                 </div>
-                <p class="small muted mt-16" id="freeShipHint"></p>
-                <p class="small muted">Voucher và điểm thưởng áp dụng ở bước thanh toán.</p>
-
-                <button class="btn btn-outline btn-block mt-16" type="button" id="acceptPrices" hidden>Cập nhật giá mới</button>
-                <button class="btn btn-primary btn-block mt-16" type="button" id="goCheckout">Tiến hành thanh toán</button>
-                <p class="small text-danger mt-16" id="checkoutHint"></p>
-                <a th:href="@{/san-pham}" class="btn btn-ghost btn-block">Tiếp tục mua sắm</a>
+                <p class="ord-hint">Phí giao hàng, voucher và điểm thưởng tính ở bước thanh toán.</p>
+                <button class="btn btn-outline btn-block btn-sm" type="button" id="acceptPrices" hidden>Cập nhật giá mới</button>
+                <button class="btn btn-primary btn-block" type="button" id="goCheckout">Tiến hành thanh toán</button>
             </div>
         </aside>
     </div>
@@ -78,6 +66,7 @@
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/shared/don-hang-ui.js}"></script>
 <script th:src="@{/js/customer/gio-hang.js}"></script>
 </body>
 </html>

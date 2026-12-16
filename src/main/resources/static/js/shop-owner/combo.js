@@ -9,6 +9,12 @@
  *   ngừng/mở    -> PATCH /api/quan-tri/combo/{id}/trang-thai {trang_thai}
  * Máy chủ chặn đổi thành phần của combo đã có đơn; JS chỉ hiện thông báo đó, không tự suy luận.
  */
+const tinhTongThanhPhan = (items, rows) => rows.reduce((tong, row) => {
+    const item = items.find((b) => String(b.id) === row.variantId);
+    const quantity = Number(row.quantity);
+    return tong + (item && Number.isInteger(quantity) && quantity > 0 ? Number(item.gia) * quantity : 0);
+}, 0);
+
 (() => {
     const NHAN = {
         draft: ['Nháp', 'info'],
@@ -25,7 +31,7 @@
     }
 
     const table = BO.list(BO.app, {
-        heads: ['Combo', 'Giá', 'Thành phần', 'Đã bán', 'Trạng thái', 'Thao tác'],
+        heads: ['Ảnh', 'Combo', 'Giá', 'Thành phần', 'Đã bán', 'Trạng thái', 'Thao tác'],
         load: () => BO.get('/api/quan-tri/combo'),
         empty: 'Chưa có combo nào.',
         filters: [
@@ -35,6 +41,7 @@
                     Object.entries(NHAN).map(([k, [ten]]) => [k, ten])), test: (v, x) => v.trang_thai === x }
         ],
         row: (v) => `<tr>
+            <td>${v.anh ? `<img class="thumb-sm" src="${esc(v.anh)}" alt="${esc(v.ten)}">` : '<span class="muted small">Chưa có</span>'}</td>
             <td><strong>${esc(v.ten)}</strong>${v.mo_ta ? `<br><span class="small muted">${esc(v.mo_ta)}</span>` : ''}</td>
             <td>${money(v.gia)}</td>
             <td>${BO.num(v.so_thanh_phan)} loại</td>
@@ -47,13 +54,18 @@
             </td></tr>`
     });
 
-    /* Một dòng thành phần trong form: chọn biến thể + số lượng + nút xóa. */
+    /* Một dòng thành phần trong form: chọn biến thể, số lượng, giá và nút xóa. */
     function dongThanhPhan(items, tp) {
+        const item = items.find((b) => String(b.id) === String(tp?.variant_id ?? ''));
         return `<div class="combo-row field" data-combo-row>
             <select class="select" name="variant_id" required>
                 ${BO.options(items.map((b) => [b.id, `${b.ten_san_pham} · ${b.sku} (${b.don_vi})`]), tp?.variant_id ?? '', 'Chọn biến thể')}
             </select>
             <input class="input" type="number" name="so_luong" min="1" step="1" value="${tp?.so_luong_trong_combo ?? 1}" aria-label="Số lượng" required>
+            <div class="combo-row-price">
+                <span class="small muted">Giá biến thể</span>
+                <strong data-component-price>${item ? money(item.gia) : 'Chọn biến thể'}</strong>
+            </div>
             <button class="btn btn-outline btn-sm" type="button" data-remove-row>Xóa</button>
         </div>`;
     }
@@ -70,26 +82,54 @@
                     hint: tao ? '' : (combo.da_ban > 0 ? 'Combo đã có đơn: đổi thành phần phải tạo combo mới với tên khác.' : '') })}
                 ${BO.input('gia', 'Giá combo (đ)', { type: 'number', value: combo?.gia, attrs: 'min="0" step="1000" required' })}
                 ${BO.field('mo_ta', 'Mô tả', `<textarea class="textarea" id="f-mo_ta" name="mo_ta" maxlength="1000" rows="2">${esc(combo?.mo_ta ?? '')}</textarea>`, '', 'full')}
+                ${BO.field('anh', 'Ảnh combo',
+                    `${combo?.anh ? `<img class="thumb-lg" src="${esc(combo.anh)}" alt="${esc(combo.ten)}">` : ''}
+                     <input class="input" id="f-anh" name="anh" type="file" accept="image/jpeg,image/png,image/webp">`,
+                    combo?.anh ? 'Chọn ảnh mới để thay ảnh hiện tại.' : 'Ảnh JPG, PNG hoặc WEBP.', 'full')}
             </div>
             <div class="card-header mt-16"><h3>Thành phần</h3></div>
             <div id="rows">${thanhPhan.map((tp) => dongThanhPhan(items, tao ? null : tp)).join('')}</div>
             <div id="rowsError"></div>
+            <div class="summary-list mt-16">
+                <div class="summary-row total"><span>Tổng giá thành phần</span><strong data-combo-total>0 đ</strong></div>
+            </div>
             <button class="btn btn-outline btn-sm" type="button" data-add-row>+ Thêm biến thể</button></form>`,
             `<div class="modal-footer"><button class="btn btn-outline" type="button" data-modal-close>Hủy</button>
              <button class="btn btn-primary" type="button" data-ok>${tao ? 'Tạo combo' : 'Lưu thay đổi'}</button></div>`);
 
         const f = $('form', m), rows = $('#rows', m), button = $('[data-ok]', m);
+        const dataRows = () => $$('[data-combo-row]', rows).map((row) => ({
+            variantId: $('[name="variant_id"]', row).value,
+            quantity: $('[name="so_luong"]', row).value
+        }));
+        const capNhatTong = () => {
+            $$('[data-combo-row]', rows).forEach((row) => {
+                const id = $('[name="variant_id"]', row).value;
+                const item = items.find((b) => String(b.id) === id);
+                $('[data-component-price]', row).textContent = item ? money(item.gia) : 'Chọn biến thể';
+            });
+            $('[data-combo-total]', m).textContent = money(tinhTongThanhPhan(items, dataRows()));
+        };
         // Bỏ qua placeholder: chỉ lấy option thật để nhân bản cho dòng mới.
         m.addEventListener('click', (e) => {
             if (e.target.closest('[data-add-row]')) {
                 rows.insertAdjacentHTML('beforeend', dongThanhPhan(items, null));
+                capNhatTong();
             }
             const del = e.target.closest('[data-remove-row]');
             if (del) {
                 if ($$('[data-combo-row]', rows).length === 1) return BO.showError(del, 'Combo phải có ít nhất một thành phần.');
                 del.closest('[data-combo-row]').remove();
+                capNhatTong();
             }
         });
+        m.addEventListener('change', (e) => {
+            if (e.target.matches('[name="variant_id"]')) capNhatTong();
+        });
+        m.addEventListener('input', (e) => {
+            if (e.target.matches('[name="so_luong"]')) capNhatTong();
+        });
+        capNhatTong();
 
         button.onclick = async () => {
             if (button.disabled) return;
@@ -117,8 +157,19 @@
             };
             button.disabled = true;
             try {
-                if (tao) await BO.send('/api/quan-tri/combo', body);
+                let saved;
+                if (tao) saved = await BO.send('/api/quan-tri/combo', body);
                 else await BO.send(`/api/quan-tri/combo/${combo.id}`, body, 'PUT');
+                const file = new FormData(f).get('anh');
+                if (file && file.size > 0) {
+                    const image = new FormData();
+                    image.append('file', file);
+                    try {
+                        await BO.upload(`/api/quan-tri/combo/${tao ? saved.id : combo.id}/anh`, image);
+                    } catch (e) {
+                        throw Object.assign(new Error('Đã lưu combo nhưng tải ảnh thất bại. Mở Sửa để thử lại.'), { status: e.status, data: e.data });
+                    }
+                }
                 m.classList.remove('open');
                 toast(tao ? 'Đã tạo combo.' : 'Đã lưu combo.');
                 table.reload();

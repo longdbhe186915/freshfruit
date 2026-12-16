@@ -42,6 +42,22 @@ public class InventoryRepository {
         return jdbc.sql("SELECT fn_lot_raw_kg(?)").param(lotId).query(BigDecimal.class).single();
     }
 
+    /** Lô đã quá hạn dùng mà sổ kho còn kg thô hoặc gói đã đóng. */
+    public List<Long> expiredLotsWithStock() {
+        return jdbc.sql("""
+                SELECT lt.id FROM lots lt
+                WHERE lt.expires_on < CURDATE()
+                  AND (fn_lot_raw_kg(lt.id) > 0
+                       OR EXISTS (SELECT 1 FROM v_stock_by_lot_variant s WHERE s.lot_id = lt.id AND s.on_hand > 0))
+                ORDER BY lt.id""").query(Long.class).list();
+    }
+
+    /** Biến thể đang có gói đã đóng của lô. */
+    public List<Long> packedVariants(long lotId) {
+        return jdbc.sql("SELECT s.variant_id FROM v_stock_by_lot_variant s WHERE s.lot_id = ? AND s.on_hand > 0 ORDER BY s.variant_id")
+                .param(lotId).query(Long.class).list();
+    }
+
     public long onHand(long lotId, long variantId) {
         return jdbc.sql("SELECT fn_lot_on_hand(?, ?)").params(lotId, variantId).query(Long.class).single();
     }
@@ -169,7 +185,7 @@ public class InventoryRepository {
                 WHERE lt.product_id = ? ORDER BY lt.id""").param(productId).query().listOfRows();
     }
 
-    /** Mỗi quy cách: giá bán hiện hành và số gói, doanh thu, giá vốn của dòng đơn đã giao (đơn delivered/completed). */
+    /** Mỗi biến thể: giá bán hiện hành và số gói, doanh thu, giá vốn của dòng đơn đã giao (đơn delivered/completed). */
     public List<Map<String, Object>> variantSales(long productId) {
         return jdbc.sql("""
                 SELECT v.id, v.sku, v.quantity AS so_luong, u.code AS don_vi, v.quantity * u.factor_to_kg AS kg_moi_goi,
@@ -190,7 +206,7 @@ public class InventoryRepository {
                 WHERE v.product_id = ? ORDER BY v.id""").param(productId).query().listOfRows();
     }
 
-    /** Mỗi cặp (quy cách, lô) của sản phẩm: tồn, đang giữ và số gói đã giao từ lô đó, tính bằng gói. */
+    /** Mỗi cặp (biến thể, lô) của sản phẩm: tồn, đang giữ và số gói đã giao từ lô đó, tính bằng gói. */
     public List<Map<String, Object>> variantLots(long productId) {
         return jdbc.sql("""
                 SELECT s.variant_id, lt.id AS lo_id, lt.lot_code AS ma_lo, DATE_FORMAT(lt.expires_on, '%Y-%m-%d') AS han_dung,

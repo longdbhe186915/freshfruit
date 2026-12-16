@@ -3,7 +3,7 @@ package com.group6.freshfruit.entity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 
-/** Biến thể (quy cách) của sản phẩm, mỗi biến thể một SKU. Bảng product_variants. */
+/** Biến thể của sản phẩm, mỗi biến thể một SKU. Bảng product_variants. */
 @Entity
 @Table(name = "product_variants")
 public class ProductVariant {

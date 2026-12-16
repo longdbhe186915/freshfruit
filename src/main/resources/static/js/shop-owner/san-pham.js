@@ -108,7 +108,7 @@
                 </div></div></div>
 
               <div class="card"><div class="card-body"><h3>Biến thể (${variants.length})</h3></div>
-                ${table(['ID', 'SKU', 'Quy cách', 'Giá bán', 'Còn bán được', 'Trạng thái', 'Đã phát sinh'],
+                ${table(['ID', 'SKU', 'Biến thể', 'Giá bán', 'Còn bán được', 'Trạng thái', 'Đã phát sinh'],
                     variants.map((v) => `<tr><td class="muted">#${esc(v.id)}</td><td>${esc(v.sku)}</td><td>${BO.num(v.so_luong)} ${esc(v.don_vi)}</td>
                         <td>${v.gia == null ? '<span class="muted">Chưa đặt giá</span>' : money(v.gia)}</td>
                         <td>${BO.num(v.ton)}</td>

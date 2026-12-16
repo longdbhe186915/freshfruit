@@ -20,19 +20,19 @@
 
     // Giá vốn tối đa nhập theo đơn vị của biến thể (đ/kg hoặc đ/g); lưu đ/kg. Tùy chọn, để trống là không cảnh báo.
     const ceilingInput = (v) => BO.input('gia_von_toi_da', 'Giá vốn tối đa (đ)', {
-        type: 'number', value: v?.gia_von_toi_da == null ? '' : round4(Number(v.gia_von_toi_da) * unitFactor(v)), attrs: 'min="0.0001" step="any"', cls: 'full'
+        type: 'number', value: v?.gia_von_toi_da == null ? '' : round4(Number(v.gia_von_toi_da) * unitFactor(v)), attrs: 'min="0.0001" step="any"'
     });
 
     function edit(v) {
-        // Biến thể đã phát sinh đơn không đổi được quy cách, chỉ đổi giá.
+        // Biến thể đã phát sinh đơn không đổi được số lượng và đơn vị, chỉ đổi giá.
         const priceOnly = v?.co_phat_sinh;
         BO.form(v ? `Sửa biến thể ${v.sku}` : 'Thêm biến thể',
             `<div class="form-grid">
              ${v ? '' : BO.select('san_pham_id', 'Sản phẩm', products.map((p) => [p.id, p.ten]), '', { attrs: 'required', cls: 'full' })}
-             ${priceOnly ? '' : BO.input('so_luong', 'Khối lượng mỗi gói', { type: 'number', value: v?.so_luong, attrs: 'required min="0.001" step="any"' })}
-             ${priceOnly ? '' : BO.select('don_vi', 'Đơn vị cân', units.map((u) => [u.ma, u.ten]), v?.don_vi, { attrs: 'required' })}
-             ${priceInput(v)}
-             ${ceilingInput(v)}</div>`,
+             ${priceOnly ? '' : BO.input('so_luong', 'Tên biến thể', { type: 'number', value: v?.so_luong, attrs: 'required min="0.001" step="any"' })}
+             ${priceOnly ? '' : BO.select('don_vi', 'Đơn vị cân', units.map((u) => [u.ma, u.ma]), v?.don_vi ?? 'kg', { attrs: 'required' })}
+             ${ceilingInput(v)}
+             ${priceInput(v)}</div>`,
             async (values) => {
                 const gia = Number(values.gia);
                 let savedId = v?.id;
@@ -43,7 +43,7 @@
                         const body = { so_luong: Number(values.so_luong), don_vi: values.don_vi, gia };
                         const productId = v ? v.san_pham_id : Number(values.san_pham_id);
                         if (variants.all().some((x) => x.id !== v?.id && x.san_pham_id === productId && x.so_luong === body.so_luong && x.don_vi === body.don_vi))
-                            throw Object.assign(new Error('Sản phẩm đã có biến thể cùng quy cách.'), { status: 409, data: { field: 'so_luong' } });
+                            throw Object.assign(new Error('Sản phẩm đã có biến thể trùng số lượng và đơn vị.'), { status: 409, data: { field: 'so_luong' } });
                         const res = await BO.send(v ? `/api/quan-tri/bien-the/${v.id}` : '/api/quan-tri/bien-the', v ? body : { ...body, san_pham_id: productId }, v ? 'PUT' : 'POST');
                         savedId = v ? v.id : res.id;
                     }
@@ -89,11 +89,11 @@
     }
 
     function start() {
-        BO.app.innerHTML = `<p class="muted small">Đơn vị cân (chỉ xem): ${units.map((u) => esc(`${u.ten} (hệ số ${BO.num(u.he_so)})`)).join(', ')}</p><div id="variantArea"></div>`;
+        BO.app.innerHTML = `<p class="muted small">Đơn vị cân (chỉ xem): ${units.map((u) => esc(`${u.ma} (hệ số ${BO.num(u.he_so)})`)).join(', ')}</p><div id="variantArea"></div>`;
         BO.actions.innerHTML = '<button class="btn btn-primary" type="button">Thêm biến thể</button>';
         BO.actions.onclick = (e) => { if (e.target.closest('button')) edit(); };
         variants = BO.list($('#variantArea'), {
-            heads: ['ID', 'SKU', 'Sản phẩm', 'Quy cách', 'Giá bán', 'Giá vốn tối đa', 'Còn bán được', 'Trạng thái', 'Thao tác'],
+            heads: ['ID', 'SKU', 'Sản phẩm', 'Biến thể', 'Giá bán', 'Giá vốn tối đa', 'Còn bán được', 'Trạng thái', 'Thao tác'],
             load: () => BO.get('/api/quan-tri/bien-the').then((rows) => rows.sort((x, y) => y.id - x.id)), // biến thể mới nhất lên đầu
             empty: 'Không có biến thể phù hợp.',
             filters: [

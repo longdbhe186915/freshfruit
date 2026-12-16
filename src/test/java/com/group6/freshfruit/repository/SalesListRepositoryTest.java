@@ -49,6 +49,12 @@ class SalesListRepositoryTest {
                 "fixed", new BigDecimal("15000"), null, BigDecimal.ZERO, 10, null,
                 now.minusHours(1), now.plusDays(2), "active");
         vouchers.luu(userA, publicId);
+        vouchers.setMaxUsesPerCustomer(shopId, publicId, 2);
+
+        var walletRow = vouchers.khoCuaKhach(userA).stream()
+                .filter(r -> ((Number) r.get("id")).longValue() == publicId).findFirst().orElseThrow();
+        assertEquals(0, ((Number) walletRow.get("da_dung_cua_toi")).intValue());
+        assertEquals(2, ((Number) walletRow.get("so_lan_toi_da_moi_khach")).intValue());
 
         long privateId = vouchers.insert(shopId, "TESTPRIV" + System.nanoTime(), "Voucher riêng test",
                 "fixed", new BigDecimal("20000"), null, BigDecimal.ZERO, 1, userA,

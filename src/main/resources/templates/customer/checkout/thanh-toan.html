@@ -52,12 +52,9 @@
                         <small><a th:href="@{/kho-voucher}" target="_blank" rel="noopener">Inventory voucher của tôi</a></small>
                     </div>
                     <div class="field mt-16">
-                        <label class="pay-option pay-option-flat">
-                            <input type="checkbox" id="ckUsePoints">
-                            <span><strong>Dùng điểm tích lũy</strong><br><small class="muted" id="ckPointHint">Đang tải số dư điểm...</small></span>
-                        </label>
-                        <label class="small muted" for="ckPoints">Số điểm dùng</label>
-                        <input class="input" id="ckPoints" type="number" min="0" step="1" value="0" disabled>
+                        <label for="ckPoints">Dùng điểm tích lũy</label>
+                        <small class="muted" id="ckPointHint">Đang tải số dư điểm...</small>
+                        <input class="input" id="ckPoints" type="number" min="0" step="1" value="0">
                         <small id="ckPointNote"></small>
                     </div>
                 </div>

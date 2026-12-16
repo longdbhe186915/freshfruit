@@ -1,5 +1,11 @@
 # plan.md — Việc đang làm
 
+## Sửa voucher hết lượt và nhập điểm tự do (16/12/2026)
+- [x] Trả giới hạn dùng voucher theo khách vào kho, làm voucher hết lượt mờ và không cho dùng ở thanh toán.
+- [x] Bỏ checkbox điểm, luôn cho nhập số điểm; áp dụng tự động số đã nhập và giữ xác thực giới hạn ở server.
+- [x] Chặn gõ/dán vượt số điểm tối đa của đơn, đồng bộ giới hạn khi server tính lại.
+- [x] `node --test src/test/js/*.test.*` (62 test), 14 Java test voucher và 1 DB test rollback qua (`DEMO_ACCOUNTS=false`); `git diff --check` sạch. Không sửa DB.
+
 ## Gộp cập nhật voucher/tìm kiếm phát sinh trong lúc bàn giao (15/12/2026)
 - [x] Gộp develop 1ffbf12 (PR #28), giữ thiết kế header/hero/footer, tích hợp gợi ý tìm kiếm và voucher công khai. Toàn bộ JS: 59 test qua.
 - [x] Bản cuối qua Maven verify loại nhóm DB: 308 test Java, 0 lỗi; diff --check qua. Commit bản gộp để push future/ngoc theo yêu cầu.

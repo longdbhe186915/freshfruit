@@ -6,7 +6,9 @@
  * Thẻ voucher vẽ tại chỗ; mọi số liệu (còn lượt, hạn dùng) lấy từ server, không tự tính.
  */
 (() => {
-    const cam = (v) => v.status_code === 'active' && v.da_dung < v.total_quantity;
+    const hetLuot = (v) => v.da_dung >= v.total_quantity
+        || (v.so_lan_toi_da_moi_khach != null && v.da_dung_cua_toi >= v.so_lan_toi_da_moi_khach);
+    const cam = (v) => v.status_code === 'active' && !hetLuot(v);
 
     function card(v, { mine = false } = {}) {
         const loaiGiam = v.discount_type_code === 'percent'
@@ -14,6 +16,9 @@
             : `Giảm ${money(v.discount_value)}`;
         const conLai = v.total_quantity - v.da_dung;
         const hetHan = !cam(v);
+        const lyDoKhongDung = v.status_code !== 'active' ? 'Không còn hiệu lực'
+            : v.da_dung_cua_toi >= v.so_lan_toi_da_moi_khach ? 'Bạn đã sử dụng đủ số lần'
+                : 'Đã hết lượt';
         return `<article class="voucher-card${hetHan ? ' is-muted' : ''}">
             <div class="voucher-code">${esc(v.code)}</div>
             <h3>${esc(v.name)}</h3>
@@ -21,7 +26,8 @@
             <p class="small muted">Đơn tối thiểu ${money(v.min_order_value)} · còn ${num(conLai)} lượt</p>
             <p class="small muted">HSD ${fmtDate(String(v.ends_at).slice(0, 10))}${v.voucher_rieng ? ' · voucher riêng' : ''}</p>
             ${mine
-                ? `<a class="btn btn-outline btn-sm" href="/thanh-toan">Dùng khi thanh toán</a>`
+                ? hetHan ? `<span class="badge badge-info">${esc(lyDoKhongDung)}</span>`
+                    : `<a class="btn btn-outline btn-sm" href="/thanh-toan">Dùng khi thanh toán</a>`
                 : v.da_luu
                     ? `<span class="badge badge-success">Đã lưu</span>`
                     : `<button class="btn btn-primary btn-sm" type="button" data-save="${v.id}" ${hetHan ? 'disabled' : ''}>Lưu voucher</button>`}

@@ -3,7 +3,6 @@ package com.group6.freshfruit.repository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -14,8 +13,7 @@ import org.springframework.stereotype.Repository;
 /** Đơn hàng, dòng đơn, lịch sử trạng thái và giữ/xuất tồn theo lô. Trigger DB kiểm tồn và tự ghi lịch sử; cạnh chuyển trạng thái do service kiểm. *
  * LƯU Ý KHI SỬA:
  * - lotsFor() khóa các lô (FOR UPDATE) trước khi đọc tồn để hai đơn cùng lúc không giữ trùng hàng. Bỏ khóa là bán quá tồn; chỉ gọi trong transaction của service.
- * - sucChuaNgay(khoa = true) khóa mọi khung giờ đang bật của shop (theo id) trước khi đếm đơn của ngày, cùng lý do.
- *   Đơn mới không ghi khung giờ (slot_id = NULL); các dòng delivery_slots chỉ còn là sức chứa và chỗ khóa.
+ * - Đơn mới không ghi khung giờ (slot_id = NULL); delivery_date = ngày đặt (OrderService.place).
  */
 @Repository
 public class OrderRepository {
@@ -56,16 +54,19 @@ public class OrderRepository {
                 .params(userId, userId, status, status).query().listOfRows();
     }
 
-    /**
-     * Đơn của khách cộng các đơn giao tới SĐT của khách nhưng thuộc người khác (đơn khách vãng lai).
-     * Chỉ đọc: schema bắt `orders.user_id` NOT NULL nên không gán lại chủ đơn (xem SPEC).
-     * Trả kèm `don_guest` = 1 cho đơn không phải của chính khách.
-     */
-    public List<Map<String, Object>> lichSuMuaGomGuest(long userId, String phone) {
-        // Khoảng trắng trước WHERE: HEADER kết thúc không có dấu cách (giống list()).
-        return jdbc.sql("SELECT h.*, (h.user_id <> ?) AS don_guest FROM (" + HEADER
-                        + " WHERE (o.user_id = ? OR (o.ship_to_phone = ? AND o.user_id <> ?))) h ORDER BY h.id DESC")
-                .params(userId, userId, phone, userId).query().listOfRows();
+    /** Tóm tắt món của mọi đơn một khách, cho danh sách Đơn hàng của tôi: order_id -> "Táo × 2, Cam × 1". */
+    public Map<Long, String> tomTatMon(long userId) {
+        var out = new java.util.HashMap<Long, String>();
+        jdbc.sql("""
+                SELECT oi.order_id, GROUP_CONCAT(CONCAT(COALESCE(p.name, c.name), ' × ', oi.quantity) ORDER BY oi.id SEPARATOR ', ') AS mon
+                FROM order_items oi
+                JOIN orders o ON o.id = oi.order_id
+                LEFT JOIN product_variants v ON v.id = oi.variant_id
+                LEFT JOIN products p ON p.id = v.product_id
+                LEFT JOIN combos c ON c.id = oi.combo_id
+                WHERE o.user_id = ? GROUP BY oi.order_id""").param(userId).query()
+                .listOfRows().forEach(r -> out.put(((Number) r.get("order_id")).longValue(), String.valueOf(r.get("mon"))));
+        return out;
     }
 
     public Optional<Map<String, Object>> find(long id) {
@@ -80,6 +81,17 @@ public class OrderRepository {
         return jdbc.sql("""
                 SELECT oi.id, oi.combo_id, v.sku, COALESCE(p.name, c.name) AS ten, oi.quantity AS so_luong, oi.unit_price_snapshot AS don_gia,
                        oi.quantity * oi.unit_price_snapshot - oi.discount_snapshot AS thanh_tien
+                FROM order_items oi
+                LEFT JOIN product_variants v ON v.id = oi.variant_id
+                LEFT JOIN products p ON p.id = v.product_id
+                LEFT JOIN combos c ON c.id = oi.combo_id
+                WHERE oi.order_id = ? ORDER BY oi.id""").param(orderId).query().listOfRows();
+    }
+
+    /** Dòng đơn để mua lại: `variant_id` hoặc `combo_id`, `so_luong`, `ten` (tên sản phẩm hoặc combo). */
+    public List<Map<String, Object>> dongMuaLai(long orderId) {
+        return jdbc.sql("""
+                SELECT oi.variant_id, oi.combo_id, oi.quantity AS so_luong, COALESCE(p.name, c.name) AS ten
                 FROM order_items oi
                 LEFT JOIN product_variants v ON v.id = oi.variant_id
                 LEFT JOIN products p ON p.id = v.product_id
@@ -156,32 +168,6 @@ public class OrderRepository {
     }
 
     /**
-     * Sức chứa một ngày giao = tổng sức chứa các khung đang bật của shop; không có khung nào bật thì
-     * = max_orders_per_slot. `khoa` = true thì khóa các khung đó (FOR UPDATE, theo id) tới hết transaction:
-     * hai đơn cùng ngày phải chờ nhau rồi mới đếm.
-     */
-    public int sucChuaNgay(long shopId, boolean khoa) {
-        var khung = jdbc.sql("""
-                SELECT COALESCE(max_orders, fn_setting_int(shop_id, 'max_orders_per_slot'))
-                FROM delivery_slots WHERE shop_id = ? AND is_active = 1 ORDER BY id""" + (khoa ? " FOR UPDATE" : ""))
-                .param(shopId).query(Integer.class).list();
-        if (!khung.isEmpty()) return khung.stream().mapToInt(Integer::intValue).sum();
-        // shortcut: không còn dòng để khóa nên hai đơn cùng lúc có thể vượt 1 chỗ; nâng cấp khi shop thật chạy không có khung giờ.
-        return jdbc.sql("SELECT fn_setting_int(?, 'max_orders_per_slot')").param(shopId).query(Integer.class).single();
-    }
-
-    /** Số đơn còn chiếm chỗ (trừ đã hủy, bị từ chối) theo ngày giao trong khoảng; ngày không có đơn thì không có khóa. */
-    public Map<LocalDate, Integer> soDonTheoNgay(long shopId, LocalDate tu, LocalDate den) {
-        Map<LocalDate, Integer> dem = new HashMap<>();
-        jdbc.sql("""
-                SELECT delivery_date, COUNT(*) FROM orders
-                WHERE shop_id = ? AND delivery_date BETWEEN ? AND ? AND status_code NOT IN ('cancelled', 'rejected')
-                GROUP BY delivery_date""").params(shopId, tu, den)
-                .query(rs -> { dem.put(rs.getObject(1, LocalDate.class), rs.getInt(2)); });
-        return dem;
-    }
-
-    /**
      * Khối lượng giỏ của khách, mỗi biến thể một dòng: `so_luong_gio`, `so_luong_moi_phan` (1 với dòng SKU,
      * số biến thể trong một combo với dòng combo), `quy_cach`, `he_so_kg` (g quy về kg).
      */
@@ -208,7 +194,7 @@ public class OrderRepository {
     }
 
     /**
-     * Lô đạt, chưa hết hạn trước ngày giao của sản phẩm chứa biến thể; hạn gần nhất trước (FEFO).
+     * Lô đạt, chưa hết hạn trước ngày `deliveryDate` (đơn mới: ngày đặt) của sản phẩm chứa biến thể; hạn gần nhất trước (FEFO).
      * Mỗi lô kèm số gói đã đóng còn rảnh của biến thể, kg thô còn lại và lô đã có giá nhập chưa (chưa có thì không đóng thêm được).
      */
     public List<LoCon> lotsFor(long variantId, LocalDate deliveryDate) {
@@ -283,17 +269,20 @@ public class OrderRepository {
                 WHERE id = ? AND status_code = 'pending_payment'""").param(orderId).update();
     }
 
-    /** Số phút giữ đơn chờ thanh toán online (`app_settings.order_hold_minutes`). */
-    public int holdMinutes(long shopId) {
-        return jdbc.sql("SELECT fn_setting_int(?, 'order_hold_minutes')").param(shopId).query(Integer.class).single();
-    }
-
     /** Đơn online quá hạn còn chờ trả, hạn cũ nhất trước. `now` (UTC) lấy từ bean Clock, không dùng NOW() của DB. */
     public List<Long> overdueOnline(LocalDateTime now, int limit) {
         return jdbc.sql("""
                 SELECT id FROM orders
                 WHERE status_code = 'pending_payment' AND payment_method_code = 'online' AND payment_due_at < ?
                 ORDER BY payment_due_at LIMIT ?""").params(now, limit).query(Long.class).list();
+    }
+
+    /** Đơn online quá hạn còn chờ trả của một khách: trang Đơn hàng của tôi hủy luôn, không chờ job. */
+    public List<Long> overdueOnlineOfUser(long userId, LocalDateTime now) {
+        return jdbc.sql("""
+                SELECT id FROM orders
+                WHERE user_id = ? AND status_code = 'pending_payment' AND payment_method_code = 'online' AND payment_due_at < ?""")
+                .params(userId, now).query(Long.class).list();
     }
 
     /**
@@ -303,9 +292,12 @@ public class OrderRepository {
     public int cancelOverdue(long orderId, LocalDateTime now) {
         return jdbc.sql("""
                 UPDATE orders SET status_code = 'cancelled', payment_status_code = 'expired',
-                       status_reason = 'Quá hạn thanh toán', status_changed_by = NULL
-                WHERE id = ? AND status_code = 'pending_payment' AND payment_due_at < ?""").params(orderId, now).update();
+                       status_reason = ?, status_changed_by = NULL
+                WHERE id = ? AND status_code = 'pending_payment' AND payment_due_at < ?""").params(LY_DO_QUA_HAN, orderId, now).update();
     }
+
+    /** Lý do lưu khi hệ thống hủy đơn quá hạn thanh toán; khách thấy ở danh sách và chi tiết đơn. */
+    public static final String LY_DO_QUA_HAN = "Đơn đã quá hạn thanh toán, vui lòng đặt lại.";
 
     public void setPaymentStatus(long orderId, String status) {
         jdbc.sql("UPDATE orders SET payment_status_code = ? WHERE id = ?").params(status, orderId).update();

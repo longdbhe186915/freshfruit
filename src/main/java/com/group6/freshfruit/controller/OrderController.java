@@ -35,21 +35,14 @@ class OrderController {
         return service.tinhTam(form, user.getName());
     }
 
-    /** Ngày giao chọn được cho địa chỉ: [{ngay, chon_duoc, ly_do?}]. JS thanh toán gọi khi mở trang và khi đổi địa chỉ. */
-    @GetMapping("/api/dat-hang/ngay-giao")
-    Object ngayGiao(@RequestParam("dia_chi_id") Long diaChiId, Principal user) {
-        return service.ngayGiao(diaChiId, user.getName());
-    }
-
     @PostMapping("/api/don-hang")
     Object place(@Valid @RequestBody PlaceOrderRequest form, Principal user) {
         return Map.of("id", service.place(form, user.getName()));
     }
 
-    /** `gomDonGuest=true` thì thêm đơn giao tới SĐT của khách dù thuộc người khác, cờ `don_guest`. */
     @GetMapping("/api/don-hang")
-    Object mine(@RequestParam(value = "gomDonGuest", defaultValue = "false") boolean gomDonGuest, Principal user) {
-        return service.lichSuMua(user.getName(), gomDonGuest);
+    Object mine(Principal user) {
+        return service.lichSuMua(user.getName());
     }
 
     @GetMapping("/api/don-hang/{id}")
@@ -61,6 +54,12 @@ class OrderController {
     Object cancel(@PathVariable Long id, @RequestBody(required = false) ReasonRequest form, Principal user) {
         service.cancel(id, form == null ? null : form.ly_do(), user.getName());
         return Map.of("ok", true);
+    }
+
+    /** Mua lại đơn đã hủy hoặc đã nhận: cho các món vào giỏ, trả `{so_dong_da_them, bo_qua}`. */
+    @PostMapping("/api/don-hang/{id}/mua-lai")
+    Object buyAgain(@PathVariable Long id, Principal user) {
+        return service.muaLai(id, user.getName());
     }
 
     @PostMapping("/api/don-hang/{id}/xac-nhan-da-nhan")

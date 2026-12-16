@@ -8,8 +8,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * Giao dịch thanh toán online (`payment_transactions`). Cổng hiện là FreshFruit Pay (mô phỏng); `gateway_code` vẫn ghi `vnpay`
- * vì FK lookup `payment_gateway` chỉ có `vnpay`, `momo` (mã kỹ thuật, giao diện không hiện).
+ * Giao dịch thanh toán online (`payment_transactions`) qua cổng VNPay; `gateway_code` = `vnpay`
+ * (FK lookup `payment_gateway` có `vnpay`, `momo`).
  * LUỒNG: PaymentService -> PaymentRepository -> payment_transactions (+ đọc orders, v_order_totals).
  * LƯU Ý KHI SỬA:
  * - khoaDon() và khoaGiaoDich() khóa dòng (FOR UPDATE) tới hết transaction: hai lần bấm "thanh toán" hoặc hai lần
@@ -22,9 +22,9 @@ public class PaymentRepository {
 
     static final String CONG = "vnpay";
 
-    /** Giao dịch kèm trạng thái đơn, đã khóa cả hai dòng. */
+    /** Giao dịch kèm trạng thái đơn, đã khóa cả hai dòng. `soTien`: số tiền của giao dịch, để so với số cổng báo về. */
     public record GiaoDich(long id, long orderId, long userId, String trangThaiGd, String trangThaiDon,
-            LocalDateTime hanThanhToan) {}
+            LocalDateTime hanThanhToan, BigDecimal soTien) {}
 
     private final JdbcClient jdbc;
 
@@ -37,7 +37,7 @@ public class PaymentRepository {
         boolean co = jdbc.sql("SELECT id FROM orders WHERE id = ? FOR UPDATE").param(orderId).query(Long.class).optional().isPresent();
         if (!co) return Optional.empty();
         return jdbc.sql("""
-                SELECT o.user_id, o.status_code AS trang_thai, o.payment_method_code AS phuong_thuc,
+                SELECT o.user_id, o.order_no AS ma_don, o.status_code AS trang_thai, o.payment_method_code AS phuong_thuc,
                        o.payment_due_at AS han, t.total AS tong_tien
                 FROM orders o JOIN v_order_totals t ON t.order_id = o.id WHERE o.id = ?""")
                 .param(orderId).query().listOfRows().stream().findFirst();
@@ -62,12 +62,12 @@ public class PaymentRepository {
     /** Khóa giao dịch và đơn của nó (FOR UPDATE trên cả hai bảng của phép JOIN). */
     public Optional<GiaoDich> khoaGiaoDich(String ma) {
         return jdbc.sql("""
-                SELECT p.id, p.order_id, o.user_id, p.status_code, o.status_code, o.payment_due_at
+                SELECT p.id, p.order_id, o.user_id, p.status_code, o.status_code, o.payment_due_at, p.amount
                 FROM payment_transactions p JOIN orders o ON o.id = p.order_id
                 WHERE p.gateway_code = ? AND p.gateway_txn_ref = ? FOR UPDATE""")
                 .params(CONG, ma)
                 .query((rs, i) -> new GiaoDich(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getString(5),
-                        rs.getObject(6, LocalDateTime.class)))
+                        rs.getObject(6, LocalDateTime.class), rs.getBigDecimal(7)))
                 .optional();
     }
 
@@ -79,7 +79,7 @@ public class PaymentRepository {
                 .params(trangThai, ngoaiLe, payload, id).update();
     }
 
-    /** Dữ liệu cho trang kết quả và cổng giả lập; chỉ đọc. */
+    /** Dữ liệu cho trang kết quả và trang thanh toán VNPay; chỉ đọc. */
     public Optional<Map<String, Object>> ketQua(String ma) {
         return jdbc.sql("""
                 SELECT p.gateway_txn_ref AS ma_giao_dich, p.status_code AS trang_thai_gd, p.exception_code AS ngoai_le,

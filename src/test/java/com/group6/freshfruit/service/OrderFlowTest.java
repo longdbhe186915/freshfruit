@@ -64,8 +64,11 @@ import org.springframework.test.context.transaction.AfterTransaction;
 /** Luồng khách: giỏ → đặt đơn → giữ tồn → duyệt hoặc hủy → nhả tồn, chạy trên DB thật và tự hoàn tác. */
 @Transactional
 @Tag("db")
-@SpringBootTest
+// Chuỗi bí mật VNPay chỉ dùng trong test để ký giả lời IPN; không phải khóa thật.
+@SpringBootTest(properties = "freshfruit.vnpay.hash-secret=" + OrderFlowTest.VNPAY_BI_MAT_TEST)
 class OrderFlowTest {
+
+    static final String VNPAY_BI_MAT_TEST = "bi-mat-chi-de-test";
 
     @Autowired PurchaseReceiptService receipts;
     @Autowired InventoryService kho;
@@ -80,14 +83,13 @@ class OrderFlowTest {
     @Autowired DeliveryService delivery;
     @Autowired JdbcClient jdbc;
     @Autowired jakarta.persistence.EntityManager em;
-    // Mock không làm gì = luôn mở cửa, để test không phụ thuộc giờ chạy.
-    @MockitoBean StoreHoursService gioMoCua;
     // Mọi service đọc giờ qua bean Clock; datGio() đổi giờ giữa các bước của luồng online.
     @MockitoBean Clock clock;
     @Autowired PaymentService payments;
     @Autowired RewardPointService points;
     @Autowired OverdueOrderCancelJob job;
     @Autowired com.group6.freshfruit.repository.OrderRepository orderRepo;
+    @org.springframework.beans.factory.annotation.Value("${freshfruit.thanh-toan.han-phut:5}") int hanThanhToanPhut;
     private Long testZoneId;
 
     @AfterTransaction
@@ -101,7 +103,6 @@ class OrderFlowTest {
     @BeforeEach
     void gioThat() {
         datGio(Instant.now());
-        when(gioMoCua.doc()).thenReturn(StoreHours.MAC_DINH); // giờ đóng cửa cho mốc "giao trong ngày"
     }
 
     private void datGio(Instant t) {
@@ -161,15 +162,14 @@ class OrderFlowTest {
         assertTrue(((List<Map<String, Object>>) options.get("khung_gio")).stream()
                 .anyMatch(s -> ((Number) s.get("id")).longValue() == slot));
         long addr = addresses.create(new AddressRequest("Người nhận", "0912345678", "1 Phố Thử", zone), customer);
-        var date = today.plusDays(1);
 
         assertThrows(ApiException.class, () -> cart.add(new CartItemRequest(sku, 11), customer, null), "vượt 10 kg của lô");
         cart.add(new CartItemRequest(sku, 2), customer, null);
         cart.add(new CartItemRequest(sku, 1), customer, null);
         assertEquals(3, ((Number) dongGio(customer).get(0).get("so_luong")).intValue());
 
-        long order = orders.place(new PlaceOrderRequest(addr, date, "cod", "k-" + suffix), customer);
-        assertEquals(order, orders.place(new PlaceOrderRequest(addr, date, "cod", "k-" + suffix), customer), "cùng khóa thì cùng đơn");
+        long order = orders.place(new PlaceOrderRequest(addr, "cod", "k-" + suffix), customer);
+        assertEquals(order, orders.place(new PlaceOrderRequest(addr, "cod", "k-" + suffix), customer), "cùng khóa thì cùng đơn");
         assertEquals("pending_confirm", orders.detail(order).get("trang_thai"));
         assertEquals(0, new BigDecimal("150000").compareTo(jdbc.sql(
                 "SELECT SUM(net_paid_snapshot) FROM order_items WHERE order_id = ?")
@@ -191,7 +191,7 @@ class OrderFlowTest {
         variants.setSelling(sku5, true);
         em.flush();
         cart.add(new CartItemRequest(sku5, 1), customer, null);
-        long big = orders.place(new PlaceOrderRequest(addr, date, "cod", "k5-" + suffix), customer);
+        long big = orders.place(new PlaceOrderRequest(addr, "cod", "k5-" + suffix), customer);
         assertEquals(0, new BigDecimal("2").compareTo(jdbc.sql("SELECT fn_lot_raw_kg(?)").param(lot).query(BigDecimal.class).single()), "7 kg - 5 kg của gói 5 kg");
         assertEquals(1L, jdbc.sql("SELECT reserved FROM v_stock_by_lot_variant WHERE lot_id = ? AND variant_id = ?").params(lot, sku5).query(Long.class).single());
         assertThrows(ApiException.class, () -> cart.add(new CartItemRequest(sku5, 1), customer, null), "còn 2 kg thô, không đủ thêm gói 5 kg");
@@ -200,7 +200,7 @@ class OrderFlowTest {
 
         // Duyệt đơn mới.
         cart.add(new CartItemRequest(sku, 2), customer, null);
-        long second = orders.place(new PlaceOrderRequest(addr, date, "cod", "k2-" + suffix), customer);
+        long second = orders.place(new PlaceOrderRequest(addr, "cod", "k2-" + suffix), customer);
         orders.approve(second, owner);
         assertEquals("confirmed", orders.detail(second).get("trang_thai"));
         assertThrows(ApiException.class, () -> orders.cancel(second, null, customer), "đã duyệt thì khách không hủy");
@@ -285,28 +285,24 @@ class OrderFlowTest {
         // Giờ đặt ở năm 2000: hạn của đơn thử sớm hơn mọi đơn thật trên DB chung, nên job chỉ hủy đơn thử.
         Instant t0 = Instant.parse("2000-01-01T00:00:00Z");
         datGio(t0);
-        int hold = jdbc.sql("SELECT fn_setting_int(?, 'order_hold_minutes')").param(shop).query(Integer.class).single();
+        int hold = hanThanhToanPhut;
         Instant han = t0.plusSeconds(hold * 60L);
-        // Ngày giao tính theo Clock (chỉ chọn được tới +7 ngày); thêm một khung giờ để ngày đó có sức chứa.
-        var date = LocalDate.ofInstant(t0, TimeUtil.VN).plusDays(1);
         jdbc.sql("""
                 INSERT INTO delivery_slots (shop_id, start_time, end_time, max_orders)
                 VALUES (?, '07:00:01', '07:00:02', 1000)
                 ON DUPLICATE KEY UPDATE max_orders = 1000, is_active = 1
                 """).param(shop).update();
 
-        // 1. Đặt online: chờ thanh toán, hạn = giờ Clock + order_hold_minutes, giữ kho, xóa giỏ; tạo link -> giao dịch created.
+        // 1. Đặt online: chờ thanh toán, hạn = giờ Clock + freshfruit.thanh-toan.han-phut, giữ kho, xóa giỏ; tạo link -> giao dịch created.
         cart.add(new CartItemRequest(sku, 2), customer, null);
-        long paid = orders.place(new PlaceOrderRequest(addr, date, "online", "o1-" + suffix), customer);
+        long paid = orders.place(new PlaceOrderRequest(addr, "online", "o1-" + suffix), customer);
         long ownerId = jdbc.sql("SELECT id FROM users WHERE phone = '0900000002'").query(Long.class).single();
         String baoShop = "SELECT COUNT(*) FROM notifications WHERE user_id = ? AND JSON_EXTRACT(payload, '$.order_id') = ?";
         assertEquals(0L, jdbc.sql(baoShop).params(ownerId, paid).query(Long.class).single(), "chưa trả thì shop chưa được báo");
         assertEquals("pending_payment", orders.detail(paid).get("trang_thai"));
-        // Danh sách "Đơn của tôi" đọc từ DB thật (cả khi gom đơn guest theo SĐT): hạn là chuỗi ISO UTC.
-        for (boolean gom : new boolean[] {false, true}) {
-            var mine = orders.lichSuMua(customer, gom).stream().filter(r -> ((Number) r.get("id")).longValue() == paid).findFirst().orElseThrow();
-            assertEquals(han.toString(), mine.get("han_thanh_toan"));
-        }
+        // Danh sách "Đơn của tôi" đọc từ DB thật: hạn là chuỗi ISO UTC.
+        var mine = orders.lichSuMua(customer).stream().filter(r -> ((Number) r.get("id")).longValue() == paid).findFirst().orElseThrow();
+        assertEquals(han.toString(), mine.get("han_thanh_toan"));
         assertEquals(LocalDateTime.ofInstant(han, ZoneOffset.UTC), jdbc.sql("SELECT payment_due_at FROM orders WHERE id = ?")
                 .param(paid).query(LocalDateTime.class).single());
         assertEquals(0L, jdbc.sql(conBan).params(lot, sku).query(Long.class).single(), "gói chỉ được đóng khi đặt đơn: đóng 2, giữ cả 2");
@@ -315,8 +311,13 @@ class OrderFlowTest {
         assertEquals("created", jdbc.sql("SELECT status_code FROM payment_transactions WHERE gateway_txn_ref = ?")
                 .param(ma).query(String.class).single());
 
-        // 2. Thanh toán giả lập thành công: chờ xác nhận và đã trả.
-        assertEquals(PaymentResult.HanhDong.XAC_NHAN_DON, payments.giaLap(ma, "thanh_cong", customer));
+        // 2. VNPay báo thành công (IPN có chữ ký đúng): chờ xác nhận và đã trả.
+        String soTien = CongVnpay.soTienGui(jdbc.sql("SELECT amount FROM payment_transactions WHERE gateway_txn_ref = ?")
+                .param(ma).query(java.math.BigDecimal.class).single());
+        var bao = new java.util.TreeMap<String, String>(java.util.Map.of("vnp_TxnRef", CongVnpay.txnRef(ma),
+                "vnp_Amount", soTien, "vnp_ResponseCode", "00", "vnp_TransactionStatus", "00"));
+        bao.put("vnp_SecureHash", CongVnpay.ky(bao, VNPAY_BI_MAT_TEST));
+        assertEquals("00", payments.vnpayBaoKetQua(bao).rspCode());
         assertEquals("pending_confirm", orders.detail(paid).get("trang_thai"));
         assertEquals("paid", orders.detail(paid).get("thanh_toan"));
         assertTrue(jdbc.sql(baoShop).params(ownerId, paid).query(Long.class).single() > 0, "trả xong thì shop được báo đơn mới");
@@ -326,7 +327,7 @@ class OrderFlowTest {
         int diem = Math.min(1, points.tranDiemToiDa(new BigDecimal("50000")));
         assertTrue(diem > 0, "cấu hình điểm phải cho dùng điểm");
         cart.add(new CartItemRequest(sku, 1), customer, null);
-        long overdue = orders.place(new PlaceOrderRequest(addr, date, "online", "o2-" + suffix, null, diem), customer);
+        long overdue = orders.place(new PlaceOrderRequest(addr, "online", "o2-" + suffix, null, diem), customer);
         assertEquals(0L, jdbc.sql(conBan).params(lot, sku).query(Long.class).single());
 
         // 4. Đúng mốc hạn: chưa quá hạn, job không hủy.
@@ -348,12 +349,12 @@ class OrderFlowTest {
     }
 
     /**
-     * Đặt theo ngày (SPEC 2.4, 2.8): slot_id = NULL, phí ship lẻ/lô lưu vào ship_fee_snapshot,
-     * ngày đã đủ sức chứa thì 409 và danh sách ngày báo het_cho.
+     * Phí ship (SPEC 2.8): slot_id = NULL, phí lẻ/lô lưu vào ship_fee_snapshot.
+     * Khách không chọn ngày giao; delivery_date của đơn là ngày đặt theo giờ VN.
      */
     @Test
     @SuppressWarnings("unchecked")
-    void datTheoNgayPhiShipVaNgayDay() {
+    void datPhiShipLeVaLo() {
         String staff = jdbc.sql("SELECT email FROM users WHERE phone = '0900000003'").query(String.class).single();
         String customer = jdbc.sql("SELECT email FROM users WHERE phone = '0900000005'").query(String.class).single();
         String owner = jdbc.sql("SELECT email FROM users WHERE phone = '0900000002'").query(String.class).single();
@@ -376,37 +377,20 @@ class OrderFlowTest {
         receipts.check(lineId, new LineCheckRequest(new BigDecimal("20"), BigDecimal.ZERO, null), staff);
         long lot = ((Number) ((List<Map<String, Object>>) receipts.get(receipt).get("dong")).get(0).get("lo_id")).longValue();
 
-        // Vùng phí 25.000, miễn phí từ 500.000. Sức chứa ngày = 1 khung thử, còn đúng 2 chỗ cho ngày giao (hoàn tác sau test).
+        // Vùng phí 25.000, miễn phí từ 500.000 (hoàn tác sau test).
         long shop = jdbc.sql("SELECT shop_id FROM users WHERE email = ?").param(owner).query(Long.class).single();
         var zoneKey = new GeneratedKeyHolder();
         jdbc.sql("""
                 INSERT INTO delivery_zones (shop_id, name, ship_fee, free_ship_threshold, uses_time_slots, lead_time_days)
                 VALUES (?, ?, 25000, 500000, 0, 1)
-                """).params(shop, "Ngày giao test " + suffix).update(zoneKey);
+                """).params(shop, "Phí ship test " + suffix).update(zoneKey);
         testZoneId = zoneKey.getKey().longValue();
         long addr = addresses.create(new AddressRequest("Người nhận", "0912345678", "1 Phố Thử", testZoneId), customer);
-        var date = today.plusDays(7);
-        long daCo = jdbc.sql("""
-                SELECT COUNT(*) FROM orders
-                WHERE shop_id = ? AND delivery_date = ? AND status_code NOT IN ('cancelled', 'rejected')""")
-                .params(shop, date).query(Long.class).single();
-        jdbc.sql("UPDATE delivery_slots SET is_active = 0 WHERE shop_id = ?").param(shop).update();
-        assertEquals(jdbc.sql("SELECT fn_setting_int(?, 'max_orders_per_slot')").param(shop).query(Integer.class).single(),
-                orderRepo.sucChuaNgay(shop, true), "tắt hết khung giờ: sức chứa ngày = max_orders_per_slot");
-        jdbc.sql("""
-                INSERT INTO delivery_slots (shop_id, start_time, end_time, max_orders)
-                VALUES (?, '07:00:01', '07:00:02', ?)
-                ON DUPLICATE KEY UPDATE max_orders = VALUES(max_orders), is_active = 1
-                """).params(shop, daCo + 2).update();
-        java.util.function.Function<LocalDate, Map<String, Object>> ngay = d -> orders.ngayGiao(addr, customer).stream()
-                .filter(r -> d.equals(r.get("ngay"))).findFirst().orElseThrow();
-        assertEquals(Boolean.TRUE, ngay.apply(date).get("chon_duoc"));
-        assertEquals(DeliveryDate.CHUA_DU_NGAY_CHUAN_BI, ngay.apply(today).get("ly_do"), "vùng cần 1 ngày chuẩn bị");
         String phi = "SELECT ship_fee_snapshot FROM orders WHERE id = ? AND slot_id IS NULL";
 
         // Đơn lẻ 3 kg: chỉ phí vùng.
         cart.add(new CartItemRequest(sku, 3), customer, null);
-        var le = orders.tinhTam(new OrderPreviewRequest(addr, date, null, 0), customer);
+        var le = orders.tinhTam(new OrderPreviewRequest(addr, null, 0), customer);
         assertEquals(ShippingFee.LE, le.loaiDon());
         assertEquals(0, new BigDecimal("440000").compareTo(le.conThieuDeMienPhi()));
         // Vùng không đặt ngưỡng miễn phí: dùng app_settings.free_ship_threshold của shop.
@@ -418,27 +402,22 @@ class OrderFlowTest {
         long addr2 = addresses.create(new AddressRequest("Người nhận", "0912345678", "2 Phố Thử", zone2.getKey().longValue()), customer);
         Integer nguongShop = jdbc.sql("SELECT fn_setting_int(?, 'free_ship_threshold')").param(shop).query(Integer.class).single();
         assertTrue(nguongShop != null && nguongShop > 60000, "app_settings cần free_ship_threshold > 60.000 cho test này");
-        var macDinh = orders.tinhTam(new OrderPreviewRequest(addr2, date, null, 0), customer);
+        var macDinh = orders.tinhTam(new OrderPreviewRequest(addr2, null, 0), customer);
         assertEquals(0, new BigDecimal("25000").compareTo(macDinh.phiCoBan()));
         assertEquals(0, BigDecimal.valueOf(nguongShop - 60000L).compareTo(macDinh.conThieuDeMienPhi()));
-        long donLe = orders.place(new PlaceOrderRequest(addr, date, "cod", "n1-" + suffix), customer);
+        long donLe = orders.place(new PlaceOrderRequest(addr, "cod", "n1-" + suffix), customer);
         assertEquals(0, new BigDecimal("25000").compareTo(jdbc.sql(phi).param(donLe).query(BigDecimal.class).single()));
+        assertEquals(LocalDate.now(clock.withZone(TimeUtil.VN)), jdbc.sql("SELECT delivery_date FROM orders WHERE id = ?")
+                .param(donLe).query(LocalDate.class).single(), "delivery_date = ngày đặt");
 
         // Đơn lô 10 kg: phí vùng + phụ phí lô 20.000.
         cart.add(new CartItemRequest(sku, 10), customer, null);
-        var lo = orders.tinhTam(new OrderPreviewRequest(addr, date, null, 0), customer);
+        var lo = orders.tinhTam(new OrderPreviewRequest(addr, null, 0), customer);
         assertEquals(ShippingFee.LO, lo.loaiDon());
         assertEquals(0, new BigDecimal("45000").compareTo(lo.phiShip()));
-        long donLo = orders.place(new PlaceOrderRequest(addr, date, "cod", "n2-" + suffix), customer);
+        long donLo = orders.place(new PlaceOrderRequest(addr, "cod", "n2-" + suffix), customer);
         assertEquals(0, new BigDecimal("45000").compareTo(jdbc.sql(phi).param(donLo).query(BigDecimal.class).single()));
 
-        // Ngày đã đủ: tính tạm và đặt đều bị từ chối, danh sách ngày báo hết chỗ.
-        assertEquals("het_cho", ngay.apply(date).get("ly_do"));
-        cart.add(new CartItemRequest(sku, 1), customer, null);
-        var full = assertThrows(ApiException.class,
-                () -> orders.place(new PlaceOrderRequest(addr, date, "cod", "n3-" + suffix), customer));
-        assertTrue(full.getMessage().contains("đã đủ đơn"), full.getMessage());
-        assertThrows(ApiException.class, () -> orders.tinhTam(new OrderPreviewRequest(addr, date, null, 0), customer));
     }
 
     @SuppressWarnings("unchecked")

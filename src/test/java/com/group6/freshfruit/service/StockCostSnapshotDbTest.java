@@ -104,7 +104,7 @@ class StockCostSnapshotDbTest {
 
         cart.add(new CartItemRequest(sku500g, 3), customer, null);
         cart.add(new CartItemRequest(sku1kg, 1), customer, null);
-        long orderId = orders.place(new PlaceOrderRequest(addr, today.plusDays(1), "cod", "cost-" + suffix), customer);
+        long orderId = orders.place(new PlaceOrderRequest(addr, "cod", "cost-" + suffix), customer);
         orders.approve(orderId, owner);
         long shipmentId = stockOut.export(orderId, new StockOutRequest(), staff);
 

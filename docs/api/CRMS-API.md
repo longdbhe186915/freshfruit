@@ -179,20 +179,22 @@ Bộ chọn địa chỉ trong hồ sơ và thanh toán
 |--------------------------------------------------|-------------------------------------------------------------------------------|
 | GET `/api/gio-hang`                              | Xem giỏ, báo đổi giá / ngừng bán. Khách chưa đăng nhập dùng giỏ theo cookie `ff_guest`; trả thêm `can_hoi_gop`, `so_dong_gio_tam` khi cần hỏi gộp |
 | POST `/api/gio-hang/dong`                        | Thêm SKU hoặc combo                                                           |
-| PATCH `/api/gio-hang/dong/{id}`                  | Sửa số lượng                                                                  |
+| PATCH `/api/gio-hang/dong/{id}`                  | Sửa số lượng `{so_luong}` (1–99, không quá tồn); trang giỏ cho gõ số hoặc bấm +/- |
 | DELETE `/api/gio-hang/dong/{id}`                 | Xóa dòng                                                                      |
 | DELETE `/api/gio-hang`                           | Xóa toàn bộ giỏ                                                               |
 | POST `/api/gio-hang/dong/{id}/chap-nhan-gia-moi` | Chấp nhận giá mới                                                             |
 | POST `/api/gio-hang/gop`                         | Khách đã đăng nhập chọn `{lua_chon: "gop" \| "bo"}` cho giỏ tạm (sau khi được hỏi) |
-| GET `/api/dat-hang/ngay-giao?dia_chi_id=`        | Các ngày từ hôm nay tới +7: `[{ngay, chon_duoc, ly_do?}]`, `ly_do`: `chua_du_ngay_chuan_bi`, `qua_gio_hom_nay`, `het_cho`. Không chọn giờ. Ngoài giờ mở cửa: 409 `STORE_CLOSED` |
-| POST `/api/dat-hang/tinh-tam`                    | `{dia_chi_id, ngay_giao?, voucher_id?, diem_su_dung?}`: kiểm giỏ, phí ship, voucher, điểm, tổng tiền (gọi khi mở và khi đổi địa chỉ, ngày, voucher, điểm, giỏ). Trả thêm `loai_don` (`le`\|`lo`), `phi_co_ban`, `phu_phi_lo`, `con_thieu_de_mien_phi`, `giai_thich`. Lỗi: 400 `ngay_giao`, 409 `DELIVERY_DATE_FULL`, 409 `STORE_CLOSED` |
-| POST `/api/don-hang`                             | `{dia_chi_id, ngay_giao, phuong_thuc: cod\|online, khoa_chong_trung, voucher_id?, diem_su_dung?}` -> `{id}`. Đặt đơn COD hoặc online (chống trùng); phí ship ghi vào `ship_fee_snapshot`; `khung_gio_id` gửi lên thì bỏ qua. Lỗi: 400 `ngay_giao`, 409 `DELIVERY_DATE_FULL`, 409 `STORE_CLOSED` |
-| GET `/api/don-hang` ★                            | Đơn của tôi + lịch sử mua (gomDonGuest=true để lấy đơn Guest trùng SĐT); mỗi dòng có `phuong_thuc`, `han_thanh_toan` (ISO UTC, vd `2026-12-15T03:20:05Z`; null với COD); dòng `don_guest: true` chỉ có `ma, ngay_dat, ngay_giao, tong_tien, trang_thai` |
+| POST `/api/dat-hang/tinh-tam`                    | `{dia_chi_id, voucher_id?, diem_su_dung?}`: kiểm giỏ, phí ship, voucher, điểm, tổng tiền (gọi khi mở và khi đổi địa chỉ, voucher, điểm, giỏ). Trả thêm `loai_don` (`le`\|`lo`), `phi_co_ban`, `phu_phi_lo`, `con_thieu_de_mien_phi`, `giai_thich` |
+| POST `/api/don-hang`                             | `{dia_chi_id, phuong_thuc: cod\|online, khoa_chong_trung, voucher_id?, diem_su_dung?}` -> `{id}`. Khách không chọn ngày, giờ giao; `delivery_date` ghi ngày đặt. Đơn online: hạn trả = giờ đặt + `freshfruit.thanh-toan.han-phut` (5 phút). Đặt đơn COD hoặc online (chống trùng); phí ship ghi vào `ship_fee_snapshot`; `ngay_giao`, `khung_gio_id` gửi lên thì bỏ qua |
+| GET `/api/don-hang` ★                            | Đơn của tôi + lịch sử mua (chỉ đơn của chính tài khoản); đơn online quá hạn được hủy trước khi trả. Mỗi dòng có `phuong_thuc`, `han_thanh_toan` (ISO UTC, vd `2026-12-15T03:20:05Z`; null với COD), `mon` ("Táo × 2, Cam × 1"), `ly_do` |
 | GET `/api/don-hang/{id}` ★                       | Chi tiết + timeline, `han_thanh_toan` (ISO UTC), dòng combo có `combo_id` và `thanh_phan: [{ten, sku, so_luong}]` (theo combo hiện tại) |
 | POST `/api/don-hang/{id}/huy`                    | Hủy đơn                                                                       |
+| POST `/api/don-hang/{id}/mua-lai`                | Đơn `cancelled`, `rejected`, `delivery_failed`, `delivered`, `completed` của mình: cho các món vào giỏ theo giá hiện tại -> `{so_dong_da_them, bo_qua: [câu báo]}`. Đơn khác: 409 |
 | POST `/api/don-hang/{id}/xac-nhan-da-nhan`       | Xác nhận đã nhận                                                              |
-| POST `/api/thanh-toan/tao-link`                  | `{don_hang_id}` -> `{ma_giao_dich, url}`: tạo `payment_transactions` (`gateway_code` = `vnpay`, mã kỹ thuật vì FK lookup chỉ có `vnpay`/`momo`) và trả URL trang cổng FreshFruit Pay (mô phỏng) `/thanh-toan/gia-lap?ma=`; dùng cả khi trả lại |
-| POST `/api/thanh-toan/gia-lap/{ma}`              | Cổng FreshFruit Pay (mô phỏng) báo kết quả `{ket_qua: "thanh_cong" \| "that_bai"}`; đi qua cùng hàm xử lý kết quả mà cổng thật sẽ dùng |
+| POST `/api/thanh-toan/tao-link`                  | `{don_hang_id}` -> `{ma_giao_dich, url}`: tạo `payment_transactions` (`gateway_code` = `vnpay`) và trả URL trang thanh toán `/thanh-toan/vnpay?ma=`; dùng cả khi trả lại |
+| POST `/api/thanh-toan/vnpay/{ma}`                | Giao dịch của mình, còn `created` và còn hạn -> `{url}` sang VNPay 2.1.0 đã ký HMAC-SHA512 (`vnp_TxnRef` = mã bỏ dấu `-`, `vnp_ExpireDate` = hạn của đơn). Chưa cấu hình `VNPAY_TMN_CODE`/`VNPAY_HASH_SECRET`: 409 kèm câu cho khách |
+| GET `/api/thanh-toan/vnpay-ipn` (công khai)      | VNPay gọi; tham số `vnp_*` trên query. Trả `{RspCode, Message}`: `00` xong, `01` không thấy giao dịch, `02` đã xử lý, `04` sai số tiền, `97` sai chữ ký, `99` lỗi khác. Thành công khi `vnp_ResponseCode` và `vnp_TransactionStatus` đều `00` |
+| GET `/thanh-toan/vnpay-tra-ve` (công khai)       | `vnp_ReturnUrl`: kiểm chữ ký, ghi kết quả như IPN (local không nhận được IPN) rồi 302 sang `/thanh-toan/ket-qua?ma=`; chữ ký sai thì về `/don-hang-cua-toi` |
 | GET `/api/thanh-toan/ket-qua?ma=`                | Kết quả đọc từ DB, không ghi gì; `han` (giờ VN, hiển thị), `han_thanh_toan` (ISO UTC, đếm ngược) |
 | GET `/api/quan-tri/don-hang?trangThai=` ★        | Danh sách đơn theo trạng thái (chờ duyệt, đã xuất...)                         |
 | GET `/api/quan-tri/don-hang/{id}` ★              | Chi tiết đơn, khách, thanh toán                                               |
@@ -350,8 +352,6 @@ Yêu cầu hoàn kho: xem `../NGOC-DELIVERY-RETURN.md`. Body `{ly_do, lan_giao}`
 | PATCH `/api/thong-bao/doc-tat-ca`  | Đọc tất cả                 |
 | GET `/api/quan-tri/cau-hinh`       | Xem cấu hình cửa hàng      |
 | PUT `/api/quan-tri/cau-hinh`       | Lưu cấu hình               |
-| GET `/api/quan-tri/cau-hinh/gio-mo-cua` | Giờ mở, đóng cửa `{gio_mo, gio_dong}` (chủ shop) |
-| PUT `/api/quan-tri/cau-hinh/gio-mo-cua` | Lưu `{gio_mo, gio_dong}` dạng `HH:mm`, giờ mở trước giờ đóng; riêng `00:00`–`00:00` là nhận đơn 24/24 (chủ shop) |
 
 ## Nhóm cần chốt
 
@@ -388,7 +388,7 @@ Quyền: GET `/api/quan-tri/**` cho Shop Owner và Staff; ghi chỉ Shop Owner.
 
 ## Đã làm: giỏ hàng, đơn hàng, xuất kho, giao hàng
 
-Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng Việt; đã có voucher, điểm thưởng, thanh toán online mô phỏng FreshFruit Pay; chưa có đơn Guest.
+Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng Việt; đã có voucher, điểm thưởng, thanh toán online qua VNPay; chưa có đơn Guest.
 
 | Endpoint | Ai dùng | Nội dung |
 |---|---|---|

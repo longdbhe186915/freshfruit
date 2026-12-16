@@ -161,7 +161,7 @@ class RevenueReportDbTest {
         // Đơn 1 (COD): 2 gói 500g (150k) + 1 Combo (200k) - voucher 25k = 325k tiền hàng + 20k ship = 345k; vốn 2*40k + 120k = 200k.
         cart.add(new CartItemRequest(sku500, 2), customer, null);
         cart.addCombo(new AddComboToCartRequest(comboId, 1), customer, null);
-        long deliveredOrder = orders.place(new PlaceOrderRequest(addr, dDate, "cod", "r1-" + suffix, voucherId, 0), customer);
+        long deliveredOrder = orders.place(new PlaceOrderRequest(addr, "cod", "r1-" + suffix, voucherId, 0), customer);
         orders.approve(deliveredOrder, owner);
         long s1 = stockOut.export(deliveredOrder, new StockOutRequest(), staff);
         deliverSuccess(s1, driverId, driver, new BigDecimal("345000"));
@@ -169,7 +169,7 @@ class RevenueReportDbTest {
 
         // Đơn 2 (COD giao thất bại, hoàn kho: xuất 3 gói 500g @40k, nhận 3, đạt 2, hỏng 1 -> tổn thất 40k).
         cart.add(new CartItemRequest(sku500, 3), customer, null);
-        long returnOrder = orders.place(new PlaceOrderRequest(addr, dDate, "cod", "r2-" + suffix), customer);
+        long returnOrder = orders.place(new PlaceOrderRequest(addr, "cod", "r2-" + suffix), customer);
         orders.approve(returnOrder, owner);
         long s2 = stockOut.export(returnOrder, new StockOutRequest(), staff);
         delivery.assign(s2, driverId);
@@ -181,13 +181,13 @@ class RevenueReportDbTest {
 
         // Đơn 3 (Online trả trước chưa giao): 1 gói 1kg (150k + 20k ship = 170k) -> chưa tính doanh thu!
         cart.add(new CartItemRequest(sku1kg, 1), customer, null);
-        long prepaidOrder = orders.place(new PlaceOrderRequest(addr, dDate, "online", "r3-" + suffix), customer);
+        long prepaidOrder = orders.place(new PlaceOrderRequest(addr, "online", "r3-" + suffix), customer);
         payments.giaLap(payments.taoLink(prepaidOrder, customer).get("ma_giao_dich"), "thanh_cong", customer);
         orders.approve(prepaidOrder, owner);
 
         // Đơn 4 (Online trả trước rồi hủy và hoàn đủ 170k): doanh thu 0, không làm doanh thu âm!
         cart.add(new CartItemRequest(sku1kg, 1), customer, null);
-        long cancelledPrepaid = orders.place(new PlaceOrderRequest(addr, dDate, "online", "r4-" + suffix), customer);
+        long cancelledPrepaid = orders.place(new PlaceOrderRequest(addr, "online", "r4-" + suffix), customer);
         payments.giaLap(payments.taoLink(cancelledPrepaid, customer).get("ma_giao_dich"), "thanh_cong", customer);
         orders.cancel(cancelledPrepaid, "Đổi ý", customer);
         long prepayRefundId = refunds.approve(new ApproveRefundRequest(cancelledPrepaid, null, null, "Hoàn đơn hủy"), owner);

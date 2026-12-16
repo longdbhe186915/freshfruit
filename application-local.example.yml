@@ -14,3 +14,11 @@ payment:
     return-url: http://localhost:8080/api/thanh-toan/ket-qua
     # IPN cần địa chỉ public khi chạy local (ví dụ dùng ngrok).
     ipn-url: ""
+# Cổng VNPay thật (ThanhToanService, CongVnpay). Khối "payment.gateway" ở trên không còn được code đọc.
+freshfruit:
+  vnpay:
+    # Lấy ở email VNPay gửi khi đăng ký sandbox (https://sandbox.vnpayment.vn/devreg/). KHÔNG commit giá trị thật.
+    tmn-code: ""
+    hash-secret: ""
+    # Mặc định đã trỏ sandbox và http://localhost:8080/thanh-toan/vnpay-tra-ve; đổi khi chạy ở địa chỉ khác.
+    # IPN: khai địa chỉ public (ví dụ ngrok) + /api/thanh-toan/vnpay-ipn trên trang quản trị merchant của VNPay.

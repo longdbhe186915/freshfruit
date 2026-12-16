@@ -10,44 +10,55 @@ import com.group6.freshfruit.util.TimeUtil;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Thanh toán online qua cổng giả lập (SPEC feat-dat-hang 2.5).
- * LUỒNG: customer/payment/cong-gia-lap.html, ket-qua-thanh-toan.html + js/customer/cong-gia-lap.js, ket-qua-thanh-toan.js
- *        -> PaymentController -> PaymentService -> PaymentRepository (payment_transactions), OrderRepository (orders).
+ * Thanh toán online qua cổng VNPay (SPEC feat-dat-hang 2.5).
+ * LUỒNG: customer/payment/cong-gia-lap.html (trang /thanh-toan/vnpay), ket-qua-thanh-toan.html
+ *        + js/customer/cong-gia-lap.js, ket-qua-thanh-toan.js
+ *        -> PaymentController / OrderPageController -> PaymentService -> CongVnpay (ký, kiểm chữ ký),
+ *           PaymentRepository (payment_transactions), OrderRepository (orders).
  * LƯU Ý KHI SỬA:
- * - Quyết định nằm ở PaymentResult.quyetDinh (thuần, có test). Cổng giả lập (giaLap) đi qua xuLy();
- *   khi nối cổng thật, IPN kiểm chữ ký trước rồi gọi cùng xuLy(), không viết đường xử lý thứ hai.
- * - Khóa: taoLink khóa đơn; xuLy khóa giao dịch + đơn. Báo lại kết quả không xử lý lần hai.
+ * - Quyết định nằm ở PaymentResult.quyetDinh (thuần, có test). IPN, trang VNPay trả về và nút giả lập thất bại
+ *   đều đi qua xuLy(), không viết đường xử lý thứ hai.
+ * - Chỉ tin kết quả có chữ ký đúng (vnpayBaoKetQua kiểm chữ ký, mã giao dịch, số tiền trước khi xuLy).
+ * - Khóa: taoLink khóa đơn; xuLy khóa giao dịch + đơn. Báo lại kết quả (IPN và trang trả về cùng tới) không xử lý lần hai.
  * - Ngoại lệ `late_payment`, `paid_after_cancel` không mở lại đơn; shop xử lý ngoài hệ thống.
- * - Không còn `amount_mismatch`: cổng giả lập trả đúng `amount` của giao dịch.
+ * - Số tiền VNPay báo khác số tiền giao dịch: không ghi gì, trả RspCode 04 (VNPay sẽ không coi là thành công).
+ * - giaLap() không còn API gọi tới (đã bỏ nút và endpoint), chỉ test gọi; chỉ cho kết quả thất bại.
  * - Thông báo đi qua OrderService: trả xong mới báo shop có đơn mới; thất bại còn hạn chỉ báo khách.
  */
 @Service
 @Transactional
 public class PaymentService {
 
-    static final String THANH_CONG = "thanh_cong";
     static final String THAT_BAI = "that_bai";
+
+    /** Kết quả xử lý tham số VNPay gửi về. `rspCode`, `message` trả cho IPN; `ma` là mã giao dịch (null nếu không tìm ra). */
+    public record KetQuaVnpay(String rspCode, String message, String ma) {}
 
     private final PaymentRepository giaoDich;
     private final OrderRepository orders;
     private final UserRepository people;
     private final Clock clock;
     private final OrderService donHang;
+    private final CongVnpay vnpay;
 
     /** `clock`: bean ở config/ClockConfig; so với cột datetime qua TimeUtil.utc(clock). Test truyền Clock.fixed. */
     PaymentService(PaymentRepository giaoDich, OrderRepository orders, UserRepository people, Clock clock,
-            OrderService donHang) {
+            OrderService donHang, CongVnpay vnpay) {
         this.giaoDich = giaoDich;
         this.orders = orders;
         this.people = people;
         this.clock = clock;
         this.donHang = donHang;
+        this.vnpay = vnpay;
     }
 
     /**
@@ -62,27 +73,69 @@ public class PaymentService {
         if (!"pending_payment".equals(don.get("trang_thai"))) throw ApiException.conflict(null, "Đơn không còn chờ thanh toán.");
         LocalDateTime han = ngay(don.get("han"));
         LocalDateTime now = TimeUtil.utc(clock);
-        if (han == null || !now.isBefore(han)) throw ApiException.conflict(null, "Đơn đã quá hạn thanh toán.");
+        if (han == null || !now.isBefore(han)) throw ApiException.conflict(null, OrderRepository.LY_DO_QUA_HAN);
 
         String ma = giaoDich.giaoDichConHan(orderId, now).orElseGet(() -> {
             String moi = DocumentCode.tao("TT");
             giaoDich.taoGiaoDich(orderId, moi, (BigDecimal) don.get("tong_tien"), han);
             return moi;
         });
-        return Map.of("ma_giao_dich", ma, "url", "/thanh-toan/gia-lap?ma=" + ma);
+        return Map.of("ma_giao_dich", ma, "url", "/thanh-toan/vnpay?ma=" + ma);
     }
 
-    /** Cổng giả lập báo kết quả. Chỉ chủ đơn bấm được; sau đó đi chung đường với IPN. */
+    /**
+     * URL sang VNPay (đã ký) cho giao dịch của chính khách, còn chờ trả và còn hạn.
+     * Hạn trên VNPay (vnp_ExpireDate) bằng hạn thanh toán của đơn.
+     */
+    public Map<String, String> urlVnpay(String ma, String email, String ip) {
+        if (!vnpay.daCauHinh()) {
+            throw ApiException.conflict(null, "Thanh toán VNPay đang tạm gián đoạn. Bạn vui lòng thử lại sau ít phút.");
+        }
+        var gd = cuaKhach(ma, email);
+        LocalDateTime now = TimeUtil.utc(clock);
+        if (!"created".equals(gd.trangThaiGd()) || !"pending_payment".equals(gd.trangThaiDon())) {
+            throw ApiException.conflict(null, "Đơn hàng không còn chờ thanh toán.");
+        }
+        if (gd.hanThanhToan() == null || !now.isBefore(gd.hanThanhToan())) {
+            throw ApiException.conflict(null, OrderRepository.LY_DO_QUA_HAN);
+        }
+        String url = vnpay.taoUrl(ma, gd.soTien(), "Thanh toan don hang FreshFruit " + ma, gioVn(now), gioVn(gd.hanThanhToan()), ip);
+        return Map.of("url", url);
+    }
+
+    /**
+     * Giả lập kết quả cho test: chỉ thất bại, để thử trả lại và hết hạn. Thanh toán thành công chỉ đến từ VNPay (vnpayBaoKetQua).
+     * shortcut: giữ vì HoanTienGiaLapDbTest, RevenueReportDbTest còn gọi; bỏ khi các test đó chuyển sang IPN có chữ ký như OrderFlowTest.
+     */
     public PaymentResult.HanhDong giaLap(String ma, String ketQua, String email) {
-        boolean thanhCong = switch (ketQua == null ? "" : ketQua) {
-            case THANH_CONG -> true;
-            case THAT_BAI -> false;
-            default -> throw ApiException.invalid("ket_qua", "Kết quả phải là thanh_cong hoặc that_bai.");
-        };
-        long userId = user(email);
-        var gd = giaoDich.khoaGiaoDich(ma).filter(g -> g.userId() == userId)
-                .orElseThrow(() -> ApiException.notFound("Không có giao dịch này."));
-        return xuLy(gd, thanhCong, "{\"gia_lap\": true, \"ket_qua\": \"" + (thanhCong ? THANH_CONG : THAT_BAI) + "\"}");
+        if (!THAT_BAI.equals(ketQua)) {
+            throw ApiException.invalid("ket_qua", "Chỉ giả lập được thanh toán thất bại; thanh toán thật qua VNPay.");
+        }
+        return xuLy(cuaKhach(ma, email), false, "{\"gia_lap\": true, \"ket_qua\": \"" + THAT_BAI + "\"}");
+    }
+
+    /**
+     * VNPay báo kết quả (IPN gọi từ máy chủ VNPay, hoặc trang trả về sau khi khách trả). Không cần đăng nhập: chỉ tin
+     * khi chữ ký đúng. Thứ tự kiểm theo tài liệu VNPay: chữ ký (97), giao dịch (01), số tiền (04), đã xử lý (02), xong (00).
+     * Thành công khi vnp_ResponseCode và vnp_TransactionStatus đều là 00.
+     */
+    public KetQuaVnpay vnpayBaoKetQua(Map<String, String> params) {
+        if (!vnpay.dungChuKy(params)) return new KetQuaVnpay("97", "Invalid Checksum", null);
+        String ma = CongVnpay.maTuTxnRef(params.get("vnp_TxnRef"));
+        var gd = ma == null ? null : giaoDich.khoaGiaoDich(ma).orElse(null);
+        if (gd == null) return new KetQuaVnpay("01", "Order not found", null);
+        if (!CongVnpay.soTienGui(gd.soTien()).equals(params.get("vnp_Amount"))) {
+            return new KetQuaVnpay("04", "Invalid amount", ma);
+        }
+        boolean thanhCong = "00".equals(params.get("vnp_ResponseCode")) && "00".equals(params.get("vnp_TransactionStatus"));
+        // Đơn đã qua bước chờ thanh toán bằng đường khác (KHONG_HOP_LE) hoặc giao dịch đã có kết quả: không ghi gì thêm.
+        var duKien = PaymentResult.quyetDinh(gd.trangThaiDon(), gd.hanThanhToan(), gd.trangThaiGd(), thanhCong,
+                TimeUtil.utc(clock));
+        if (duKien == PaymentResult.HanhDong.KHONG_HOP_LE || duKien == PaymentResult.HanhDong.BO_QUA_DA_XU_LY) {
+            return new KetQuaVnpay("02", "Order already confirmed", ma);
+        }
+        xuLy(gd, thanhCong, payload(params));
+        return new KetQuaVnpay("00", "Confirm Success", ma);
     }
 
     private PaymentResult.HanhDong xuLy(GiaoDich gd, boolean thanhCong, String payload) {
@@ -119,7 +172,14 @@ public class PaymentService {
         }
     }
 
-    /** Trang kết quả và cổng giả lập: chỉ đọc. Giờ trả ra là giờ Việt Nam. */
+
+    /** Mã giao dịch trong tham số VNPay gửi về nếu chữ ký đúng; sai thì null. Chỉ đọc. */
+    @Transactional(readOnly = true)
+    public String maHopLe(Map<String, String> params) {
+        return vnpay.dungChuKy(params) ? CongVnpay.maTuTxnRef(params.get("vnp_TxnRef")) : null;
+    }
+
+    /** Trang kết quả và trang thanh toán VNPay: chỉ đọc. Giờ trả ra là giờ Việt Nam. */
     @Transactional(readOnly = true)
     public Map<String, Object> ketQua(String ma, String email) {
         long userId = user(email);
@@ -129,10 +189,39 @@ public class PaymentService {
         var out = new LinkedHashMap<String, Object>(r);
         out.remove("user_id");
         out.put("han", TimeUtil.sangVn(han));
-        out.put("han_thanh_toan", OrderService.hanIso(han)); // cho đếm ngược ở cổng mô phỏng
+        out.put("han_thanh_toan", OrderService.hanIso(han)); // cho đếm ngược ở trang thanh toán VNPay
         out.put("co_the_tra_lai", "pending_payment".equals(r.get("trang_thai_don")) && han != null
                 && TimeUtil.utc(clock).isBefore(han));
         return out;
+    }
+
+    /** Giao dịch (đã khóa) của chính khách; của người khác thì coi như không có. */
+    private GiaoDich cuaKhach(String ma, String email) {
+        long userId = user(email);
+        return giaoDich.khoaGiaoDich(ma).filter(g -> g.userId() == userId)
+                .orElseThrow(() -> ApiException.notFound("Không có giao dịch này."));
+    }
+
+    /** Lưu nguyên tham số VNPay gửi về (trừ chữ ký) làm `payload` JSON. */
+    static String payload(Map<String, String> params) {
+        return new TreeMap<>(params).entrySet().stream()
+                .filter(e -> e.getKey().startsWith("vnp_") && !e.getKey().startsWith("vnp_SecureHash"))
+                .map(e -> chuoiJson(e.getKey()) + ": " + chuoiJson(e.getValue()))
+                .collect(Collectors.joining(", ", "{", "}"));
+    }
+
+    private static String chuoiJson(String s) {
+        var b = new StringBuilder("\"");
+        for (char c : (s == null ? "" : s).toCharArray()) {
+            if (c == '"' || c == '\\') b.append('\\').append(c);
+            else if (c < 0x20) b.append(String.format("\\u%04x", (int) c));
+            else b.append(c);
+        }
+        return b.append('"').toString();
+    }
+
+    private static LocalDateTime gioVn(LocalDateTime utc) {
+        return utc.atZone(ZoneOffset.UTC).withZoneSameInstant(TimeUtil.VN).toLocalDateTime();
     }
 
     private long user(String email) {

@@ -28,3 +28,15 @@ test('placed-order guidance follows actual order and payment state after warehou
     assert.match(ctx.next({ trang_thai: 'pending_payment' }), /chờ thanh toán online/);
     assert.doesNotMatch(ctx.next({ trang_thai: 'completed', thanh_toan: 'paid' }), /chờ thanh toán|xác nhận đơn sớm/);
 });
+
+test('payment deadline and line thumbnail helpers keep the old output', () => {
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+    const ctx = vm.createContext({ Date, Intl, esc });
+    vm.runInContext(orderSource + ';globalThis.D = DH;', ctx);
+    assert.equal(ctx.D.hanVn('2026-12-15T16:21:00Z'), '23:21 ngày 15/12/2026');
+    assert.equal(ctx.D.hanVn('2026-12-15T17:05:00Z'), '00:05 ngày 16/12/2026');
+    assert.equal(ctx.D.hanVn(null), '');
+    assert.equal(ctx.D.thumb({ ten: ' cam', anh: '/a.jpg' }, 'cart-thumb'),
+        '<span class="ord-thumb cart-thumb" aria-hidden="true">C<img src="/a.jpg" alt=""></span>');
+    assert.equal(ctx.D.thumb({}), '<span class="ord-thumb" aria-hidden="true">?</span>');
+});

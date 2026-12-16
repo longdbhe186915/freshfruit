@@ -1,5 +1,20 @@
 # plan.md — Việc đang làm
 
+## Long: gộp develop lần 2 vào LongDB (16/12/2026)
+- [x] Nhận báo cáo doanh thu, đối soát giá vốn, sửa giá vốn `insertDocLine`, gợi ý tìm kiếm và nhãn 24/24 ở trang chủ, chân trang từ develop.
+- [x] Giữ quyết định của Long: không có màn cấu hình giờ bán, không kiểm tra đóng cửa khi đặt, không ngày giao. Xóa lại `StoreHoursController`, `DeliveryDate`, `cau-hinh-ban-hang.js` và test của chúng; test 24/24 trong `StoreHoursTest` chỉ còn phần đọc giờ.
+
+## Long: gộp develop (tên tiếng Anh) vào LongDB (16/12/2026)
+- [x] Giữ tên lớp và cấu trúc mới của develop, mang thay đổi F4/F5 của Long sang: không chọn ngày giao, không đóng cửa, Mua lại, tự hủy đơn quá hạn thanh toán, VNPay, Hủy thanh toán trên trang thanh toán, nút "Xem chi tiết đơn hàng".
+- [x] Giữ phần mới của develop: tự đóng gói khi giữ tồn, `salesOfProduct`, form địa chỉ dùng chung `initAddressForm`, link "Khiếu nại đơn này", CSS chuyển sang `customer.css`.
+- [x] `StoreHoursService`/`StoreHours` chỉ còn đọc giờ (chân trang và trang chủ dùng); bỏ màn cấu hình giờ bán và kiểm tra đóng cửa khi đặt hàng.
+
+## Long: sửa giỏ hàng, thanh toán, VNPay, duyệt đơn theo danh sách cập nhật (15/12/2026)
+- [x] Giỏ: câu hướng dẫn mới, bỏ phí giao dự kiến và nút quay lại, gõ số lượng 1–99, hỏi trước khi xóa, khung "Thông tin đơn hàng".
+- [x] Thanh toán: không chọn ngày giao, bỏ dòng tiền hàng và ghi chú phụ, "Thanh toán VNPay", hạn trả 5 phút qua `freshfruit.thanh-toan.han-phut`; quá hạn thì đơn tự hủy với lý do "Đơn đã quá hạn thanh toán, vui lòng đặt lại.".
+- [x] VNPay thật 2.1.0: `CongVnpay` (ký/kiểm HMAC-SHA512), `POST /api/thanh-toan/vnpay/{ma}`, IPN, ReturnUrl; trang thanh toán có "Hủy thanh toán", bỏ nút giả lập. Khóa để trong env/`application-local.yml`, không commit.
+- [x] Đơn hàng của tôi: nút Mua lại, chỉ lọc trạng thái đang có đơn, "Vui lòng thanh toán lại trước …" kèm nút "Thanh toán lại".
+- [x] Duyệt đơn: bỏ câu "Đơn cũ nhất…", lọc mặc định "Mọi trạng thái", chỉ hiện trạng thái có trên trang.
 ## Gộp và đẩy code lên future/ngoc (16/12/2026)
 - [x] Lưu toàn bộ thay đổi nhận đơn 24/24, báo cáo doanh thu và đối soát giá vốn tại commit 90f5c1c. Gộp develop e223d99 (12 commit mới) vào future/ngoc; chỉ xung đột plan.md, giữ ghi nhận của cả hai phía. Có stash dự phòng trước khi gộp.
 - [x] Chốt bản gộp để đẩy lên future/ngoc: Maven verify loại nhóm DB qua 336 test Java, toàn bộ 68 test JS qua, không còn xung đột/diff lỗi. API thật báo cáo (lãi gộp 4.276.850đ), trang chủ 24/24, phân trang điểm thưởng và combo công khai đều qua. Giữ stash dự phòng; chưa kiểm thủ công toàn bộ giao diện hoặc chạy lại toàn bộ nhóm DB sau gộp.
@@ -498,7 +513,7 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [ ] `DonHangService.cancel`: sửa điều kiện báo shop trong cancel (dòng Hiếu thêm), cần báo Hiếu trong PR. Chỉ báo shop khi hủy từ `pending_confirm`; đơn online chưa trả thì shop chưa từng được báo.
 
 ### 8. Đơn của tôi: không lộ dữ liệu đơn guest (15/12)
-- [ ] `DonHangService.lichSuMua`: dòng `don_guest` chỉ trả `ma, ngay_dat, ngay_giao, tong_tien, trang_thai, don_guest` (bỏ `khach`, `sdt_khach`, `user_id`, địa chỉ...).
+- [x] (16/12: bỏ hẳn gom đơn Guest, lịch sử mua chỉ có đơn của chính tài khoản) `DonHangService.lichSuMua`: dòng `don_guest` chỉ trả `ma, ngay_dat, ngay_giao, tong_tien, trang_thai, don_guest` (bỏ `khach`, `sdt_khach`, `user_id`, địa chỉ...).
 - [ ] Test Mockito `MyOrdersTest`: dòng guest chỉ có 6 khóa; xem, hủy, xác nhận đã nhận đơn người khác trả 404.
 
 ### 9. Chốt nghiệp vụ ngày giao, phí ship, FreshFruit Pay, đơn của tôi (15/12, chưa code)
@@ -570,3 +585,6 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [x] Hồ sơ khách hàng đã bỏ menu bên cạnh, chuyển Xóa vào hộp sửa có xác nhận và kiểm tra địa chỉ chi tiết ở cả giao diện và API. Đã rà luồng dùng chung với thanh toán. Maven verify qua 290 test ngoài nhóm DB, Node qua 13 test, gồm 3 test hồ sơ.
 - [x] Mở chi tiết combo từ trang chủ cho cả khách và người đã đăng nhập. Dùng chung form địa chỉ giữa hồ sơ và thanh toán, tự chọn địa chỉ mới và tính lại phí giao. Qua 291 test Java ngoài nhóm DB, 15 test JS và kiểm tra Chrome với dữ liệu mô phỏng.
 - [x] Merge origin/develop (3676ca8) vào Hieu, giữ route hai nhánh và ghép ảnh combo với tồn, hạn dùng. Maven verify qua 299 test ngoài nhóm DB và Node qua 50 test.
+
+## Gọn code F4/F5 (Ponytail, 16/12, Long)
+- [x] Bỏ gom đơn Guest ở Đơn hàng của tôi; bỏ cờ `gia-lap-that-bai` và endpoint `/api/thanh-toan/gia-lap/{ma}` (giữ `PaymentService.giaLap` cho test DB của nhóm); gộp hàm lặp ở `OrderService`; JS dùng chung ảnh dòng hàng, hạn thanh toán và câu báo Mua lại qua `DH`; giỏ và trang thanh toán báo lỗi khi tải dữ liệu thất bại. Logic và giao diện giữ nguyên.

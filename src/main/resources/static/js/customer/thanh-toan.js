@@ -4,52 +4,55 @@
  * LUỒNG:
  *   tải trang     -> GET /api/gio-hang, /api/ho-so/dia-chi, /api/ho-so/tuy-chon-giao-hang,
  *                    GET /api/ho-so/voucher, GET /api/ho-so/diem
- *   chọn địa chỉ  -> GET /api/dat-hang/ngay-giao?dia_chi_id= nhận [{ngay, chon_duoc, ly_do?}] (giao theo ngày, không chọn giờ)
- *   đổi lựa chọn  -> POST /api/dat-hang/tinh-tam {dia_chi_id, ngay_giao, voucher_id, diem_su_dung}
- *                    (server kiểm ngày, voucher, điểm rồi trả đủ con số; phí ship kèm giai_thich lẻ/lô)
+ *   đổi lựa chọn  -> POST /api/dat-hang/tinh-tam {dia_chi_id, voucher_id, diem_su_dung}
+ *                    (server kiểm voucher, điểm rồi trả đủ con số; phí ship kèm giai_thich lẻ/lô)
  *   đặt hàng      -> POST /api/don-hang           (server tính lại lần cuối, giữ tồn, trừ điểm), nhận {id}
  *     COD         -> /dat-hang/thanh-cong?id=
- *     online      -> POST /api/thanh-toan/tao-link {don_hang_id} nhận {url} -> cổng giả lập;
+ *     online      -> POST /api/thanh-toan/tao-link {don_hang_id} nhận {url} -> trang thanh toán VNPay (/thanh-toan/vnpay?ma=);
  *                    tạo link lỗi thì về chi tiết đơn (đơn đã tạo, đang chờ thanh toán).
+ * Khách không chọn ngày hay giờ giao, cửa hàng không có giờ đóng cửa: đặt được mọi lúc.
  * Khóa chống trùng sinh một lần mỗi lần mở trang: bấm đúp hay gửi lại không tạo thêm đơn.
- * Ngày giao: nút radio theo danh sách server trả; ngày đủ đơn bị khóa ("Đã đủ đơn"), ngày chưa giao được thì không hiện.
- * Ngày vừa đủ đơn (409 DELIVERY_DATE_FULL), quá mốc giờ (400 field ngay_giao) hoặc đóng cửa lúc đặt:
- *   hiện thông báo dưới danh sách ngày (#ckDateNotice) hoặc #ckClosed, tải lại danh sách ngày. Giỏ không bị xóa.
- * Ngoài giờ mở cửa: ngay-giao / tinh-tam / don-hang trả 409 errorCode STORE_CLOSED (message có giờ mở lại)
- *   -> hiện #ckClosed, tắt nút Đặt hàng; tính tạm thành công lại thì bật lại. Giỏ hàng không bị chặn.
+ * Vùng giao của địa chỉ đã ngừng (lỗi field dia_chi_id): hiện #ckZoneNotice, tắt nút Đặt hàng tới khi chọn địa chỉ khác.
+ * Vừa bấm "Mua lại" (customer/don-hang.js mở thẳng trang này): câu báo món không thêm được nằm ở sessionStorage ff_mua_lai_bao, hiện bằng toast rồi xóa.
  */
 (() => {
     const idempotencyKey = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).slice(0, 36);
     let items = [], addresses = [], options = { vung: [] }, selectedAddress = null;
     let wallets = [], pointSummary = { soDu: 0, vndMoiDiem: 1000, tranPhanTram: 20 };
-    let storeClosed = false;
+    let zoneOff = false; // vùng giao của địa chỉ đang chọn đã ngừng
 
     const zoneOf = (addr) => options.vung.find((z) => z.id === addr?.vung_id);
     const selectedVoucher = () => Number($('#ckVoucher').value) || null;
     const selectedPoints = () => ($('#ckUsePoints').checked ? Math.max(0, Number($('#ckPoints').value) || 0) : 0);
 
     async function load() {
-        [items, addresses, options, wallets, pointSummary] = await Promise.all([
-            fetch('/api/gio-hang').then((r) => r.json()).then((gio) => gio.dong),
-            fetch('/api/ho-so/dia-chi').then((r) => r.json()),
-            fetch('/api/ho-so/tuy-chon-giao-hang').then((r) => r.json()),
-            fetch('/api/ho-so/voucher').then((r) => (r.ok ? r.json() : [])),
-            fetch('/api/ho-so/diem').then((r) => (r.ok ? r.json() : pointSummary))
-        ]);
+        const json = (r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))));
+        try {
+            [items, addresses, options, wallets, pointSummary] = await Promise.all([
+                fetch('/api/gio-hang').then(json).then((gio) => gio.dong),
+                fetch('/api/ho-so/dia-chi').then(json),
+                fetch('/api/ho-so/tuy-chon-giao-hang').then(json),
+                fetch('/api/ho-so/voucher').then((r) => (r.ok ? r.json() : [])),
+                fetch('/api/ho-so/diem').then((r) => (r.ok ? r.json() : pointSummary))
+            ]);
+        } catch {
+            $('#placeOrder').disabled = true;
+            return toast('Không tải được giỏ hàng hoặc địa chỉ. Vui lòng tải lại trang.', 'error');
+        }
         selectedAddress = (addresses.find((a) => a.mac_dinh) || addresses[0] || {}).id ?? null;
         drawAddresses();
         drawVouchers();
         drawPoints();
-        drawDelivery();
+        drawSummary();
     }
 
     function drawAddresses() {
         $('#addrList').innerHTML = addresses.length ? addresses.map((a) => `
-            <label class="pay-option">
+            <label class="ord-choice">
                 <input type="radio" name="addr" value="${a.id}" ${a.id === selectedAddress ? 'checked' : ''}>
-                <span><strong>${esc(a.ten_nguoi_nhan)} · ${esc(a.sdt)}</strong>${a.mac_dinh ? ' <span class="badge badge-info">Mặc định</span>' : ''}<br>
-                <small class="muted">${esc(a.dia_chi)}, ${esc(a.ten_vung)}</small></span>
-            </label>`).join('') : '<p class="muted">Chưa có địa chỉ. Hãy thêm địa chỉ giao hàng.</p>';
+                <span><strong>${esc(a.ten_nguoi_nhan)} · ${esc(a.sdt)}${a.mac_dinh ? ' <span class="ord-tag">Mặc định</span>' : ''}</strong>
+                <small>${esc(a.dia_chi)}, ${esc(a.ten_vung)}</small></span>
+            </label>`).join('') : '<p class="muted small">Chưa có địa chỉ. Bấm "Thêm địa chỉ" để tạo địa chỉ giao hàng.</p>';
     }
 
     // Chỉ hiện voucher còn hiệu lực, còn lượt và đủ đơn tối thiểu theo tiền hàng hiện tại.
@@ -78,90 +81,42 @@
         if ($('#ckUsePoints').checked && Number(input.value) > soDu) input.value = soDu;
     }
 
-    const selectedDate = () => $('input[name="ngay"]:checked')?.value || null;
-    // "2026-12-16" -> "T4 16/12" theo lịch, không qua múi giờ của máy.
-    const dayLabel = (iso) => {
-        const [y, m, d] = iso.split('-').map(Number);
-        const thu = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-        return `${thu === 0 ? 'CN' : 'T' + (thu + 1)} ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
-    };
-
-    // Ngày giao do server quyết (GET /api/dat-hang/ngay-giao), JS không tự tính lại.
-    // Chỉ hiện ngày giao được và ngày đã đủ đơn (khóa); ngày chưa kịp chuẩn bị hoặc hôm nay đã quá mốc 2 giờ thì không hiện.
-    async function drawDelivery() {
-        const zone = zoneOf(addresses.find((a) => a.id === selectedAddress));
-        const box = $('#ckDates');
-        const keep = selectedDate();
-        box.innerHTML = '';
-        const forAddress = selectedAddress;
-        if (forAddress) {
-            const res = await fetch(`/api/dat-hang/ngay-giao?dia_chi_id=${forAddress}`);
-            const data = await res.json().catch(() => null);
-            if (forAddress !== selectedAddress) return; // khách đã đổi địa chỉ, lần gọi mới sẽ vẽ
-            if (res.ok) {
-                const days = data.filter((d) => d.chon_duoc || d.ly_do === 'het_cho');
-                const pick = days.find((d) => d.chon_duoc && d.ngay === keep) || days.find((d) => d.chon_duoc);
-                box.innerHTML = days.map((d) => `<label class="pay-option${d.chon_duoc ? '' : ' is-disabled'}">
-                    <input type="radio" name="ngay" value="${esc(d.ngay)}" ${d.chon_duoc ? '' : 'disabled'} ${d === pick ? 'checked' : ''}>
-                    <span><strong>${esc(dayLabel(d.ngay))}</strong>${d.chon_duoc ? '' : '<br><small class="muted">Đã đủ đơn</small>'}</span></label>`).join('')
-                    || '<p class="muted small">Chưa có ngày giao nào cho địa chỉ này.</p>';
-                if (days.length && !pick) dateNotice('Các ngày tới đều đã đủ đơn. Hãy quay lại sau.');
-            } else if (data?.errorCode === 'STORE_CLOSED') setClosed(data.message);
-            else if (data?.field === 'dia_chi_id') return zoneClosed();
-            else toast(data?.message || 'Không tải được ngày giao.', 'error');
-        }
-        drawSummary(zone);
-    }
-
-    // Vùng giao của địa chỉ đã đóng: một thông báo, tắt Đặt hàng, không tính tạm (tính tạm cũng sẽ lỗi).
-    // Chọn địa chỉ khác thì drawDelivery() chạy lại và drawSummary() bật lại nút.
+    // Vùng giao của địa chỉ đã ngừng: một thông báo, tắt Đặt hàng. Chọn địa chỉ khác thì drawSummary() bật lại.
     function zoneClosed() {
-        dateNotice('Vùng giao của địa chỉ này đã ngừng. Hãy chọn hoặc thêm địa chỉ khác.');
+        zoneOff = true;
+        $('#ckZoneNotice').hidden = false;
+        $('#ckZoneNotice').textContent = 'Vùng giao của địa chỉ này đã ngừng. Hãy chọn hoặc thêm địa chỉ khác.';
         $('#placeOrder').disabled = true;
     }
 
-    // Thông báo dưới danh sách ngày; null = ẩn.
-    function dateNotice(message) {
-        $('#ckDateNotice').hidden = !message;
-        $('#ckDateNotice').textContent = message || '';
-    }
-
-    // Lỗi về ngày giao hoặc giờ mở cửa khi tính tạm/đặt: báo câu dễ hiểu rồi tải lại danh sách ngày. Giỏ hàng giữ nguyên.
-    function handleDeliveryError(err) {
-        if (err.data?.errorCode === 'STORE_CLOSED') setClosed(err.message);
-        else if (err.data?.errorCode === 'DELIVERY_DATE_FULL') dateNotice('Ngày bạn chọn vừa đủ đơn. Hãy chọn ngày khác, giỏ hàng vẫn được giữ.');
-        else dateNotice(err.message); // câu của server đã nói cần làm gì
-        drawDelivery();
-    }
-
-    // Ngày vừa hết chỗ hoặc quá mốc giờ: tải lại danh sách để khách chọn ngày khác.
-    const isDeliveryError = (err) => ['DELIVERY_DATE_FULL', 'STORE_CLOSED'].includes(err.data?.errorCode) || err.data?.field === 'ngay_giao';
-
     // Con số hiển thị luôn lấy từ /api/dat-hang/tinh-tam; khi chưa có (chưa chọn địa chỉ) thì ước tính tại chỗ.
-    function drawSummary(zone) {
+    function drawSummary() {
+        const zone = zoneOf(addresses.find((a) => a.id === selectedAddress));
+        zoneOff = false;
+        $('#ckZoneNotice').hidden = true;
         const subtotal = items.reduce((s, l) => s + Number(l.gia_hien_tai) * l.so_luong, 0);
         let ship = zone ? Number(zone.phi_ship) : 0;
         if (zone && zone.mien_phi_tu != null && subtotal >= Number(zone.mien_phi_tu)) ship = 0;
-        $('#ckItems').innerHTML = items.map((l) => `<div class="summary-row small"><span>${esc(l.ten)} × ${l.so_luong}</span><strong>${money(Number(l.gia_hien_tai) * l.so_luong)}</strong></div>`).join('')
-            || '<p class="muted">Giỏ hàng đang trống.</p>';
+        $('#ckItems').innerHTML = items.map((l) => `<div class="ord-line">
+            <span class="ord-thumb" aria-hidden="true">${esc((l.ten || '?').trim().charAt(0).toUpperCase())}${l.anh ? `<img src="${esc(l.anh)}" alt="">` : ''}</span>
+            <span class="ord-line-name">${esc(l.ten)}<small>${money(l.gia_hien_tai)} × ${l.so_luong}</small></span>
+            <span class="ord-line-total">${money(Number(l.gia_hien_tai) * l.so_luong)}</span></div>`).join('')
+            || '<p class="muted small">Giỏ hàng đang trống.</p>';
         $('#ckSubtotal').textContent = money(subtotal);
         $('#ckShipping').textContent = !zone ? 'Chọn địa chỉ' : ship ? money(ship) : 'Miễn phí';
         $('#ckLotRow').hidden = true;
-        $('#ckShipNote').textContent = '';
         $('#ckFreeHint').hidden = true;
         $('#ckTotal').textContent = money(subtotal + ship);
-        $('#placeOrder').disabled = storeClosed || !items.length;
+        $('#placeOrder').disabled = !items.length;
         refreshQuote();
     }
 
     function showQuote(q) {
-        $('#ckSubtotal').textContent = money(q.tamTinh);
         $('#ckShipping').textContent = Number(q.phi_co_ban) ? money(q.phi_co_ban) : 'Miễn phí';
         $('#ckLotRow').hidden = !Number(q.phu_phi_lo);
         $('#ckLotFee').textContent = money(q.phu_phi_lo);
-        $('#ckShipNote').textContent = q.giai_thich || '';
         $('#ckFreeHint').hidden = !(Number(q.con_thieu_de_mien_phi) > 0);
-        $('#ckFreeHint').textContent = `Mua thêm ${money(q.con_thieu_de_mien_phi)} để được miễn phí ship.`;
+        $('#ckFreeHint').textContent = `Mua thêm ${money(q.con_thieu_de_mien_phi)} để được miễn phí giao hàng.`;
         $('#ckVoucherRow').hidden = !Number(q.giamVoucher);
         $('#ckVoucherDiscount').textContent = '-' + money(q.giamVoucher);
         $('#ckPointsRow').hidden = !Number(q.giamDiem);
@@ -172,29 +127,17 @@
         if ($('#ckUsePoints').checked) $('#ckPoints').max = Math.min(q.diemKhaDung, q.diemToiDa);
     }
 
-    // message = câu server trả kèm giờ mở lại; null = cửa hàng đang mở.
-    function setClosed(message) {
-        storeClosed = Boolean(message);
-        $('#ckClosed').hidden = !storeClosed;
-        $('#ckClosed').textContent = message || '';
-        $('#placeOrder').disabled = storeClosed || !items.length;
-    }
-
     async function refreshQuote() {
         if (!selectedAddress || !items.length) return;
         const forAddress = selectedAddress;
         try {
             const quote = await postJson('/api/dat-hang/tinh-tam', {
-                dia_chi_id: forAddress, ngay_giao: selectedDate(), voucher_id: selectedVoucher(), diem_su_dung: selectedPoints()
+                dia_chi_id: forAddress, voucher_id: selectedVoucher(), diem_su_dung: selectedPoints()
             });
             if (forAddress !== selectedAddress) return;
             showQuote(quote);
-            setClosed(null);
         } catch (err) {
             if (forAddress !== selectedAddress) return;
-            // Không tải lại ngày khi đóng cửa: drawDelivery() gọi lại hàm này, sẽ lặp mãi.
-            if (err.data?.errorCode === 'STORE_CLOSED') return setClosed(err.message);
-            if (isDeliveryError(err)) return handleDeliveryError(err);
             if (err.data?.field === 'dia_chi_id') return zoneClosed();
             // Voucher/điểm không hợp lệ: bỏ chọn để khách chọn lại, không chặn việc xem đơn.
             toast(err.message, 'error');
@@ -205,9 +148,8 @@
     }
 
     document.addEventListener('change', (e) => {
-        if (e.target.name === 'addr') { selectedAddress = Number(e.target.value); dateNotice(null); drawDelivery(); }
-        if (e.target.name === 'ngay') dateNotice(null);
-        if (e.target.id === 'ckVoucher' || e.target.name === 'ngay') refreshQuote();
+        if (e.target.name === 'addr') { selectedAddress = Number(e.target.value); drawSummary(); }
+        if (e.target.id === 'ckVoucher') refreshQuote();
         if (e.target.id === 'ckUsePoints') {
             $('#ckPoints').disabled = !e.target.checked;
             $('#ckPoints').value = e.target.checked ? Math.min(Number($('#ckPoints').max) || 0, pointSummary.soDu) : 0;
@@ -222,20 +164,19 @@
         addresses = await response.json();
         selectedAddress = id;
         drawAddresses();
-        dateNotice(null);
-        await drawDelivery();
+        drawSummary();
     });
 
     $('#checkoutForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!selectedAddress) return toast('Hãy chọn hoặc thêm địa chỉ giao hàng.', 'error');
-        if (!selectedDate()) return dateNotice('Hãy chọn ngày giao.');
+        if (zoneOff) return;
         const button = $('#placeOrder');
         button.disabled = true;
         try {
             const online = $('input[name="pay"]:checked').value === 'online';
             const order = await postJson('/api/don-hang', {
-                dia_chi_id: selectedAddress, ngay_giao: selectedDate(),
+                dia_chi_id: selectedAddress,
                 phuong_thuc: $('input[name="pay"]:checked').value, khoa_chong_trung: idempotencyKey,
                 voucher_id: selectedVoucher(), diem_su_dung: selectedPoints()
             });
@@ -248,11 +189,17 @@
             }
         } catch (err) {
             button.disabled = false;
-            if (isDeliveryError(err)) return handleDeliveryError(err); // đơn không được tạo, giỏ giữ nguyên
             if (err.data?.field === 'dia_chi_id') return zoneClosed();
             toast(err.message, 'error');
         }
     });
 
+    // Vừa bấm "Mua lại": báo các món không thêm được vào giỏ (don-hang.js để câu báo trong sessionStorage).
+    // shortcut: giống DH.thumb và DH.baoMuaLai nhưng chép lại, vì ho-so.test.js nạp file này mà không nạp don-hang-ui.js.
+    const baoMuaLai = sessionStorage.getItem('ff_mua_lai_bao');
+    if (baoMuaLai) {
+        sessionStorage.removeItem('ff_mua_lai_bao');
+        toast(baoMuaLai, 'error');
+    }
     load();
 })();

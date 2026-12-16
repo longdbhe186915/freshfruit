@@ -78,7 +78,7 @@ class CropSeasonServiceTest {
     }
 
     private CropSeasonRequest plan(long house) {
-        return new CropSeasonRequest(house, 1L, 2L, START, START.plusDays(10), null);
+        return new CropSeasonRequest(house, 1L, 2L, START, START.plusDays(10));
     }
 
     @Test

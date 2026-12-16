@@ -37,27 +37,23 @@ test('Giống chỉ gửi mô tả và thông số lập kế hoạch, bỏ ngu�
 test('Lọc quy trình, gợi ý lịch, gửi một yêu cầu gồm hai kế hoạch độc lập', async () => {
     const fields = { variety_id: { value: '7' }, procedure_id: {}, start_date: { valueAsDate: new Date('2026-12-01') },
         expected_harvest_date: { value: '', dataset: {} } };
-    const seedPanel = {};
     const selected = [{ value: '2' }, { value: '4' }];
     const form = { elements: fields, querySelectorAll: sel => sel.includes(':checked') ? selected : [],
-        querySelector: sel => sel === "[data-seed]" ? seedPanel : {}, addEventListener() {} };
+        querySelector: () => ({}), addEventListener() {} };
     const save = await open('mua-vu', form, {
         'nha-kinh': selected.map(h => ({ id: h.value, status_code: 'active' })),
         'giong-cay': [{ id: 7, plant_type_id: 1, is_active: true, density: '1.5', expected_growth_days: 40, seed_source: { supplier: 'Vườn A', origin: 'Đà Lạt', lot_code: 'L11' } }],
         'quy-trinh-canh-tac': [1, 2].map(id => ({ id, plant_type_id: id, status_code: 'active', name: 'QT' + id, version: 1 }))
     });
-    assert.doesNotMatch(seedPanel.innerHTML, /Vườn A|L11/);
     assert.equal(fields.procedure_id.innerHTML, 'QT1');
     assert.equal(fields.expected_harvest_date.value, '2027-01-10');
     fields.expected_harvest_date.value = '2027-01-12';
     fields.start_date.onchange();
     assert.equal(fields.expected_harvest_date.value, '2027-01-12');
-    await assert.rejects(save({supplier: 'ABC'}), /nơi sản xuất/);
-    const result = await save({ supplier: 'ABC', origin: 'Đà Lạt', lot_code: 'L12', lot_4: 'L13', area2: 12, area4: 14, plants2: 80, plants4: 90 });
+    const result = await save({ variety_id: 7, procedure_id: 1 });
     assert.equal(result.url, 'mua-vu/tao-nhieu');
     assert.equal(result.data.plans.length, 2);
-    assert.equal(result.data.plans[0].seed_source.lot_code, 'L12');
-    assert.equal(result.data.plans[1].seed_source.lot_code, 'L13');
+    assert.ok(result.data.plans.every(plan => !('seed_source' in plan)));
     assert.equal(result.data.plans[1].greenhouse_id, '4');
     assert.equal('planned_plants' in result.data.plans[1], false);
     assert.equal('area_m2' in result.data.plans[1], false);
@@ -69,7 +65,7 @@ function lotActions(actor, lot, BO) {
     let actions;
     const source = file => fs.readFileSync(path.join(__dirname, '../../main/resources/static/js', file + '.js'), 'utf8');
     const CT = { listPage: config => { actions = config.acts; }, get: async () => lot, api: s => s };
-    const qr = actor === 'farm-owner' ? source('shared/qrcode') : '';
+    const qr = actor === 'farm-owner' ? source('shared/qrcode') + '\n' + source('shared/tem-qr') : '';
     vm.runInNewContext(qr + '\n' + source(actor + '/lo-thu-hoach'), {
         BO, CT, toast() {}, URL, esc: String, location: { origin: 'https://freshfruit.example', hostname: 'freshfruit.example' }
     });
@@ -114,6 +110,7 @@ test('Chủ vườn chỉ có tem khi đã bật QR và lô đạt', () => {
     Object.assign(lot, { status_code: 'passed', accepted_kg: 5, is_public_trace: 1 });
     const actions = lotActions('farm-owner', lot, BO);
     assert.equal(actions['Xác nhận kg đạt'], undefined);
+    assert.equal(actions['Duyệt ảnh'], undefined);
     actions['Xem và in QR']();
     assert.match(html, /https:\/\/freshfruit.example\/truy-xuat\/ab-123/);
     assert.match(html, /<path d="M/);
@@ -151,6 +148,16 @@ test('Quy trình đã áp dụng chỉ còn xem, quy trình trống cho sửa v�
     assert.equal(actions({ used: 0 }).map(a => a[0]).join(','), 'Chi tiết,Sao chép,Sửa,Xóa');
 });
 
+test('Hủy trước ngày chỉ xác nhận và gửi yêu cầu trống', async () => {
+    const source = fs.readFileSync(path.join(__dirname, '../../main/resources/static/js/shared/canh-tac.js'), 'utf8');
+    let request;
+    const BO = { confirm: (_, __, ___, apply) => apply(), send: async (url, body) => { request = { url, body }; } };
+    const ct = vm.runInNewContext(source + '\nCT', { BO, document: { addEventListener() {} } });
+    await ct.closeSeason(12, () => {}, false, true);
+    assert.match(request.url, /mua-vu\/12\/ket-thuc$/);
+    assert.equal(Object.keys(request.body).length, 0);
+});
+
 test('Nhật ký tải đủ 101 mùa vụ, chỉ cho ghi ở vụ đang hoạt động', async () => {
     const source = fs.readFileSync(path.join(__dirname, '../../main/resources/static/js/shared/canh-tac.js'), 'utf8');
     const elements = Object.fromEntries(['q','f0','f1','f2','f3','from','to','sort'].map(k => [k, { value: '', focus() {} }]));
@@ -167,6 +174,8 @@ test('Nhật ký tải đủ 101 mùa vụ, chỉ cho ghi ở vụ đang hoạt 
     const ct = vm.runInNewContext(source + '\nCT', { BO, document: { addEventListener() {} }, URLSearchParams,
         esc: String, boDau: s => s.toLowerCase(), URL, location, history: { replaceState(_, __, url) { location.href = url.href; } },
         renderPagination() {}, $: selector => nodes[selector] });
+    assert.equal(ct.diary().map(field => field[0]).join(','), 'performed_at,stage_name,note,photos');
+    assert.equal(ct.diary().some(field => field[2] === 'select'), false);
     ct.staffSeasons(true);
     await new Promise(resolve => setImmediate(resolve));
     assert.doesNotMatch(BO.app.innerHTML, /data-season/);
@@ -216,11 +225,11 @@ function searchPage(pathName, journal = false) {
     return (items, state) => Array.from(ct.filterRows(ct.filterIndex(ct.filterSpec(pathName, journal), items), state), x => x.id);
 }
 
-test('Tìm nhiều từ không dấu trên tên giống, nhà kính và nguồn giống, phân biệt mất mùa với hủy', () => {
+test('Tìm nhiều từ không dấu trên tên giống, nhà kính, phân biệt mất mùa với hủy', () => {
     const select = searchPage('mua-vu');
     const data = [1,2].map(id => ({ id, status_code: 'cancelled', lost: id === 1, greenhouse_name: 'Nhà số 5',
         variety_name: 'Dưa lưới', seed_source: { supplier: 'Đức Lâm' } }));
-    assert.deepEqual(select(data, { q: ' DUC   dua nha ', f0: 'Mất mùa' }), [1]);
+    assert.deepEqual(select(data, { q: ' luoi   dua nha ', f0: 'Mất mùa' }), [1]);
     assert.deepEqual(select(data, { f0: 'Đã hủy' }), [2]);
 });
 

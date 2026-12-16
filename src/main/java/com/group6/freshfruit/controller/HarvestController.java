@@ -67,17 +67,6 @@ class HarvestController {
         return Map.of("data", Map.of("id", id));
     }
 
-    @GetMapping("/lo/{id}/anh-truy-xuat")
-    Object photos(@PathVariable long id) {
-        return Map.of("data", service.photos(id));
-    }
-
-    @PutMapping("/lo/{id}/anh-truy-xuat")
-    Object selectPhotos(@PathVariable long id, @Valid @RequestBody AnhTruyXuat form) {
-        service.selectPhotos(id, form.photos());
-        return Map.of("data", Map.of("id", id));
-    }
-
     @PostMapping("/lo/{id}/qr")
     Object createQr(@PathVariable long id) {
         service.createQr(id);

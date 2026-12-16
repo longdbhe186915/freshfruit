@@ -26,7 +26,10 @@
 <th:block th:replace="~{layout/admin :: scripts}"></th:block>
 <script th:src="@{/js/shared/bo.js}"></script>
 <script th:if="${#strings.startsWith(key, 'farm-') or #strings.startsWith(key, 'field-')}" th:src="@{/js/shared/canh-tac.js}"></script>
-<script th:if="${key == 'farm-lo-thu-hoach'}" th:src="@{/js/shared/qrcode.js}"></script>
+<th:block th:if="${key == 'farm-lo-thu-hoach' or key == 'owner-lo' or key == 'staff-lo'}">
+    <script th:src="@{/js/shared/qrcode.js}"></script>
+    <script th:src="@{/js/shared/tem-qr.js}"></script>
+</th:block>
 <script th:src="@{${script}}"></script>
 </body>
 </html>

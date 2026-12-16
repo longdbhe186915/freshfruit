@@ -94,9 +94,17 @@
                 const host = $('#tem');
                 if (!sku.value) { BO.clear(host, ''); return; }
                 BO.view(host, () => BO.get(`${url}/tem?sku_id=${encodeURIComponent(sku.value)}`), (t) => {
-                    host.innerHTML = `<div class="sticker">${t.qr_url ? `<img src="${esc(t.qr_url)}" width="176" height="176" alt="QR lô ${esc(t.ma_lo)}, SKU ${esc(t.sku)}">` : '<p class="text-danger">Máy chủ chưa trả ảnh QR.</p>'}
+                    const qr = t.qr_code && traceLabel(t.qr_code, 176);
+                    const message = l.nguon === 'mua_ngoai' ? 'Chưa hỗ trợ truy xuất canh tác cho lô mua ngoài.'
+                        : 'Chưa thể in tem. Kiểm tra hạn dùng, trạng thái nhận kho và việc bật truy xuất của Farm Owner.';
+                    host.innerHTML = `<div class="sticker">${qr ? qr.svg : ''}
                         <div><strong>${esc(t.ten_san_pham)}</strong><div>SKU: ${esc(t.sku)}</div><div>Lô: ${esc(t.ma_lo)}</div><div>Hạn dùng: ${BO.date(t.han_dung)}</div></div></div>
-                        ${t.qr_url ? '<button class="btn btn-primary mt-16" type="button" id="print">In tem</button>' : ''}`;
+                        <div class="toolbar mt-16">
+                            ${qr ? `<a class="btn btn-outline" href="${esc(qr.url.href)}" target="_blank" rel="noopener">Xem trang khách</a>
+                                <button class="btn btn-primary" type="button" id="print">In tem</button>
+                                ${qr.local ? '<span class="text-danger">Mã dùng localhost. Hãy mở bằng địa chỉ điện thoại truy cập được trước khi in.</span>' : ''}`
+                                : `<span role="status">${message}</span>`}
+                        </div>`;
                     if ($('#print')) $('#print').onclick = () => window.print();
                 });
             };

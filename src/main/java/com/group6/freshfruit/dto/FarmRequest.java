@@ -18,12 +18,6 @@ public final class FarmRequest {
 
     public record TrangThaiNhaKinh(@NotNull @Pattern(regexp = "active|maintenance|inactive") String status_code) {}
 
-    public record NguonGiong(
-            @NotBlank @Size(max = 150) String supplier,
-            @NotBlank @Size(max = 150) String origin,
-            @Size(max = 60) String lot_code,
-            @PastOrPresent java.time.LocalDate received_on) {}
-
     public record GiongCay(
             @NotNull Long plant_type_id,
             @NotBlank @Size(max = 150) String name,

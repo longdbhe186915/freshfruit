@@ -21,27 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class FarmService {
 
-    private static final tools.jackson.databind.ObjectMapper SOURCE_JSON = new tools.jackson.databind.json.JsonMapper();
-
-    static Map<String, Object> withSource(Map<String, Object> row) {
-        if (row.get("seed_source") == null) return row;
-        var copy = new java.util.LinkedHashMap<>(row);
-        copy.put("seed_source", SOURCE_JSON.readValue(row.get("seed_source").toString(), NguonGiong.class));
-        return copy;
-    }
-
-    static void saveSource(FarmRepository farm, long shop, String key, NguonGiong source) {
-        if (source == null) {
-            farm.update("DELETE FROM app_settings WHERE shop_id = ? AND setting_key = ?", shop, key);
-            return;
-        }
-        String value = SOURCE_JSON.writeValueAsString(source);
-        if (value.length() > 1000) throw ApiException.invalid("seed_source", "Thông tin nguồn giống quá dài.");
-        farm.update("INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description) "
-                + "VALUES (?, ?, ?, 'text', 'Nguồn giống') AS incoming ON DUPLICATE KEY UPDATE value_text = incoming.value_text",
-                shop, key, value);
-    }
-
     private final FarmRepository farm;
     private final ProductRepository products;
 
@@ -56,7 +35,7 @@ public class FarmService {
         int offset = (Math.min(Math.max(page, 1), 100_000) - 1) * limit;
         String like = "%" + keyword.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
         long shop = products.shopId();
-        return Map.of("data", farm.page(list, shop, like, limit, offset).stream().map(FarmService::withSource).toList(),
+        return Map.of("data", farm.page(list, shop, like, limit, offset),
                 "meta", Map.of("tong", farm.count(list, shop, like)));
     }
 

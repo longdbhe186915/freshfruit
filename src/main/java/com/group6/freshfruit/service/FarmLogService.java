@@ -24,7 +24,7 @@ public class FarmLogService {
 
     private static final String OWN = "FROM farm_records r JOIN crop_cycles c ON c.id = r.crop_cycle_id "
             + "LEFT JOIN procedure_stages s ON s.id = r.stage_id WHERE c.shop_id = ? ";
-    private static final String COLUMNS = "SELECT r.id, r.crop_cycle_id, r.recorded_at, r.health_note, r.soil_moisture, r.pest_note, "
+    private static final String COLUMNS = "SELECT r.id, r.stage_id, r.record_type_code, r.crop_cycle_id, r.recorded_at, r.health_note, r.soil_moisture, r.pest_note, "
             + "r.environment_note, r.inputs_used, r.incident_status_code, r.note, s.name AS stage_name, c.status_code AS cycle_status, "
             + "(r.incident_status_code IN ('open','handling') AND c.status_code <> 'cancelled' AND "
             + "COALESCE((SELECT MAX(a.recorded_at) FROM farm_records a WHERE a.parent_record_id=r.id), r.recorded_at) "
@@ -80,13 +80,38 @@ public class FarmLogService {
         return result;
     }
 
+    // Nhật ký nhập tay không có stage_id. Dòng đầu lưu giai đoạn, phần còn lại là mô tả công khai.
+    private static final String PUBLIC = "[Nhật ký QR] ";
+
+    static String manualStage(Object value) {
+        if (!(value instanceof String text) || !text.startsWith(PUBLIC)) return null;
+        int end = text.indexOf('\n');
+        return end > PUBLIC.length() ? text.substring(PUBLIC.length(), end) : null;
+    }
+
+    static void unpackDiary(Map<String, Object> row) {
+        if (!"log".equals(row.get("record_type_code")) || row.get("stage_id") != null) return;
+        String stage = manualStage(row.get("note"));
+        if (stage == null) return;
+        String text = row.get("note").toString();
+        row.put("stage_name", stage);
+        row.put("note", text.substring(text.indexOf('\n') + 1));
+    }
+
     public void batch(List<FarmLogRequest.Dong> entries, String email) {
         var stage = entries.getFirst().diary().stage_id();
-        if (stage == null || entries.stream().map(FarmLogRequest.Dong::cycle_id).distinct().count() != entries.size()
-                || entries.stream().anyMatch(e -> !stage.equals(e.diary().stage_id()))) {
+        var manual = entries.getFirst().diary().stage_name();
+        if (entries.stream().map(FarmLogRequest.Dong::cycle_id).distinct().count() != entries.size()
+                || entries.stream().anyMatch(e -> !java.util.Objects.equals(stage, e.diary().stage_id())
+                        || !java.util.Objects.equals(manual, e.diary().stage_name()))) {
             throw ApiException.invalid("stage_id", "Chọn các vụ khác nhau cùng giai đoạn.");
         }
         for (var entry : entries.stream().sorted(java.util.Comparator.comparing(FarmLogRequest.Dong::cycle_id)).toList()) {
+            if (manual != null) {
+                diary(entry.cycle_id(), entry.diary(), email);
+                continue;
+            }
+            if (stage == null) throw ApiException.invalid("stage_name", "Nhập giai đoạn.");
             requireRunning(entry.cycle_id());
             var last = farm.rows("SELECT stage_id FROM farm_records WHERE crop_cycle_id=? AND record_type_code='log' "
                     + "AND stage_id IS NOT NULL ORDER BY recorded_at DESC,id DESC LIMIT 1 FOR UPDATE", entry.cycle_id());
@@ -98,14 +123,16 @@ public class FarmLogService {
     }
 
     public void close(long id, FarmLogRequest f, String email) {
-        require(f.note(), "note");
-        var found = farm.rows("SELECT status_code FROM crop_cycles WHERE id=? AND shop_id=? FOR UPDATE", id, products.shopId());
+        var found = farm.rows("SELECT status_code, start_date > DATE(UTC_TIMESTAMP() + INTERVAL 7 HOUR) AS future_start FROM crop_cycles WHERE id=? AND shop_id=? FOR UPDATE", id, products.shopId());
         if (found.isEmpty()) throw ApiException.notFound("Không có mùa vụ này.");
         String status = found.getFirst().get("status_code").toString();
         if (!List.of("planned", "approved", "growing", "harvesting").contains(status)) {
             throw ApiException.conflict(null, "Vụ đã kết thúc.");
         }
-        String reason = ("planned".equals(status) ? "[Hủy kế hoạch] " : "[Mất mùa] ") + f.note().trim();
+        boolean future = List.of("planned", "approved").contains(status)
+                && "1".equals(String.valueOf(found.getFirst().get("future_start")));
+        if (!future) require(f.note(), "note");
+        String reason = future ? "[Hủy kế hoạch]" : ("planned".equals(status) ? "[Hủy kế hoạch] " : "[Mất mùa] ") + f.note().trim();
         insert(id, "condition", null, f, null, reason, email);
         farm.update("UPDATE harvest_proposals SET decision_code='rejected', decided_by=?, decided_at=?, decision_reason=? "
                 + "WHERE crop_cycle_id=? AND decision_code IS NULL", users.userId(email).orElseThrow(), TimeUtil.nowUtc(),
@@ -123,6 +150,17 @@ public class FarmLogService {
 
     public long diary(long cycleId, FarmLogRequest f, String email) {
         String status = requireRunning(cycleId);
+        if (f.stage_name() != null) {
+            require(f.stage_name(), "stage_name");
+            require(f.note(), "note");
+            if (f.stage_id() != null || f.stage_name().matches("(?s).*[\\r\\n].*")) {
+                throw ApiException.invalid("stage_name", "Nhập tên giai đoạn trên một dòng.");
+            }
+            String text = PUBLIC + f.stage_name().strip() + "\n" + f.note().strip();
+            long id = insert(cycleId, "log", null, f, null, text, email);
+            if ("approved".equals(status)) farm.update("UPDATE crop_cycles SET status_code = 'growing' WHERE id = ?", cycleId);
+            return id;
+        }
         if (f.activities() != null && (f.activities().contains("Bón phân") || f.activities().contains("Phun thuốc"))) {
             require(f.inputs_used(), "inputs_used");
             if (f.inputs_used().trim().chars().noneMatch(Character::isDigit)
@@ -230,6 +268,7 @@ public class FarmLogService {
 
     private Map<String, Object> local(Map<String, Object> row) {
         var result = new LinkedHashMap<>(row);
+        unpackDiary(result);
         if (row.get("recorded_at") instanceof LocalDateTime utc) result.put("recorded_at", TimeUtil.sangVn(utc));
         return result;
     }

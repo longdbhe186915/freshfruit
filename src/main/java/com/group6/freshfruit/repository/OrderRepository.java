@@ -252,6 +252,24 @@ public class OrderRepository {
                 .params(docId, delta, orderId, lotId, variantId).update();
     }
 
+    /** Các dòng đang giữ của đơn thuộc biến thể đã đặt giá vốn tối đa (đ/kg), mỗi lô một dòng kèm giá vốn gói của lô. */
+    public List<Map<String, Object>> costCeilingLines(long orderId) {
+        return jdbc.sql("""
+                SELECT l.variant_id, v.sku, v.quantity AS so_luong, u.code AS don_vi, u.factor_to_kg AS he_so,
+                       v.quantity * u.factor_to_kg AS kg_moi_goi, p.name AS ten_san_pham, lt.lot_code AS ma_lo, SUM(l.quantity_delta) AS so_goi,
+                       MAX(""" + StockCostReconciliation.COST_SQL + """
+                       ) AS gia_von_goi, CAST(ce.value_text AS DECIMAL(14,2)) AS gia_tran
+                FROM stock_documents d JOIN stock_document_lines l ON l.document_id = d.id
+                JOIN lots lt ON lt.id = l.lot_id JOIN product_variants v ON v.id = l.variant_id
+                JOIN products p ON p.id = v.product_id JOIN weight_units u ON u.id = v.weight_unit_id
+                JOIN app_settings ce ON ce.shop_id = d.shop_id AND ce.setting_key = CONCAT('cost_ceiling_variant_', l.variant_id)
+                     AND ce.value_text REGEXP '^[0-9]+([.][0-9]+)?$'
+                WHERE d.order_id = ? AND d.doc_type_code IN ('reserve', 'release', 'issue')
+                GROUP BY l.variant_id, v.sku, v.quantity, u.code, u.factor_to_kg, p.name, lt.id, lt.lot_code, lt.expires_on, ce.value_text
+                HAVING SUM(l.quantity_delta) > 0
+                ORDER BY l.variant_id, lt.expires_on, lt.id""").param(orderId).query().listOfRows();
+    }
+
     /** Đổi trạng thái đơn có điều kiện trạng thái cũ; trigger DB tự ghi lịch sử. Trả 0 nếu đơn không còn ở trạng thái cũ. */
     public int changeStatus(long orderId, String from, String to, String reason, long userId) {
         return jdbc.sql("UPDATE orders SET status_code = ?, status_reason = ?, status_changed_by = ? WHERE id = ? AND status_code = ?")

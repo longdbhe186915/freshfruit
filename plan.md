@@ -15,6 +15,15 @@
 - [x] VNPay thật 2.1.0: `CongVnpay` (ký/kiểm HMAC-SHA512), `POST /api/thanh-toan/vnpay/{ma}`, IPN, ReturnUrl; trang thanh toán có "Hủy thanh toán", bỏ nút giả lập. Khóa để trong env/`application-local.yml`, không commit.
 - [x] Đơn hàng của tôi: nút Mua lại, chỉ lọc trạng thái đang có đơn, "Vui lòng thanh toán lại trước …" kèm nút "Thanh toán lại".
 - [x] Duyệt đơn: bỏ câu "Đơn cũ nhất…", lọc mặc định "Mọi trạng thái", chỉ hiện trạng thái có trên trang.
+
+## Cảnh báo giá vốn tối đa khi duyệt đơn (16/12/2026)
+- [x] Giá vốn tối đa của biến thể, lưu đ/kg, nhập theo kg hoặc g tùy biến thể (`PUT /bien-the/{id}/gia-von-toi-da`, lưu `app_settings`, nút ở `shop-owner/bien-the.js`). `GET /don-hang/{id}/canh-bao-gia-von` (chỉ chủ shop) và hộp thoại Xác nhận/Không ở `shop-owner/don-hang.js` trước `/duyet`. Không đổi `approve`, không chặn bán.
+- [ ] `OrderCostWarningDbTest` viết xong, biên dịch được nhưng chưa chạy được: DB thiếu migration `lots.qr_code` nullable (`OrderMultiLotTest` cũng lỗi cùng chỗ). Chưa xem trên trình duyệt. Cần báo Long (đơn hàng) và ghi vào SPEC.
+
+## Chi tiết tồn kho theo sản phẩm (16/12/2026)
+- [x] `GET /ton-kho/san-pham/{id}/chi-tiet` (`InventoryController` -> `InventoryService.productDetail` -> `InventoryRepository`), trang `/shop-owner/chi-tiet-ton-kho` và `/staff/chi-tiet-ton-kho` (`shared/chi-tiet-ton-kho.js`), nút "Chi tiết" ở thẻ sản phẩm trong `shared/ton-kho.js`. Chủ shop thấy doanh thu, giá vốn, lãi; nhân viên không. Test phân quyền (7) và test DB chỉ đọc (3) qua. Chưa xem trên trình duyệt.
+- [ ] Demo biên lãi dự kiến (chỉ chủ shop) trong `shared/chi-tiet-ton-kho.js`: giá vốn gói từng lô, giá vốn bình quân tồn, cảnh báo dưới ngưỡng lãi tối thiểu (ngưỡng lưu ở trình duyệt, chưa ghi DB). Chưa xem trên trình duyệt; chờ chủ shop chốt ngưỡng chung hay theo quy cách.
+
 ## Gộp và đẩy code lên future/ngoc (16/12/2026)
 - [x] Lưu toàn bộ thay đổi nhận đơn 24/24, báo cáo doanh thu và đối soát giá vốn tại commit 90f5c1c. Gộp develop e223d99 (12 commit mới) vào future/ngoc; chỉ xung đột plan.md, giữ ghi nhận của cả hai phía. Có stash dự phòng trước khi gộp.
 - [x] Chốt bản gộp để đẩy lên future/ngoc: Maven verify loại nhóm DB qua 336 test Java, toàn bộ 68 test JS qua, không còn xung đột/diff lỗi. API thật báo cáo (lãi gộp 4.276.850đ), trang chủ 24/24, phân trang điểm thưởng và combo công khai đều qua. Giữ stash dự phòng; chưa kiểm thủ công toàn bộ giao diện hoặc chạy lại toàn bộ nhóm DB sau gộp.

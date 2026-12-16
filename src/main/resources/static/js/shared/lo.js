@@ -65,9 +65,9 @@
                     ${row('Sản phẩm', esc(l.ten_san_pham))}${row('Nguồn', `${source(l)}: ${esc(l.ten_nguon)}`)}
                     ${row('Ngày thu hoạch', BO.date(l.ngay_thu_hoach))}${row('Kg đạt', l.kg_dat == null ? 'Chưa kiểm' : BO.kg(l.kg_dat))}
                     ${row('Kg đã đóng', BO.kg(l.kg_da_dong))}${row('Hạn dùng', BO.date(l.han_dung))}</div>${price}</div></div>
-                <div class="card"><div class="card-header"><h3>Tem QR</h3></div><div class="card-body">
+                ${l.nguon !== 'thu_hoach' ? '' : `<div class="card"><div class="card-header"><h3>Tem QR</h3></div><div class="card-body">
                     ${l.sku?.length ? `<div class="toolbar"><select class="select" id="temSku" aria-label="SKU">${BO.options(l.sku.map((s) => [s.id, s.sku]), '', 'Chọn SKU')}</select></div><div id="tem"></div>`
-                        : '<div class="empty-state">Chưa có SKU để in tem.</div>'}</div></div>
+                        : '<div class="empty-state">Chưa có SKU để in tem.</div>'}</div></div>`}
                 <div class="card"><div class="card-header"><h3>Lịch sử khóa</h3></div>
                     ${l.lich_su_khoa?.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Thời điểm</th><th>Lý do</th></tr></thead><tbody>
                         ${l.lich_su_khoa.map((h) => `<tr><td>${BO.date(h.thoi_diem)}</td><td>${esc(h.ly_do)}</td></tr>`).join('')}</tbody></table></div>`

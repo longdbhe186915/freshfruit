@@ -13,4 +13,5 @@ public record ProductVariantDto(
         BigDecimal ton,
         boolean co_phat_sinh,
         Long san_pham_id,
-        String ten_san_pham) {}
+        String ten_san_pham,
+        BigDecimal gia_von_toi_da) {}

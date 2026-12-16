@@ -122,8 +122,13 @@ Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết m�
 
 | Method và đường dẫn                                     | Làm gì                                        |
 |---------------------------------------------------------|-----------------------------------------------|
-| GET `/api/quan-tri/ton-kho/tong-quan`                   | SKU tồn thấp, số đơn chờ xuất, lô sắp hết hạn |
-| GET `/api/quan-tri/ton-kho?sku=&loId=`                  | Tồn thực tế / đang giữ / khả dụng             |
+| GET `/api/quan-tri/ton-kho/tong-quan`                   | `sku_ton_thap` (đếm sản phẩm tồn thấp), số đơn chờ xuất, lô sắp hết hạn |
+| GET `/api/quan-tri/ton-kho?sku=&loId=`                  | Tồn thực tế / đang giữ / khả dụng (số gói); `kg_moi_goi` là kg của một gói; `ton_thap` theo tổng kho của sản phẩm |
+| GET `/api/quan-tri/ton-kho/san-pham`                    | Tổng kho (kg) của từng sản phẩm: `product_id, ten_san_pham, tong_kg, nguong_kg, ton_thap` |
+| PUT `/api/quan-tri/bien-the/{id}/gia-von-toi-da` ★      | Chủ shop đặt giá vốn tối đa của biến thể: `{gia_von_toi_da}` tính **đồng mỗi kg** (≥ 1, màn hình đổi sang đ/kg hoặc đ/g theo đơn vị của biến thể); `null` là bỏ. Lưu `app_settings.cost_ceiling_variant_{id}`. `GET /bien-the` trả thêm `gia_von_toi_da`. Chỉ để cảnh báo khi duyệt đơn, không chặn bán. |
+| GET `/api/quan-tri/don-hang/{id}/canh-bao-gia-von` ★    | Chỉ `SHOP_OWNER`. Mảng cảnh báo trước khi duyệt đơn: mỗi phần tử là một biến thể có ít nhất một lô vượt giá trần: `sku, ten_san_pham, quy_cach, don_vi_gia, gia_tran, lo[]` (`ma_lo, so_goi, gia_von, vuot`); `gia_tran` và `gia_von` tính đồng mỗi `don_vi_gia` (kg hoặc g). Mảng rỗng là không có gì để cảnh báo. Không đổi `POST .../duyet`. |
+| GET `/api/quan-tri/ton-kho/san-pham/{id}/chi-tiet`      | Chi tiết tồn kho một sản phẩm (shop của tài khoản): `san_pham` (tổng kho, ngưỡng, tồn thấp), `lo[]` (`id, thuc_te_kg, dang_giu_kg`), `bien_the[]` (`id, sku, so_luong, don_vi, kg_moi_goi, dang_ban, gia_ban, da_ban` = số gói đã giao, `doanh_thu`, `gia_von`, `gia_von_goi`, `lai`), `lo_bien_the[]` (`variant_id, lo_id, ma_lo, han_dung, ton, dang_giu, da_ban` theo gói). Chỉ `SHOP_OWNER` nhận `doanh_thu, gia_von, gia_von_goi, lai`; nhân viên không có các khóa này. Đã bán tính từ dòng đơn `delivered`/`completed`, giá vốn từ phiếu `issue` (cùng `StockCostReconciliation` với báo cáo doanh thu); chưa trừ hoàn tiền, không gồm dòng combo. |
+| PUT `/api/quan-tri/ton-kho/san-pham/{id}/nguong` ★      | Chủ shop đặt ngưỡng cảnh báo tồn thấp (kg) của sản phẩm: `{nguong_kg}`; `null` là bỏ ngưỡng. Lưu `app_settings.low_stock_kg_product_{id}`. Chưa đặt thì không cảnh báo. |
 | ~~POST `/api/quan-tri/phieu-kho/dong-goi`~~             | Bỏ: đóng gói tự động khi đặt đơn              |
 | POST `/api/quan-tri/phieu-kho/hao-hut`                  | Ghi hao hụt                                   |
 | POST `/api/quan-tri/phieu-kho/huy`                      | Phiếu hủy, trừ tồn                            |

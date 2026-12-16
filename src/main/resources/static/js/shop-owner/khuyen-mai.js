@@ -19,7 +19,10 @@
     }
 
     async function load() {
-        const [products, rows] = await Promise.all([BO.get('/api/quan-tri/san-pham'), BO.get('/api/quan-tri/bien-the')]);
+        const [products, rows] = await Promise.all([
+            BO.get('/api/quan-tri/san-pham'),
+            BO.get('/api/quan-tri/bien-the')
+        ]);
         const grouped = Map.groupBy(rows, (v) => v.san_pham_id);
         return products.flatMap((p) => (grouped.get(p.id) || [null]).map((v) => ({
             ...v, ten_san_pham: p.ten, anh: p.anh_dai_dien

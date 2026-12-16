@@ -972,6 +972,13 @@ Thong bao gui toi nguoi dung
 | points_earn_per_amount | 10000 | VND/diem |
 | points_redeem_value | 1000 | VND/diem |
 | points_max_pct_per_order | 20 | % |
+| points_tier_member_multiplier | 1.0 | he so |
+| points_tier_silver_min_points | 500 | diem |
+| points_tier_silver_multiplier | 1.2 | he so |
+| points_tier_gold_min_points | 1000 | diem |
+| points_tier_gold_multiplier | 1.5 | he so |
+| points_tier_diamond_min_points | 2000 | diem |
+| points_tier_diamond_multiplier | 2.0 | he so |
 | otp_ttl_minutes | 5 | phut |
 | otp_max_attempts | 5 | lan |
 | password_min_length | 8 | ky tu |

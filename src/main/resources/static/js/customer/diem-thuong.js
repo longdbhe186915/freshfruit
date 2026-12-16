@@ -13,10 +13,15 @@
     };
 
     function stats(s) {
+        const multiplier = Number(s.hangThanhVien.heSo).toLocaleString('vi-VN', {
+            minimumFractionDigits: 1, maximumFractionDigits: 2
+        });
         $('#pointStats').innerHTML = `
             <div class="card stat-card"><div><div class="value">${num(s.soDu)}</div><div class="label">Điểm khả dụng</div></div></div>
             <div class="card stat-card"><div><div class="value">${num(s.daTich)}</div><div class="label">Đã tích lũy</div></div></div>
             <div class="card stat-card"><div><div class="value">${num(s.daDung)}</div><div class="label">Đã dùng</div></div></div>
+            <div class="card stat-card"><div><div class="value">${esc(s.hangThanhVien.ten)}</div><div class="label">Hạng thành viên · x${multiplier}</div>
+                <div class="label">Điểm xét hạng: ${num(s.diemXetHang)}</div></div></div>
             <div class="card stat-card"><div><div class="value">${s.tranPhanTram}%</div><div class="label">Trần giảm tối đa mỗi đơn</div></div></div>`;
         $('#pointRule').textContent =
             `Cứ ${money(s.diemMoiVnd)} hàng hoàn tất được 1 điểm · 1 điểm = ${money(s.vndMoiDiem)} khi thanh toán.`;

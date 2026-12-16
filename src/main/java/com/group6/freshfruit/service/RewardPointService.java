@@ -21,8 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
  * - Tích và tiêu trên TIỀN HÀNG THỰC TRẢ, không gồm phí ship: tích điểm tính từ `SUM(order_items.net_paid_snapshot)` (đã chia voucher và điểm).
  * - Trần giảm = trần % × (tiền hàng), không tính phí ship; xem SPEC.
  * - Sổ điểm không sửa được. Hoàn điểm chỉ ghi dòng mới `refund_on_cancel`.
- * - Tích điểm idempotent: mỗi đơn chỉ một dòng `earn`. Nếu sau này có job tự hoàn tất đơn, job đó
- *   phải gọi cùng hàm này, không tự insert.
+ * - Tích điểm idempotent: khóa khách trước khi kiểm tra mỗi đơn chỉ có một dòng `earn`. Nếu sau này có
+ *   job tự hoàn tất đơn, job đó phải gọi cùng hàm này, không tự insert.
  */
 @Service
 @Transactional
@@ -51,13 +51,24 @@ public class RewardPointService {
         long shopId = people.shopId();
         var rule = cauHinh.doc(shopId);
         var tong = soDiem.tongHop(userId);
+        long diemXetHang = soDiem.diemXetHang(userId);
+        var hang = hangTheoDiem(rule.hangThanhVien(), diemXetHang);
         return Map.of(
                 "soDu", soDiem.soDu(userId),
                 "daTich", tong.get("da_tich"),
                 "daDung", tong.get("da_dung"),
                 "diemMoiVnd", rule.diemMoiVnd(),
                 "vndMoiDiem", rule.vndMoiDiem(),
-                "tranPhanTram", rule.tranPhanTram());
+                "tranPhanTram", rule.tranPhanTram(),
+                "diemXetHang", diemXetHang,
+                "hangThanhVien", Map.of("ma", hang.ma(), "ten", hang.ten(), "heSo", hang.heSo()));
+    }
+
+    /** Mã hạng hiện tại; dùng bởi voucher để kiểm tra quyền lợi theo hạng. */
+    @Transactional(readOnly = true)
+    public String hangThanhVien(long userId) {
+        var tiers = cauHinh.doc(people.shopId()).hangThanhVien();
+        return hangTheoDiem(tiers, soDiem.diemXetHang(userId)).ma();
     }
 
     @Transactional(readOnly = true)
@@ -154,20 +165,34 @@ public class RewardPointService {
     }
 
     /**
-     * Cộng điểm khi đơn `completed`. Idempotent: đã có dòng `earn` cho đơn thì bỏ qua.
+     * Cộng điểm khi đơn `completed`. Khóa khách trước khi kiểm trùng và đọc hạng hiện tại.
      * Trả số điểm đã cộng (0 nếu bỏ qua) để giao diện thông báo.
      */
     public int tichDiemChoDon(long orderId) {
         var order = orders.find(orderId).orElse(null);
         if (order == null) return 0;
-        if (soDiem.daCoChoDon(orderId, "earn")) return 0;
         long userId = ((Number) order.get("user_id")).longValue();
+        soDiem.khoaNguoiDungChoGhi(userId);
+        if (soDiem.daCoChoDon(orderId, "earn")) return 0;
         BigDecimal tienHang = orders.netPaidTotal(orderId);
         var rule = cauHinh.doc(people.shopId());
-        long diem = tienHang.divide(BigDecimal.valueOf(rule.diemMoiVnd()), 0, RoundingMode.DOWN).longValue();
+        var hang = hangTheoDiem(rule.hangThanhVien(), soDiem.diemXetHang(userId));
+        long diem = tienHang.multiply(hang.heSo())
+                .divide(BigDecimal.valueOf(rule.diemMoiVnd()), 0, RoundingMode.DOWN)
+                .min(BigDecimal.valueOf(Integer.MAX_VALUE)).longValue();
         if (diem <= 0) return 0;
-        soDiem.ghi(userId, orderId, "earn", (int) Math.min(diem, Integer.MAX_VALUE));
-        return (int) Math.min(diem, Integer.MAX_VALUE);
+        soDiem.ghi(userId, orderId, "earn", (int) diem);
+        return (int) diem;
+    }
+
+    private static PointConfigRepository.HangDiem hangTheoDiem(
+            List<PointConfigRepository.HangDiem> tiers, long points) {
+        PointConfigRepository.HangDiem current = tiers.get(0);
+        for (var tier : tiers) {
+            if (points < tier.diemToiThieu()) break;
+            current = tier;
+        }
+        return current;
     }
 
     /**

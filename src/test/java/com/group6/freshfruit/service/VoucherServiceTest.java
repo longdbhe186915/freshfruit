@@ -13,6 +13,8 @@ import com.group6.freshfruit.repository.UserRepository;
 import com.group6.freshfruit.repository.VoucherRepository;
 import com.group6.freshfruit.repository.VoucherRepository.VoucherApDung;
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,19 +31,28 @@ class VoucherServiceTest {
 
     @Mock VoucherRepository vouchers;
     @Mock UserRepository people;
+    @Mock RewardPointService points;
     @InjectMocks VoucherService service;
 
     private static VoucherApDung voucher(String loai, String giaTri, String tran, String toiThieu,
             Long nguoiNhan, int tong, int daDung) {
         return new VoucherApDung(5, "FRUIT20", loai, new BigDecimal(giaTri),
-                tran == null ? null : new BigDecimal(tran), new BigDecimal(toiThieu), nguoiNhan, tong, daDung, 1, 0);
+                tran == null ? null : new BigDecimal(tran), new BigDecimal(toiThieu), nguoiNhan, tong, daDung,
+                1, 0, List.of(), false);
     }
 
     private static VoucherApDung voucher(String loai, String giaTri, String tran, String toiThieu,
             Long nguoiNhan, int tong, int daDung, int gioiHanKhach, int daDungCuaKhach) {
         return new VoucherApDung(5, "FRUIT20", loai, new BigDecimal(giaTri),
                 tran == null ? null : new BigDecimal(tran), new BigDecimal(toiThieu), nguoiNhan, tong, daDung,
-                gioiHanKhach, daDungCuaKhach);
+                gioiHanKhach, daDungCuaKhach, List.of(), false);
+    }
+
+    private static VoucherApDung voucher(String loai, String giaTri, String tran, String toiThieu,
+            Long nguoiNhan, int tong, int daDung, List<String> hangDuocDung, boolean voucherBoiThuong) {
+        return new VoucherApDung(5, "FRUIT20", loai, new BigDecimal(giaTri),
+                tran == null ? null : new BigDecimal(tran), new BigDecimal(toiThieu), nguoiNhan, tong, daDung,
+                1, 0, hangDuocDung, voucherBoiThuong);
     }
 
     @Test
@@ -120,6 +131,89 @@ class VoucherServiceTest {
         when(vouchers.apDungDuoc(5, 1)).thenReturn(Optional.of(voucher("fixed", "20000", null, "0", null, 3, 0)));
         service.luu(1, 5);
         verify(vouchers).luu(1, 5);
+    }
+
+    @Test
+    void khongLuuVoucherKhongDanhChoHangHienTai() {
+        when(points.hangThanhVien(1)).thenReturn("member");
+        when(vouchers.apDungDuoc(5, 1)).thenReturn(Optional.of(
+                voucher("fixed", "20000", null, "0", null, 3, 0, List.of("gold"), false)));
+
+        var error = assertThrows(ApiException.class, () -> service.luu(1, 5));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.status());
+        assertEquals("voucher_id", error.field());
+        verify(vouchers, never()).luu(1, 5);
+    }
+
+    @Test
+    void danhSachCongKhaiChiHienVoucherDanhChoHang() {
+        when(points.hangThanhVien(1)).thenReturn("silver");
+        when(vouchers.congKhai(1L)).thenReturn(List.of(
+                Map.of("id", 1L, "hang_duoc_dung", List.of("silver"), "voucher_boi_thuong", false),
+                Map.of("id", 2L, "hang_duoc_dung", List.of("gold"), "voucher_boi_thuong", false)));
+
+        var result = service.dangPhat(1);
+
+        assertEquals(List.of(1L), result.stream().map(v -> v.get("id")).toList());
+    }
+
+    @Test
+    void guestChiXemVoucherApDungMoiHang() {
+        when(vouchers.congKhai(null)).thenReturn(List.of(
+                Map.of("id", 1L, "hang_duoc_dung", List.of(), "voucher_boi_thuong", false),
+                Map.of("id", 2L, "hang_duoc_dung", List.of("member", "silver", "gold", "diamond"),
+                        "voucher_boi_thuong", false),
+                Map.of("id", 3L, "hang_duoc_dung", List.of("silver"), "voucher_boi_thuong", false)));
+
+        var result = service.dangPhatCongKhai();
+
+        assertEquals(List.of(1L, 2L), result.stream().map(v -> v.get("id")).toList());
+    }
+
+    @Test
+    void khoAnVoucherKhongDanhChoHangHienTai() {
+        when(points.hangThanhVien(1)).thenReturn("silver");
+        when(vouchers.khoCuaKhach(1)).thenReturn(List.of(
+                Map.of("id", 1L, "hang_duoc_dung", List.of("silver"), "voucher_boi_thuong", false),
+                Map.of("id", 2L, "hang_duoc_dung", List.of("gold"), "voucher_boi_thuong", false)));
+
+        var result = service.kho(1);
+
+        assertEquals(List.of(1L), result.stream().map(v -> v.get("id")).toList());
+    }
+
+    @Test
+    void checkoutTuChoiVoucherSaiHang() {
+        when(points.hangThanhVien(1)).thenReturn("member");
+        when(vouchers.apDungDuoc(5, 1)).thenReturn(Optional.of(
+                voucher("fixed", "20000", null, "0", null, 3, 0, List.of("gold"), false)));
+
+        var error = assertThrows(ApiException.class, () -> service.kiemTra(1, 5L, TIEN_HANG));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.status());
+        assertEquals("voucher_id", error.field());
+    }
+
+    @Test
+    void voucherBoiThuongBoQuaHangNhungVanKiemTraNguoiNhan() {
+        when(vouchers.apDungDuoc(5, 3)).thenReturn(Optional.of(
+                voucher("fixed", "20000", null, "0", 3L, 1, 0, List.of("diamond"), true)));
+
+        service.kiemTra(3, 5L, TIEN_HANG);
+
+        verify(points, never()).hangThanhVien(3);
+    }
+
+    @Test
+    void voucherBoiThuongChiDanhChoNguoiNhan() {
+        when(vouchers.apDungDuoc(5, 3)).thenReturn(Optional.of(
+                voucher("fixed", "20000", null, "0", 4L, 1, 0, List.of(), true)));
+
+        var error = assertThrows(ApiException.class, () -> service.kiemTra(3, 5L, TIEN_HANG));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.status());
+        assertEquals("voucher_id", error.field());
     }
 
     @Test

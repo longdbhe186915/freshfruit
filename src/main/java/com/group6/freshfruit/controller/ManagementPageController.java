@@ -34,7 +34,6 @@ public class ManagementPageController {
             entry("lo", "staff/inventory/lo"),
             entry("ton-kho", "staff/inventory/ton-kho"),
             entry("chi-tiet-ton-kho", "staff/inventory/chi-tiet-ton-kho"),
-            entry("xuat-kho", "staff/inventory/xuat-kho"),
             entry("phieu-kho", "staff/inventory/phieu-kho"),
             entry("hoan-hang", "staff/inventory/hoan-hang"));
 

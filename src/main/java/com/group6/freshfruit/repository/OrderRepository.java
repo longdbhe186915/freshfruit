@@ -194,23 +194,23 @@ public class OrderRepository {
     }
 
     /**
-     * Lô đạt, chưa hết hạn trước ngày `deliveryDate` (đơn mới: ngày đặt) của sản phẩm chứa biến thể; hạn gần nhất trước (FEFO).
+     * Lô đạt, không tạm dừng bán, chưa hết hạn trước ngày `deliveryDate` (đơn mới: ngày đặt) của sản phẩm chứa biến thể; hạn gần nhất trước (FEFO).
      * Mỗi lô kèm số gói đã đóng còn rảnh của biến thể, kg thô còn lại và lô đã có giá nhập chưa (chưa có thì không đóng thêm được).
      */
     public List<LoCon> lotsFor(long variantId, LocalDate deliveryDate) {
         // Khóa các lô của sản phẩm tới hết giao dịch: đơn đặt cùng lúc phải chờ rồi đọc tồn đã trừ.
-        jdbc.sql("SELECT lt.id FROM lots lt JOIN product_variants v ON v.product_id = lt.product_id WHERE v.id = ? AND lt.status_code = 'passed' FOR UPDATE")
+        jdbc.sql("SELECT lt.id FROM lots lt JOIN product_variants v ON v.product_id = lt.product_id WHERE v.id = ? AND lt.status_code = 'passed' AND lt.sales_paused = 0 FOR UPDATE")
                 .param(variantId).query().listOfRows();
         return jdbc.sql("""
                 SELECT lt.id, COALESCE(s.available, 0), fn_lot_raw_kg(lt.id), (lt.unit_cost_per_kg IS NOT NULL)
                 FROM lots lt JOIN product_variants v ON v.product_id = lt.product_id
                 LEFT JOIN v_stock_by_lot_variant s ON s.lot_id = lt.id AND s.variant_id = v.id
-                WHERE v.id = ? AND lt.status_code = 'passed' AND lt.expires_on >= ?
+                WHERE v.id = ? AND lt.status_code = 'passed' AND lt.sales_paused = 0 AND lt.expires_on >= ?
                 ORDER BY lt.expires_on, lt.id""").params(variantId, deliveryDate)
                 .query((rs, n) -> new LoCon(rs.getLong(1), rs.getLong(2), rs.getBigDecimal(3), rs.getBoolean(4))).list();
     }
 
-    /** Kg của một đơn vị bán: quy cách nhân hệ số đổi ra kg. */
+    /** Kg của một đơn vị bán: biến thể nhân hệ số đổi ra kg. */
     public BigDecimal kgPerUnit(long variantId) {
         return jdbc.sql("SELECT v.quantity * u.factor_to_kg FROM product_variants v JOIN weight_units u ON u.id = v.weight_unit_id WHERE v.id = ?")
                 .param(variantId).query(BigDecimal.class).single();

@@ -1066,7 +1066,7 @@ public class RevenueReportService {
                         sku,
                         itemName,
                         source + " " + docNo + " (lô " + lotCode + ", " + sku + "): giá vốn ghi nhận "
-                                + recordedSnapshot.toPlainString() + " đ/gói lệch so với giá chuẩn theo quy cách lô "
+                                + recordedSnapshot.toPlainString() + " đ/gói lệch so với giá chuẩn theo biến thể lô "
                                 + expected.toPlainString() + " đ/gói."));
                 return true;
             }

@@ -192,7 +192,7 @@ Bộ chọn địa chỉ trong hồ sơ và thanh toán
 | POST `/api/dat-hang/tinh-tam`                    | `{dia_chi_id, voucher_id?, diem_su_dung?}`: kiểm giỏ, phí ship, voucher, điểm, tổng tiền (gọi khi mở và khi đổi địa chỉ, voucher, điểm, giỏ). Trả thêm `loai_don` (`le`\|`lo`), `phi_co_ban`, `phu_phi_lo`, `con_thieu_de_mien_phi`, `giai_thich` |
 | POST `/api/don-hang`                             | `{dia_chi_id, phuong_thuc: cod\|online, khoa_chong_trung, voucher_id?, diem_su_dung?}` -> `{id}`. Khách không chọn ngày, giờ giao; `delivery_date` ghi ngày đặt. Đơn online: hạn trả = giờ đặt + `freshfruit.thanh-toan.han-phut` (5 phút). Đặt đơn COD hoặc online (chống trùng); phí ship ghi vào `ship_fee_snapshot`; `ngay_giao`, `khung_gio_id` gửi lên thì bỏ qua |
 | GET `/api/don-hang` ★                            | Đơn của tôi + lịch sử mua (chỉ đơn của chính tài khoản); đơn online quá hạn được hủy trước khi trả. Mỗi dòng có `phuong_thuc`, `han_thanh_toan` (ISO UTC, vd `2026-12-15T03:20:05Z`; null với COD), `mon` ("Táo × 2, Cam × 1"), `ly_do` |
-| GET `/api/don-hang/{id}` ★                       | Chi tiết + timeline, `han_thanh_toan` (ISO UTC), dòng combo có `combo_id` và `thanh_phan: [{ten, sku, so_luong}]` (theo combo hiện tại) |
+| GET `/api/don-hang/{id}` ★                       | Chi tiết + timeline, `han_thanh_toan` (ISO UTC), dòng combo có `combo_id` và `thanh_phan: [{ten, sku, so_luong}]` (theo combo hiện tại), và khối `khieu_nai` (`so_gio`, `giao_thanh_cong_luc`, `han_khieu_nai`, `hien_tai_luc`, `trong_thoi_han`, `du_dieu_kien`, `trang_thai_thoi_han`, `ly_do`, `da_gui[]`) |
 | POST `/api/don-hang/{id}/huy`                    | Hủy đơn                                                                       |
 | POST `/api/don-hang/{id}/mua-lai`                | Đơn `cancelled`, `rejected`, `delivery_failed`, `delivered`, `completed` của mình: cho các món vào giỏ theo giá hiện tại -> `{so_dong_da_them, bo_qua: [câu báo]}`. Đơn khác: 409 |
 | POST `/api/don-hang/{id}/xac-nhan-da-nhan`       | Xác nhận đã nhận                                                              |
@@ -331,7 +331,8 @@ Yêu cầu hoàn kho: xem `../NGOC-DELIVERY-RETURN.md`. Body `{ly_do, lan_giao}`
 
 | Method và đường dẫn                                 | Làm gì                                    |
 |-----------------------------------------------------|-------------------------------------------|
-| POST `/api/khieu-nai`                               | Tạo khiếu nại (trong 24h)                 |
+| POST `/api/khieu-nai`                               | Tạo khiếu nại (theo `complaint_window_hours`) |
+| GET `/api/khieu-nai/du-dieu-kien`                   | Đơn/dòng đủ điều kiện (`so_gio`, `giao_thanh_cong_luc`, `han_khieu_nai`, `hien_tai_luc`, `du_dieu_kien`) và lý do |
 | GET `/api/khieu-nai`                                | Khiếu nại của tôi                         |
 | GET `/api/khieu-nai/{id}`                           | Chi tiết, phản hồi, kết quả               |
 | POST `/api/khieu-nai/{id}/bo-sung`                  | Bổ sung ảnh/ghi chú                       |
@@ -343,17 +344,7 @@ Yêu cầu hoàn kho: xem `../NGOC-DELIVERY-RETURN.md`. Body `{ly_do, lan_giao}`
 | POST `/api/quan-tri/khieu-nai/{id}/giai-quyet`      | Duyệt/từ chối, hoàn tiền hoặc cấp voucher |
 | GET `/api/quan-tri/khieu-nai/thong-ke`              | Thống kê, xuất báo cáo                    |
 
-## Đánh giá
-
-| Method và đường dẫn                           | Làm gì                                    |
-|-----------------------------------------------|-------------------------------------------|
-| GET `/api/san-pham/{id}/danh-gia`             | Đánh giá công khai, lọc sao/ảnh           |
-| POST `/api/danh-gia`                          | Viết đánh giá                             |
-| PATCH `/api/danh-gia/{id}`                    | Sửa đánh giá (7 ngày)                     |
-| DELETE `/api/danh-gia/{id}`                   | Xóa mềm đánh giá                          |
-| GET `/api/quan-tri/danh-gia`                  | Danh sách đánh giá để phản hồi/kiểm duyệt |
-| POST `/api/quan-tri/danh-gia/{id}/phan-hoi`   | Phản hồi công khai                        |
-| POST `/api/quan-tri/danh-gia/{id}/kiem-duyet` | Ẩn đánh giá vi phạm                       |
+Chi tiết `khieu_nai` trong `GET /api/don-hang/{id}` dùng chung nguồn tính của `KhieuNaiRepository`/`KhieuNaiService` (`complaint_window_hours`, lần đầu vào `delivered` trong `order_status_history`, `NOW(3) <= han_khieu_nai`): `so_gio`, `giao_thanh_cong_luc` (ISO UTC), `han_khieu_nai` (ISO UTC), `hien_tai_luc` (ISO UTC), `trong_thoi_han`, `du_dieu_kien` (còn hạn và còn dòng chưa `blocks_new_claim=1`), `trang_thai_thoi_han` (`CHUA_GIAO` | `CON_HAN` | `HET_HAN` | `DA_CO_KHIEU_NAI` | `CHUA_XAC_DINH` | `KHONG_AP_DUNG`), `ly_do`, `da_gui[]` (`id`, `ly_do`, `trang_thai`, `tao_luc`, `so_tien_hoan`, `boi_thuong_luc`).
 
 ## Thông báo & cấu hình
 
@@ -422,11 +413,11 @@ Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng 
 | POST `/api/gio-hang/dong` | khách | `{sku_id, so_luong}` cộng dồn; lỗi 409 nếu ngừng bán hoặc vượt tồn |
 | PATCH/DELETE `/api/gio-hang/dong/{id}`, DELETE `/api/gio-hang`, POST `/api/gio-hang/chap-nhan-gia-moi` | khách | Đổi số lượng `{so_luong}`, xóa, xóa hết, nhận giá mới |
 | POST `/api/don-hang` | khách | `{dia_chi_id, ngay_giao, phuong_thuc: cod|online, khoa_chong_trung, voucher_id?, diem_su_dung?}` -> `{id}`. Giữ tồn theo lô hạn gần nhất; không còn `khung_gio_id` |
-| GET `/api/don-hang`, `/{id}` | khách | Danh sách; chi tiết kèm `dong[]`, `lich_su[]` |
+| GET `/api/don-hang`, `/{id}` | khách | Danh sách; chi tiết kèm `dong[]`, `lich_su[]` và `khieu_nai` (`so_gio`, `giao_thanh_cong_luc`, `han_khieu_nai`, `hien_tai_luc`, `trong_thoi_han`, `du_dieu_kien`, `trang_thai_thoi_han`, `ly_do`, `da_gui[]`) |
 | POST `/api/don-hang/{id}/huy` `{ly_do}`, `/xac-nhan-da-nhan` | khách | Hủy khi chưa duyệt (nhả hàng); xác nhận khi đã giao |
 | GET `/api/quan-tri/don-hang?trangThai=`, `/{id}` | shop, kho | Danh sách, chi tiết |
 | POST `/api/quan-tri/don-hang/{id}/duyet`, `/tu-choi` `{ly_do}` | chủ shop | Từ chối nhả hàng đang giữ |
-| GET `/api/quan-tri/hang-doi-xuat`, `/don-hang/{id}/phieu-nhat` | kho | Đơn chờ xuất; dòng cần nhặt theo lô |
+| GET `/api/quan-tri/hang-doi-xuat`, `/don-hang/{id}/phieu-nhat` | shop, kho | Đơn confirmed chờ xuất (ngay_dat ISO UTC, người nhận, SĐT, địa chỉ, phương thức/tổng tiền); dòng cần nhặt theo lô. Hàng đợi và danh sách vận đơn xếp orders.created_at DESC, orders.id DESC. |
 | POST `/api/quan-tri/don-hang/{id}/xuat-kho` | kho | `{}` xác nhận xuất các lô/số lượng đang giữ trong DB, không quét QR; ghi phiếu xuất, đơn sang đã xuất kho, tạo vận đơn |
 | GET `/api/quan-tri/van-don?trangThai=`, `/nhan-vien-giao-hang` | kho | Vận đơn (kèm `phan_cong_luc`, `ban_giao_luc`, `hen_lai_luc`, `yeu_cau_hoan_ly_do`, `yeu_cau_hoan_boi`, `yeu_cau_hoan_luc`); nhân viên giao đang hoạt động |
 | POST `/api/quan-tri/van-don/{id}/phan-cong` | kho | `{nhan_vien_id}` |

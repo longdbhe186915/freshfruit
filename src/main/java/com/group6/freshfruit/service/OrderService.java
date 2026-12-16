@@ -129,6 +129,8 @@ public class OrderService {
 
         // Tính tiền hàng từ giá hiện hành và kiểm từng dòng còn bán, đủ tồn; phí ship theo giỏ lúc đặt.
         BigDecimal subtotal = subtotal(items);
+        if (form.tam_tinh() != null && form.tam_tinh().compareTo(subtotal) != 0)
+            throw ApiException.conflictCode("PRICE_CHANGED", "Giá sản phẩm đã thay đổi. Vui lòng kiểm tra lại tổng tiền.");
         TienDon tien = tinhTien(userId, items, subtotal, phiShip(zone, subtotal, userId), form.voucher_id(), form.diem());
 
         boolean online = "online".equals(form.phuong_thuc());

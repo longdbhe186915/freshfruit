@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Voucher nhìn từ phía chủ shop: danh sách có lọc, tạo, sửa, bật/tắt, thống kê và cấp voucher bồi thường.
  *
- * LUỒNG: templates/shop-owner/voucher/khuyen-mai.html + static/js/shop-owner/khuyen-mai.js
+ * LUỒNG: templates/shop-owner/voucher/voucher.html + static/js/shop-owner/voucher.js
  *        -> ShopVoucherController -> ShopVoucherService -> VoucherRepository -> vouchers, customer_vouchers, orders.
  *
  * LƯU Ý KHI SỬA:

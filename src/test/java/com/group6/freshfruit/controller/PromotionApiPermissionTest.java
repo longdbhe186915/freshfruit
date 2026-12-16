@@ -2,6 +2,7 @@ package com.group6.freshfruit.controller;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -11,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.group6.freshfruit.config.SecurityConfig;
 import com.group6.freshfruit.service.PointConfigService;
+import com.group6.freshfruit.service.ProductVariantService;
 import com.group6.freshfruit.service.CampaignService;
 import com.group6.freshfruit.service.ComboService;
 import com.group6.freshfruit.service.RewardPointService;
@@ -27,14 +29,37 @@ import org.springframework.test.web.servlet.MockMvc;
  * Phân quyền cho đợt 4-5: voucher/combo/chiến dịch và quy tắc điểm đều của chủ shop;
  * CSRF vẫn bắt buộc ở mọi thao tác ghi.
  */
-@WebMvcTest({ShopVoucherController.class, ComboController.class, CampaignController.class,
+@WebMvcTest({ProductVariantController.class, ShopVoucherController.class, ComboController.class, CampaignController.class,
         PointConfigController.class, RewardPointController.class,
         ManagementPageController.class, AdminPageController.class})
 @Import(SecurityConfig.class)
 class PromotionApiPermissionTest {
 
     @Autowired MockMvc mvc;
+    @MockitoBean ProductVariantService variants;
     @MockitoBean ShopVoucherService voucherShop;
+
+    private static final String SALE = "/api/quan-tri/bien-the/9/khuyen-mai";
+    private static final String BODY = """
+            {"so_tien_giam":10000,"bat_dau":"2030-01-01T11:00","ket_thuc":"2030-01-01T15:00"}
+            """;
+
+    @Test
+    @WithMockUser(roles = "SHOP_OWNER")
+    void ownerCanSetAndRemoveFixedDiscountWithCsrf() throws Exception {
+        mvc.perform(put(SALE).contentType("application/json").content(BODY)).andExpect(status().isForbidden());
+        mvc.perform(put(SALE).with(csrf()).contentType("application/json").content(BODY)).andExpect(status().isOk());
+        mvc.perform(put(SALE).with(csrf()).contentType("application/json").content(BODY.replace("10000", "2.5")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(delete(SALE).with(csrf())).andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(roles = {"STAFF", "ADMIN", "CUSTOMER"})
+    void nonOwnersCannotSetOrRemovePromotions() throws Exception {
+        mvc.perform(put(SALE).with(csrf()).contentType("application/json").content(BODY)).andExpect(status().isForbidden());
+        mvc.perform(delete(SALE).with(csrf())).andExpect(status().isForbidden());
+    }
     @MockitoBean ComboService combo;
     @MockitoBean CampaignService campaign;
     @MockitoBean PointConfigService points;

@@ -523,9 +523,6 @@ body:has(> .site-header) { background: var(--color-surface); }
     color: var(--color-on-brand-muted); text-decoration: none; display: block; padding: 4px 0; font-size: 13.5px;
 }
 .site-footer .footer-col a:hover { color: var(--color-on-brand); text-decoration: underline; }
-.site-footer .footer-note {
-    margin: 8px 0 0; color: var(--color-on-brand-muted); font-size: 12.5px; line-height: 1.5;
-}
 .site-footer .footer-meta-list {
     display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5;
 }

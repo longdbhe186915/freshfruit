@@ -2,6 +2,7 @@ package com.group6.freshfruit.controller;
 
 import com.group6.freshfruit.dto.CostCeilingRequest;
 import com.group6.freshfruit.dto.PriceRequest;
+import com.group6.freshfruit.dto.Promotion;
 import com.group6.freshfruit.dto.SellingStatusRequest;
 import com.group6.freshfruit.dto.ProductVariantRequest;
 import com.group6.freshfruit.service.ProductVariantService;
@@ -51,6 +52,18 @@ class ProductVariantController {
     @PutMapping("/quan-tri/bien-the/{id}/gia-von-toi-da")
     Object setCostCeiling(@PathVariable Long id, @Valid @RequestBody CostCeilingRequest form) {
         service.setCostCeiling(id, form.gia_von_toi_da());
+        return Map.of("ok", true);
+    }
+
+    @PutMapping("/quan-tri/bien-the/{id}/khuyen-mai")
+    Object setPromotion(@PathVariable Long id, @Valid @RequestBody Promotion form) {
+        service.setPromotion(id, form);
+        return Map.of("ok", true);
+    }
+
+    @DeleteMapping("/quan-tri/bien-the/{id}/khuyen-mai")
+    Object removePromotion(@PathVariable Long id) {
+        service.removePromotion(id);
         return Map.of("ok", true);
     }
 

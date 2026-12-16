@@ -1,5 +1,24 @@
 # plan.md — Việc đang làm
 
+## Tách Khuyến mãi và Voucher cho Shop Owner (16/12/2026, Hiếu)
+- [x] Tách đường dẫn, menu và giao diện. Trang Khuyến mãi hiển thị sản phẩm theo quy cách, giá và lịch giảm. Trang Voucher giữ nguyên thao tác mã giảm giá.
+- [x] Chuyển form khuyến mãi từ Biến thể và giá sang trang riêng, dùng lại API hiện có. Kiểm tra phân quyền, bộ lọc, sửa và gỡ lịch.
+- [x] Rà soát bằng ponytail-review branch. Logic voucher giữ nguyên. Maven verify qua 365 test Java ngoài nhóm DB, Node qua 89 test JS. Chưa kiểm tra trực tiếp bằng trình duyệt hoặc MySQL.
+
+## Hồ sơ, địa chỉ, mô tả và giá khuyến mãi (16/12/2026, Hiếu)
+- [x] Thu gọn hồ sơ, xếp form địa chỉ dùng chung theo tỉnh/thành phố, phường/xã, số nhà và đường. Đưa mô tả lên gần tên sản phẩm.
+- [x] 354 test Java ngoài nhóm DB, 82 test JS qua. Đã rà soát form ở hồ sơ và thanh toán, mô tả ở chi tiết.
+- [x] Hiếu yêu cầu triển khai trực tiếp bằng code, Long đồng ý dùng giá khuyến mãi. Mỗi SKU có một cấu hình theo shop trong `app_settings` như giá vốn tối đa. Không sửa schema, giá gốc, chiến dịch hay voucher.
+- [x] Chủ shop đặt số đồng giảm và lịch trên màn biến thể. Dùng cùng phép tính theo đồng hồ server cho danh sách, chi tiết, giỏ, mua lại, tính tạm và chốt giá đơn.
+- [x] Hiển thị mục khuyến mãi và đếm ngược ở trang chủ. Tự cập nhật và báo khi hết hạn trong giỏ và thanh toán. Giữ quy cách được chọn khi mở trang chi tiết.
+- [x] Đã rà soát nhánh bằng ponytail-review branch, kiểm tra quyền, CSRF, voucher, giá chốt đơn và thời điểm hết hạn. Maven verify loại nhóm DB qua 363 test Java, Node qua 87 test JavaScript và git diff --check không báo lỗi.
+- Chưa chạy trên MySQL thật hoặc kiểm tra trực quan trên trình duyệt do công cụ trình duyệt mất kết nối. Không thay đổi DB hoặc file SQL.
+
+## Sửa giao diện cửa hàng cho khách (16/12/2026, Hiếu)
+- [x] Bỏ giờ nhận đơn ở trang chủ, API và chân trang. Test mô phỏng tính tiền và đặt COD lúc 23 giờ 30 theo giờ Việt Nam đã qua.
+- [x] Sửa ảnh chi tiết sản phẩm và combo, giữ ô “Chưa có ảnh” nếu thiếu ảnh. Hiển thị một dòng hàng tồn kho theo SKU, ẩn hạn dùng và bỏ thông tin lặp.
+- [x] Rà soát bằng ponytail-review branch. 81 test JavaScript và 353 test Java qua với Maven verify loại nhóm DB. Chưa kiểm tra trực quan do công cụ trình duyệt mất kết nối.
+
 ## Long: gộp develop lần 2 vào LongDB (16/12/2026)
 - [x] Nhận báo cáo doanh thu, đối soát giá vốn, sửa giá vốn `insertDocLine`, gợi ý tìm kiếm và nhãn 24/24 ở trang chủ, chân trang từ develop.
 - [x] Giữ quyết định của Long: không có màn cấu hình giờ bán, không kiểm tra đóng cửa khi đặt, không ngày giao. Xóa lại `StoreHoursController`, `DeliveryDate`, `cau-hinh-ban-hang.js` và test của chúng; test 24/24 trong `StoreHoursTest` chỉ còn phần đọc giờ.

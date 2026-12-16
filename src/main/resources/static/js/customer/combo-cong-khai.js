@@ -11,21 +11,21 @@
     const host = detail || list;
     if (!host) return;
 
-    const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) =>
-        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
     const buyButton = (c) => c.het_hang ? '<span class="badge badge-warning">Hết hàng</span>'
         : `<button class="btn btn-primary btn-sm" type="button" data-combo-add="${Number(c.id)}">Thêm vào giỏ</button>`;
     function showDetail(c) {
-        const expiry = c.han_gan_nhat ? ` · Hạn gần nhất: ${fmtDate(c.han_gan_nhat + 'T00:00:00')}` : '';
         detail.innerHTML = `
-            <h1>${esc(c.ten)}</h1>
-            <p class="muted">${esc(c.mo_ta)}</p>
-            <p class="price">${money(c.gia)}</p>
-            <p>${c.het_hang ? 'Hết hàng' : `Còn ${num(c.so_luong_con_ban)} combo${expiry}`}</p>
-            <h2 class="mt-16">Thành phần</h2>
-            <ul>${c.thanh_phan.map((v) => `<li>${esc(v.ten_san_pham)} · ${num(v.so_luong_trong_combo)} gói × ${num(v.so_luong)} ${esc(v.don_vi)}</li>`).join('')}</ul>
-            <div class="row row-wrap mt-16">${c.het_hang ? '' : buyButton(c)}
-                <a href="/gio-hang" class="btn btn-outline">Xem giỏ hàng</a></div>`;
+            <div class="detail-gallery">${thumbMarkup(c.anh, c.ten, c.ten, '', false)}</div>
+            <div class="detail-info">
+                <h1>${esc(c.ten)}</h1>
+                <p class="muted">${esc(c.mo_ta)}</p>
+                <p class="price">${money(c.gia)}</p>
+                <p>${c.het_hang ? 'Hết hàng' : `Hàng tồn kho: ${num(c.so_luong_con_ban)} combo`}</p>
+                <h2 class="mt-16">Thành phần</h2>
+                <ul>${c.thanh_phan.map((v) => `<li>${esc(v.ten_san_pham)} · ${num(v.so_luong_trong_combo)} × ${num(v.so_luong)} ${esc(v.don_vi)}</li>`).join('')}</ul>
+                <div class="row row-wrap mt-16">${c.het_hang ? '' : buyButton(c)}
+                    <a href="/gio-hang" class="btn btn-outline">Xem giỏ hàng</a></div>
+            </div>`;
     }
 
     fetch(detail ? `/api/combo/${Number(detail.dataset.comboDetail)}` : '/api/combo/cong-khai')
@@ -38,8 +38,7 @@
             if (!Array.isArray(rows) || rows.length === 0) return;
             list.innerHTML = rows.map((c) => `
                 <article class="card product-card combo-card">
-                    ${c.anh ? `<div class="thumb"><img src="${esc(c.anh)}" alt="${esc(c.ten)}" width="400" height="400" loading="lazy" decoding="async"></div>`
-                        : `<div class="thumb combo-no-image"><div class="thumb-fallback"><span>${esc(c.ten)}</span><small>Chưa có ảnh</small></div></div>`}
+                    <div class="thumb">${thumbMarkup(c.anh, c.ten, c.ten)}</div>
                     <div class="body">
                         <span class="badge badge-success">Combo ${num(c.so_thanh_phan)} món</span>
                         <h3>${esc(c.ten)}</h3>
@@ -48,7 +47,7 @@
                             <div class="price-row"><span class="price">${money(c.gia)}</span></div>
                             <a href="/combo/${Number(c.id)}" class="combo-detail-link" aria-label="Xem chi tiết ${esc(c.ten)}">Xem chi tiết</a>
                             ${buyButton(c)}
-<div class="card-feedback" data-combo-feedback aria-live="polite" hidden></div>
+                            <div class="card-feedback" data-combo-feedback aria-live="polite" hidden></div>
                         </div>
                     </div>
                 </article>`).join('');

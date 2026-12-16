@@ -15,7 +15,7 @@ function initAddressForm(onChange) {
         })
         .then((data) => {
             options = data;
-            $('#addrProvince').replaceChildren(new Option('Chọn tỉnh hoặc thành phố', ''),
+            $('#addrProvince').replaceChildren(new Option('Chọn tỉnh/thành phố', ''),
                 ...options.tinh.map((p) => new Option(p.name, p.code)));
         })
         .catch((err) => toast(err.message, 'error'));
@@ -24,13 +24,18 @@ function initAddressForm(onChange) {
         const province = $('#addrProvince').value;
         const wards = province === '1' ? options.xa_giao : [];
         const select = $('#addrWard');
-        select.replaceChildren(new Option('Chọn xã, phường hoặc đặc khu', ''),
+        select.replaceChildren(new Option('Chọn phường/xã', ''),
             ...wards.map((w) => new Option(w.name, w.code)));
         select.value = code;
         select.disabled = !wards.length;
-        submitButton.disabled = saving || !wards.length;
-        $('#addrCoverage').textContent = !province ? 'Chọn tỉnh hoặc thành phố trước.'
-            : wards.length ? 'Chỉ hiển thị địa bàn đang giao.' : 'Chưa hỗ trợ giao hàng tại khu vực này.';
+        $('#addrCoverage').textContent = province && !wards.length ? 'Chưa hỗ trợ giao hàng tại khu vực này.' : '';
+        syncStreet();
+    }
+
+    function syncStreet() {
+        const ward = $('#addrWard');
+        lineInput.disabled = ward.disabled || !ward.value;
+        submitButton.disabled = saving || lineInput.disabled;
     }
 
     function openAddress(address = null) {
@@ -54,6 +59,7 @@ function initAddressForm(onChange) {
         openModal('addrModal');
     }
     $('#addrProvince').addEventListener('change', () => drawWards());
+    $('#addrWard').addEventListener('change', syncStreet);
     lineInput.addEventListener('input', () => lineInput.setCustomValidity(''));
 
     function hasAddressDetails(line) {
@@ -66,7 +72,7 @@ function initAddressForm(onChange) {
 
     function setSaving(busy) {
         saving = busy;
-        submitButton.disabled = busy || $('#addrWard').disabled;
+        syncStreet();
         deleteButton.disabled = busy;
     }
 
@@ -74,10 +80,10 @@ function initAddressForm(onChange) {
 
     $('#addrForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        if (saving) return;
+        if (saving || lineInput.disabled) return;
         const line = lineInput.value.trim();
         if (!hasAddressDetails(line)) {
-            lineInput.setCustomValidity('Nhập cả số nhà và tên đường (ví dụ: 12 Phố Huế) hoặc tên thôn, xóm.');
+            lineInput.setCustomValidity('Nhập số nhà và tên đường hoặc tên thôn, xóm.');
             lineInput.reportValidity();
             return;
         }

@@ -1,6 +1,7 @@
 package com.group6.freshfruit.controller;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -25,11 +26,41 @@ class ActorPathTest {
     MockMvc mvc;
 
     @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void compactProfileUsesSharedAddressFormAndCollapsedPasswordFields() throws Exception {
+        mvc.perform(get("/tai-khoan/ho-so")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("class=\"container profile-panel\"")))
+                .andExpect(content().string(containsString("<details class=\"card\" id=\"doi-mat-khau\">")))
+                .andExpect(content().string(stringContainsInOrder("id=\"addrProvince\"", "id=\"addrWard\"", "id=\"addrLine\"")))
+                .andExpect(content().string(containsString("placeholder=\"Số nhà- đường\"")));
+    }
+
+    @Test
+    @WithMockUser(roles = "SHOP_OWNER")
+    void promotionsAndVouchersLoadSeparateScripts() throws Exception {
+        for (String page : new String[]{"khuyen-mai", "voucher"}) {
+            String other = page.equals("voucher") ? "khuyen-mai" : "voucher";
+            mvc.perform(get("/shop-owner/" + page)).andExpect(status().isOk())
+                    .andExpect(content().string(containsString("data-page=\"owner-" + page + "\"")))
+                    .andExpect(content().string(containsString("/js/shop-owner/" + page + ".js")))
+                    .andExpect(content().string(org.hamcrest.Matchers.not(containsString("/js/shop-owner/" + other + ".js"))));
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void staffCannotManagePromotionsOrVouchers() throws Exception {
+        mvc.perform(get("/shop-owner/khuyen-mai")).andExpect(status().isForbidden());
+        mvc.perform(get("/shop-owner/voucher")).andExpect(status().isForbidden());
+    }
+
+    @Test
     void eachActorPageRendersWithItsOwnMenu() throws Exception {
         String[][] routes = {
             {"/shop-owner/tong-quan", "shop-owner/report/tong-quan", "/shop-owner/don-hang"},
             {"/shop-owner/don-hang", "shop-owner/order/don-hang", "/shop-owner/don-hang"},
-            {"/shop-owner/khuyen-mai", "shop-owner/voucher/khuyen-mai", "/shop-owner/don-hang"},
+            {"/shop-owner/khuyen-mai", "shop-owner/catalog/khuyen-mai", "/shop-owner/voucher"},
+            {"/shop-owner/voucher", "shop-owner/voucher/voucher", "/shop-owner/khuyen-mai"},
             {"/shop-owner/combo", "shop-owner/catalog/combo", "/shop-owner/khuyen-mai"},
             {"/shop-owner/chien-dich", "shop-owner/catalog/chien-dich", "/shop-owner/khuyen-mai"},
             {"/shop-owner/doanh-thu", "shop-owner/report/doanh-thu", "/shop-owner/don-hang"},

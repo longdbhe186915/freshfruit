@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <!--/*
-  LUỒNG: GET /shop-owner/khuyen-mai
+  LUỒNG: GET /shop-owner/voucher
     -> AdminPageController (chỉ trả view)
-    -> templates/shop-owner/voucher/khuyen-mai.html
-    -> shared/back-office.html (khung) -> shared/bo.js + shop-owner/khuyen-mai.js
+    -> templates/shop-owner/voucher/voucher.html
+    -> shared/back-office.html (khung) -> shared/bo.js + shop-owner/voucher.js
   JS gọi: GET  /api/quan-tri/voucher?trangThai=&tuKhoa=      danh sách + lọc
           POST /api/quan-tri/voucher                          tạo voucher
           PATCH /api/quan-tri/voucher/{id}                    sửa thông tin
@@ -14,6 +14,6 @@
   Dữ liệu: THẬT, đọc/ghi bảng vouchers, customer_vouchers và đếm lượt từ orders.
 */-->
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{shared/back-office :: page('Khuyến mãi',
+      th:replace="~{shared/back-office :: page('Voucher',
         'Tạo mã giảm giá, theo dõi hiệu quả sử dụng và cấp voucher bồi thường cho khách.',
-        'owner-khuyen-mai', '/js/shop-owner/khuyen-mai.js')}"></html>
+        'owner-voucher', '/js/shop-owner/voucher.js')}"></html>

@@ -2,6 +2,7 @@ package com.group6.freshfruit.controller;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -27,6 +28,7 @@ class HomePageControllerTest {
     @WithMockUser(roles = "CUSTOMER")
     void signedInUserSeesHomePage() throws Exception {
         mvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("guest/home/index"))
+                .andExpect(content().string(not(containsString("Giờ nhận đơn"))))
                 .andExpect(content().string(containsString("data-combo-list")))
                 .andExpect(content().string(containsString("/js/customer/combo-cong-khai.js")));
         mvc.perform(get("/combo/19")).andExpect(status().isOk())
@@ -38,8 +40,9 @@ class HomePageControllerTest {
     @WithMockUser(roles = "CUSTOMER")
     void checkoutUsesAddressPicker() throws Exception {
         mvc.perform(get("/thanh-toan")).andExpect(status().isOk())
-                .andExpect(content().string(containsString("id=\"addrProvince\"")))
-                .andExpect(content().string(containsString("id=\"addrWard\"")))
+                .andExpect(content().string(stringContainsInOrder("id=\"addrProvince\"", "id=\"addrWard\"", "id=\"addrLine\"")))
+                .andExpect(content().string(containsString("placeholder=\"Số nhà- đường\"")))
+                .andExpect(content().string(not(containsString("addrLineHint"))))
                 .andExpect(content().string(containsString("/js/customer/dia-chi.js")))
                 .andExpect(content().string(not(containsString("id=\"addrZone\""))));
     }
@@ -54,6 +57,7 @@ class HomePageControllerTest {
         }
         mvc.perform(get("/san-pham/1")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("data-product-id=\"1\"")))
+                .andExpect(content().string(stringContainsInOrder("id=\"detailName\"", "id=\"detailDesc\" class=\"product-description\">", "id=\"detailPrice\"")))
                 .andExpect(content().string(containsString("/js/demo/cua-hang.js")));
     }
 
@@ -99,7 +103,8 @@ class HomePageControllerTest {
             mvc.perform(get(url)).andExpect(status().isOk())
                     .andExpect(content().string(containsString("Hỗ trợ mua hàng")))
                     .andExpect(content().string(containsString("Thông tin cửa hàng")))
-                    .andExpect(content().string(containsString("data-footer-store-hours")))
+                    .andExpect(content().string(not(containsString("Giờ nhận đơn"))))
+                    .andExpect(content().string(not(containsString("data-footer-store-hours"))))
                     .andExpect(content().string(containsString("/images/catalog/credits.html")))
                     .andExpect(content().string(not(containsString("href=\"#\""))))
                     .andExpect(content().string(not(containsString("<h4>Tài khoản</h4>"))));

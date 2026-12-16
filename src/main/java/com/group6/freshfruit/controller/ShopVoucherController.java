@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * API voucher phía chủ shop, gọi từ static/js/shop-owner/khuyen-mai.js.
+ * API voucher phía chủ shop, gọi từ static/js/shop-owner/voucher.js.
  * Quyền: `/api/quan-tri/**` chỉ `ROLE_SHOP_OWNER` (xem config/SecurityConfig), CSRF do Spring Security giữ.
  */
 @RestController

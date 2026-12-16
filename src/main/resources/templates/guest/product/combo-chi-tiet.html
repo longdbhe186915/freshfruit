@@ -5,7 +5,7 @@
 <header th:replace="~{layout/customer :: header('shop')}"></header>
 <main class="container">
     <p class="mt-24"><a th:href="@{/san-pham}" class="btn btn-ghost">Quay lại danh sách</a></p>
-    <section class="card card-body mt-16" th:data-combo-detail="${comboId}" aria-live="polite">
+    <section class="detail-grid mt-16" th:data-combo-detail="${comboId}" aria-live="polite">
         <p>Đang tải combo...</p>
     </section>
 </main>

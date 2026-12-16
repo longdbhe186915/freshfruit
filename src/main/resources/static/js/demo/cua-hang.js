@@ -27,8 +27,12 @@ function mapStore(x) {
     const variants = rawVariants.map((v) => ({
         sku_id: Number(v.sku_id),
         unit: v.quy_cach || (Number(v.sku_id) === Number(x.sku_id) ? x.quy_cach : '') || '',
-        price: Number(v.gia ?? (Number(v.sku_id) === Number(x.sku_id) ? x.gia : 0)),
-        expiry: v.han_gan_nhat || null,
+        original: v.gia_goc == null ? null : Number(v.gia_goc),
+        until: Date.parse(v.ket_thuc_khuyen_mai),
+        get price() {
+            if (this.original != null && this.until <= Date.now()) return this.original;
+            return Number(v.gia ?? (Number(v.sku_id) === Number(x.sku_id) ? x.gia : 0));
+        },
         stock: v.ton_kha_dung == null && v.so_luong_con_ban == null ? null : Number(v.ton_kha_dung ?? v.so_luong_con_ban)
     }));
     return {
@@ -36,7 +40,7 @@ function mapStore(x) {
         name: x.ten,
         cat: String(x.danh_muc_id),
         catName: x.ten_danh_muc || '',
-        price: Number(x.gia),
+        get price() { return variants.find(v => v.sku_id === this.sku)?.price ?? Number(x.gia); },
         sku: x.sku_id != null ? Number(x.sku_id) : null,
         unit: x.quy_cach || '',
         image: x.anh || null,
@@ -118,7 +122,7 @@ document.addEventListener('error', (e) => {
     const img = e.target;
     if (!(img instanceof HTMLImageElement) || img.dataset.fallbackApplied) return;
     img.dataset.fallbackApplied = '1';
-    const host = img.closest('.thumb, .home-cat-thumb, .search-result-thumb, .home-spotlight-thumb');
+    const host = img.closest('.thumb, .detail-gallery, .home-cat-thumb, .search-result-thumb, .home-spotlight-thumb');
     if (host) {
         host.innerHTML = `<div class="thumb-fallback"><span>${esc(img.alt || 'FreshFruit')}</span><small>Ảnh tạm thời lỗi</small></div>`;
     } else {
@@ -302,10 +306,74 @@ function initHeaderSearch() {
 /* =====================================================================
    THẺ SẢN PHẨM + BIẾN THỂ + TỒN KHẢ DỤNG
    ===================================================================== */
+const saleHour = new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+});
+const saleDate = new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric'
+});
+const onSale = (v) => v?.original != null && v.until > Date.now();
+let saleTimeout;
+let scheduledEnd = Infinity;
+let nextOfferEnd = Infinity;
+
+function saleMarkup(v) {
+    scheduleSaleExpiry(v.until);
+    return `<span class="sale-price"><strong>${money(v.price)}</strong><s>${money(v.original)}</s>
+        <time data-sale-end="${v.until}" data-original="${v.original}" datetime="${new Date(v.until).toISOString()}">Đến hết ${saleHour.format(v.until)} ngày ${saleDate.format(v.until)}</time></span>`;
+}
+
+// Chỉ hẹn một lần cho mốc gần nhất, kể cả khi nhiều thẻ cùng giảm giá.
+function scheduleSaleExpiry(end) {
+    if (end >= scheduledEnd) return;
+    clearTimeout(saleTimeout);
+    scheduledEnd = end;
+    saleTimeout = setTimeout(expireSales, Math.min(end - Date.now(), 2147483647));
+}
+
+function expireSales() {
+    scheduledEnd = Infinity;
+    const now = Date.now();
+    let nextEnd = Infinity;
+    for (const label of $$('[data-sale-end]')) {
+        const end = Number(label.dataset.saleEnd);
+        if (now < end) nextEnd = Math.min(nextEnd, end);
+        else label.parentElement.textContent = money(Number(label.dataset.original));
+    }
+    if (now >= nextOfferEnd) renderPromotions();
+    scheduleSaleExpiry(Math.min(nextEnd, nextOfferEnd));
+}
+
+function renderPromotions() {
+    const grid = $('[data-promotion-products]');
+    if (!grid) return;
+    const cards = [];
+    nextOfferEnd = Infinity;
+    for (const product of PRODUCTS) {
+        const offer = product.variants.find(onSale);
+        if (!offer) continue;
+        nextOfferEnd = Math.min(nextOfferEnd, offer.until);
+        cards.push(productCard(product, offer.sku_id));
+    }
+    $('#home-promotions').hidden = !cards.length;
+    grid.innerHTML = cards.join('');
+    bindProductGrid(grid);
+}
+
+function cardPrice(p, chosen) {
+    const variant = chosen || selectedVariantOf(p, p.sku);
+    const prefix = !chosen && p.variants.length > 1 ? 'Từ ' : '';
+    const label = onSale(variant) ? saleMarkup(variant) : money(chosen ? chosen.price : p.price);
+    return `<span class="price">${prefix}${label}</span><span class="product-unit">/ ${esc(chosen ? chosen.unit : p.unit)}</span>`;
+}
+
+function productLink(p, chosen) {
+    return '/san-pham/' + p.id + (chosen && p.variants.length > 1 ? '?sku=' + chosen.sku_id : '');
+}
+
 function productCard(p, selectedSku = null) {
     const multi = p.variants.length > 1;
     const chosen = selectedVariantOf(p, selectedSku ?? (multi ? null : p.variants[0]?.sku_id));
-    const displayPrice = chosen ? chosen.price : p.price;
     const displayUnit = chosen ? chosen.unit : p.unit;
     const stockMeta = chosen ? stockBadgeMeta(chosen.stock) : { cls: 'is-prompt', text: 'Chọn quy cách để xem tồn kho' };
     const outOfStock = chosen && chosen.stock !== null && chosen.stock <= 0;
@@ -325,16 +393,13 @@ function productCard(p, selectedSku = null) {
 
     return `
     <article class="card product-card" data-product-card="${p.id}" data-selected-sku="${chosen ? chosen.sku_id : ''}">
-        <a href="/san-pham/${p.id}" class="thumb">${thumbMarkup(p.image, p.name, p.name)}</a>
+        <a href="${productLink(p, chosen)}" class="thumb">${thumbMarkup(p.image, p.name, p.name)}</a>
         <div class="body">
             <div class="product-cat">${esc(p.catName || catName(p.cat))}${seasonText}</div>
-            <h3><a href="/san-pham/${p.id}" class="link-plain">${esc(p.name)}</a></h3>
+            <h3><a href="${productLink(p, chosen)}" class="link-plain">${esc(p.name)}</a></h3>
             ${variantHtml}
             <div class="foot">
-                <div class="price-row" data-price-row>
-                    <span class="price">${multi && !chosen ? 'Từ ' : ''}${money(displayPrice)}</span>
-                    <span class="product-unit">/ ${esc(displayUnit)}</span>
-                </div>
+                <div class="price-row" data-price-row>${cardPrice(p, chosen)}</div>
                 <button class="btn btn-primary btn-sm" type="button" data-add-card="${p.id}" ${btnDisabled ? 'disabled' : ''}>${btnLabel}</button>
                 <div class="card-feedback" data-card-feedback aria-live="polite" hidden></div>
             </div>
@@ -346,6 +411,7 @@ function syncProductCard(card, p, feedback = null) {
     const sku = card.dataset.selectedSku || null;
     const multi = p.variants.length > 1;
     const chosen = selectedVariantOf(p, sku);
+    card.querySelectorAll('a.thumb, a.link-plain').forEach((link) => { link.href = productLink(p, chosen); });
     card.querySelectorAll('[data-variant-sku]').forEach((pill) => {
         const match = chosen && String(chosen.sku_id) === String(pill.dataset.variantSku);
         pill.classList.toggle('active', Boolean(match));
@@ -360,11 +426,7 @@ function syncProductCard(card, p, feedback = null) {
         stockBadge.textContent = meta.text;
     }
     const priceRow = $('[data-price-row]', card);
-    if (priceRow) {
-        const displayPrice = chosen ? chosen.price : p.price;
-        const displayUnit = chosen ? chosen.unit : p.unit;
-        priceRow.innerHTML = `<span class="price">${multi && !chosen ? 'Từ ' : ''}${money(displayPrice)}</span><span class="product-unit">/ ${esc(displayUnit)}</span>`;
-    }
+    if (priceRow) priceRow.innerHTML = cardPrice(p, chosen);
     const btn = $('[data-add-card]', card);
     if (btn) {
         const out = chosen && chosen.stock !== null && chosen.stock <= 0;
@@ -451,9 +513,6 @@ async function initHome() {
     const subtitleEl = $('[data-featured-subtitle]');
     const featuredSection = $('#home-featured');
     const catSection = $('#home-categories');
-    const storePill = $('[data-store-status]');
-    const hoursText = $('[data-store-hours-text]');
-    const footerHoursList = $$('[data-footer-store-hours]');
     const seasonPicker = $('[data-season-picker]');
     const spotlightSection = $('#home-season-spotlight');
     const spotlightGrid = $('[data-season-spotlight]');
@@ -538,7 +597,7 @@ async function initHome() {
                         <h3>${esc(p.name)}</h3>
                         <p class="home-spotlight-desc">${esc(p.desc || 'Trái cây tươi theo quy cách chuẩn tại FreshFruit.')}</p>
                         <span class="home-spotlight-foot">
-                            <span class="home-spotlight-price">${money(p.price)} / ${esc(p.unit)}</span>
+                            <span class="home-spotlight-price">${onSale(p.variants[0]) ? saleMarkup(p.variants[0]) : money(p.price)} / ${esc(p.unit)}</span>
                             <span class="home-spotlight-link">Xem chi tiết</span>
                         </span>
                     </span>
@@ -561,27 +620,12 @@ async function initHome() {
             const home = await res.json();
             if (current !== seq) return;
 
-            if (home.cua_hang) {
-                const { gio_mo, gio_dong, dang_mo } = home.cua_hang;
-                const caNgay = gio_mo === '00:00' && gio_dong === '00:00';
-                if (storePill) {
-                    storePill.textContent = caNgay ? 'Nhận đơn 24/24 · Giao khu vực Hà Nội' : dang_mo
-                        ? `Đang mở cửa · ${gio_mo} – ${gio_dong} · Giao khu vực Hà Nội`
-                        : `Ngoài giờ nhận đơn (${gio_mo} – ${gio_dong}) · Vẫn thêm giỏ được`;
-                    storePill.classList.toggle('is-closed', !dang_mo);
-                }
-                footerHoursList.forEach((el) => {
-                    el.textContent = caNgay ? 'Nhận đơn 24/24 hằng ngày' : `${gio_mo} – ${gio_dong} hằng ngày (${dang_mo ? 'đang mở cửa' : 'ngoài giờ nhận đơn'})`;
-                });
-                if (hoursText) {
-                    hoursText.textContent = `${caNgay ? 'Cửa hàng nhận đơn 24/24 hằng ngày.' : `Cửa hàng nhận đơn từ ${gio_mo} – ${gio_dong} hằng ngày (giờ Việt Nam).`} Chọn ngày giao còn chỗ theo khu vực. Hỗ trợ COD hoặc FreshFruit Pay; hỗ trợ khiếu nại đơn đã giao.`;
-                }
-            }
-
             const featured = Array.isArray(home.san_pham) ? home.san_pham.map(mapStore) : [];
             featured.forEach(upsertProduct);
 
             if (initial) {
+                (home.khuyen_mai || []).map(mapStore).forEach(upsertProduct);
+                renderPromotions();
                 const categories = Array.isArray(home.danh_muc) ? home.danh_muc : [];
                 CATEGORIES.length = 0;
                 categories.forEach((c) => CATEGORIES.push({ id: String(c.id), name: c.ten }));
@@ -778,68 +822,48 @@ async function initProductDetail() {
     if (!root) return;
     const id = Number(document.body.dataset.productId || location.pathname.split('/').pop());
     let p = Number.isFinite(id) ? await refreshSingleProduct(id) : null;
+    root.setAttribute('aria-busy', 'false');
     if (!p) {
         root.innerHTML = '<div class="card empty-state"><p>Sản phẩm không còn bán hoặc không tồn tại.</p><div class="mt-16"><a href="/san-pham" class="btn btn-outline">Quay lại danh sách</a></div></div>';
         return;
     }
 
-    const detailImg = $('#detailImage');
-    if (p.image) {
-        detailImg.src = p.image;
-        detailImg.alt = p.name;
-    } else {
-        const gallery = $('.detail-gallery', root);
-        if (gallery) gallery.innerHTML = thumbMarkup(null, p.name, p.name);
-    }
+    $('.detail-gallery', root).innerHTML = thumbMarkup(p.image, p.name, p.name, '', false);
     $('#detailCategory').textContent = p.catName || catName(p.cat);
     $('#detailName').textContent = p.name;
     $('#detailMeta').textContent = `Mã SP${String(p.id).padStart(3, '0')}`;
     $('#detailDesc').textContent = p.desc.trim() || 'Sản phẩm chưa có mô tả.';
     if ($('#detailSeasons')) $('#detailSeasons').textContent = 'Mùa vụ: ' + p.seasons.map(s => SEASON_LABEL[s] || s).join(', ');
 
-    let selectedSku = p.variants.some(v => v.sku_id === p.sku) ? p.sku : null;
-    const buyRow = $('.buy-row', root);
-    let variantWrap = $('#detailVariants', root);
-    if (!variantWrap && buyRow) {
-        variantWrap = document.createElement('div');
-        variantWrap.id = 'detailVariants';
-        variantWrap.className = 'mt-16';
-        buyRow.parentNode.insertBefore(variantWrap, buyRow);
-    }
-    let detailFeedback = $('#detailFeedback', root);
-    if (!detailFeedback && buyRow) {
-        detailFeedback = document.createElement('div');
-        detailFeedback.id = 'detailFeedback';
-        detailFeedback.className = 'card-feedback';
-        detailFeedback.setAttribute('aria-live', 'polite');
-        detailFeedback.hidden = true;
-        buyRow.parentNode.insertBefore(detailFeedback, buyRow.nextSibling);
-    }
-
+    const requested = new URLSearchParams(location.search).get('sku');
+    const selected = p.variants.find(v => String(v.sku_id) === requested) ?? p.variants.find(v => v.sku_id === p.sku);
+    let selectedSku = selected?.sku_id ?? null;
+    const variantWrap = $('#detailVariants');
+    const detailStock = $('#detailStock');
+    const qtyButtons = $$('[data-qty]', root);
     const qty = $('#detailQty');
     const addBtn = $('#detailAdd');
 
     function syncDetail() {
         const chosen = selectedSku == null ? null : selectedVariantOf(p, selectedSku);
         const multi = p.variants.length > 1;
-        $('#detailPrice').textContent = `${multi && !chosen ? 'Từ ' : ''}${money(chosen ? chosen.price : p.price)} /${chosen ? chosen.unit : p.unit}`;
-        const detailStock = $('#detailStock');
-        if (detailStock) detailStock.textContent = !chosen || chosen.stock === null ? 'Chưa tải được số lượng còn bán.' : `${stockBadgeMeta(chosen.stock).text}${chosen.stock > 0 && chosen.expiry ? ' · Hạn gần nhất: ' + fmtDate(chosen.expiry) : ''}`;
-        const stockMeta = chosen ? stockBadgeMeta(chosen.stock) : { cls: 'is-prompt', text: 'Chọn quy cách để xem tồn kho' };
-        if (variantWrap) {
-            variantWrap.innerHTML = `${multi
-                ? `<div class="variant-pills" role="radiogroup" aria-label="Chọn quy cách">${p.variants.map((v) => {
-                    const active = chosen && chosen.sku_id === v.sku_id;
-                    const out = v.stock !== null && v.stock <= 0;
-                    return `<button type="button" class="variant-pill${active ? ' active' : ''}${out ? ' is-out' : ''}" data-detail-sku="${v.sku_id}" role="radio" aria-checked="${active ? 'true' : 'false'}">${esc(v.unit)}</button>`;
-                }).join('')}</div>`
-                : `<span class="variant-single">Quy cách: ${esc(p.unit)}</span>`}
-                <div class="mt-8"><span class="stock-badge ${stockMeta.cls}">${esc(stockMeta.text)}</span>${chosen?.expiry ? `<span class="small muted"> · Hạn gần nhất: ${esc(fmtDate(chosen.expiry))}</span>` : ''}</div>`;
-        }
+        const price = $('#detailPrice');
+        if (onSale(chosen)) price.innerHTML = `${saleMarkup(chosen)} /${esc(chosen.unit)}`;
+        else price.textContent = `${multi && !chosen ? 'Từ ' : ''}${money(chosen ? chosen.price : p.price)} /${chosen ? chosen.unit : p.unit}`;
         const out = chosen && chosen.stock !== null && chosen.stock <= 0;
-        addBtn.disabled = !chosen || chosen.stock === null || out;
-        qty.disabled = !chosen || chosen.stock === null || out;
-        addBtn.textContent = !chosen ? 'Chọn quy cách' : (out ? 'Hết hàng' : 'Thêm vào giỏ');
+        detailStock.textContent = !chosen || chosen.stock === null ? 'Chưa tải được số lượng còn bán.'
+            : out ? 'Hết hàng' : `Hàng tồn kho: ${num(chosen.stock)}`;
+        variantWrap.hidden = !multi;
+        if (multi) {
+            variantWrap.innerHTML = `<div class="variant-pills" role="radiogroup" aria-label="Chọn quy cách">${p.variants.map((v) => {
+                const active = chosen && chosen.sku_id === v.sku_id;
+                const soldOut = v.stock !== null && v.stock <= 0;
+                return `<button type="button" class="variant-pill${active ? ' active' : ''}${soldOut ? ' is-out' : ''}" data-detail-sku="${v.sku_id}" role="radio" aria-checked="${active ? 'true' : 'false'}">${esc(v.unit)}</button>`;
+            }).join('')}</div>`;
+        }
+        addBtn.disabled = qty.disabled = !chosen || chosen.stock === null || out;
+        qtyButtons.forEach((button) => { button.disabled = qty.disabled; });
+        addBtn.textContent = !chosen ? 'Chọn quy cách' : 'Thêm vào giỏ';
         if (chosen && chosen.stock !== null && chosen.stock > 0) {
             qty.max = String(chosen.stock);
             if (Number(qty.value) > chosen.stock) qty.value = String(chosen.stock);
@@ -848,15 +872,14 @@ async function initProductDetail() {
         }
     }
 
-    variantWrap?.addEventListener('click', (e) => {
+    variantWrap.addEventListener('click', (e) => {
         const pill = e.target.closest('[data-detail-sku]');
         if (!pill) return;
         selectedSku = Number(pill.dataset.detailSku);
-        if (detailFeedback) detailFeedback.hidden = true;
         syncDetail();
     });
 
-    $$('[data-qty]').forEach((b) =>
+    qtyButtons.forEach((b) =>
         b.addEventListener('click', () => {
             const max = Number(qty.max) || 50;
             const v = Number(qty.value) + Number(b.dataset.qty);
@@ -870,20 +893,9 @@ async function initProductDetail() {
         addBtn.textContent = 'Đang thêm...';
         try {
             await addToCartSku(chosen.sku_id, p.name, Math.min(chosen.stock, Math.max(1, Math.floor(Number(qty.value) || 1))));
-            if (detailFeedback) {
-                detailFeedback.hidden = false;
-                detailFeedback.className = 'card-feedback is-success';
-                detailFeedback.textContent = `Đã thêm ${chosen.unit} vào giỏ hàng.`;
-            }
         } catch (err) {
             const updated = await refreshSingleProduct(p.id);
             if (updated) p = updated;
-            if (detailFeedback) {
-                detailFeedback.hidden = false;
-                detailFeedback.className = 'card-feedback is-error';
-                detailFeedback.setAttribute('role', 'alert');
-                detailFeedback.textContent = err.message || 'Không thêm được vào giỏ.';
-            }
             toast(err.message || 'Không thêm được vào giỏ.', 'error');
         } finally {
             syncDetail();

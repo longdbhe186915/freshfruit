@@ -1,5 +1,29 @@
 # plan.md — Việc đang làm
 
+## Hiện thời hạn khuyến mãi cố định cho khách (16/12/2026, Hiếu)
+- [x] Thay đếm ngược bằng giờ và ngày kết thúc theo giờ Việt Nam trên trang chủ, danh sách và chi tiết sản phẩm. Hẹn cập nhật giá tại mốc hết hạn.
+- [x] Kiểm tra hiển thị qua ngày, nhiều hạn khác nhau và giá sau khi hết hạn. Giữ nguyên luồng giỏ hàng, thanh toán và voucher.
+- [x] Đã rà soát bằng ponytail-review branch. Qua 90 test JavaScript và 365 test Java với Maven verify loại nhóm DB. Chưa kiểm tra trực quan trên trình duyệt.
+
+## Tách Khuyến mãi và Voucher cho Shop Owner (16/12/2026, Hiếu)
+- [x] Tách đường dẫn, menu và giao diện. Trang Khuyến mãi hiển thị sản phẩm theo quy cách, giá và lịch giảm. Trang Voucher giữ nguyên thao tác mã giảm giá.
+- [x] Chuyển form khuyến mãi từ Biến thể và giá sang trang riêng, dùng lại API hiện có. Kiểm tra phân quyền, bộ lọc, sửa và gỡ lịch.
+- [x] Rà soát bằng ponytail-review branch. Logic voucher giữ nguyên. Maven verify qua 365 test Java ngoài nhóm DB, Node qua 89 test JS. Chưa kiểm tra trực tiếp bằng trình duyệt hoặc MySQL.
+
+## Hồ sơ, địa chỉ, mô tả và giá khuyến mãi (16/12/2026, Hiếu)
+- [x] Thu gọn hồ sơ, xếp form địa chỉ dùng chung theo tỉnh/thành phố, phường/xã, số nhà và đường. Đưa mô tả lên gần tên sản phẩm.
+- [x] 354 test Java ngoài nhóm DB, 82 test JS qua. Đã rà soát form ở hồ sơ và thanh toán, mô tả ở chi tiết.
+- [x] Hiếu yêu cầu triển khai trực tiếp bằng code, Long đồng ý dùng giá khuyến mãi. Mỗi SKU có một cấu hình theo shop trong `app_settings` như giá vốn tối đa. Không sửa schema, giá gốc, chiến dịch hay voucher.
+- [x] Chủ shop đặt số đồng giảm và lịch trên màn biến thể. Dùng cùng phép tính theo đồng hồ server cho danh sách, chi tiết, giỏ, mua lại, tính tạm và chốt giá đơn.
+- [x] Hiển thị mục khuyến mãi và đếm ngược ở trang chủ. Tự cập nhật và báo khi hết hạn trong giỏ và thanh toán. Giữ quy cách được chọn khi mở trang chi tiết.
+- [x] Đã rà soát nhánh bằng ponytail-review branch, kiểm tra quyền, CSRF, voucher, giá chốt đơn và thời điểm hết hạn. Maven verify loại nhóm DB qua 363 test Java, Node qua 87 test JavaScript và git diff --check không báo lỗi.
+- Chưa chạy trên MySQL thật hoặc kiểm tra trực quan trên trình duyệt do công cụ trình duyệt mất kết nối. Không thay đổi DB hoặc file SQL.
+
+## Sửa giao diện cửa hàng cho khách (16/12/2026, Hiếu)
+- [x] Bỏ giờ nhận đơn ở trang chủ, API và chân trang. Test mô phỏng tính tiền và đặt COD lúc 23 giờ 30 theo giờ Việt Nam đã qua.
+- [x] Sửa ảnh chi tiết sản phẩm và combo, giữ ô “Chưa có ảnh” nếu thiếu ảnh. Hiển thị một dòng hàng tồn kho theo SKU, ẩn hạn dùng và bỏ thông tin lặp.
+- [x] Rà soát bằng ponytail-review branch. 81 test JavaScript và 353 test Java qua với Maven verify loại nhóm DB. Chưa kiểm tra trực quan do công cụ trình duyệt mất kết nối.
+
 ## Long: gộp develop lần 2 vào LongDB (16/12/2026)
 - [x] Nhận báo cáo doanh thu, đối soát giá vốn, sửa giá vốn `insertDocLine`, gợi ý tìm kiếm và nhãn 24/24 ở trang chủ, chân trang từ develop.
 - [x] Giữ quyết định của Long: không có màn cấu hình giờ bán, không kiểm tra đóng cửa khi đặt, không ngày giao. Xóa lại `StoreHoursController`, `DeliveryDate`, `cau-hinh-ban-hang.js` và test của chúng; test 24/24 trong `StoreHoursTest` chỉ còn phần đọc giờ.
@@ -15,6 +39,15 @@
 - [x] VNPay thật 2.1.0: `CongVnpay` (ký/kiểm HMAC-SHA512), `POST /api/thanh-toan/vnpay/{ma}`, IPN, ReturnUrl; trang thanh toán có "Hủy thanh toán", bỏ nút giả lập. Khóa để trong env/`application-local.yml`, không commit.
 - [x] Đơn hàng của tôi: nút Mua lại, chỉ lọc trạng thái đang có đơn, "Vui lòng thanh toán lại trước …" kèm nút "Thanh toán lại".
 - [x] Duyệt đơn: bỏ câu "Đơn cũ nhất…", lọc mặc định "Mọi trạng thái", chỉ hiện trạng thái có trên trang.
+
+## Cảnh báo giá vốn tối đa khi duyệt đơn (16/12/2026)
+- [x] Giá vốn tối đa của biến thể, lưu đ/kg, nhập theo kg hoặc g tùy biến thể (`PUT /bien-the/{id}/gia-von-toi-da`, lưu `app_settings`, nút ở `shop-owner/bien-the.js`). `GET /don-hang/{id}/canh-bao-gia-von` (chỉ chủ shop) và hộp thoại Xác nhận/Không ở `shop-owner/don-hang.js` trước `/duyet`. Không đổi `approve`, không chặn bán.
+- [ ] `OrderCostWarningDbTest` viết xong, biên dịch được nhưng chưa chạy được: DB thiếu migration `lots.qr_code` nullable (`OrderMultiLotTest` cũng lỗi cùng chỗ). Chưa xem trên trình duyệt. Cần báo Long (đơn hàng) và ghi vào SPEC.
+
+## Chi tiết tồn kho theo sản phẩm (16/12/2026)
+- [x] `GET /ton-kho/san-pham/{id}/chi-tiet` (`InventoryController` -> `InventoryService.productDetail` -> `InventoryRepository`), trang `/shop-owner/chi-tiet-ton-kho` và `/staff/chi-tiet-ton-kho` (`shared/chi-tiet-ton-kho.js`), nút "Chi tiết" ở thẻ sản phẩm trong `shared/ton-kho.js`. Chủ shop thấy doanh thu, giá vốn, lãi; nhân viên không. Test phân quyền (7) và test DB chỉ đọc (3) qua. Chưa xem trên trình duyệt.
+- [ ] Demo biên lãi dự kiến (chỉ chủ shop) trong `shared/chi-tiet-ton-kho.js`: giá vốn gói từng lô, giá vốn bình quân tồn, cảnh báo dưới ngưỡng lãi tối thiểu (ngưỡng lưu ở trình duyệt, chưa ghi DB). Chưa xem trên trình duyệt; chờ chủ shop chốt ngưỡng chung hay theo quy cách.
+
 ## Gộp và đẩy code lên future/ngoc (16/12/2026)
 - [x] Lưu toàn bộ thay đổi nhận đơn 24/24, báo cáo doanh thu và đối soát giá vốn tại commit 90f5c1c. Gộp develop e223d99 (12 commit mới) vào future/ngoc; chỉ xung đột plan.md, giữ ghi nhận của cả hai phía. Có stash dự phòng trước khi gộp.
 - [x] Chốt bản gộp để đẩy lên future/ngoc: Maven verify loại nhóm DB qua 336 test Java, toàn bộ 68 test JS qua, không còn xung đột/diff lỗi. API thật báo cáo (lãi gộp 4.276.850đ), trang chủ 24/24, phân trang điểm thưởng và combo công khai đều qua. Giữ stash dự phòng; chưa kiểm thủ công toàn bộ giao diện hoặc chạy lại toàn bộ nhóm DB sau gộp.

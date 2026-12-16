@@ -2,10 +2,18 @@
 .btn-block { width: 100%; }
 .logo { display: inline-flex; align-items: center; gap: 8px; color: var(--color-primary); font-weight: 800; font-size: 20px; text-decoration: none; }
 .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; }
-.detail-gallery img { border-radius: 20px; aspect-ratio: 1; object-fit: cover; width: 100%; box-shadow: var(--shadow); }
+.detail-gallery .thumb-fallback { aspect-ratio: 1; height: auto; border-radius: var(--radius); }
+.detail-gallery img { height: auto; border-radius: 20px; aspect-ratio: 1; object-fit: cover; width: 100%; box-shadow: var(--shadow); }
 .detail-info h1 { font-size: 32px; }
+.product-card .price:has(.sale-price) { white-space: normal; max-width: 100%; }
+.sale-price { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; max-width: 100%; }
+.sale-price strong, .sale-price s { white-space: nowrap; }
+.sale-price strong { color: var(--color-danger); }
+.sale-price s { font-size: 14px; color: var(--color-muted); font-weight: 500; }
+.sale-price time { flex-basis: 100%; font-size: 13px; color: var(--color-primary-dark); font-weight: 600; font-variant-numeric: tabular-nums; }
 .detail-info .price { font-size: 26px; margin: 12px 0; }
-.detail-info .product-description { white-space: pre-wrap; overflow-wrap: anywhere; }
+.detail-info #detailInfoHeading { font-size: 17px; }
+.detail-info .product-description { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 .qty-input { display: inline-flex; align-items: center; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; }
 .qty-input button { width: 38px; height: 40px; border: 0; background: var(--color-bg-soft); cursor: pointer; font-size: 16px; }
 .qty-input input { width: 56px; height: 40px; border: 0; text-align: center; font: inherit; border-left: 1px solid var(--color-border); border-right: 1px solid var(--color-border); }
@@ -37,6 +45,18 @@
 }
 .buy-row { margin: 18px 0; }
 .narrow { max-width: 640px; }
+.profile-panel { max-width: 760px; }
+.profile-panel .stack, .profile-panel .form-grid { gap: 12px; }
+.profile-panel .card-body { padding: 16px; }
+.profile-panel .card-header { padding: 12px 16px; flex-wrap: wrap; }
+.profile-panel #profileSave { align-self: end; justify-self: end; }
+.profile-panel summary { cursor: pointer; padding: 14px 16px; font-weight: 600; }
+.profile-panel details[open] summary { border-bottom: 1px solid var(--color-border); }
+.profile-panel .summary-row { flex-wrap: wrap; align-items: center; overflow-wrap: anywhere; }
+.profile-panel [data-addr-id] + [data-addr-id] { border-top: 1px solid var(--color-border); padding-top: 12px; }
+@media (max-width: 768px) {
+    .profile-panel #profileSave { justify-self: stretch; }
+}
 .card-sticky { position: sticky; top: 84px; }
 .btn-light { background: var(--color-bg); color: var(--color-primary); }
 .product-grid.product-grid-wide { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
@@ -213,12 +233,6 @@ body[data-page="home"] .home-store-pill {
 body[data-page="home"] .home-store-pill::before {
     content: ""; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
     background: var(--color-primary); box-shadow: 0 0 0 4px var(--color-primary-light);
-}
-body[data-page="home"] .home-store-pill.is-closed {
-    background: var(--color-accent-soft); border-color: var(--color-accent-warm); color: var(--color-accent-dark);
-}
-body[data-page="home"] .home-store-pill.is-closed::before {
-    background: var(--color-accent); box-shadow: 0 0 0 4px var(--color-accent-soft);
 }
 body[data-page="home"] .home-hero h1 {
     font-size: clamp(32px, 3.6vw, 48px); line-height: 1.12; letter-spacing: -.035em;
@@ -428,7 +442,6 @@ body[data-page="home"] .home-spotlight-link:hover { text-decoration: underline; 
 
 /* Combo & Voucher */
 body[data-page="home"] .combo-card .badge { align-self: flex-start; }
-body[data-page="home"] .combo-card .combo-no-image { display: flex; align-items: center; justify-content: center; }
 body[data-page="home"] .combo-card p {
     margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }

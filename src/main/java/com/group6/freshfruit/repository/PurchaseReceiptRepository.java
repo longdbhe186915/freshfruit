@@ -137,14 +137,31 @@ public class PurchaseReceiptRepository {
                 .params(passed, failed, reason, userId, lineId).update();
     }
 
+    /** Mã phiếu và tên sản phẩm của một dòng, dùng cho nội dung thông báo. */
+    public Map<String, Object> describeLine(long lineId) {
+        return jdbc.sql("""
+                SELECT r.receipt_no AS ma, p.name AS ten_san_pham
+                FROM purchase_receipt_lines l JOIN purchase_receipts r ON r.id = l.receipt_id
+                JOIN products p ON p.id = l.product_id WHERE l.id = ?""").param(lineId).query().singleRow();
+    }
+
+    /** Số phiếu đã quá Hạn giao hàng mà vẫn còn dòng chưa kiểm (cột supplier_delivered_on lưu Hạn giao hàng). */
+    public long overdueDeliveries() {
+        return jdbc.sql("""
+                SELECT COUNT(*) FROM purchase_receipts r
+                WHERE r.supplier_delivered_on < CURDATE()
+                  AND EXISTS (SELECT 1 FROM purchase_receipt_lines l WHERE l.receipt_id = r.id AND l.passed_kg IS NULL)""")
+                .query(Long.class).single();
+    }
+
     /** Lô mua ngoài sinh từ dòng đã kiểm: giá nhập lấy từ phiếu, trạng thái đạt (DB chỉ cho tạo lô sau khi có passed_kg). */
     public void insertLot(long lineId, String lotCode, LocalDate expiresOn) {
         jdbc.sql("""
                 INSERT INTO lots (shop_id, lot_code, source_code, purchase_line_id, product_id, harvested_on, expires_on,
-                                  accepted_kg, unit_cost_per_kg, status_code, qr_code)
+                                  accepted_kg, unit_cost_per_kg, status_code)
                 SELECT r.shop_id, ?, 'purchased', l.id, l.product_id, l.harvested_on, ?,
-                       l.passed_kg, l.unit_price_per_kg, 'passed', ?
+                       l.passed_kg, l.unit_price_per_kg, 'passed'
                 FROM purchase_receipt_lines l JOIN purchase_receipts r ON r.id = l.receipt_id WHERE l.id = ?""")
-                .params(lotCode, expiresOn, "FF-" + lotCode, lineId).update();
+                .params(lotCode, expiresOn, lineId).update();
     }
 }

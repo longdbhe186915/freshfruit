@@ -65,20 +65,102 @@ function createHarness({ fetchImpl, postImpl } = {}) {
     return { ctx, node, docListeners, toasts };
 }
 
-test('homepage renders all-day order intake without closed-store or midnight range messages', async () => {
+test('Trang chủ chọn đúng SKU giảm, hiện hạn cố định theo giờ Việt Nam và tự ẩn khi hết hạn', async () => {
+    const end = '2030-01-03T17:05:00Z';
+    const offer = { id: 8, ten: 'Nho', gia: 25000, sku_id: 81, quy_cach: '250 g', bien_the: [
+        { sku_id: 81, gia: 25000, quy_cach: '250 g', ton_kha_dung: 4 },
+        { sku_id: 82, gia: 40000, gia_goc: 50000, ket_thuc_khuyen_mai: end, quy_cach: '500 g', ton_kha_dung: 2 }
+    ] };
+    const { ctx, node } = createHarness({
+        fetchImpl: async () => ({ ok: true, json: async () => ({ khuyen_mai: [offer], san_pham: [], danh_muc: [] }) })
+    });
+    let now = Date.parse('2030-01-02T00:00:00Z');
+    ctx.Date = class extends Date { static now() { return now; } };
+    const scheduled = [];
+    ctx.setTimeout = (fn, delay) => scheduled.push({ fn, delay });
+    await ctx.initHome();
+    const html = node('[data-promotion-products]').innerHTML;
+    assert.match(html, /data-selected-sku="82"/);
+    assert.ok(html.includes('href="/san-pham/8?sku=82"'));
+    assert.match(html, /40000 đ<\/strong><s>50000 đ<\/s>/);
+    assert.ok(html.includes('Đến hết 00:05 ngày 04/01/2030'));
+    assert.doesNotMatch(html, /giờ|phút|giây/);
+    assert.equal(scheduled.length, 1);
+    assert.equal(scheduled[0].delay, Date.parse(end) - now);
+    assert.equal(node('#home-promotions').hidden, false);
+    const p = ctx.mapStore(offer);
+    assert.doesNotMatch(ctx.productCard(p, 81), /<s>/);
+    now = Date.parse(end);
+    scheduled[0].fn();
+    assert.equal(scheduled.length, 1);
+    assert.equal(node('#home-promotions').hidden, true);
+    assert.doesNotMatch(ctx.productCard(p, 82), /<s>|40000 đ/);
+    assert.match(ctx.productCard(p, 82), /50000 đ/);
+});
+
+test('Khi các ưu đãi hết hạn khác nhau, chỉ đổi giá của thẻ đã tới hạn', () => {
+    const { ctx } = createHarness();
+    let now = Date.parse('2030-01-02T00:00:00Z');
+    ctx.Date = class extends Date { static now() { return now; } };
+    const scheduled = new Map();
+    ctx.setTimeout = (fn, delay) => { scheduled.set(delay, fn); return delay; };
+    ctx.clearTimeout = (id) => scheduled.delete(id);
+    const labels = [90000, 30000].map((delay) => {
+        const until = now + delay;
+        ctx.saleMarkup({ until, price: 40000, original: 50000 });
+        return { dataset: { saleEnd: String(until), original: '50000' }, parentElement: { textContent: '40000 đ' } };
+    });
+    ctx.$$ = () => labels;
+    assert.deepEqual([...scheduled.keys()], [30000]);
+    now += 30000;
+    scheduled.get(30000)();
+    assert.equal(labels[1].parentElement.textContent, '50000 đ');
+    assert.equal(labels[0].parentElement.textContent, '40000 đ');
+    now += 60000;
+    scheduled.get(60000)();
+    assert.equal(labels[0].parentElement.textContent, '50000 đ');
+});
+
+test('Giỏ tự lấy giá mới ngay khi ưu đãi đầu tiên hết hạn', () => {
+    let now = 10000, callback, delay, calls = 0;
+    const ctx = vm.createContext({
+        Date: class extends Date { static now() { return now; } },
+        clearTimeout() {}, setTimeout(fn, wait) { callback = fn; delay = wait; }
+    });
+    vm.runInContext(fs.readFileSync('src/main/resources/static/js/main.js', 'utf8'), ctx);
+    ctx.schedulePriceRefresh([{}, { ket_thuc_khuyen_mai: new Date(14000).toISOString() },
+        { ket_thuc_khuyen_mai: new Date(12000).toISOString() }], () => calls++);
+    assert.equal(delay, 2000);
+    now += delay;
+    callback();
+    assert.equal(calls, 1);
+});
+
+test('Ảnh chi tiết bị lỗi có thông báo thay thế và tên được escape', () => {
+    const { ctx, docListeners, node } = createHarness();
+    const gallery = node('.detail-gallery');
+    const img = new ctx.HTMLImageElement();
+    img.dataset = {};
+    img.alt = 'Cam & táo <đỏ>';
+    img.closest = (selector) => selector.split(', ').includes('.detail-gallery') ? gallery : null;
+    docListeners.error[0]({ target: img });
+    assert.match(gallery.innerHTML, /Ảnh tạm thời lỗi/);
+    assert.match(gallery.innerHTML, /Cam &amp; táo &lt;đỏ&gt;/);
+});
+
+test('homepage ignores old closing hours even when the API reports the shop is closed', async () => {
     const { ctx, node } = createHarness({
         fetchImpl: async () => ({ ok: true, json: async () => ({
-            cua_hang: { gio_mo: '00:00', gio_dong: '00:00', dang_mo: true }, danh_muc: [], san_pham: []
+            cua_hang: { gio_mo: '07:00', gio_dong: '21:00', dang_mo: false }, danh_muc: [], san_pham: []
         }) })
     });
     await ctx.initHome();
-    assert.equal(node('[data-store-status]').textContent, 'Nhận đơn 24/24 · Giao khu vực Hà Nội');
-    assert.equal(node('[data-footer-store-hours]').textContent, 'Nhận đơn 24/24 hằng ngày');
+    assert.equal(node('[data-store-status]').textContent, '');
+    assert.equal(node('[data-footer-store-hours]').textContent, '');
 });
 
 test('homepage renders single-variant stock tiers, multi-variant prompt, unknown stock and image fallback', async () => {
     const homePayload = {
-        cua_hang: { gio_mo: '07:00', gio_dong: '21:00', dang_mo: true },
         danh_muc: [{ id: 1, ten: 'Nội địa', anh: '/images/dau.jpg', so_san_pham: 4 }],
         san_pham: [
             { id: 1, ten: 'Dâu tây', mo_ta: '', danh_muc_id: 1, ten_danh_muc: 'Nội địa', anh: '/images/dau.jpg', gia: 150000, quy_cach: '500 g', sku_id: 11, mua: ['spring'], ton_kha_dung: 8, bien_the: [{ sku_id: 11, quy_cach: '500 g', gia: 150000, ton_kha_dung: 8 }] },
@@ -109,7 +191,6 @@ test('homepage renders single-variant stock tiers, multi-variant prompt, unknown
     assert.match(html, /data-add-card="3" disabled/);
     assert.match(html, /Chọn quy cách để xem tồn kho/);
     assert.match(html, /data-add-card="4" disabled/);
-    assert.match(node('[data-store-status]').textContent, /07:00 – 21:00/);
 });
 
 test('multi-variant selection syncs price, unit, stock and unknown stock never defaults to zero', () => {
@@ -139,7 +220,7 @@ test('homepage error renders retry button and recovers on retry', async () => {
             if (attempt === 1) throw new Error('network');
             return {
                 ok: true,
-                json: async () => ({ cua_hang: { gio_mo: '07:00', gio_dong: '21:00', dang_mo: true }, danh_muc: [], san_pham: [] })
+                json: async () => ({ danh_muc: [], san_pham: [] })
             };
         }
     });
@@ -178,7 +259,6 @@ test('homepage filter tabs fetch only filtered group and update view-all link', 
             return {
                 ok: true,
                 json: async () => ({
-                    cua_hang: { gio_mo: '07:00', gio_dong: '21:00', dang_mo: true },
                     danh_muc: [{ id: 10, ten: 'Nội địa', anh: '/images/xoai.jpg', so_san_pham: 24 }],
                     san_pham: [{
                         id: 16, ten: 'Xoài cát', mo_ta: '', danh_muc_id: 10, ten_danh_muc: 'Nội địa',
@@ -198,7 +278,7 @@ test('homepage filter tabs fetch only filtered group and update view-all link', 
     assert.equal(node('[data-featured-view-all]').href, '/san-pham?cat=10');
 });
 
-test('homepage populates footer store hours, seasonal spotlight band and season picker filters', async () => {
+test('homepage populates seasonal spotlight and season picker filters', async () => {
     const requestedUrls = [];
     const { ctx, node } = createHarness({
         fetchImpl: async (url) => {
@@ -206,7 +286,6 @@ test('homepage populates footer store hours, seasonal spotlight band and season 
             return {
                 ok: true,
                 json: async () => ({
-                    cua_hang: { gio_mo: '07:00', gio_dong: '21:00', dang_mo: true },
                     danh_muc: [
                         { id: 10, ten: 'Nội địa', anh: '/images/catalog/chuoi.jpg', so_san_pham: 24 },
                         { id: 11, ten: 'Nhập khẩu', anh: '/images/catalog/dau.jpg', so_san_pham: 11 }
@@ -221,8 +300,6 @@ test('homepage populates footer store hours, seasonal spotlight band and season 
         }
     });
     await ctx.initHome();
-    assert.match(node('[data-store-status]').textContent, /07:00 – 21:00/);
-    assert.match(node('[data-footer-store-hours]').textContent, /07:00 – 21:00/);
     assert.equal(node('#home-season-spotlight').hidden, false);
     assert.match(node('[data-season-spotlight]').innerHTML, /Dâu tây/);
 

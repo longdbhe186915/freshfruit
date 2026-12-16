@@ -14,24 +14,22 @@
                     <label for="addrPhone">Số điện thoại</label>
                     <input class="input" id="addrPhone" required inputmode="tel" placeholder="09xxxxxxxx">
                 </div>
-                <div class="field full">
-                    <label for="addrLine">Số nhà và tên đường hoặc tên thôn, xóm</label>
-                    <input class="input" id="addrLine" required maxlength="450" aria-describedby="addrLineHint" placeholder="12 Phố Huế">
-                    <small id="addrLineHint">Ví dụ: 12A Phố Huế, 12/3 đường Láng hoặc thôn Đông.</small>
-                </div>
                 <div class="field">
-                    <label for="addrProvince">Tỉnh hoặc thành phố</label>
+                    <label for="addrProvince">Tỉnh/thành phố</label>
                     <select class="select" id="addrProvince" required></select>
                 </div>
                 <div class="field">
-                    <label for="addrWard">Xã, phường hoặc đặc khu</label>
+                    <label for="addrWard">Phường/xã</label>
                     <select class="select" id="addrWard" required disabled></select>
-                    <small id="addrCoverage" aria-live="polite">Chọn tỉnh hoặc thành phố trước.</small>
+                    <small id="addrCoverage" aria-live="polite"></small>
                 </div>
-                <div class="field">
-                    <label for="addrDefault">Đặt làm mặc định</label>
-                    <input type="checkbox" id="addrDefault">
+                <div class="field full">
+                    <label for="addrLine">Địa chỉ cụ thể</label>
+                    <input class="input" id="addrLine" required disabled maxlength="450" placeholder="Số nhà- đường">
                 </div>
+                <label class="row full">
+                    <input type="checkbox" id="addrDefault"> Đặt làm mặc định
+                </label>
             </div>
         </div>
         <div class="modal-footer row-wrap">

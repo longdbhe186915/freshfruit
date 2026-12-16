@@ -83,6 +83,11 @@ class OrderController {
         return service.detail(id);
     }
 
+    @GetMapping("/api/quan-tri/don-hang/{id}/canh-bao-gia-von")
+    Object costWarning(@PathVariable Long id) {
+        return service.costWarning(id);
+    }
+
     @PostMapping("/api/quan-tri/don-hang/{id}/duyet")
     Object approve(@PathVariable Long id, Principal user) {
         service.approve(id, user.getName());

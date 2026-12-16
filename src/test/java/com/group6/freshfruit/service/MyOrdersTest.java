@@ -12,11 +12,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.dto.OrderPreviewRequest;
+import com.group6.freshfruit.dto.PlaceOrderRequest;
+import com.group6.freshfruit.util.TimeUtil;
 import com.group6.freshfruit.repository.ComboRepository;
 import com.group6.freshfruit.repository.AddressRepository;
 import com.group6.freshfruit.repository.OrderRepository;
 import com.group6.freshfruit.repository.CartRepository;
 import com.group6.freshfruit.repository.UserRepository;
+import com.group6.freshfruit.repository.VoucherRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -49,6 +53,59 @@ class MyOrdersTest {
                 mock(VoucherService.class), mock(RewardPointService.class), combos,
                 Clock.systemUTC(), mock(NotificationService.class),
                 BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
+    }
+
+    @Test
+    void canPreviewAndPlaceOrderAt2330VietnamTime() {
+        var cart = mock(CartRepository.class);
+        var addresses = mock(AddressRepository.class);
+        var points = mock(RewardPointService.class);
+        var date = LocalDate.of(2026, 12, 16);
+        var clock = Clock.fixed(date.atTime(23, 30).atZone(TimeUtil.VN).toInstant(), TimeUtil.VN);
+        var checkout = new OrderService(orders, cart, addresses, people, mock(VoucherService.class),
+                points, combos, clock, mock(NotificationService.class), BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
+        var price = BigDecimal.valueOf(50000);
+        when(cart.items(7L)).thenReturn(List.of(Map.of("sku_id", 9L, "so_luong", 1, "gia_hien_tai", price, "con_ban", true)));
+        when(addresses.find(7L, 1L)).thenReturn(Optional.of(Map.of("vung_id", 2L)));
+        when(addresses.zone(2L)).thenReturn(Optional.of(Map.of("phi_ship", BigDecimal.ZERO)));
+        when(points.tinhDiem(7L, price, 0)).thenReturn(new RewardPointService.KetQuaDiem(0, 0, BigDecimal.ZERO, 0, 0));
+        when(orders.lotsFor(9L, date)).thenReturn(List.of(new OrderRepository.LoCon(3L, 1, BigDecimal.ZERO, true)));
+
+        assertEquals(price, checkout.tinhTam(new OrderPreviewRequest(1L, null, 0), EMAIL).tongTien());
+        var stale = new PlaceOrderRequest(1L, "cod", "late-order", null, 0, BigDecimal.valueOf(40000));
+        assertEquals("PRICE_CHANGED", assertThrows(ApiException.class, () -> checkout.place(stale, EMAIL)).code());
+        long id = checkout.place(new PlaceOrderRequest(1L, "cod", "late-order", null, 0, price), EMAIL);
+        verify(orders).insertItem(id, 9L, 1, price, price);
+    }
+
+    @Test
+    void voucherAndPointsApplyAfterThePromotionalPrice() {
+        var cart = mock(CartRepository.class);
+        var addresses = mock(AddressRepository.class);
+        var vouchers = mock(VoucherRepository.class);
+        var points = mock(RewardPointService.class);
+        var date = LocalDate.of(2026, 12, 16);
+        var clock = Clock.fixed(date.atStartOfDay(TimeUtil.VN).toInstant(), TimeUtil.VN);
+        var checkout = new OrderService(orders, cart, addresses, people, new VoucherService(vouchers, people),
+                points, combos, clock, mock(NotificationService.class), BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
+        var sale = BigDecimal.valueOf(40000);
+        var net = BigDecimal.valueOf(36000);
+        when(cart.items(7L)).thenReturn(List.of(Map.of("sku_id", 9L, "so_luong", 1, "gia_goc", BigDecimal.valueOf(50000),
+                "gia_hien_tai", sale, "con_ban", true)));
+        when(addresses.find(7L, 1L)).thenReturn(Optional.of(Map.of("vung_id", 2L)));
+        when(addresses.zone(2L)).thenReturn(Optional.of(Map.of("phi_ship", BigDecimal.ZERO)));
+        when(vouchers.apDungDuoc(21L, 7L)).thenReturn(Optional.of(new VoucherRepository.VoucherApDung(
+                21L, "TEN", "percent", BigDecimal.TEN, null, sale, null, 10, 0, 1, 0)));
+        when(points.tinhDiem(7L, net, 0)).thenReturn(new RewardPointService.KetQuaDiem(0, 0, BigDecimal.ZERO, 0, 0));
+        when(orders.lotsFor(9L, date)).thenReturn(List.of(new OrderRepository.LoCon(3L, 1, BigDecimal.ZERO, true)));
+
+        var preview = checkout.tinhTam(new OrderPreviewRequest(1L, 21L, 0), EMAIL);
+        assertEquals(sale, preview.tamTinh());
+        assertEquals(BigDecimal.valueOf(4000), preview.giamVoucher());
+        assertEquals(net, preview.tongTien());
+        long id = checkout.place(new PlaceOrderRequest(1L, "cod", "promo-order", 21L, 0, sale), EMAIL);
+        verify(vouchers).lockForUse(21L);
+        verify(orders).insertItem(id, 9L, 1, sale, net);
     }
 
     private static Map<String, Object> dong(long id, long userId) {

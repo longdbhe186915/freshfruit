@@ -33,7 +33,12 @@ public class AdminPageController {
 
     @GetMapping("/shop-owner/khuyen-mai")
     String promotions() {
-        return "shop-owner/voucher/khuyen-mai";
+        return "shop-owner/catalog/khuyen-mai";
+    }
+
+    @GetMapping("/shop-owner/voucher")
+    String vouchers() {
+        return "shop-owner/voucher/voucher";
     }
 
     @GetMapping("/shop-owner/doanh-thu")

@@ -2,6 +2,7 @@ package com.group6.freshfruit.service;
 
 import com.group6.freshfruit.repository.UserRepository;
 import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.dto.LowStockRequest;
 import com.group6.freshfruit.dto.StockSlipRequest;
 import com.group6.freshfruit.repository.InventoryRepository;
 import com.group6.freshfruit.repository.InventoryRepository.BienTheKho;
@@ -51,6 +52,45 @@ public class InventoryService {
     @Transactional(readOnly = true)
     public Map<String, Object> overview() {
         return kho.overview();
+    }
+
+    /** Tổng kho (kg) và ngưỡng cảnh báo của từng sản phẩm. */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> productStock() {
+        return kho.productStock();
+    }
+
+    /**
+     * Chi tiết tồn kho một sản phẩm. Tiền bán, giá vốn và lãi chỉ trả cho chủ shop; nhân viên kho chỉ thấy số lượng.
+     * Lãi = doanh thu dòng đơn đã giao trừ giá vốn phiếu xuất; chưa trừ hoàn tiền, không gồm dòng combo (xem báo cáo doanh thu để đối soát).
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> productDetail(long productId, boolean owner) {
+        if (kho.productShop(productId).filter(s -> s == people.shopId()).isEmpty()) throw ApiException.notFound("Không có sản phẩm này.");
+        var variants = kho.variantSales(productId).stream().map(row -> {
+            var v = new LinkedHashMap<>(row);
+            var money = (BigDecimal) v.remove("doanh_thu");
+            var cost = (BigDecimal) v.remove("gia_von");
+            long sold = ((Number) v.get("da_ban")).longValue();
+            if (owner) {
+                v.put("doanh_thu", money);
+                v.put("gia_von", cost);
+                v.put("gia_von_goi", sold == 0 ? null : cost.divide(BigDecimal.valueOf(sold), 0, RoundingMode.HALF_UP));
+                v.put("lai", money.subtract(cost));
+            }
+            return (Map<String, Object>) v;
+        }).toList();
+        return Map.of("san_pham", kho.productStockOf(productId).orElseThrow(() -> ApiException.notFound("Không có sản phẩm này.")),
+                "lo", kho.lotKg(productId), "bien_the", variants, "lo_bien_the", kho.variantLots(productId));
+    }
+
+    /** Chủ shop đặt ngưỡng cảnh báo cho một sản phẩm; null là bỏ ngưỡng. */
+    public void setLowStock(long productId, LowStockRequest form) {
+        long shopId = people.shopId();
+        if (kho.productShop(productId).filter(s -> s == shopId).isEmpty()) {
+            throw ApiException.notFound("Không có sản phẩm này.");
+        }
+        kho.saveLowStockKg(shopId, productId, form.nguong_kg());
     }
 
     @Transactional(readOnly = true)

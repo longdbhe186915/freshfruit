@@ -16,7 +16,8 @@ async function profile(page = 'ho-so') {
         '/api/ho-so': {},
         '/api/gio-hang': { dong: [{ ten: 'Cam', gia_hien_tai: 50000, so_luong: 1 }] },
         '/api/ho-so/tuy-chon-giao-hang': { vung: [] },
-        '/api/ho-so/voucher': [],
+        '/api/ho-so/voucher': [{ id: 21, code: 'CAM', name: 'Cam', status_code: 'active', da_dung: 0,
+            total_quantity: 5, min_order_value: 50000, discount_type_code: 'amount', discount_value: 3000 }],
         '/api/ho-so/diem': { soDu: 0 },
         '/api/dat-hang/ngay-giao?dia_chi_id=7': [],
         '/api/dat-hang/ngay-giao?dia_chi_id=8': [{ ngay: '2027-01-02', chon_duoc: true }],
@@ -29,6 +30,7 @@ async function profile(page = 'ho-so') {
         crypto: { randomUUID: () => 'test' }, document: { addEventListener() {} },
         sessionStorage: { getItem: () => null, removeItem() {} },
         money: String, num: String, esc: String,
+        schedulePriceRefresh(items, refresh) { controls.refreshPrices = refresh; },
         $, Option: class {}, openModal() {}, closeModalFrom() {}, toast() {},
         boDau: (text) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd'),
         fetch: async (url) => ({ ok: true, json: async () => data[url] }),
@@ -46,8 +48,29 @@ async function profile(page = 'ho-so') {
     }
     await new Promise((resolve) => setImmediate(resolve));
     const edit = () => $('#addrList').click({ target: { closest: () => ({ dataset: { addrEdit: '7' } }) } });
-    return { $, controls, requests, edit };
+    return { $, controls, requests, edit, data };
 }
+
+test('Chỉ nhập số nhà và đường sau khi chọn thành phố và phường được giao', async () => {
+    const { $, requests } = await profile();
+    $('#addAddress').click();
+    assert.equal($('#addrWard').disabled, true);
+    assert.equal($('#addrLine').disabled, true);
+    $('#addrProvince').value = '1';
+    $('#addrProvince').change();
+    assert.equal($('#addrWard').disabled, false);
+    assert.equal($('#addrLine').disabled, true);
+    assert.equal($('#addrSubmit').disabled, true);
+    $('#addrWard').value = '4';
+    $('#addrWard').change();
+    assert.equal($('#addrLine').disabled, false);
+    $('#addrProvince').value = '79';
+    $('#addrProvince').change();
+    assert.equal($('#addrWard').value, '');
+    assert.equal($('#addrLine').disabled, true);
+    await $('#addrForm').submit({ preventDefault() {} });
+    assert.equal(requests.length, 0);
+});
 
 test('Thanh toán chọn địa chỉ vừa thêm và tính lại phí với voucher đã chọn', async () => {
     const { $, requests } = await profile('thanh-toan');
@@ -61,6 +84,7 @@ test('Thanh toán chọn địa chỉ vừa thêm và tính lại phí với vou
     $('#addrProvince').value = '1';
     $('#addrProvince').change();
     $('#addrWard').value = '4';
+    $('#addrWard').change();
     assert.equal($('#addrSubmit').disabled, false);
     $('#addrName').value = 'Lan';
     $('#addrPhone').value = '0912345678';
@@ -76,6 +100,17 @@ test('Thanh toán chọn địa chỉ vừa thêm và tính lại phí với vou
     assert.equal(requests[1].url, '/api/dat-hang/tinh-tam');
     assert.equal(requests[1].body.dia_chi_id, 8);
     assert.equal(requests[1].body.voucher_id, 21);
+});
+
+test('Khi hết khuyến mãi, thanh toán cập nhật giá và tính lại với voucher đang chọn', async () => {
+    const { $, controls, requests, data } = await profile('thanh-toan');
+    $('#ckVoucher').value = '21';
+    data['/api/gio-hang'].dong[0].gia_hien_tai = 65000;
+    await controls.refreshPrices();
+    assert.match($('#ckVoucher').innerHTML, /value="21"/);
+    assert.equal($('#ckSubtotal').textContent, '65000');
+    assert.equal(requests.at(-1).body.voucher_id, 21);
+    assert.equal(requests.at(-1).body.dia_chi_id, 7);
 });
 
 test('Chỉ cho xóa khi sửa và đã xác nhận đúng địa chỉ', async () => {
@@ -120,6 +155,7 @@ test('Thêm địa chỉ cần tên đường kể cả khi đã chọn phườn
     $('#addrProvince').value = '1';
     $('#addrProvince').change();
     $('#addrWard').value = '4';
+    $('#addrWard').change();
     $('#addrLine').value = '12';
     await $('#addrForm').submit({ preventDefault() {} });
     assert.equal(requests.length, 0);

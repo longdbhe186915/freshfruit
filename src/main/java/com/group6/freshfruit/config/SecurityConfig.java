@@ -82,6 +82,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/quan-tri/hoan-tien", "/api/quan-tri/hoan-tien/**").hasRole("SHOP_OWNER")
                 .requestMatchers("/api/quan-tri/doanh-thu", "/api/quan-tri/doanh-thu/**").hasRole("SHOP_OWNER")
                 .requestMatchers(HttpMethod.GET,"/api/don-hang/*/hoan-tien").hasRole("CUSTOMER")
+                .requestMatchers(HttpMethod.GET, "/api/quan-tri/don-hang/*/canh-bao-gia-von").hasRole("SHOP_OWNER")
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/**").hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF")
                 // Nhập hàng: chủ shop quyết định (POST phiếu mua, PUT link hợp đồng rơi xuống luật chủ shop cuối danh sách);
                 // nhân viên kho chỉ thực hiện: kiểm chất lượng từng dòng. Phiếu kho (hao hụt, hủy, điều chỉnh) chỉ nhân viên lập; chủ shop chỉ xem.

@@ -80,7 +80,7 @@ public class AddressService {
     private ResolvedAddress resolve(AddressRequest form) {
         var line = form.dia_chi().trim();
         if (!hasAddressDetails(line)) {
-            throw ApiException.invalid("dia_chi", "Nhập cả số nhà và tên đường (ví dụ: 12 Phố Huế) hoặc tên thôn, xóm.");
+            throw ApiException.invalid("dia_chi", "Nhập số nhà và tên đường hoặc tên thôn, xóm.");
         }
         if (form.tinh_ma() != null || form.xa_ma() != null) {
             var ward = DeliveryAddressCatalog.requireWard(form.tinh_ma(), form.xa_ma(), addresses.zones());

@@ -15,14 +15,18 @@
     <p class="mt-24"><a th:href="@{/san-pham}" class="btn btn-ghost">Quay lại danh sách</a></p>
 
     <section class="detail-grid mt-16" id="detailRoot" aria-busy="true">
-        <div class="detail-gallery">
-            <img id="detailImage" alt="" hidden>
-        </div>
+        <div class="detail-gallery"></div>
         <div class="detail-info">
             <span class="badge badge-success" id="detailCategory" hidden></span>
             <h1 class="mt-16" id="detailName">Đang tải sản phẩm...</h1>
             <div class="muted" id="detailMeta"></div>
+            <section class="mt-16" aria-labelledby="detailInfoHeading">
+                <h2 id="detailInfoHeading">Mô tả sản phẩm</h2>
+                <p id="detailDesc" class="product-description">Đang tải mô tả...</p>
+                <p id="detailSeasons" class="mt-16 muted" hidden></p>
+            </section>
             <div class="price" id="detailPrice"></div>
+            <div id="detailVariants" class="mt-16" hidden></div>
             <p id="detailStock" class="mt-16" aria-live="polite"></p>
 
             <div class="row row-wrap row-lg buy-row">
@@ -34,13 +38,6 @@
                 <button class="btn btn-primary" id="detailAdd" type="button" disabled>Thêm vào giỏ</button>
                 <a th:href="@{/gio-hang}" class="btn btn-outline">Xem giỏ hàng</a>
             </div>
-
-            <section class="card card-body mt-16" aria-labelledby="detailInfoHeading">
-                <h2 id="detailInfoHeading">Thông tin sản phẩm</h2>
-                <p class="mt-16"><strong>Mô tả sản phẩm</strong></p>
-                <p id="detailDesc" class="product-description muted">Đang tải mô tả...</p>
-                <p id="detailSeasons" class="mt-16 muted" hidden></p>
-            </section>
         </div>
     </section>
 
@@ -53,7 +50,7 @@
     <section class="card mt-24">
         <div class="card-header">
             <h2>Mã giảm giá đang phát</h2>
-            <a th:href="@{/kho-voucher}" class="btn btn-outline btn-sm">Inventory voucher của tôi</a>
+            <a th:href="@{/kho-voucher}" class="btn btn-outline btn-sm">Kho voucher của tôi</a>
         </div>
         <div class="card-body"><div class="voucher-grid" data-voucher-strip></div></div>
     </section>

@@ -36,7 +36,41 @@ test('Khách mở chi tiết combo từ trang chủ và vẫn cần đăng nhậ
     assert.deepEqual(opened, ['loginModal']);
 });
 
-async function openProduct(description, selectedId = 1, detail = {}) {
+async function openCombo(anh, detail) {
+    const combo = { id: 19, ten: 'Cam & táo', anh, gia: 75000, so_luong_con_ban: 3,
+        han_gan_nhat: '2027-04-18', so_thanh_phan: 1,
+        thanh_phan: [{ ten_san_pham: 'Cam', so_luong_trong_combo: 2, so_luong: 500, don_vi: 'g' }] };
+    const host = { dataset: { comboDetail: '19' }, addEventListener() {} };
+    const target = detail ? '[data-combo-detail]' : '[data-combo-list]';
+    const document = {
+        body: { dataset: {} }, addEventListener() {}, getElementById: () => null, querySelectorAll: () => [],
+        querySelector: (sel) => sel === target || sel === '[data-combo-strip]' ? host : null
+    };
+    const context = vm.createContext({
+        document, MutationObserver: class { observe() {} },
+        fetch: async (url) => ({ ok: true, json: async () => url === '/api/combo/19' ? combo : [combo] })
+    });
+    for (const script of ['shared/ui.js', 'demo/cua-hang.js', 'customer/combo-cong-khai.js']) {
+        vm.runInContext(readFileSync(join(__dirname, '../../main/resources/static/js', script), 'utf8'), context);
+    }
+    await new Promise(setImmediate);
+    return host.innerHTML;
+}
+
+test('Danh sách và chi tiết combo hiện ảnh riêng hoặc ô Chưa có ảnh', async () => {
+    for (const detail of [true, false]) {
+        const html = await openCombo('/uploads/combo.jpg', detail);
+        assert.match(html, /<img src="\/uploads\/combo.jpg" alt="Cam &amp; táo"/);
+        assert.doesNotMatch(html, /Hạn gần nhất|2027|Chưa có ảnh/);
+        assert.match(html, /data-combo-add="19"/);
+        if (detail) assert.match(html, /Hàng tồn kho: 3 combo/);
+        const missing = await openCombo(null, detail);
+        assert.match(missing, /Chưa có ảnh/);
+        assert.doesNotMatch(missing, /<img/);
+    }
+});
+
+async function openProduct(description, selectedId = 1, detail = {}, search = '') {
     const scripts = join(__dirname, '../../main/resources/static/js');
     const elements = new Map();
     const products = [
@@ -73,7 +107,7 @@ async function openProduct(description, selectedId = 1, detail = {}) {
     };
     const context = vm.createContext({
         document,
-        setInterval() {}, setTimeout() {}, clearTimeout() {}, location: new URL("https://shop.test/san-pham/" + selectedId), URLSearchParams,
+        setTimeout() {}, clearTimeout() {}, location: new URL("https://shop.test/san-pham/" + selectedId + search), URLSearchParams,
         MutationObserver: class { observe() {} },
         postJson: async (url, data) => { elements.set('cartRequest', { url, ...data }); },
         fetch: async (url) => ({
@@ -90,6 +124,46 @@ async function openProduct(description, selectedId = 1, detail = {}) {
     await vm.runInContext('toast = () => {}; initProductDetail()', context);
     return elements;
 }
+
+test('Ảnh sản phẩm hiện ngay trong chi tiết, thiếu ảnh thì hiện ô thay thế', async () => {
+    const withPhoto = await openProduct('', 1, { anh: '/images/catalog/dau.jpg' });
+    const html = withPhoto.get('.detail-gallery').innerHTML;
+    assert.match(html, /<img src="\/images\/catalog\/dau.jpg" alt="Dâu tây"/);
+    assert.doesNotMatch(html, /hidden|loading="lazy"/);
+    const missing = await openProduct('');
+    assert.match(missing.get('.detail-gallery').innerHTML, /Chưa có ảnh/);
+});
+
+test('Liên kết khuyến mãi mở và thêm đúng quy cách, kể cả khi có quy cách rẻ hơn', async () => {
+    const elements = await openProduct('Dâu chín', 1, {
+        bien_the: [
+            { sku_id: 42, quy_cach: '1 kg', gia: 50000, ton_kha_dung: 8 },
+            { sku_id: 43, quy_cach: '2 kg', gia: 80000, gia_goc: 95000, ton_kha_dung: 3,
+                ket_thuc_khuyen_mai: new Date(Date.now() + 60000).toISOString() }
+        ]
+    }, '?sku=43');
+    assert.match(elements.get('#detailPrice').innerHTML, /80.000 đ<\/strong><s>95.000 đ<\/s>/);
+    assert.match(elements.get('#detailPrice').innerHTML, /Đến hết \d{2}:\d{2} ngày \d{2}\/\d{2}\/\d{4}/);
+    assert.equal(elements.get('#detailStock').textContent, 'Hàng tồn kho: 3');
+    await elements.get('#detailAdd').click();
+    assert.equal(elements.get('cartRequest').sku_id, 43);
+});
+
+test('Đổi quy cách cập nhật tồn và giới hạn mua, không hiện hạn dùng', async () => {
+    const elements = await openProduct('', 1, {
+        bien_the: [
+            { sku_id: 42, quy_cach: '1 kg', gia: 50000, ton_kha_dung: 8 },
+            { sku_id: 43, quy_cach: '2 kg', gia: 95000, ton_kha_dung: 3, han_gan_nhat: '2027-04-18' }
+        ]
+    });
+    const variants = elements.get('#detailVariants');
+    assert.equal(variants.hidden, false);
+    variants.click({ target: { closest: () => ({ dataset: { detailSku: '43' } }) } });
+    assert.equal(elements.get('#detailStock').textContent, 'Hàng tồn kho: 3');
+    assert.equal(elements.get('#detailQty').max, '3');
+    assert.equal(elements.get('#detailPrice').textContent, '95.000 đ /2 kg');
+    assert.doesNotMatch(variants.innerHTML, /Hạn|2027|tồn kho/);
+});
 
 test('Hiện mô tả DB và ưu tiên dâu tây cùng loại dù khác danh mục', async () => {
     const elements = await openProduct('Dâu tây tươi\nĐóng hộp 500 g');
@@ -126,7 +200,7 @@ test('Hiện thông báo khi DB chưa có mô tả', async () => {
     assert.equal(elements.get('#detailDesc').textContent, 'Sản phẩm chưa có mô tả.');
 });
 
-test('Dùng giá, tồn, hạn và mã thêm giỏ của cùng SKU mà API chọn', async () => {
+test('Dùng giá, tồn và mã thêm giỏ của cùng SKU, ẩn hạn dùng và bỏ tồn lặp', async () => {
     const elements = await openProduct('Dâu tươi', 1, {
         sku_id: 82, gia: 87300, quy_cach: '350 g', het_hang: false,
         bien_the: [
@@ -135,7 +209,8 @@ test('Dùng giá, tồn, hạn và mã thêm giỏ của cùng SKU mà API chọ
         ]
     });
     assert.equal(elements.get('#detailPrice').textContent, '87.300 đ /350 g');
-    assert.equal(elements.get('#detailStock').textContent, 'Còn 64 gói · Hạn gần nhất: 18/4/2027');
+    assert.equal(elements.get('#detailStock').textContent, 'Hàng tồn kho: 64');
+    assert.doesNotMatch(elements.get('#detailVariants').innerHTML, /Hạn|2027|gói|tồn kho|stock-badge/);
     assert.equal(elements.get('#detailAdd').disabled, false);
     elements.get('#detailQty').value = 80;
     await elements.get('#detailAdd').click();
@@ -147,6 +222,7 @@ test('Tồn bằng 0 khóa mua và không hiện hạn của lô hết hàng', a
         het_hang: true, bien_the: [{ sku_id: 42, so_luong_con_ban: 0, han_gan_nhat: null }]
     });
     assert.equal(elements.get('#detailStock').textContent, 'Hết hàng');
+    assert.equal(elements.get('#detailVariants').hidden, true);
     assert.equal(elements.get('#detailAdd').disabled, true);
     assert.equal(elements.get('#detailQty').disabled, true);
 });

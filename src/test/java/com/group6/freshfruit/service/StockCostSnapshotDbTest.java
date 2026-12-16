@@ -78,6 +78,8 @@ class StockCostSnapshotDbTest {
         Long product = products.save(null, new ProductRequest("Nho " + suffix, "", category, plant, List.of()));
         Long sku500g = variants.create(product, new BigDecimal("500"), "g", null, null);
         Long sku1kg = variants.create(product, BigDecimal.ONE, "kg", null, null);
+        variants.setSelling(sku500g, true);
+        variants.setSelling(sku1kg, true);
         variants.setPrice(sku500g, new BigDecimal("70000"), owner);
         variants.setPrice(sku1kg, new BigDecimal("130000"), owner);
         variants.setSelling(sku500g, true);

@@ -129,6 +129,8 @@ public class OrderService {
 
         // Tính tiền hàng từ giá hiện hành và kiểm từng dòng còn bán, đủ tồn; phí ship theo giỏ lúc đặt.
         BigDecimal subtotal = subtotal(items);
+        if (form.tam_tinh() != null && form.tam_tinh().compareTo(subtotal) != 0)
+            throw ApiException.conflictCode("PRICE_CHANGED", "Giá sản phẩm đã thay đổi. Vui lòng kiểm tra lại tổng tiền.");
         TienDon tien = tinhTien(userId, items, subtotal, phiShip(zone, subtotal, userId), form.voucher_id(), form.diem());
 
         boolean online = "online".equals(form.phuong_thuc());
@@ -365,6 +367,39 @@ public class OrderService {
                 .map(tp -> Map.<String, Object>of("ten", tp.tenSanPham(), "sku", tp.sku(), "so_luong", tp.soLuongTrongCombo() * soCombo))
                 .toList());
         return out;
+    }
+
+    /**
+     * Cảnh báo trước khi duyệt: biến thể nào của đơn có ít nhất một lô giá vốn gói vượt giá vốn tối đa đã đặt.
+     * Chỉ để chủ shop cân nhắc; duyệt đơn không bị chặn. Rỗng nghĩa là không có gì phải cảnh báo.
+     */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> costWarning(long id) {
+        orders.status(id).orElseThrow(() -> ApiException.notFound("Không có đơn này."));
+        var byVariant = new LinkedHashMap<Object, Map<String, Object>>();
+        for (var row : orders.costCeilingLines(id)) {
+            var cost = (BigDecimal) row.get("gia_von_goi");
+            var ceilingKg = (BigDecimal) row.get("gia_tran");
+            var packQty = (BigDecimal) row.get("so_luong");
+            // Trần đặt theo kg; đổi ra một gói để so với giá vốn gói đã ghi, và ra đơn vị của biến thể (kg hoặc g) để hiển thị.
+            boolean over = cost.compareTo(ceilingKg.multiply((BigDecimal) row.get("kg_moi_goi")).setScale(2, java.math.RoundingMode.HALF_UP)) > 0;
+            var entry = byVariant.computeIfAbsent(row.get("variant_id"), k -> {
+                var e = new LinkedHashMap<String, Object>();
+                e.put("sku", row.get("sku"));
+                e.put("ten_san_pham", row.get("ten_san_pham"));
+                e.put("quy_cach", packQty.stripTrailingZeros().toPlainString() + " " + row.get("don_vi"));
+                e.put("don_vi_gia", row.get("don_vi"));
+                e.put("gia_tran", ceilingKg.multiply((BigDecimal) row.get("he_so")).stripTrailingZeros());
+                e.put("lo", new java.util.ArrayList<Map<String, Object>>());
+                return e;
+            });
+            @SuppressWarnings("unchecked")
+            var lots = (List<Map<String, Object>>) entry.get("lo");
+            lots.add(Map.of("ma_lo", row.get("ma_lo"), "so_goi", row.get("so_goi"),
+                    "gia_von", cost.divide(packQty, 2, java.math.RoundingMode.HALF_UP).stripTrailingZeros(), "vuot", over));
+        }
+        return byVariant.values().stream()
+                .filter(e -> ((List<?>) e.get("lo")).stream().anyMatch(l -> (Boolean) ((Map<?, ?>) l).get("vuot"))).toList();
     }
 
     public void approve(long id, String email) {

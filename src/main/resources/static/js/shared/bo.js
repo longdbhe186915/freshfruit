@@ -140,8 +140,14 @@ const BO = (() => {
         $$('[data-err]', root).forEach((e) => e.remove());
         $$('.invalid', root).forEach((e) => e.classList.remove('invalid'));
     }
+    // Lỗi chung luôn hiện thành dải ở đầu vùng chứa (form, hộp thoại hoặc thẻ), không chèn cạnh nút hay ô nhập làm lệch bố cục.
+    function banner(host, message) {
+        $$(':scope > .callout[data-err]', host).forEach((e) => e.remove());
+        host.insertAdjacentHTML('afterbegin', `<div class="callout danger" data-err role="alert">${esc(message)}</div>`);
+        host.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
     function showError(anchor, message) {
-        anchor.insertAdjacentHTML('afterend', `<div class="small text-danger" data-err role="alert">${esc(message)}</div>`);
+        banner(anchor.closest('form,.modal-body,.card') ?? $('#boApp'), message);
     }
     function fieldError(root, name, message) {
         const box = name && $(`[data-field="${CSS.escape(name)}"]`, root);
@@ -152,13 +158,11 @@ const BO = (() => {
         return true;
     }
     function serverError(root, e, anchor) {
-        if (!fieldError(root, e.data?.field, e.message)) showError(anchor, e.message);
+        if (!fieldError(root, e.data?.field, e.message)) banner(root, e.message);
     }
     // Lỗi chung của cả form (không thuộc ô nào) hiện ở đầu form để người dùng thấy ngay, không nằm dưới nút Lưu.
     function topError(form, e) {
-        if (fieldError(form, e.data?.field, e.message)) return;
-        form.insertAdjacentHTML('afterbegin', `<div class="callout danger" data-err role="alert">${esc(e.message)}</div>`);
-        form.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        if (!fieldError(form, e.data?.field, e.message)) banner(form, e.message);
     }
 
     // Kiểm tra theo required / min / max của ô nhập, báo tiếng Việt.
@@ -225,11 +229,9 @@ const BO = (() => {
             try { await handlers[b.dataset.act](b.dataset.id, b); }
             catch (err) {
                 if (!(err.status >= 0)) console.error(err);
-                // Nút trong bảng: lỗi hiện thành dải trên đầu trang, không chèn vào ô thao tác làm vỡ hàng.
-                if (b.closest('.cell-actions')) {
-                    root.insertAdjacentHTML('afterbegin', `<div class="callout danger" data-top-err role="alert">${esc(err.message)}</div>`);
-                    root.scrollIntoView({ block: 'start' });
-                } else showError(b, err.message);
+                // Lỗi của mọi nút hiện thành dải trên đầu trang, không chèn cạnh nút làm vỡ hàng hay ô.
+                root.insertAdjacentHTML('afterbegin', `<div class="callout danger" data-top-err role="alert">${esc(err.message)}</div>`);
+                root.scrollIntoView({ block: 'start' });
             }
             b.disabled = false;
         });

@@ -46,6 +46,25 @@
         drawSummary();
     }
 
+    let quoteVersion = 0;
+    async function refreshPrices() {
+        ++quoteVersion;
+        $('#placeOrder').disabled = true;
+        try {
+            const response = await fetch('/api/gio-hang');
+            if (!response.ok) throw new Error();
+            const next = (await response.json()).dong;
+            const voucher = selectedVoucher();
+            items = next;
+            drawVouchers();
+            if (voucher) $('#ckVoucher').value = String(voucher);
+            drawSummary();
+            toast('Giá sản phẩm đã cập nhật. Vui lòng kiểm tra lại tổng tiền.');
+        } catch {
+            toast('Không cập nhật được giá. Vui lòng tải lại trang.', 'error');
+        }
+    }
+
     function drawAddresses() {
         $('#addrList').innerHTML = addresses.length ? addresses.map((a) => `
             <label class="ord-choice">
@@ -91,6 +110,7 @@
 
     // Con số hiển thị luôn lấy từ /api/dat-hang/tinh-tam; khi chưa có (chưa chọn địa chỉ) thì ước tính tại chỗ.
     function drawSummary() {
+        schedulePriceRefresh(items, refreshPrices);
         const zone = zoneOf(addresses.find((a) => a.id === selectedAddress));
         zoneOff = false;
         $('#ckZoneNotice').hidden = true;
@@ -130,14 +150,15 @@
     async function refreshQuote() {
         if (!selectedAddress || !items.length) return;
         const forAddress = selectedAddress;
+        const version = ++quoteVersion;
         try {
             const quote = await postJson('/api/dat-hang/tinh-tam', {
                 dia_chi_id: forAddress, voucher_id: selectedVoucher(), diem_su_dung: selectedPoints()
             });
-            if (forAddress !== selectedAddress) return;
+            if (version !== quoteVersion || forAddress !== selectedAddress) return;
             showQuote(quote);
         } catch (err) {
-            if (forAddress !== selectedAddress) return;
+            if (version !== quoteVersion || forAddress !== selectedAddress) return;
             if (err.data?.field === 'dia_chi_id') return zoneClosed();
             // Voucher/điểm không hợp lệ: bỏ chọn để khách chọn lại, không chặn việc xem đơn.
             toast(err.message, 'error');
@@ -177,6 +198,7 @@
             const online = $('input[name="pay"]:checked').value === 'online';
             const order = await postJson('/api/don-hang', {
                 dia_chi_id: selectedAddress,
+                tam_tinh: items.reduce((sum, item) => sum + Number(item.gia_hien_tai) * item.so_luong, 0),
                 phuong_thuc: $('input[name="pay"]:checked').value, khoa_chong_trung: idempotencyKey,
                 voucher_id: selectedVoucher(), diem_su_dung: selectedPoints()
             });
@@ -188,6 +210,7 @@
                 location.href = `/don-hang-cua-toi/${order.id}`;
             }
         } catch (err) {
+            if (err.data?.errorCode === 'PRICE_CHANGED') return refreshPrices();
             button.disabled = false;
             if (err.data?.field === 'dia_chi_id') return zoneClosed();
             toast(err.message, 'error');

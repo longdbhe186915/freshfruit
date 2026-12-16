@@ -21,6 +21,7 @@ public class ManagementPageController {
             entry("nhap-hang", "shop-owner/purchase/nhap-hang"),
             entry("lo", "shop-owner/inventory/lo"),
             entry("ton-kho", "shop-owner/inventory/ton-kho"),
+            entry("chi-tiet-ton-kho", "shop-owner/inventory/chi-tiet-ton-kho"),
             entry("phieu-kho", "shop-owner/inventory/phieu-kho"),
             entry("combo", "shop-owner/catalog/combo"),
             entry("chien-dich", "shop-owner/catalog/chien-dich"),
@@ -32,6 +33,7 @@ public class ManagementPageController {
             entry("nhap-hang", "staff/purchase/nhap-hang"),
             entry("lo", "staff/inventory/lo"),
             entry("ton-kho", "staff/inventory/ton-kho"),
+            entry("chi-tiet-ton-kho", "staff/inventory/chi-tiet-ton-kho"),
             entry("xuat-kho", "staff/inventory/xuat-kho"),
             entry("phieu-kho", "staff/inventory/phieu-kho"),
             entry("hoan-hang", "staff/inventory/hoan-hang"));

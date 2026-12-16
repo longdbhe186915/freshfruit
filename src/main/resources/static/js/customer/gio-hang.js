@@ -19,6 +19,10 @@
         if (!res?.ok) return toast('Không tải được giỏ hàng. Vui lòng tải lại trang.', 'error');
         const gio = await res.json();
         items = gio.dong;
+        schedulePriceRefresh(items, () => {
+            toast('Khuyến mãi đã kết thúc. Giỏ hàng đang cập nhật giá.');
+            load();
+        });
         draw();
         updateCartBadge();
         if (gio.can_hoi_gop) {
@@ -41,7 +45,7 @@
                 ${thumb(l)}
                 <div class="cart-info">
                     <strong class="cart-name">${esc(l.ten)}</strong>
-                    <span class="small muted">${l.combo_id != null ? 'Combo' : `${esc(l.so_luong_quy_cach)} ${esc(l.don_vi)}`} · ${money(priceOf(l))}${doiGia ? ` <s>${money(l.gia_luc_them)}</s>` : ''}</span>
+                    <span class="small muted">${l.combo_id != null ? 'Combo' : `${esc(l.so_luong_quy_cach)} ${esc(l.don_vi)}`} · ${money(priceOf(l))}${l.gia_goc != null || doiGia ? ` <s>${money(l.gia_goc ?? l.gia_luc_them)}</s>` : ''}</span>
                     ${!l.con_ban ? '<span class="ord-tag ord-tag-danger">Đã ngừng bán</span>' : l.so_luong > l.ton_kha_dung ? `<span class="ord-tag ord-tag-warning">Còn ${l.ton_kha_dung}</span>` : ''}
                 </div>
                 <div class="qty-input qty-input-sm">

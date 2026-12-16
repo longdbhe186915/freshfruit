@@ -11,23 +11,35 @@
 <head th:replace="~{layout/customer :: head('Hồ sơ cá nhân')}"></head>
 <body data-page="profile">
 <header th:replace="~{layout/customer :: header('')}"></header>
-<main class="container">
-    <div class="page-head mt-24"><div><h1>Tài khoản của tôi</h1><p class="muted">Quản lý hồ sơ và thông tin nhận hàng.</p></div><a th:href="@{/}" class="btn btn-ghost">Về trang chủ</a></div>
+<main class="container profile-panel">
+    <div class="page-head mt-24">
+        <h1>Hồ sơ cá nhân</h1>
+        <a th:href="@{/}" class="btn btn-ghost btn-sm">Về trang chủ</a>
+    </div>
     <div class="stack">
-        <section class="card"><div class="card-header"><h2>Thông tin cá nhân</h2><span class="badge badge-info">Email không thể thay đổi</span></div>
-            <div class="card-body"><form class="form-grid">
-                <div class="field"><label for="profileName">Họ và tên</label><input class="input" id="profileName"></div>
-                <div class="field"><label for="profilePhone">Số điện thoại</label><input class="input" id="profilePhone"></div>
-                <div class="field full"><label for="profileEmail">Email</label><input class="input" id="profileEmail" readonly></div>
-                <div class="full"><button class="btn btn-primary" id="profileSave" type="button">Lưu thay đổi</button></div>
-            </form></div>
+        <section class="card card-body" aria-label="Thông tin cá nhân">
+            <form class="form-grid">
+                <div class="field">
+                    <label for="profileName">Họ và tên</label>
+                    <input class="input" id="profileName" autocomplete="name">
+                </div>
+                <div class="field">
+                    <label for="profilePhone">Số điện thoại</label>
+                    <input class="input" id="profilePhone" type="tel" autocomplete="tel">
+                </div>
+                <div class="field">
+                    <label for="profileEmail">Email <span class="muted small">(chỉ đọc)</span></label>
+                    <input class="input" id="profileEmail" type="email" readonly>
+                </div>
+                <button class="btn btn-primary" id="profileSave" type="button">Lưu thay đổi</button>
+            </form>
         </section>
         <section class="card" id="dia-chi">
             <div class="card-header"><h2>Địa chỉ nhận hàng</h2><button class="btn btn-outline btn-sm" type="button" id="addAddress">Thêm địa chỉ</button></div>
             <div class="card-body" id="addrList"><p class="muted">Đang tải địa chỉ...</p></div>
         </section>
-        <section class="card" id="doi-mat-khau">
-            <div class="card-header"><h2>Đổi mật khẩu</h2></div>
+        <details class="card" id="doi-mat-khau">
+            <summary>Đổi mật khẩu</summary>
             <div class="card-body"><form class="form-grid">
                 <div class="field password-field">
                     <label for="currentPassword">Mật khẩu hiện tại</label>
@@ -52,7 +64,7 @@
                 </div>
                 <div class="full"><button class="btn btn-outline" id="passwordSave" type="button">Cập nhật mật khẩu</button></div>
             </form></div>
-        </section>
+        </details>
     </div>
 </main>
 

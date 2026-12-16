@@ -27,6 +27,7 @@ async function profile(page = 'ho-so') {
     };
     const context = vm.createContext({
         crypto: { randomUUID: () => 'test' }, document: { addEventListener() {} },
+        sessionStorage: { getItem: () => null, removeItem() {} },
         money: String, num: String, esc: String,
         $, Option: class {}, openModal() {}, closeModalFrom() {}, toast() {},
         boDau: (text) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd'),
@@ -48,7 +49,7 @@ async function profile(page = 'ho-so') {
     return { $, controls, requests, edit };
 }
 
-test('Thanh toán chọn địa chỉ vừa thêm, cập nhật ngày giao và tính lại phí với voucher đã chọn', async () => {
+test('Thanh toán chọn địa chỉ vừa thêm và tính lại phí với voucher đã chọn', async () => {
     const { $, requests } = await profile('thanh-toan');
     requests.length = 0;
     $('#ckVoucher').value = '21';
@@ -72,7 +73,6 @@ test('Thanh toán chọn địa chỉ vừa thêm, cập nhật ngày giao và t
     assert.equal(requests[0].body.tinh_ma, '1');
     assert.equal(requests[0].body.xa_ma, '4');
     assert.match($('#addrList').innerHTML, /value="8" checked/);
-    assert.match($('#ckDates').innerHTML, /2027-01-02/);
     assert.equal(requests[1].url, '/api/dat-hang/tinh-tam');
     assert.equal(requests[1].body.dia_chi_id, 8);
     assert.equal(requests[1].body.voucher_id, 21);

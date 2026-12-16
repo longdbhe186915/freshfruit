@@ -1,22 +1,23 @@
 <!DOCTYPE html>
 <!--/*
-  LUỒNG: GET /thanh-toan/gia-lap?ma=
+  LUỒNG: GET /thanh-toan/vnpay?ma=
     -> OrderPageController (chỉ trả view)
-    -> templates/customer/payment/cong-gia-lap.html
+    -> templates/customer/payment/cong-gia-lap.html (tên file giữ từ bản mô phỏng cũ)
     -> JS: customer/cong-gia-lap.js
-  JS gọi: GET /api/thanh-toan/ket-qua?ma= (đọc số tiền, đơn), POST /api/thanh-toan/gia-lap/{ma} {ket_qua}
-  Dữ liệu: THẬT (payment_transactions, orders). Cổng FreshFruit Pay là MÔ PHỎNG, không trừ tiền thật.
+  JS gọi: GET /api/thanh-toan/ket-qua?ma= (đọc số tiền, đơn), POST /api/thanh-toan/vnpay/{ma} (lấy URL VNPay đã ký),
+          POST /api/don-hang/{id}/huy {ly_do} (nút "Hủy thanh toán": hỏi lại trên trang rồi hủy đơn, mở chi tiết đơn)
+  Dữ liệu: THẬT (payment_transactions, orders). Thanh toán qua cổng VNPay (sandbox hoặc thật theo cấu hình).
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout/customer :: head('FreshFruit Pay (mô phỏng)')}"></head>
+<head th:replace="~{layout/customer :: head('Thanh toán VNPay')}"></head>
 <body>
 <header th:replace="~{layout/customer :: header('orders')}"></header>
 
 <main class="container">
     <div class="page-head mt-24">
         <div>
-            <h1>FreshFruit Pay (mô phỏng)</h1>
-            <p class="muted">Đây là cổng thanh toán mô phỏng để thử luồng đặt hàng. Không trừ tiền thật.</p>
+            <h1>Thanh toán VNPay</h1>
+            <p class="muted">Bạn sẽ được chuyển sang VNPay để hoàn tất thanh toán.</p>
         </div>
     </div>
     <div id="gatewayRoot" class="narrow"><p class="muted">Đang tải giao dịch...</p></div>
@@ -24,6 +25,7 @@
 
 <footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
+<script th:src="@{/js/shared/don-hang-ui.js}"></script>
 <script th:src="@{/js/customer/cong-gia-lap.js}"></script>
 </body>
 </html>

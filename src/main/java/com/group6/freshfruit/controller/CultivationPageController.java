@@ -14,7 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class CultivationPageController {
 
     private static final Map<String, String> FARM_OWNER = Map.ofEntries(
-            entry("tien-do", "farm-owner/season/tien-do"),
+            entry("tien-do", "redirect:/farm-owner/mua-vu"),
             entry("mua-vu", "farm-owner/season/mua-vu"),
             entry("nha-kinh", "farm-owner/catalog/nha-kinh"),
             entry("giong-cay", "farm-owner/catalog/giong-cay"),
@@ -24,10 +24,10 @@ public class CultivationPageController {
             entry("lo-thu-hoach", "farm-owner/harvest/lo-thu-hoach"));
 
     private static final Map<String, String> FIELD_STAFF = Map.ofEntries(
-            entry("tien-do", "field-staff/season/tien-do"),
+            entry("tien-do", "redirect:/field-staff/mua-vu"),
             entry("mua-vu", "field-staff/season/mua-vu"),
             entry("nhat-ky", "field-staff/diary/nhat-ky"),
-            entry("tinh-trang", "field-staff/diary/tinh-trang"),
+            entry("tinh-trang", "redirect:/field-staff/mua-vu"),
             entry("su-co", "field-staff/incident/su-co"),
             entry("de-xuat", "field-staff/harvest/de-xuat"),
             entry("lo-thu-hoach", "field-staff/harvest/lo-thu-hoach"));

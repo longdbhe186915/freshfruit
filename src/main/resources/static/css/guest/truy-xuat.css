@@ -16,3 +16,20 @@ li::before { content: ''; position: absolute; top: 5px; left: -7px; border-radiu
 time { font-size: 13px; color: #557165; }
 h3 { font-size: 17px; margin: 3px 0; }
 li p { color: #40594d; }
+
+main img { width: min(44%, 190px); aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; margin: 10px 8px 0 0; cursor: zoom-in; }
+dialog { margin: auto; padding: 16px; border: none; border-radius: 16px; }
+dialog::backdrop { background: #061a16bc; }
+dialog img { display: block; max-width: 86vw; max-height: 76vh; object-fit: contain; margin-top: 12px; }
+.evidence { text-align: center; }
+.evidence canvas { width: 150px; max-width: 100%; }
+@media print {
+    .private, button, dialog, #printTrace { display: none !important; }
+    main { width: 100%; }
+    header, header p, dt { color: black; background: white; }
+    li, .evidence { break-inside: avoid; }
+}
+
+details summary { cursor: pointer; font-weight: 650; padding: 4px 0; }
+details article { padding-block: 8px; }
+dialog .row { justify-content: space-between; align-items: center; margin-top: 10px; }

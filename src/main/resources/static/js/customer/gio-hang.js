@@ -2,17 +2,22 @@
 /*
  * Màn giỏ hàng (templates/customer/cart/gio-hang.html).
  * LUỒNG: trang tải -> GET /api/gio-hang (CartController -> CartService -> CartRepository) -> vẽ bảng.
- * Đổi số lượng: PATCH /api/gio-hang/dong/{id}; xóa: DELETE /api/gio-hang/dong/{id}; chấp nhận giá mới: POST /api/gio-hang/chap-nhan-gia-moi.
+ * Đổi số lượng: bấm +/- hoặc gõ số rồi Enter/rời ô -> PATCH /api/gio-hang/dong/{id} {so_luong} (1..99, server kiểm tồn).
+ * Xóa: hỏi xác nhận (openConfirm) rồi DELETE /api/gio-hang/dong/{id}; chấp nhận giá mới: POST /api/gio-hang/chap-nhan-gia-moi.
  * Lỗi server (hết hàng, ngừng bán) hiện bằng toast, giỏ được tải lại từ DB.
+ * Sau "Mua lại" (customer/don-hang.js) khi giỏ còn dòng cần sửa: câu báo món bỏ qua nằm ở sessionStorage ff_mua_lai_bao, hiện bằng toast rồi xóa.
  * Chưa đăng nhập: cùng các API trên, server dùng giỏ tạm theo cookie ff_guest.
  * Hỏi gộp: GET trả {dong, can_hoi_gop, so_dong_gio_tam}; can_hoi_gop thì mở #mergeModal,
  *   chọn -> POST /api/gio-hang/gop {lua_chon: 'gop' | 'bo'} rồi tải lại giỏ. Bấm "Để sau": lần sau mở giỏ hỏi lại.
  */
 (() => {
     let items = [];
+    const MAX_QTY = 99;
 
     async function load() {
-        const gio = await (await fetch('/api/gio-hang')).json();
+        const res = await fetch('/api/gio-hang').catch(() => null);
+        if (!res?.ok) return toast('Không tải được giỏ hàng. Vui lòng tải lại trang.', 'error');
+        const gio = await res.json();
         items = gio.dong;
         draw();
         updateCartBadge();
@@ -22,41 +27,48 @@
         }
     }
 
+    const thumb = (l) => DH.thumb(l, 'cart-thumb');
+    const priceOf = (l) => Number(l.gia_hien_tai ?? l.gia_luc_them);
+
+    // Mỗi dòng một hàng: ảnh, tên + quy cách + đơn giá, ô số lượng, thành tiền, nút xóa.
     function draw() {
-        const subtotal = items.reduce((s, l) => s + Number(l.gia_hien_tai ?? l.gia_luc_them) * l.so_luong, 0);
-        $('#cartBody').innerHTML = items.map((l) => `
-            <tr>
-                <td><div class="row row-lg">
-                    <img class="thumb-sm" src="${esc(l.anh || 'data:image/gif;base64,R0lGODlhAQABAAAAACw=')}" alt="">
-                    <div><strong>${esc(l.ten)}</strong><div class="small muted">${esc(l.so_luong_quy_cach)} ${esc(l.don_vi)}${l.con_ban ? '' : ' · <span class="text-danger">Đã ngừng bán</span>'}</div></div>
-                </div></td>
-                <td>${money(l.gia_hien_tai ?? l.gia_luc_them)}</td>
-                <td><div class="qty-input">
+        const subtotal = items.reduce((s, l) => s + priceOf(l) * l.so_luong, 0);
+        const count = items.reduce((s, l) => s + l.so_luong, 0);
+        $('#cartBody').innerHTML = items.map((l) => {
+            const het = !l.con_ban || l.so_luong > l.ton_kha_dung;
+            const doiGia = l.con_ban && Number(l.gia_hien_tai) !== Number(l.gia_luc_them);
+            return `<div class="cart-line${het ? ' is-problem' : ''}">
+                ${thumb(l)}
+                <div class="cart-info">
+                    <strong class="cart-name">${esc(l.ten)}</strong>
+                    <span class="small muted">${l.combo_id != null ? 'Combo' : `${esc(l.so_luong_quy_cach)} ${esc(l.don_vi)}`} · ${money(priceOf(l))}${doiGia ? ` <s>${money(l.gia_luc_them)}</s>` : ''}</span>
+                    ${!l.con_ban ? '<span class="ord-tag ord-tag-danger">Đã ngừng bán</span>' : l.so_luong > l.ton_kha_dung ? `<span class="ord-tag ord-tag-warning">Còn ${l.ton_kha_dung}</span>` : ''}
+                </div>
+                <div class="qty-input qty-input-sm">
                     <button type="button" data-qty="${l.id}" data-delta="-1" aria-label="Giảm">−</button>
-                    <input value="${l.so_luong}" readonly aria-label="Số lượng">
+                    <input type="number" min="1" max="${MAX_QTY}" step="1" inputmode="numeric" value="${l.so_luong}" data-qty-input="${l.id}" aria-label="Số lượng ${esc(l.ten)}">
                     <button type="button" data-qty="${l.id}" data-delta="1" aria-label="Tăng">+</button>
-                </div></td>
-                <td><strong>${money(Number(l.gia_hien_tai ?? l.gia_luc_them) * l.so_luong)}</strong></td>
-                <td><button class="btn btn-ghost btn-sm text-danger" type="button" data-remove="${l.id}">Xóa</button></td>
-            </tr>`).join('');
-        $('#cartTableWrap').hidden = !items.length;
+                </div>
+                <strong class="cart-total">${money(priceOf(l) * l.so_luong)}</strong>
+                <button class="cart-remove" type="button" data-remove="${l.id}" aria-label="Xóa ${esc(l.ten)}">Xóa</button>
+            </div>`;
+        }).join('');
         $('#cartEmpty').hidden = items.length > 0;
-        $('#sumSubtotal').textContent = money(subtotal);
-        $('#sumShipping').textContent = 'Tính ở bước thanh toán';
+        $('#cartCount').textContent = items.length ? `(${num(count)})` : '';
+        $('#sumCount').textContent = `${num(count)} sản phẩm`;
         $('#sumTotal').textContent = money(subtotal);
-        $('#freeShipHint').textContent = '';
 
         // Cảnh báo giá đổi, hết hàng, ngừng bán so với lúc thêm.
         const warnings = [];
         for (const l of items) {
-            if (l.combo_id != null && !l.con_ban) warnings.push(`${l.ten} đã ngừng bán, hãy xóa khỏi giỏ.`);
+            if (!l.con_ban) warnings.push(`${l.ten} đã ngừng bán, hãy xóa khỏi giỏ.`);
             else if (l.combo_id != null && Number(l.ton_kha_dung) <= 0) warnings.push(`${l.ten} đã hết thành phần, hãy xóa khỏi giỏ.`);
-            else if (l.sku_id != null && !l.con_ban) warnings.push(`${l.ten} đã ngừng bán, hãy xóa khỏi giỏ.`);
             else if (l.so_luong > l.ton_kha_dung) warnings.push(`${l.ten} chỉ còn ${l.ton_kha_dung} trong kho, hãy giảm số lượng.`);
             else if (Number(l.gia_hien_tai) !== Number(l.gia_luc_them)) warnings.push(`${l.ten} đổi giá từ ${money(l.gia_luc_them)} thành ${money(l.gia_hien_tai)}.`);
         }
         const priceChanged = items.some((l) => l.con_ban && Number(l.gia_hien_tai) !== Number(l.gia_luc_them));
-        $('#cartWarnings').innerHTML = warnings.map((w) => `<div class="alert alert-warning">${esc(w)}</div>`).join('');
+        $('#cartWarnings').innerHTML = warnings.length
+            ? `<div class="ord-alert ord-alert-warning"><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : '';
         $('#acceptPrices').hidden = !priceChanged;
         $('#goCheckout').disabled = !items.length || items.some((l) => !l.con_ban || l.so_luong > l.ton_kha_dung);
     }
@@ -71,16 +83,38 @@
         load();
     }
 
+    const lineOf = (id) => items.find((l) => String(l.id) === String(id));
+    const setQty = (line, next) => run(() => postJson(`/api/gio-hang/dong/${line.id}`, { so_luong: next }, 'PATCH'));
+
     document.addEventListener('click', (e) => {
         const qty = e.target.closest('[data-qty]');
         const remove = e.target.closest('[data-remove]');
         if (qty) {
-            const line = items.find((l) => String(l.id) === qty.dataset.qty);
+            const line = lineOf(qty.dataset.qty);
             const next = line.so_luong + Number(qty.dataset.delta);
-            if (next >= 1) run(() => postJson(`/api/gio-hang/dong/${line.id}`, { so_luong: next }, 'PATCH'));
+            if (next >= 1 && next <= MAX_QTY) setQty(line, next);
         } else if (remove) {
-            run(() => postJson(`/api/gio-hang/dong/${remove.dataset.remove}`, undefined, 'DELETE'));
+            const line = lineOf(remove.dataset.remove);
+            openConfirm(`Xóa "${line.ten}" khỏi giỏ hàng?`,
+                () => run(() => postJson(`/api/gio-hang/dong/${line.id}`, undefined, 'DELETE')));
         }
+    });
+
+    // Gõ số lượng: số nguyên 1..99 thì lưu; ô trống hoặc sai thì trả lại số cũ.
+    document.addEventListener('change', (e) => {
+        const input = e.target.closest('[data-qty-input]');
+        if (!input) return;
+        const line = lineOf(input.dataset.qtyInput);
+        const next = Number(input.value);
+        if (!Number.isInteger(next) || next < 1 || next > MAX_QTY) {
+            toast(`Số lượng phải từ 1 đến ${MAX_QTY}.`, 'error');
+            input.value = line.so_luong;
+        } else if (next !== line.so_luong) {
+            setQty(line, next);
+        }
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.target.closest('[data-qty-input]')) e.target.blur();
     });
     $('#mergeModal').addEventListener('click', (e) => {
         const b = e.target.closest('[data-merge]');
@@ -90,5 +124,6 @@
     });
     $('#acceptPrices').addEventListener('click', () => run(() => postJson('/api/gio-hang/chap-nhan-gia-moi')));
     $('#goCheckout').addEventListener('click', () => { location.href = '/thanh-toan'; });
+    DH.baoMuaLai();
     load();
 })();

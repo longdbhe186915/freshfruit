@@ -94,15 +94,12 @@ public class VoucherRepository {
                                (SELECT COUNT(*) FROM customer_vouchers cvdem WHERE cvdem.voucher_id = v.id) = 1 AS voucher_rieng,
                                (cv.user_id IS NOT NULL) AS da_luu,
                                (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND o.user_id = ?) AS da_dung_cua_toi,
-                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id) AS da_dung,
-                               COALESCE((SELECT CAST(s.value_text AS UNSIGNED) FROM app_settings s
-                                         WHERE s.shop_id = v.shop_id
-                                           AND s.setting_key = CONCAT(?, v.id)), 1) AS so_lan_toi_da_moi_khach
+                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id) AS da_dung
                         FROM vouchers v
                         LEFT JOIN customer_vouchers cv ON cv.voucher_id = v.id AND cv.user_id = ?
                         WHERE cv.user_id IS NOT NULL OR EXISTS (SELECT 1 FROM customer_vouchers cvrieng WHERE cvrieng.voucher_id = v.id AND cvrieng.user_id = ?)
                         ORDER BY v.ends_at, v.id DESC""")
-                .params(userId, GIOI_HAN_MOI_KHACH, userId, userId).query().listOfRows();
+                .params(userId, userId, userId).query().listOfRows();
     }
 
     public Optional<Long> findIdByCode(long shopId, String code) {

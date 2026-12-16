@@ -37,6 +37,11 @@ public class UserRepository {
         return jdbc.sql("SELECT id FROM shops ORDER BY id LIMIT 1").query(Long.class).single();
     }
 
+    /** Cửa hàng gắn với tài khoản đang đăng nhập. */
+    public Optional<Long> shopIdOf(String email) {
+        return jdbc.sql("SELECT shop_id FROM users WHERE email = ?").param(email).query(Long.class).optional();
+    }
+
     /** Người dùng gõ số điện thoại hoặc email đều đăng nhập được (hai cột đều duy nhất). */
     public Optional<Account> findByLogin(String login) {
         return jdbc.sql("SELECT id, email, password_hash, status_code FROM users WHERE phone = ? OR email = ?")

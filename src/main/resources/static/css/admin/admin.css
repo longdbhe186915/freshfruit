@@ -68,6 +68,13 @@
 .callout.warning { background: #fff8e1; color: #8a6100; }
 .callout.danger { background: var(--color-danger-light); color: var(--color-danger); }
 .callout a { color: inherit; font-weight: 600; }
+/* Tồn kho theo sản phẩm: thẻ gập, đầu thẻ có ảnh, tên, tổng kho; thân thẻ có quy cách và ngưỡng cảnh báo. */
+.product-stock { gap: 8px; }
+.product-stock-head { cursor: pointer; gap: 12px; justify-content: flex-start; flex-wrap: wrap; }
+.product-stock-head .spacer { flex: 1; }
+.product-stock-total { font-weight: 600; color: var(--color-text); }
+.product-stock .summary-row { align-items: center; flex-wrap: wrap; }
+.product-stock .summary-row .cell-actions { display: flex; align-items: center; gap: 8px; }
 .image-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .image-tile { border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; }
 .image-tile.primary { border-color: var(--color-primary); }
@@ -111,3 +118,20 @@
 .uppercase { text-transform: uppercase; }
 .link-more { color: var(--color-primary); text-decoration: none; }
 .brand-name { color: var(--color-primary); font-size: 18px; }
+
+/* ---------- Báo cáo doanh thu & lãi/lỗ gộp ---------- */
+.report-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; justify-content: space-between; }
+.report-presets { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.report-dates { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.report-date-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.report-date-field label { color: var(--color-muted); font-weight: 600; }
+.report-stat-sub { margin-top: 6px; font-size: 12px; color: var(--color-muted); line-height: 1.45; }
+.num-col { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.row-total td { font-weight: 700; background: var(--color-primary-light); border-top: 2px solid var(--color-border); }
+.report-warning-list { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
+.report-warning-list li + li { margin-top: 4px; }
+.report-trace-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+@media (max-width: 640px) {
+    .report-dates { width: 100%; }
+    .report-date-field { flex: 1 1 140px; }
+}

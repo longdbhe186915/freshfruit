@@ -1,56 +1,29 @@
 package com.group6.freshfruit.service;
 
-import com.group6.freshfruit.config.ApiException;
 import com.group6.freshfruit.repository.SalesSettingsRepository;
 import com.group6.freshfruit.repository.UserRepository;
-import java.time.Clock;
-import java.time.format.DateTimeFormatter;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Giờ mở cửa (SPEC feat-dat-hang 2.3).
- * LUỒNG: shop-owner/config/cau-hinh-ban-hang.html + js/shop-owner/cau-hinh-ban-hang.js
- *        -> StoreHoursController -> StoreHoursService -> SalesSettingsRepository -> app_settings.
- *        OrderService gọi kiemTraDangMo() ở đầu tinhTam() và place().
- * LƯU Ý KHI SỬA: quyết định mở/đóng nằm ở StoreHours (thuần, có test); service chỉ đọc DB và ném lỗi.
+ * Đọc giờ mở cửa để hiển thị (chân trang qua LoggedInAdvice, trang chủ qua ShopController).
+ * LUỒNG: StoreHoursService -> SalesSettingsRepository -> app_settings.
+ * LƯU Ý KHI SỬA: đặt hàng không còn chặn theo giờ (khách đặt được mọi lúc) và không còn màn cấu hình giờ;
+ *        chỉ còn đọc. Quyết định mở/đóng để hiển thị nằm ở StoreHours (thuần, có test).
  */
 @Service
-@Transactional
+@Transactional(readOnly = true)
 public class StoreHoursService {
-
-    private static final DateTimeFormatter HIEN_THI = DateTimeFormatter.ofPattern("HH:mm 'ngày' dd/MM/yyyy");
 
     private final SalesSettingsRepository settings;
     private final UserRepository people;
-    private final Clock clock;
 
-    /** `clock`: bean ở config/ClockConfig; test truyền Clock.fixed. */
-    StoreHoursService(SalesSettingsRepository settings, UserRepository people, Clock clock) {
+    StoreHoursService(SalesSettingsRepository settings, UserRepository people) {
         this.settings = settings;
         this.people = people;
-        this.clock = clock;
     }
 
-    @Transactional(readOnly = true)
     public StoreHours doc() {
         return settings.gioMoCua(people.shopId());
-    }
-
-    /** Kiểm định dạng và thứ tự rồi ghi; trả giá trị đọc lại từ DB. */
-    public StoreHours luu(String gioMo, String gioDong) {
-        var gio = StoreHours.tuChuoi(gioMo, gioDong);
-        long shopId = people.shopId();
-        settings.luuGioMoCua(shopId, gio);
-        return settings.gioMoCua(shopId);
-    }
-
-    /** Ngoài giờ mở cửa thì ném 409 `STORE_CLOSED` kèm giờ mở lại. */
-    @Transactional(readOnly = true)
-    public void kiemTraDangMo() {
-        var gio = doc();
-        if (gio.dangMo(clock)) return;
-        throw ApiException.conflictCode("STORE_CLOSED", "Cửa hàng đang đóng cửa (" + gio.mo() + " - " + gio.dong()
-                + "), mở lại lúc " + gio.moLaiLuc(clock).format(HIEN_THI) + ". Bạn vẫn sửa được giỏ hàng.");
     }
 }

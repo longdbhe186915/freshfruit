@@ -15,13 +15,20 @@
         <h1>Chưa thể truy xuất lô này</h1>
         <p>Mã không tồn tại hoặc lô không còn được công khai. Vui lòng kiểm tra lại tem trên sản phẩm.</p>
     </section>
-    <th:block th:if="${lot != null}">
+    <p th:if="${preview == true}">Xem trước của chủ vườn · <a href="/farm-owner/lo-thu-hoach">Quay lại danh sách lô</a></p>
+    <h1 th:if="${lot != null and lot['notice'] != null}" th:text="${lot['notice']}"></h1>
+    <th:block th:if="${lot != null and lot['notice'] == null}">
         <header>
             <p>NHẬT KÝ TỪ VƯỜN</p>
             <h1 th:text="${lot['product_name'] ?: 'Nguồn gốc sản phẩm'}"></h1>
             <span th:if="${lot['lot_code'] != null}" th:text="|Lô ${lot['lot_code']}|"></span>
             <dl>
                 <div th:if="${lot['variety_name'] != null}"><dt>Giống cây</dt><dd th:text="${lot['variety_name']}"></dd></div>
+                <th:block th:if="${lot['seed_source'] != null}" th:with="seed=${lot['seed_source']}">
+                    <div><dt>Nhà cung cấp giống</dt><dd th:text="${seed.supplier()}"></dd></div>
+                    <div><dt>Nơi sản xuất giống</dt><dd th:text="${seed.origin()}"></dd></div>
+                    <div th:if="${!#strings.isEmpty(seed.lot_code())}"><dt>Mã lô giống</dt><dd th:text="${seed.lot_code()}"></dd></div>
+                </th:block>
                 <div th:if="${lot['greenhouse_code'] != null}"><dt>Nhà kính</dt><dd th:text="${lot['greenhouse_code']}"></dd></div>
                 <div th:if="${lot['expires_on'] != null}"><dt>Hạn dùng</dt><dd th:text="${#temporals.format(lot['expires_on'], 'dd/MM/yyyy')}"></dd></div>
             </dl>
@@ -30,16 +37,36 @@
             <h2>Hành trình chăm sóc</h2>
             <p th:if="${lot['journal'].isEmpty()}">Lô này chưa có nhật ký chăm sóc để hiển thị.</p>
             <ol>
-                <li th:each="log : ${lot['journal']}">
+                <li data-log th:each="log : ${lot['journal']}">
                     <time th:text="${#temporals.format(log['day'], 'dd/MM/yyyy')}"></time>
                     <h3 th:text="${#strings.isEmpty(log['stage']) ? 'Ghi nhận tại vườn' : log['stage']}"></h3>
                     <p th:text="${log['activities']}"></p>
+                    <img loading="lazy" th:each="url : ${log['photos']}" th:src="${url}" alt="Ảnh chăm sóc tại vườn">
                 </li>
-                <li th:if="${lot['harvested_on'] != null}"><time th:text="${#temporals.format(lot['harvested_on'], 'dd/MM/yyyy')}"></time><h3>Thu hoạch</h3></li>
+                <li th:if="${lot['harvested_on'] != null}"><time th:text="${#temporals.format(lot['harvested_on'], 'dd/MM/yyyy')}"></time><h3>Thu hoạch</h3>
+                    <img loading="lazy" th:each="url : ${lot['harvest_photos']}" th:src="${url}" alt="Ảnh thu hoạch"></li>
                 <li><time th:text="${#temporals.format(lot['handed'], 'dd/MM/yyyy')}"></time><h3>Bàn giao cho kho</h3></li>
+                <li th:if="${lot['received'] != null}"><time th:text="${#temporals.format(lot['received'], 'dd/MM/yyyy')}"></time><h3>Kho xác nhận có sản phẩm đạt</h3></li>
             </ol>
         </section>
+        <section th:if="${deliveries != null and !deliveries.isEmpty()}" class="private">
+            <h2>Đơn hàng của bạn</h2>
+            <article th:each="order : ${deliveries}">
+                <strong th:text="${order['order_no']}"></strong>
+                <p th:text="${order['delivered'] ? 'Giao thành công' : (order['dispatched'] ? 'Đã bàn giao cho người giao hàng' : 'Đã xuất kho')}"></p>
+                <img loading="lazy" th:each="url : ${order['photos']}" th:src="${url}" alt="Minh chứng giao đơn của bạn">
+            </article>
+        </section>
+        <section class="evidence" th:unless="${preview == true}">
+            <h2>Phiếu minh chứng theo lô</h2>
+            <p>FreshFruit tổng hợp từ nhật ký và biên nhận kho.</p>
+            <div id="traceCode"></div>
+            <button class="btn btn-primary" type="button" id="printTrace">In phiếu hoặc lưu PDF</button>
+        </section>
+        <script defer th:src="@{/js/shared/qrcode.js}"></script>
+        <script defer th:src="@{/js/guest/truy-xuat.js}"></script>
     </th:block>
 </main>
+<dialog id="photoView"><button type="button" class="btn btn-outline">← Quay lại</button><img alt="Ảnh minh chứng phóng to"><div class="row"><button class="btn btn-outline" data-prev>Ảnh trước</button><output aria-live="polite"></output><button class="btn btn-outline" data-next>Ảnh sau</button></div></dialog>
 </body>
 </html>

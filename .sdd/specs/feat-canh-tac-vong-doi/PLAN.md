@@ -1,0 +1,1 @@
+TrangTraiService cấp mã và bảo vệ danh mục. MuaVuService và GhiNhanService khóa từng vụ theo id, ghi đồng bộ và lưu lý do kết thúc. ThuHoachService khóa lô trước bàn giao. TruyXuatService lọc theo lô. Kiểm tra MockMvc, MySQL rollback và Node. Xem SPEC.md cho bảng và điều kiện.

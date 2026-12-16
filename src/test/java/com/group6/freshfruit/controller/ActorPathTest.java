@@ -35,7 +35,6 @@ class ActorPathTest {
             {"/shop-owner/doanh-thu", "shop-owner/report/doanh-thu", "/shop-owner/don-hang"},
             {"/admin/tai-khoan", "admin/account/tai-khoan", "/admin/khach-hang"},
             {"/admin/khach-hang", "admin/account/khach-hang", "/admin/tai-khoan"},
-            {"/shop-owner/cau-hinh-ban-hang", "shop-owner/config/cau-hinh-ban-hang", "/shop-owner/khuyen-mai"},
             {"/shop-owner/cau-hinh-diem", "shop-owner/catalog/cau-hinh-diem", "/shop-owner/khuyen-mai"},
             {"/admin/thong-bao", "admin/notification/danh-sach", "/admin/thong-bao"},
             {"/shop-owner/thong-bao", "shop-owner/notification/danh-sach", "/shop-owner/thong-bao"},

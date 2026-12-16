@@ -65,6 +65,17 @@ function createHarness({ fetchImpl, postImpl } = {}) {
     return { ctx, node, docListeners, toasts };
 }
 
+test('homepage renders all-day order intake without closed-store or midnight range messages', async () => {
+    const { ctx, node } = createHarness({
+        fetchImpl: async () => ({ ok: true, json: async () => ({
+            cua_hang: { gio_mo: '00:00', gio_dong: '00:00', dang_mo: true }, danh_muc: [], san_pham: []
+        }) })
+    });
+    await ctx.initHome();
+    assert.equal(node('[data-store-status]').textContent, 'Nhận đơn 24/24 · Giao khu vực Hà Nội');
+    assert.equal(node('[data-footer-store-hours]').textContent, 'Nhận đơn 24/24 hằng ngày');
+});
+
 test('homepage renders single-variant stock tiers, multi-variant prompt, unknown stock and image fallback', async () => {
     const homePayload = {
         cua_hang: { gio_mo: '07:00', gio_dong: '21:00', dang_mo: true },

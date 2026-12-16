@@ -28,7 +28,7 @@ public class HarvestService {
     private static final String LOTS = "FROM harvests h JOIN lots l ON l.id = h.lot_id JOIN products p ON p.id = l.product_id "
             + "WHERE l.shop_id = ? AND (? = '' OR LOCATE(?, l.lot_code) > 0 OR LOCATE(?, p.name) > 0) ";
     private static final String LOT_COLUMNS = "SELECT l.id, l.lot_code, p.name AS product_name, h.crop_cycle_id, "
-            + "CAST(l.harvested_on AS CHAR) AS harvested_on, h.quantity_kg, l.accepted_kg, l.status_code, l.qr_code, l.is_public_trace, "
+            + "CAST(l.expires_on AS CHAR) AS expires_on, CAST(l.harvested_on AS CHAR) AS harvested_on, h.quantity_kg, l.accepted_kg, l.status_code, l.qr_code, l.is_public_trace, "
             + "(SELECT COALESCE(SUM(b.handed_kg),0) FROM handovers b WHERE b.harvest_id = h.id) AS handed_kg, "
             + "(SELECT COUNT(*) FROM handovers b WHERE b.harvest_id = h.id AND b.received_at IS NULL) AS pending_count ";
 
@@ -51,8 +51,10 @@ public class HarvestService {
         long shop = products.shopId();
         String from = "FROM harvest_proposals d JOIN crop_cycles c ON c.id = d.crop_cycle_id WHERE c.shop_id = ? "
                 + "AND (? = '' OR LOCATE(?, d.note) > 0 OR LOCATE(?, d.decision_reason) > 0) ";
-        var data = farm.rows("SELECT d.id, d.crop_cycle_id, CAST(DATE(d.proposed_at) AS CHAR) AS proposed_at, d.note, d.decision_code, "
-                + "d.decision_reason, (SELECT MAX(h.id) FROM harvests h WHERE h.proposal_id = d.id) AS harvest_id "
+        var data = farm.rows("SELECT d.id, c.status_code AS cycle_status, d.crop_cycle_id, CAST(DATE(d.proposed_at + INTERVAL 7 HOUR) AS CHAR) AS proposed_at, d.note, d.decision_code, "
+                + "d.decision_reason, COALESCE(d.decided_at,d.proposed_at) <= UTC_TIMESTAMP(3) - INTERVAL 7 DAY AS stale, CAST(c.expected_harvest_date AS CHAR) AS expected_harvest_date, "
+                + "EXISTS(SELECT 1 FROM farm_records r WHERE r.crop_cycle_id=c.id AND r.incident_status_code IN ('open','handling')) AS unresolved, "
+                + "(SELECT MAX(h.id) FROM harvests h WHERE h.proposal_id = d.id) AS harvest_id "
                 + from + "ORDER BY d.id DESC LIMIT ? OFFSET ?", shop, q, q, q, limit, offset(page, limit));
         return result(data, "SELECT COUNT(*) AS n " + from, shop, q, q, q);
     }
@@ -70,7 +72,7 @@ public class HarvestService {
     public Map<String, Object> lot(long id) {
         var result = new LinkedHashMap<>(requireLot(id));
         var history = farm.rows("SELECT id, handed_kg, received_kg, handed_at AS recorded_at, CONCAT('Bàn giao ', handed_kg, ' kg', "
-                + "IF(received_at IS NULL, '', CONCAT(', kho nhận ', received_kg, ' kg'))) AS note "
+                + "IF(received_at IS NULL, '', CONCAT(', kho nhận ', received_kg, ' kg')), IF(condition_note IS NULL,'',CONCAT(' · ',condition_note))) AS note "
                 + "FROM handovers WHERE harvest_id = ? ORDER BY handed_at", result.get("harvest_id"));
         history.forEach(h -> {
             if (h.get("recorded_at") instanceof LocalDateTime utc) h.put("recorded_at", TimeUtil.sangVn(utc));
@@ -89,6 +91,10 @@ public class HarvestService {
 
     public long propose(long cycleId, DeXuat f, String email) {
         requireRunning(cycleId);
+        if (!farm.rows("SELECT d.id FROM harvest_proposals d LEFT JOIN harvests h ON h.proposal_id=d.id "
+                + "WHERE d.crop_cycle_id=? AND (d.decision_code IS NULL OR (d.decision_code='approved' AND h.id IS NULL)) FOR UPDATE", cycleId).isEmpty()) {
+            throw ApiException.conflict(null, "Vụ còn đề xuất chờ duyệt hoặc đã duyệt chưa thu.");
+        }
         // UNIQUE pending_guard: mỗi mùa vụ chỉ một đề xuất đang chờ (trùng trả 409).
         return farm.insert("INSERT INTO harvest_proposals (crop_cycle_id, proposed_by, proposed_at, note) VALUES (?, ?, ?, ?)",
                 cycleId, userId(email), TimeUtil.nowUtc(), f.note().trim());
@@ -123,11 +129,18 @@ public class HarvestService {
         if (farm.exists("SELECT COUNT(*) FROM harvests WHERE proposal_id = ?", f.proposal_id())) {
             throw ApiException.conflict(null, "Đề xuất này đã được thu hoạch.");
         }
+        if (!farm.rows("SELECT id FROM farm_records WHERE crop_cycle_id=? AND record_type_code='incident' "
+                + "AND COALESCE(incident_status_code,'') <> 'resolved' LIMIT 1 FOR UPDATE", cycleId).isEmpty()) {
+            throw ApiException.conflict(null, "Còn sự cố chưa xử lý. Kiểm tra lại trước khi thu hoạch.");
+        }
+        if (farm.exists("SELECT COUNT(*) FROM crop_cycles WHERE id=? AND start_date>?", cycleId, f.harvested_on())) {
+            throw ApiException.invalid("harvested_on", "Không thể thu trước ngày trồng.");
+        }
         if (f.harvested_on().isAfter(DocumentCode.homNay())) {
             throw ApiException.invalid("harvested_on", "Ngày thu hoạch không được ở tương lai.");
         }
-        if (f.expires_on().isBefore(f.harvested_on())) {
-            throw ApiException.invalid("expires_on", "Hạn dùng phải từ ngày thu hoạch trở đi.");
+        if (!f.expires_on().isAfter(f.harvested_on())) {
+            throw ApiException.invalid("expires_on", "Hạn dùng phải sau ngày thu hoạch.");
         }
         if (productsOf(cycleId).stream().noneMatch(p -> ((Number) p.get("id")).longValue() == f.product_id())) {
             throw ApiException.invalid("product_id", "Sản phẩm không cùng loại cây với mùa vụ.");
@@ -146,26 +159,31 @@ public class HarvestService {
 
     public long handOver(long lotId, BanGiao f, String email) {
         var found = farm.rows("SELECT h.id, h.quantity_kg, l.harvested_on FROM harvests h JOIN lots l ON l.id = h.lot_id "
-                + "WHERE l.id = ? AND l.shop_id = ? AND l.status_code IN ('passed','pending_qc') FOR UPDATE", lotId, products.shopId());
+                + "WHERE l.id = ? AND l.shop_id = ? AND l.status_code='pending_qc' FOR UPDATE", lotId, products.shopId());
         if (found.isEmpty()) throw ApiException.conflict(null, "Lô không thể bàn giao.");
         var harvest = found.getFirst();
         long harvestId = ((Number) harvest.get("id")).longValue();
-        var handed = farm.rows("SELECT handed_kg FROM handovers WHERE harvest_id = ? FOR UPDATE", harvestId)
-                .stream().map(b -> (BigDecimal) b.get("handed_kg")).reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (handed.add(f.handed_kg()).compareTo((BigDecimal) harvest.get("quantity_kg")) > 0) {
-            throw ApiException.invalid("handed_kg", "Tổng bàn giao vượt sản lượng thu hoạch.");
+        if (!farm.rows("SELECT id FROM handovers WHERE harvest_id = ? FOR UPDATE", harvestId).isEmpty()) {
+            throw ApiException.conflict(null, "Lô này đã bàn giao. Mỗi lô chỉ bàn giao một lần.");
         }
-        LocalDateTime at = TimeUtil.docNgay(f.handed_at()).orElseThrow(() -> ApiException.invalid("handed_at", "Thời gian không hợp lệ."));
-        if (at.isAfter(TimeUtil.nowUtc()) || TimeUtil.sangVn(at).substring(0, 10).compareTo(harvest.get("harvested_on").toString()) < 0) {
+        if (f.handed_kg().compareTo((BigDecimal) harvest.get("quantity_kg")) > 0) {
+            throw ApiException.invalid("handed_kg", "Bàn giao vượt sản lượng thu hoạch.");
+        }
+        var now = TimeUtil.nowUtc();
+        LocalDateTime at = f.handed_at() == null ? now : TimeUtil.docNgay(f.handed_at())
+                .orElseThrow(() -> ApiException.invalid("handed_at", "Thời gian không hợp lệ."));
+        // Ô datetime-local chỉ có độ chính xác đến phút, giữ nhật ký vừa ghi trong cùng phút.
+        if (at.equals(now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES))) at = now;
+        if (at.isAfter(now) || TimeUtil.sangVn(at).substring(0, 10).compareTo(harvest.get("harvested_on").toString()) < 0) {
             throw ApiException.invalid("handed_at", "Thời gian bàn giao phải từ ngày thu hoạch đến hiện tại.");
         }
         return farm.insert("INSERT INTO handovers (harvest_id, handed_kg, handed_by, handed_at, condition_note) VALUES (?, ?, ?, ?, ?)",
                 harvestId, f.handed_kg(), userId(email), at, f.condition_note());
     }
 
-    public void receive(long id, BigDecimal kg, String email) {
+    public void receive(long id, BigDecimal kg, String email, String reason) {
         var found = farm.rows("""
-                SELECT b.handed_kg, b.received_at, l.id AS lot_id
+                SELECT b.condition_note, b.handed_kg, b.received_at, l.id AS lot_id
                 FROM handovers b JOIN harvests h ON h.id = b.harvest_id JOIN lots l ON l.id = h.lot_id
                 WHERE b.id = ? AND l.shop_id = ? AND l.status_code IN ('pending_qc','passed')
                   AND l.expires_on >= ? AND b.handed_at <= UTC_TIMESTAMP(3) FOR UPDATE
@@ -174,14 +192,69 @@ public class HarvestService {
             throw ApiException.conflict(null, "Lần bàn giao không còn chờ nhận hoặc lô không hợp lệ.");
         }
         var line = found.getFirst();
-        if (kg.signum() < 0 || kg.compareTo((BigDecimal) line.get("handed_kg")) > 0) {
+        int comparison = kg.compareTo((BigDecimal) line.get("handed_kg"));
+        if (kg.signum() < 0 || comparison > 0) {
             throw ApiException.invalid("received_kg", "Kg đạt phải từ 0 đến số kg đã giao.");
         }
-        int changed = farm.update("UPDATE handovers SET received_kg = ?, received_by = ?, received_at = ? "
-                + "WHERE id = ? AND received_at IS NULL", kg, userId(email), TimeUtil.nowUtc(), id);
+        String note = (String) line.get("condition_note");
+        if (comparison < 0 && (reason == null || reason.isBlank())) {
+            throw ApiException.invalid("rejection_reason", "Cần ghi lý do cho phần không đạt.");
+        }
+        if (reason != null && !reason.isBlank()) {
+            note = (note == null ? "" : note + " · ") + "Kho: " + reason.trim();
+            if (note.length() > 1000) throw ApiException.invalid("rejection_reason", "Rút ngắn lý do để tổng ghi chú không vượt 1000 ký tự.");
+        }
+        int changed = farm.update("UPDATE handovers SET received_kg = ?, received_by = ?, received_at = ?, condition_note = ? "
+                + "WHERE id = ? AND received_at IS NULL", kg, userId(email), TimeUtil.nowUtc(), note, id);
         if (changed != 1) throw ApiException.conflict(null, "Lần bàn giao đã được xác nhận.");
         if (kg.signum() > 0) {
             farm.update("UPDATE lots SET accepted_kg = accepted_kg + ?, status_code = 'passed' WHERE id = ?", kg, line.get("lot_id"));
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> photos(long lotId) {
+        var lot = requireLot(lotId);
+        var selected = TraceabilityService.approved(farm, products.shopId(), lotId);
+        var rows = farm.rows("""
+                SELECT COALESCE(s.name, 'Nhật ký') AS stage, DATE(r.recorded_at + INTERVAL 7 HOUR) AS day_logged, r.photos
+                FROM farm_records r LEFT JOIN procedure_stages s ON s.id = r.stage_id
+                JOIN harvests h ON h.crop_cycle_id = r.crop_cycle_id
+                JOIN crop_cycles c ON c.id = r.crop_cycle_id
+                WHERE h.id = ? AND r.record_type_code = 'log' AND r.photos IS NOT NULL AND r.recorded_at <= h.created_at AND r.created_at <= h.created_at
+                AND DATE(r.recorded_at + INTERVAL 7 HOUR) BETWEEN c.start_date AND h.harvested_on
+                AND r.recorded_at <= COALESCE((SELECT MIN(b.handed_at) FROM handovers b WHERE b.harvest_id = h.id
+                    AND b.received_kg > 0), UTC_TIMESTAMP(3))
+                UNION ALL SELECT 'Thu hoạch', harvested_on, photos FROM harvests WHERE id = ?
+                ORDER BY day_logged
+                """, lot.get("harvest_id"), lot.get("harvest_id"));
+        var result = new java.util.ArrayList<Map<String, Object>>();
+        for (var row : rows) {
+            for (var url : TraceabilityService.urls(json, row.get("photos"))) {
+                result.add(Map.of("url", url, "stage", row.get("stage"), "day", row.get("day_logged").toString(),
+                        "selected", selected.contains(url)));
+            }
+        }
+        return result;
+    }
+
+    public void selectPhotos(long lotId, List<String> urls) {
+        long shop = products.shopId();
+        if (farm.rows("SELECT id FROM lots WHERE id = ? AND shop_id = ? FOR UPDATE", lotId, shop).isEmpty()) {
+            throw ApiException.notFound("Không tìm thấy lô.");
+        }
+        var available = photos(lotId).stream().map(p -> p.get("url")).collect(java.util.stream.Collectors.toSet());
+        if (!available.containsAll(urls)) throw ApiException.invalid("photos", "Ảnh không thuộc nhật ký hoặc thu hoạch của lô.");
+        var old = TraceabilityService.approved(farm, shop, lotId);
+        var selected = java.util.Set.copyOf(urls);
+        String prefix = "farm_photo_" + lotId + "_";
+        for (String url : old) {
+            if (!selected.contains(url)) farm.update("DELETE FROM app_settings WHERE shop_id = ? AND setting_key = ?",
+                    shop, prefix + url.substring("/uploads/".length()));
+        }
+        for (String url : selected) {
+            if (!old.contains(url)) farm.update("INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description) "
+                    + "VALUES (?, ?, ?, 'text', 'Ảnh truy xuất đã duyệt')", shop, prefix + url.substring("/uploads/".length()), url);
         }
     }
 
@@ -207,7 +280,7 @@ public class HarvestService {
     }
 
     private void requireRunning(long cycleId) {
-        var found = farm.rows("SELECT status_code FROM crop_cycles WHERE id = ? AND shop_id = ? FOR UPDATE", cycleId, products.shopId());
+        var found = farm.rows("SELECT status_code FROM crop_cycles WHERE id = ? AND shop_id = ? AND start_date <= ? FOR UPDATE", cycleId, products.shopId(), DocumentCode.homNay());
         if (found.isEmpty()) throw ApiException.notFound("Không có mùa vụ này.");
         if (!List.of("approved", "growing", "harvesting").contains((String) found.get(0).get("status_code"))) {
             throw ApiException.conflict(null, "Mùa vụ chưa duyệt hoặc đã kết thúc.");

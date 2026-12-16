@@ -57,6 +57,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/gio-hang/dong", "/api/gio-hang/dong/combo", "/api/gio-hang/chap-nhan-gia-moi").permitAll()
                 .requestMatchers(HttpMethod.PATCH, "/api/gio-hang/dong/*").permitAll()
                 .requestMatchers(HttpMethod.DELETE, "/api/gio-hang", "/api/gio-hang/dong/*").permitAll()
+                // PUBLIC ENDPOINT: VNPay gọi IPN từ máy chủ của họ và đưa khách về trang trả về; chỉ tin chữ ký (PaymentService).
+                .requestMatchers(HttpMethod.GET, "/api/thanh-toan/vnpay-ipn", "/thanh-toan/vnpay-tra-ve").permitAll()
                 // Quản trị tài khoản: chỉ Admin. Đứng trước luật GET /api/quan-tri/** bên dưới.
                 .requestMatchers(ADMIN_ACCOUNT_APIS).hasRole("ADMIN")
                 .requestMatchers("/khieu-nai", "/api/khieu-nai", "/api/khieu-nai/**").hasRole("CUSTOMER")
@@ -68,9 +70,9 @@ public class SecurityConfig {
                 // API quản lý danh mục: Staff chỉ đọc, ghi là việc của Shop Owner.
                 // Canh tác (module Farm Owner / Field Staff). Đứng trước các luật chung /api/quan-tri/**.
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/loai-cay").hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF", "FARM_OWNER")
-                .requestMatchers("/api/quan-tri/nha-kinh/**", "/api/quan-tri/giong-cay/**", "/api/quan-tri/quy-trinh-canh-tac/**", "/api/quan-tri/lo/*/qr").hasRole("FARM_OWNER")
+                .requestMatchers("/api/quan-tri/nha-kinh/**", "/api/quan-tri/giong-cay/**", "/api/quan-tri/quy-trinh-canh-tac/**", "/api/quan-tri/lo/*/qr", "/api/quan-tri/lo/*/anh-truy-xuat").hasRole("FARM_OWNER")
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/mua-vu/**", "/api/quan-tri/su-co/**", "/api/quan-tri/de-xuat-thu-hoach/**").hasAnyRole("FARM_OWNER", "FIELD_STAFF")
-                .requestMatchers(HttpMethod.POST, "/api/quan-tri/mua-vu/*/nhat-ky", "/api/quan-tri/mua-vu/*/tinh-trang", "/api/quan-tri/mua-vu/*/su-co", "/api/quan-tri/mua-vu/*/de-xuat-thu-hoach", "/api/quan-tri/mua-vu/*/thu-hoach", "/api/quan-tri/lo/*/ban-giao",
+                .requestMatchers(HttpMethod.POST, "/api/quan-tri/mua-vu/nhat-ky-nhieu", "/api/quan-tri/mua-vu/*/nhat-ky", "/api/quan-tri/mua-vu/*/tinh-trang", "/api/quan-tri/mua-vu/*/su-co", "/api/quan-tri/mua-vu/*/de-xuat-thu-hoach", "/api/quan-tri/mua-vu/*/thu-hoach", "/api/quan-tri/lo/*/ban-giao",
                         "/api/quan-tri/ban-giao/*/nhan-kho")
                     .hasRole("FIELD_STAFF")
                 .requestMatchers(HttpMethod.PATCH, "/api/quan-tri/su-co/*/xu-ly").hasRole("FIELD_STAFF")
@@ -78,7 +80,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/lo-thu-hoach/**").hasAnyRole("FARM_OWNER", "FIELD_STAFF")
                 .requestMatchers("/api/tep").hasAnyRole("FARM_OWNER", "FIELD_STAFF")
                 .requestMatchers("/api/quan-tri/hoan-tien", "/api/quan-tri/hoan-tien/**").hasRole("SHOP_OWNER")
+                .requestMatchers("/api/quan-tri/doanh-thu", "/api/quan-tri/doanh-thu/**").hasRole("SHOP_OWNER")
                 .requestMatchers(HttpMethod.GET,"/api/don-hang/*/hoan-tien").hasRole("CUSTOMER")
+                .requestMatchers(HttpMethod.GET, "/api/quan-tri/don-hang/*/canh-bao-gia-von").hasRole("SHOP_OWNER")
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/**").hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF")
                 // Nhập hàng: chủ shop quyết định (POST phiếu mua, PUT link hợp đồng rơi xuống luật chủ shop cuối danh sách);
                 // nhân viên kho chỉ thực hiện: kiểm chất lượng từng dòng. Phiếu kho (hao hụt, hủy, điều chỉnh) chỉ nhân viên lập; chủ shop chỉ xem.
@@ -158,8 +162,8 @@ public class SecurityConfig {
         if (roles.contains("ROLE_ADMIN")) return "/admin/tai-khoan";
         if (roles.contains("ROLE_SHOP_OWNER")) return "/shop-owner/tong-quan";
         if (roles.contains("ROLE_STAFF") || roles.contains("ROLE_WAREHOUSE_STAFF")) return "/staff/tong-quan";
-        if (roles.contains("ROLE_FARM_OWNER")) return "/farm-owner/tien-do";
-        if (roles.contains("ROLE_FIELD_STAFF")) return "/field-staff/tien-do";
+        if (roles.contains("ROLE_FARM_OWNER")) return "/farm-owner/mua-vu";
+        if (roles.contains("ROLE_FIELD_STAFF")) return "/field-staff/mua-vu";
         if (roles.contains("ROLE_DELIVERY_STAFF")) return "/field-staff/giao-hang";
         return "/";
     }

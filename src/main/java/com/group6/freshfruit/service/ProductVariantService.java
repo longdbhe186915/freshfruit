@@ -7,6 +7,8 @@ import com.group6.freshfruit.dto.ProductVariantDto;
 import com.group6.freshfruit.entity.ProductVariant;
 import com.group6.freshfruit.entity.WeightUnit;
 import com.group6.freshfruit.repository.CartRepository;
+import com.group6.freshfruit.repository.CostCeilingRepository;
+import com.group6.freshfruit.repository.UserRepository;
 import com.group6.freshfruit.repository.ProductRepository;
 import com.group6.freshfruit.repository.VariantPriceRepository;
 import com.group6.freshfruit.repository.ProductVariantRepository;
@@ -30,9 +32,13 @@ public class ProductVariantService {
     private final ProductRepository products;
     private final WeightUnitRepository units;
     private final CartRepository cart;
+    private final CostCeilingRepository ceilings;
+    private final UserRepository people;
 
     ProductVariantService(ProductVariantRepository variants, VariantPriceRepository prices, ProductRepository products,
-                   WeightUnitRepository units, CartRepository cart) {
+                   WeightUnitRepository units, CartRepository cart, CostCeilingRepository ceilings, UserRepository people) {
+        this.ceilings = ceilings;
+        this.people = people;
         this.cart = cart;
         this.variants = variants;
         this.prices = prices;
@@ -44,10 +50,11 @@ public class ProductVariantService {
     public List<ProductVariantDto> list(Long productId) {
         // shortcut: tính "còn bán được" từng biến thể bằng một truy vấn riêng, đủ cho vài trăm biến thể; gộp thành một truy vấn khi nhiều hơn.
         var rows = productId == null ? variants.findAll(Sort.by("id")) : variants.findByProduct_IdOrderById(productId);
+        var ceilingOf = ceilings.byVariant(people.shopId());
         return rows.stream()
                 .map(v -> new ProductVariantDto(v.getId(), v.getSku(), v.getQuantity(), v.getUnit().getCode(),
                         prices.currentPrice(v.getId()).orElse(null), v.isOnSale(), BigDecimal.valueOf(cart.available(v.getId())),
-                        variants.usageCount(v.getId()) > 0, v.getProduct().getId(), v.getProduct().getName()))
+                        variants.usageCount(v.getId()) > 0, v.getProduct().getId(), v.getProduct().getName(), ceilingOf.get(v.getId())))
                 .toList();
     }
 
@@ -67,7 +74,8 @@ public class ProductVariantService {
         variant.setSku("FF-%03d-%02d".formatted(product.getId(), variants.countByProduct_Id(product.getId()) + 1));
         variant.setQuantity(quantity);
         variant.setUnit(unit(unitCode));
-        variant.setStatusCode("on_sale");
+        // Biến thể mới chưa bán: chủ shop bấm "Mở lại" khi đã có hàng và giá.
+        variant.setStatusCode("stopped");
         Long id = variants.save(variant).getId();
         if (price != null) prices.add(id, price, email);
         return id;
@@ -86,6 +94,14 @@ public class ProductVariantService {
 
     public void setSelling(Long id, boolean selling) {
         find(id).setStatusCode(selling ? "on_sale" : "stopped");
+    }
+
+    /** Giá vốn tối đa mỗi kg của biến thể (màn hình đổi sang đơn vị của biến thể); null là bỏ. Chỉ dùng để cảnh báo khi duyệt đơn. */
+    public void setCostCeiling(Long variantId, BigDecimal vnd) {
+        find(variantId);
+        long shopId = people.shopId();
+        if (ceilings.variantShop(variantId).filter(s -> s == shopId).isEmpty()) throw ApiException.notFound("Không có biến thể này.");
+        ceilings.save(shopId, variantId, vnd);
     }
 
     // shortcut: chưa chặn giá bán thấp hơn giá nhập (price_floor_enabled), thêm khi có lô và giá nhập.

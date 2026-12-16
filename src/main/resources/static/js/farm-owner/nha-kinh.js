@@ -10,9 +10,12 @@ function house(x) {
         <path d="M3 14h26M10 14v14m12-14v14M16 3v11M16 26v-5m0 2q-4 0-4-4 4 0 4 4Zm0-2q0-4 4-4 0 4-4 4Z"/>
         </svg>${label}</span>`;
 }
-const F = [['code', 'Mã'], ['name', 'Tên'], ['area_m2', 'Diện tích (m²)', 'number'], ['description', 'Mô tả', 'area', true]];
+const F = [['name', 'Tên'], ['area_m2', 'Diện tích (m²)', 'number'], ['description', 'Mô tả', 'area', true]];
 CT.listPage({ path: 'nha-kinh', add: ['Thêm nhà kính', F],
-    cols: [['Mã', CT.text('code')], ['Tên', CT.text('name')], ['Diện tích (m²)', CT.text('area_m2')], ['Trạng thái', house]],
-    acts: (x, reload) => [['Sửa', () => CT.open('Sửa nhà kính', F, `nha-kinh/${x.id}`, { values: x, method: 'PUT', done: reload })],
-        ['Đổi trạng thái', () => CT.open('Trạng thái', [['status_code', 'Trạng thái', [['active', 'Hoạt động'], ['maintenance', 'Bảo trì'], ['inactive', 'Ngừng']]]], `nha-kinh/${x.id}/trang-thai`, { values: x, method: 'PATCH', done: reload })]] });
+    cols: [['Mã', CT.text('code')], ['Tên', x => esc(x.name) + (Number(x.duplicate_name) ? '<br><small>Trùng tên · kiểm tra mã</small>' : '')], ['Diện tích (m²)', CT.text('area_m2')], ['Trạng thái', house], ['Mùa vụ hiện tại', x => x.cycle_id
+        ? '<a class="btn btn-outline btn-sm" href="/farm-owner/mua-vu?id=' + x.cycle_id + '">' + esc(x.variety_name) + ' · #' + x.cycle_id + '</a><br>'
+            + esc(x.procedure_name) + '<br>' + BO.date(x.start_date) + ' – ' + BO.date(x.expected_harvest_date)
+        : x.status_code === 'active' ? '<a href="/farm-owner/mua-vu?nha=' + x.id + '">Lập vụ</a>' : '—'], ['Mô tả', CT.text('description')]],
+    acts: (x, reload) => [['Sửa', () => CT.open('Sửa nhà kính · ' + x.code, Number(x.occupied) ? F.filter(a => a[0] !== 'area_m2') : F, `nha-kinh/${x.id}`, { values: x, extra: Number(x.occupied) ? { area_m2: x.area_m2 } : {}, method: 'PUT', done: reload })],
+        ...(Number(x.occupied) ? [] : [['Đổi trạng thái', () => CT.open('Trạng thái', [['status_code', 'Trạng thái', [['active', 'Hoạt động'], ['maintenance', 'Bảo trì'], ['inactive', 'Ngừng']]]], `nha-kinh/${x.id}/trang-thai`, { values: x, method: 'PATCH', done: reload })]])] });
 })();

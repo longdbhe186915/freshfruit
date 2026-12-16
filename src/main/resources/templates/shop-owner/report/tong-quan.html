@@ -3,12 +3,13 @@
   LUỒNG: GET /shop-owner/tong-quan
     -> AdminPageController (chỉ trả view, chưa có service / repository)
     -> templates/shop-owner/report/tong-quan.html
-    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="admin-dashboard"
-  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+    -> JS: shop-owner/tong-quan.js (sau các script của layout)
+  JS gọi: /api/quan-tri/doanh-thu, /api/quan-tri/don-hang, /api/quan-tri/san-pham, /api/quan-tri/ton-kho/san-pham
+  Dữ liệu: THẬT, mỗi khối tải riêng.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/admin :: head('Dashboard')}"></head>
-<body data-page="admin-dashboard">
+<body data-page="owner-dashboard">
 <div class="admin-shell">
     <aside th:replace="~{layout/admin :: sidebar('owner-tong-quan')}"></aside>
     <div class="admin-main">
@@ -25,16 +26,16 @@
 
             <div class="stat-grid">
                 <div class="card stat-card">
-                    <div><div class="value">0đ</div><div class="label">Doanh thu hôm nay</div></div>
+                    <div><div class="value" data-stat="doanh-thu">…</div><div class="label">Doanh thu hôm nay</div></div>
                 </div>
                 <div class="card stat-card">
-                    <div><div class="value">0</div><div class="label">Đơn hàng hôm nay</div></div>
+                    <div><div class="value" data-stat="don-hom-nay">…</div><div class="label">Đơn đặt hôm nay</div></div>
                 </div>
                 <div class="card stat-card">
-                    <div><div class="value">0</div><div class="label">Sản phẩm đang bán</div></div>
+                    <div><div class="value" data-stat="san-pham">…</div><div class="label">Sản phẩm đang bán</div></div>
                 </div>
                 <div class="card stat-card">
-                    <div><div class="value">0</div><div class="label">Khách hàng</div></div>
+                    <div><div class="value" data-stat="khach-hang">…</div><div class="label">Khách đã đặt hàng</div></div>
                 </div>
             </div>
 
@@ -86,3 +87,4 @@
 </body>
 </html>
 <th:block th:replace="~{layout/admin :: scripts}"></th:block>
+<script th:src="@{/js/shop-owner/tong-quan.js}"></script>

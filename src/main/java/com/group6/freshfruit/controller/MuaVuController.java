@@ -45,6 +45,14 @@ class MuaVuController {
         return Map.of("data", Map.of("id", id));
     }
 
+    record DuyetNhieu(@jakarta.validation.constraints.NotEmpty java.util.List<@jakarta.validation.constraints.NotNull Long> ids) {}
+
+    @PostMapping("/duyet-nhieu")
+    Object approveMany(@Valid @RequestBody DuyetNhieu form, Principal user) {
+        service.approveMany(form.ids(), user.getName());
+        return Map.of("data", form.ids());
+    }
+
     @PostMapping("/{id}/duyet")
     Object approve(@PathVariable long id, Principal user) {
         service.approve(id, user.getName());

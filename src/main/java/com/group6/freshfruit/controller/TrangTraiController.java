@@ -71,6 +71,12 @@ class TrangTraiController {
         return Map.of("data", Map.of("id", service.createProcedure(form)));
     }
 
+    @DeleteMapping("/quy-trinh-canh-tac/{id}")
+    Object deleteProcedure(@PathVariable long id) {
+        service.deleteProcedure(id);
+        return Map.of("data", Map.of("id", id));
+    }
+
     @PutMapping("/quy-trinh-canh-tac/{id}")
     Object updateProcedure(@PathVariable long id, @Valid @RequestBody QuyTrinh form) {
         service.updateProcedure(id, form);

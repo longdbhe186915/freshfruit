@@ -8,7 +8,7 @@
         <header class="admin-header">
             <button class="header-btn sidebar-toggle" type="button"
                     data-body-toggle="sidebar-open">Menu</button>
-            <span class="page-title" th:text="${title}"></span>
+            <span th:unless="${#strings.startsWith(key, 'farm-') or #strings.startsWith(key, 'field-')}" class="page-title" th:text="${title}"></span>
             <div class="right"><span class="muted small" th:text="${#strings.startsWith(key, 'owner-') ? 'Shop Owner' : (#strings.startsWith(key, 'farm-') ? 'Farm Owner' : (#strings.startsWith(key, 'field-') ? 'Field Staff' : 'Staff'))}"></span><form class="contents" th:action="@{/dang-xuat}" method="post"><button class="header-btn" type="submit">Đăng xuất</button></form></div>
         </header>
         <main class="admin-content">

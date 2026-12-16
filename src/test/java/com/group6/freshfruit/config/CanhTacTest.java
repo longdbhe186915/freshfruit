@@ -31,17 +31,22 @@ class CanhTacTest {
     @Test
     @WithMockUser(roles = "FARM_OWNER")
     void chuVuon() throws Exception {
-        checkHome("/farm-owner/tien-do");
-        pages("farm-owner", "field-staff", "tien-do", "mua-vu", "nha-kinh", "giong-cay", "quy-trinh", "su-co", "de-xuat", "lo-thu-hoach");
+        checkHome("/farm-owner/mua-vu");
+        pages("farm-owner", "field-staff", "mua-vu", "nha-kinh", "giong-cay", "quy-trinh", "su-co", "de-xuat", "lo-thu-hoach");
         mvc.perform(post("/api/quan-tri/mua-vu/1/nhat-ky").with(csrf())).andExpect(status().isForbidden());
-        forbidden("/field-staff/tien-do", "/api/giao-hang");
+        forbidden("/field-staff/mua-vu", "/api/giao-hang");
     }
 
     @Test
     @WithMockUser(roles = "FIELD_STAFF")
     void nhanVienVuon() throws Exception {
-        checkHome("/field-staff/tien-do");
-        pages("field-staff", "farm-owner", "tien-do", "mua-vu", "nhat-ky", "tinh-trang", "su-co", "de-xuat", "lo-thu-hoach");
+        checkHome("/field-staff/mua-vu");
+        mvc.perform(get("/farm-owner/lo/1/xem-truoc")).andExpect(status().isForbidden());
+        for (String route : java.util.List.of("mua-vu/duyet-nhieu", "su-co/1/xac-nhan", "mua-vu/1/ket-thuc")) {
+            mvc.perform(post("/api/quan-tri/" + route).with(csrf())).andExpect(status().isForbidden());
+        }
+        mvc.perform(get("/field-staff/tinh-trang")).andExpect(status().is3xxRedirection());
+        pages("field-staff", "farm-owner", "mua-vu", "nhat-ky", "su-co", "de-xuat", "lo-thu-hoach");
         mvc.perform(post("/api/quan-tri/mua-vu/1/duyet").with(csrf())).andExpect(status().isForbidden());
         mvc.perform(post("/api/quan-tri/mua-vu/1/nhat-ky")).andExpect(status().isForbidden());
         forbidden("/farm-owner/mua-vu", "/field-staff/giao-hang", "/api/giao-hang", "/api/quan-tri/nha-kinh");
@@ -51,14 +56,15 @@ class CanhTacTest {
     @WithMockUser(roles = "DELIVERY_STAFF")
     void giaoHang() throws Exception {
         checkHome("/field-staff/giao-hang");
-        forbidden("/farm-owner/tien-do", "/field-staff/tien-do", "/api/quan-tri/mua-vu");
+        forbidden("/farm-owner/mua-vu", "/field-staff/mua-vu", "/api/quan-tri/mua-vu");
     }
 
     private void pages(String actor, String other, String... pages) throws Exception {
+        mvc.perform(get("/" + actor + "/tien-do")).andExpect(redirectedUrl("/" + actor + "/mua-vu"));
         for (String page : pages) {
             mvc.perform(get("/" + actor + "/" + page)).andExpect(status().isOk())
                     .andExpect(content().string(containsString("/js/" + actor + "/" + page + ".js")))
-                    .andExpect(content().string(not(containsString("/" + other + "/tien-do"))));
+                    .andExpect(content().string(not(containsString("/" + other + "/mua-vu"))));
         }
     }
 

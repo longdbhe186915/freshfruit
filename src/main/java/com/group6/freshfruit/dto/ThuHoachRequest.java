@@ -21,9 +21,11 @@ public final class ThuHoachRequest {
                            @Size(max = 10) List<@Pattern(regexp = "/uploads/[A-Za-z0-9._-]+") String> photos) {}
 
     public record BanGiao(@NotNull @DecimalMin("0.001") @Digits(integer = 9, fraction = 3) BigDecimal handed_kg,
-                          @NotBlank String handed_at, @Size(max = 1000) String condition_note) {}
+                          String handed_at, @Size(max = 1000) String condition_note) {}
 
-    public record NhanKho(@NotNull @DecimalMin("0") @Digits(integer = 9, fraction = 3) BigDecimal received_kg) {}
+    public record NhanKho(@NotNull @DecimalMin("0") @Digits(integer = 9, fraction = 3) BigDecimal received_kg, @Size(max = 255) String rejection_reason) {}
+
+    public record AnhTruyXuat(@NotNull List<@NotBlank String> photos) {}
 
     public record TruyXuat(@NotNull Boolean is_public_trace) {}
 }

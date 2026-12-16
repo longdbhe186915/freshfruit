@@ -1,0 +1,1 @@
+- [x] Hoàn thiện vòng đời liên tầng, kiểm tra quyền, lịch sử, thao tác nhóm, sự cố, bàn giao và QR.

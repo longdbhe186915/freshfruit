@@ -58,8 +58,27 @@ class MuaVuServiceTest {
         assertEquals("late", progress(11, 5, 1).get("progress_status"));
     }
 
+    @Test
+    void tinhSoCayNguyenTheoMatDo() {
+        assertEquals(12, MuaVuService.plantCount(new BigDecimal("10.5"), new BigDecimal("1.2")));
+        assertThrows(LoiApiException.class, () -> MuaVuService.plantCount(BigDecimal.ONE, new BigDecimal("0.1")));
+    }
+
+    @Test
+    void khongNgungNhaKinhDangTrongVaKhongXoaQuyTrinhDaDung() {
+        var repo = mock(TrangTraiRepository.class);
+        var catalog = new TrangTraiService(repo, mock(SanPhamRepository.class));
+        when(repo.rows(anyString(), any(Object[].class))).thenReturn(List.of(Map.of("id", 5L)));
+        for (String status : List.of("inactive", "maintenance")) {
+            var error = assertThrows(LoiApiException.class, () -> catalog.setGreenhouseStatus(5, status));
+            assertEquals(409, error.status().value());
+        }
+        assertThrows(LoiApiException.class, () -> catalog.deleteProcedure(5));
+        verify(repo, never()).update(anyString(), any(Object[].class));
+    }
+
     private MuaVuRequest plan(long house) {
-        return new MuaVuRequest(house, 1L, 2L, BigDecimal.TEN, 30, START, START.plusDays(10));
+        return new MuaVuRequest(house, 1L, 2L, START, START.plusDays(10), null);
     }
 
     @Test

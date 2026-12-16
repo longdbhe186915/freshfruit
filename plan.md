@@ -604,3 +604,6 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 
 ## Gọn code F4/F5 (Ponytail, 16/12, Long)
 - [x] Bỏ gom đơn Guest ở Đơn hàng của tôi; bỏ cờ `gia-lap-that-bai` và endpoint `/api/thanh-toan/gia-lap/{ma}` (giữ `PaymentService.giaLap` cho test DB của nhóm); gộp hàm lặp ở `OrderService`; JS dùng chung ảnh dòng hàng, hạn thanh toán và câu báo Mua lại qua `DH`; giỏ và trang thanh toán báo lỗi khi tải dữ liệu thất bại. Logic và giao diện giữ nguyên.
+
+- [x] 16/12 — Dùng chung QR truy xuất cho tem SKU kho và Farm Owner. 8 kiểm thử kho và canh tác đạt. Đã kiểm tra SVG, chưa in thực tế.
+- [x] 16/12 — Hủy trước ngày không cần lý do, bỏ nguồn giống, ghi tay giai đoạn và mô tả công khai theo từng lần, bỏ duyệt ảnh và giữ riêng tư dữ liệu cũ. Đạt 23 kiểm thử Java liên quan và 78 kiểm thử JS.

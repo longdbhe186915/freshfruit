@@ -39,12 +39,11 @@ public class TraceabilityService {
                 SELECT l.id AS lot_id, l.status_code, h.created_at AS harvested_at, l.shop_id, h.photos AS harvest_photos,
                        (SELECT DATE(MIN(b.received_at) + INTERVAL 7 HOUR) FROM handovers b WHERE b.harvest_id = h.id AND b.received_kg > 0) AS received,
                        l.lot_code, p.name AS product_name, l.harvested_on, l.expires_on, g.code AS greenhouse_code,
-                       src.value_text AS seed_source, v.name AS variety_name, c.id AS cycle_id, c.start_date, a.value_text AS fields,
+                       v.name AS variety_name, c.id AS cycle_id, c.start_date, a.value_text AS fields,
                        (SELECT MIN(b.handed_at) FROM handovers b WHERE b.harvest_id = h.id AND b.received_kg > 0) AS handed
                 FROM lots l JOIN harvests h ON h.lot_id = l.id JOIN crop_cycles c ON c.id = h.crop_cycle_id
                 JOIN greenhouses g ON g.id = c.greenhouse_id JOIN plant_varieties v ON v.id = c.variety_id
                 JOIN products p ON p.id = l.product_id
-                LEFT JOIN app_settings src ON src.shop_id = c.shop_id AND src.setting_key = CONCAT('farm_cycle_seed_',c.id)
                 JOIN app_settings a ON a.shop_id = l.shop_id AND a.setting_key = 'public_trace_fields'
                 WHERE l.qr_code = ? AND (l.is_public_trace = 1 OR ? = 1) AND l.accepted_kg > 0
                   AND l.status_code IN ('passed','depleted','locked')
@@ -60,10 +59,6 @@ public class TraceabilityService {
         for (String key : List.of("lot_code", "product_name", "harvested_on", "expires_on", "greenhouse_code", "variety_name")) {
             if (allowed.contains(key)) result.put(key, lot.get(key));
         }
-        if (result.containsKey("variety_name") && lot.get("seed_source") != null) {
-            result.put("seed_source", FarmService.withSource(lot).get("seed_source"));
-        }
-        result.put("handed", java.time.LocalDateTime.parse(lot.get("handed").toString().replace(' ', 'T')).plusHours(7).toLocalDate());
         for (String key : List.of("harvested_on", "expires_on")) {
             result.computeIfPresent(key, (k, value) -> LocalDate.parse(value.toString()));
         }
@@ -71,7 +66,7 @@ public class TraceabilityService {
         result.put("harvest_photos", urls(json, lot.get("harvest_photos")).stream().filter(selected::contains).toList());
         result.put("received", LocalDate.parse(lot.get("received").toString()));
         var records = farm.rows("""
-                SELECT DATE(r.recorded_at + INTERVAL 7 HOUR) AS log_day, s.name AS stage, r.photos,
+                SELECT DATE(r.recorded_at + INTERVAL 7 HOUR) AS log_day, s.name AS stage, r.photos, CASE WHEN r.stage_id IS NULL THEN r.note END AS diary_text,
                        SUBSTRING_INDEX(r.note, CHAR(10), 1) AS first_line
                 FROM farm_records r LEFT JOIN procedure_stages s ON s.id = r.stage_id
                 WHERE r.crop_cycle_id = ? AND r.record_type_code = 'log' AND r.recorded_at <= LEAST(?, ?) AND r.created_at <= ?
@@ -80,7 +75,9 @@ public class TraceabilityService {
                 """, lot.get("cycle_id"), lot.get("handed"), lot.get("harvested_at"), lot.get("harvested_at"), lot.get("start_date"), lot.get("harvested_on"));
         result.put("journal", records.stream().map(row -> {
             var log = new LinkedHashMap<>(publicLog(row));
-            log.put("photos", urls(json, row.get("photos")).stream().filter(selected::contains).toList());
+            var photos = urls(json, row.get("photos"));
+            log.put("photos", FarmLogService.manualStage(row.get("diary_text")) != null
+                    ? photos : photos.stream().filter(selected::contains).toList());
             return log;
         }).toList());
         return Optional.of(result);
@@ -119,8 +116,14 @@ public class TraceabilityService {
         }).toList();
     }
 
-    // Không đưa ghi chú tự do hay thông tin nhân viên ra trang công khai.
+    // Nhật ký cũ chỉ công khai các hoạt động đã chọn.
     static Map<String, Object> publicLog(Map<String, Object> row) {
+        String stage = FarmLogService.manualStage(row.get("diary_text"));
+        if (stage != null) {
+            String text = row.get("diary_text").toString();
+            return Map.of("day", LocalDate.parse(row.get("log_day").toString()), "stage", stage,
+                    "activities", text.substring(text.indexOf('\n') + 1));
+        }
         String line = String.valueOf(row.get("first_line"));
         String prefix = "[Chăm sóc] ";
         var actions = line.startsWith(prefix) ? Arrays.stream(line.substring(prefix.length()).split(", "))

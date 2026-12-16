@@ -32,7 +32,6 @@ if (id) {
                 ${BO.input('expected_harvest_date', 'Ngày thu dự kiến', { type: 'date', value: current.expected_harvest_date, attrs: 'required' })}
                 </div>
                 <p class="small muted">Ngày thu gợi ý theo quy trình hoặc thời gian sinh trưởng. <strong data-duration></strong></p>
-                <div data-seed></div>
                 <h3>Nhà kính trống</h3>
                 <input class="input" type="search" aria-label="Lọc nhà kính" placeholder="Tìm theo mã hoặc tên nhà kính" data-search>
                 <p class="small" data-summary aria-live="polite"></p>
@@ -41,10 +40,6 @@ if (id) {
                     return `<div class="field">
                         <label class="row"><input type="${editing ? 'radio' : 'checkbox'}" name="house" value="${h.id}" ${checked ? 'checked' : ''}>
                         #${h.id} · ${esc(h.code)} · ${esc(h.name)} (${BO.num(h.area_m2)} m²)</label>
-                        ${editing ? '' : '<details data-override hidden><summary>Dùng nguồn hoặc lô giống khác cho nhà này</summary>'
-                            + BO.input('supplier_' + h.id, 'Nhà cung cấp riêng', { attrs: 'maxlength="150"' })
-                            + BO.input('origin_' + h.id, 'Nơi sản xuất riêng', { attrs: 'maxlength="150"' })
-                            + BO.input('lot_' + h.id, 'Mã lô riêng', { attrs: 'maxlength="60"' }) + '</details>'}
                         </div>`;
                 }).join('')}</div>`;
             const form = BO.form(editing ? 'Sửa kế hoạch' : 'Tạo mùa vụ', html, async data => {
@@ -56,9 +51,7 @@ if (id) {
                 }
                 const plans = selected().map(id => ({
                     greenhouse_id: id,
-                    seed_source: data['supplier_' + id] || data['origin_' + id] || data['lot_' + id]
-                        ? CT.readSeed({ supplier: data['supplier_' + id] || data.supplier, origin: data['origin_' + id] || data.origin,
-                            lot_code: data['lot_' + id] }) : CT.readSeed(data), variety_id: data.variety_id, procedure_id: data.procedure_id,
+                    variety_id: data.variety_id, procedure_id: data.procedure_id,
                     start_date: data.start_date, expected_harvest_date: data.expected_harvest_date
                 }));
                 if (!plans.length) throw Object.assign(new Error('Chọn ít nhất một nhà kính.'), { status: 400 });
@@ -83,8 +76,6 @@ if (id) {
                 end.dataset.suggested = variety() ? after(days || variety().expected_growth_days) : '';
             }
             function filterProcedures() {
-                const source = editing && current.variety_id === variety()?.id ? current.seed_source : null;
-                form.querySelector("[data-seed]").innerHTML = CT.seedForm(source);
                 const options = procedures.filter(p => p.status_code === 'active' && p.plant_type_id === variety()?.plant_type_id)
                     .map(p => [p.id, p.name]);
                 fields.procedure_id.innerHTML = BO.options(options, current.variety_id === variety()?.id ? current.procedure_id : variety()?.procedure_id,
@@ -93,10 +84,6 @@ if (id) {
             }
             function summary() {
                 const ids = new Set(selected());
-                for (const box of form.querySelectorAll('[name="house"]')) {
-                    const panel = box.parentElement.nextElementSibling;
-                    if (panel) panel.hidden = !box.checked;
-                }
                 const area = available.filter(h => ids.has(String(h.id))).reduce((sum, h) => sum + Number(h.area_m2), 0);
                 form.querySelector('[data-summary]').textContent = ids.size
                     ? ids.size + ' kế hoạch · ' + BO.num(area) + ' m² · toàn bộ nhà kính'
@@ -109,7 +96,6 @@ if (id) {
                 }
             };
             fields.variety_id.onchange = () => {
-                for (const input of form.querySelectorAll('[data-override] input')) input.value = '';
                 filterProcedures();
             };
             fields.procedure_id.onchange = dates;
@@ -129,8 +115,8 @@ if (id) {
             + (x.progress_status === 'late' ? '<br><small>Quá ngày thu dự kiến</small>' : '')]],
         acts: (x, reload) => [
             ['Chi tiết', () => { location.href = CT.seasonUrl(x.id); }],
-            ...(['planned', 'approved', 'growing', 'harvesting'].includes(x.status_code) ? [[x.status_code === 'planned' ? 'Hủy kế hoạch' : 'Mất mùa',
-                () => CT.closeSeason(x.id, reload, x.status_code === 'planned')]] : []),
+            ...(['planned', 'approved', 'growing', 'harvesting'].includes(x.status_code) ? [[x.status_code === 'planned' || x.progress_status === 'upcoming' ? 'Hủy kế hoạch' : 'Mất mùa',
+                () => CT.closeSeason(x.id, reload, x.status_code === 'planned', ['planned', 'approved'].includes(x.status_code) && x.start_date > BO.today())]] : []),
             ...(x.status_code === 'planned' ? [
                 ['Sửa', () => plan(reload, x)],
                 ['Duyệt', () => BO.confirm('Duyệt kế hoạch', 'Duyệt mùa vụ #' + x.id + '?', 'Duyệt', () => CT.act('mua-vu/' + x.id + '/duyet', {}, reload))]

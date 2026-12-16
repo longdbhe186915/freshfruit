@@ -15,7 +15,13 @@ public record FarmLogRequest(
         @Size(max = 1000) String inputs_used,
         @Pattern(regexp = "handling|resolved") String incident_status_code,
         @Size(max = 1900) String note,
-        @Size(max = 10) List<@Pattern(regexp = "/uploads/[A-Za-z0-9._-]+") String> photos, @Size(max=16) String performed_at) {
+        @Size(max = 10) List<@Pattern(regexp = "/uploads/[A-Za-z0-9._-]+") String> photos, @Size(max=16) String performed_at,
+        @Size(max = 80) String stage_name) {
+    public FarmLogRequest(Long stage, List<String> activities, String health, BigDecimal moisture, String pest,
+                          String environment, String inputs, String status, String note, List<String> photos, String performed) {
+        this(stage, activities, health, moisture, pest, environment, inputs, status, note, photos, performed, null);
+    }
+
     public record Dong(@NotNull Long cycle_id, @NotNull @jakarta.validation.Valid FarmLogRequest diary) {}
     public record Nhieu(@NotEmpty List<@NotNull @jakarta.validation.Valid Dong> entries) {}
 }

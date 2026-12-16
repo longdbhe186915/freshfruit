@@ -34,13 +34,12 @@ public class CropSeasonService {
             + "EXISTS(SELECT 1 FROM crop_cycles other WHERE other.greenhouse_id=c.greenhouse_id AND other.id<>c.id "
             + "AND other.status_code='planned' AND other.start_date<=c.expected_harvest_date AND other.expected_harvest_date>=c.start_date) AS overlaps_plan, "
             + "EXISTS(SELECT 1 FROM farm_records r0 WHERE r0.crop_cycle_id=c.id AND r0.record_type_code='condition' AND r0.note LIKE '[Mất mùa] %') AS lost, "
-            + "src.value_text AS seed_source, g.name AS greenhouse_name, v.name AS variety_name, p.name AS procedure_name, p.standards_note, "
-            + "r.stage_id, CAST(DATE(r.recorded_at + INTERVAL 7 HOUR) AS CHAR) AS last_record ";
+            + "g.name AS greenhouse_name, v.name AS variety_name, p.name AS procedure_name, p.standards_note, "
+            + "r.stage_id, CASE WHEN r.stage_id IS NULL THEN r.note END AS diary_text, CAST(DATE(r.recorded_at + INTERVAL 7 HOUR) AS CHAR) AS last_record ";
     private static final String FROM = "FROM crop_cycles c JOIN greenhouses g ON g.id = c.greenhouse_id "
             + "JOIN plant_varieties v ON v.id = c.variety_id JOIN cultivation_procedures p ON p.id = c.procedure_id "
-            + "LEFT JOIN app_settings src ON src.shop_id = c.shop_id AND src.setting_key = CONCAT('farm_cycle_seed_',c.id) "
             + "LEFT JOIN farm_records r ON r.id = (SELECT l.id FROM farm_records l WHERE l.crop_cycle_id = c.id "
-            + "AND l.record_type_code = 'log' AND l.stage_id IS NOT NULL "
+            + "AND l.record_type_code = 'log' "
             + "AND l.recorded_at >= c.start_date - INTERVAL 7 HOUR AND l.recorded_at <= UTC_TIMESTAMP(3) "
             + "ORDER BY l.recorded_at DESC, l.id DESC LIMIT 1) WHERE c.shop_id = ? ";
 
@@ -83,7 +82,6 @@ public class CropSeasonService {
         var harvests = farm.rows("SELECT h.harvested_on AS recorded_at, h.quantity_kg, h.photos, l.lot_code, l.accepted_kg "
                 + "FROM harvests h JOIN lots l ON l.id = h.lot_id WHERE h.crop_cycle_id = ? ORDER BY h.harvested_on, h.id", id);
         result.put("harvests", harvests.stream().map(this::withPhotos).toList());
-        result.put("care_activities", FarmLogService.ACTIVITIES);
         result.put("records", records.stream().map(this::withPhotos).toList());
         var proposals = farm.rows("SELECT note FROM harvest_proposals WHERE crop_cycle_id = ? ORDER BY proposed_at DESC LIMIT 1", id);
         result.put("proposal_note", proposals.isEmpty() ? null : proposals.get(0).get("note"));
@@ -120,7 +118,6 @@ public class CropSeasonService {
                         + "start_date, expected_harvest_date, status_code, occupies_greenhouse) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'planned', 0)",
                 products.shopId(), f.greenhouse_id(), f.variety_id(), f.procedure_id(), size.area(), size.plants(),
                 f.start_date(), f.expected_harvest_date());
-        saveSource(id, f);
         return id;
     }
 
@@ -132,15 +129,6 @@ public class CropSeasonService {
                         + "start_date = ?, expected_harvest_date = ? WHERE id = ?",
                 f.greenhouse_id(), f.variety_id(), f.procedure_id(), size.area(), size.plants(),
                 f.start_date(), f.expected_harvest_date(), id);
-        saveSource(id, f);
-    }
-
-    private void saveSource(long id, CropSeasonRequest f) {
-        var source = f.seed_source();
-        if (source == null || source.received_on() != null) {
-            throw ApiException.invalid("seed_source", "Nhập nguồn giống của vụ này, không cần ngày nhận.");
-        }
-        FarmService.saveSource(farm, products.shopId(), "farm_cycle_seed_" + id, source);
     }
 
     public void approveMany(List<Long> ids, String email) {
@@ -151,10 +139,9 @@ public class CropSeasonService {
         long greenhouse = ((Number) requirePlanned(id).get("greenhouse_id")).longValue();
         var house = requireFree(greenhouse);
         if (!farm.exists("SELECT COUNT(*) FROM crop_cycles c JOIN plant_varieties v ON v.id=c.variety_id "
-                + "JOIN cultivation_procedures p ON p.id=c.procedure_id JOIN app_settings a ON a.shop_id=c.shop_id "
-                + "AND a.setting_key=CONCAT('farm_cycle_seed_',c.id) WHERE c.id=? AND v.is_active=1 "
+                + "JOIN cultivation_procedures p ON p.id=c.procedure_id WHERE c.id=? AND v.is_active=1 "
                 + "AND p.status_code='active' AND c.area_m2=?", id, house.get("area_m2"))) {
-            throw ApiException.conflict(null, "Kiểm tra lại nguồn giống, giống, quy trình và diện tích trước khi duyệt.");
+            throw ApiException.conflict(null, "Kiểm tra lại giống, quy trình và diện tích trước khi duyệt.");
         }
         long userId = users.userId(email).orElseThrow(() -> ApiException.invalid(null, "Không xác định được người dùng."));
         farm.update("UPDATE crop_cycles SET status_code = 'approved', occupies_greenhouse = 1, approved_by = ?, approved_at = ? WHERE id = ?",
@@ -216,7 +203,9 @@ public class CropSeasonService {
     }
 
     static Map<String, Object> withProgress(Map<String, Object> row, List<Map<String, Object>> stages, LocalDate today) {
-        var result = new LinkedHashMap<>(FarmService.withSource(row));
+        var result = new LinkedHashMap<>(row);
+        String manual = FarmLogService.manualStage(result.remove("diary_text"));
+        if (manual != null) result.put("stage_name", manual);
         LocalDate start = LocalDate.parse((String) row.get("start_date"));
         LocalDate end = LocalDate.parse((String) row.get("expected_harvest_date"));
         String status = (String) row.get("status_code");
@@ -238,7 +227,7 @@ public class CropSeasonService {
                 expected = i;
                 result.put("expected_stage", stage.get("name"));
             }
-            if (stage.get("id").equals(row.get("stage_id"))) {
+            if (stage.get("id").equals(row.get("stage_id")) || stage.get("name").equals(manual)) {
                 actual = i;
                 result.put("stage_name", stage.get("name"));
             }
@@ -261,6 +250,7 @@ public class CropSeasonService {
     private Map<String, Object> withPhotos(Map<String, Object> row) {
         var result = new LinkedHashMap<>(row);
         if (row.get("created_at") instanceof java.time.LocalDateTime created) result.put("created_at", TimeUtil.sangVn(created));
+        FarmLogService.unpackDiary(result);
         Object photos = row.get("photos");
         result.put("photos", photos == null ? List.of() : json.readValue(photos.toString(), List.class));
         if (row.get("recorded_at") instanceof java.time.LocalDateTime utc) result.put("recorded_at", TimeUtil.sangVn(utc));

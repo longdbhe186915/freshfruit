@@ -45,6 +45,16 @@ public class BatchRepository {
         return jdbc.sql(SELECT + " WHERE lt.id = ?").param(id).query().listOfRows().stream().findFirst();
     }
 
+    public String publicLabelCode(long id) {
+        return jdbc.sql("""
+                SELECT l.qr_code FROM lots l JOIN harvests h ON h.lot_id = l.id
+                WHERE l.id = ? AND l.is_public_trace = 1 AND l.status_code = 'passed'
+                  AND l.accepted_kg > 0 AND l.expires_on >= CURDATE() AND l.qr_code IS NOT NULL
+                  AND EXISTS (SELECT 1 FROM handovers b WHERE b.harvest_id = h.id
+                              AND b.received_kg > 0 AND b.handed_at IS NOT NULL)
+                """).param(id).query(String.class).optional().orElse("");
+    }
+
     /** Biến thể đang bán, kèm kg mỗi đơn vị, để chọn SKU khi đóng gói và in tem. */
     public List<Map<String, Object>> sellingVariants() {
         return jdbc.sql("""

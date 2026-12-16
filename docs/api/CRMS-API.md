@@ -73,11 +73,13 @@ Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết m�
 | PUT `/api/quan-tri/danh-muc/{id}`                        | Sửa danh mục                                      |
 | PATCH `/api/quan-tri/danh-muc/{id}/trang-thai`           | Ẩn / hiện danh mục                                |
 | PUT `/api/quan-tri/danh-muc/thu-tu`                      | Đổi thứ tự hiển thị                               |
+| DELETE `/api/quan-tri/danh-muc/{id}`                     | Xóa danh mục chưa có sản phẩm; còn sản phẩm thì 409 |
 | GET `/api/mua` ★                                         | Danh sách mùa xuân/hạ/thu/đông                    |
 | GET `/api/quan-tri/san-pham` ★                           | Danh sách quản lý: phân trang, tìm, lọc           |
 | GET `/api/quan-tri/san-pham/{id}`                        | Chi tiết để sửa                                   |
 | POST `/api/quan-tri/san-pham`                            | Thêm sản phẩm (check trùng tên trong danh mục)    |
 | PUT `/api/quan-tri/san-pham/{id}`                        | Sửa sản phẩm                                      |
+| DELETE `/api/quan-tri/san-pham/{id}`                     | Xóa sản phẩm chưa có biến thể nào; có biến thể hoặc đã gắn lô, phiếu mua, khuyến mãi thì 409 |
 | PATCH `/api/quan-tri/san-pham/{id}/trang-thai`           | Bật / tắt bán (trả lý do nếu bị chặn)             |
 | POST `/api/quan-tri/san-pham/{id}/anh`                   | Gắn ảnh vào sản phẩm                              |
 | DELETE `/api/quan-tri/san-pham/{id}/anh/{anhId}`         | Xóa ảnh                                           |

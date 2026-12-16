@@ -26,12 +26,17 @@
                 <td>${esc(p.ten)}</td><td>${esc(p.ten_danh_muc)}</td>
                 <td>${p.dang_ban ? BO.badge('Đang bán', 'success') : BO.badge('Đã tắt bán', 'warning')}</td>
                 <td class="cell-actions"><a class="btn btn-outline btn-sm" href="?xem=${esc(p.id)}">Chi tiết</a>${BO.button('edit', 'Sửa', p.id)}
-                    ${BO.button('toggle', p.dang_ban ? 'Tắt bán' : 'Bật bán', p.id)}</td></tr>`
+                    ${BO.button('toggle', p.dang_ban ? 'Tắt bán' : 'Bật bán', p.id)}${BO.button('remove', 'Xóa', p.id, 'danger')}</td></tr>`
         });
         BO.actions.innerHTML = '<button class="btn btn-primary" type="button">Thêm sản phẩm</button>';
         BO.actions.onclick = (e) => { if (e.target.closest('button')) edit(); };
         BO.on(BO.app, {
             edit: async (id) => edit(await BO.get(`/api/quan-tri/san-pham/${id}`)),
+            remove: (id) => BO.confirm('Xóa sản phẩm', `Xóa sản phẩm "${table.find(id).ten}"? Chỉ xóa được khi chưa có biến thể. Không hoàn tác được.`, 'Xóa', async () => {
+                await BO.send(`/api/quan-tri/san-pham/${id}`, undefined, 'DELETE');
+                toast('Đã xóa sản phẩm.');
+                table.reload();
+            }),
             toggle: async (id) => {
                 const p = table.find(id), on = !p.dang_ban;
                 if (on && missing(p).length) throw new Error(`Chưa bật bán được vì thiếu ${missing(p).join(' và ')}.`);

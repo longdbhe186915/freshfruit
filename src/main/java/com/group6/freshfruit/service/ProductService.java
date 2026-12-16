@@ -30,6 +30,7 @@ import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -259,6 +260,21 @@ public class ProductService {
     private Long defaultPlantType() {
         return plantTypes.findByActiveTrueOrderByName().stream().findFirst().map(t -> t.getId())
                 .orElseThrow(() -> ApiException.conflict(null, "Chưa có loại cây nào để gán cho sản phẩm."));
+    }
+
+    /**
+     * Chỉ xóa sản phẩm chưa có biến thể nào (kể cả đã ngừng bán). Ảnh và mùa tự xóa theo (ON DELETE CASCADE);
+     * lô, phiếu mua, khuyến mãi còn tham chiếu thì DB từ chối (RESTRICT) và ta báo lại.
+     */
+    public void delete(Long id) {
+        var product = find(id);
+        if (variants.countByProduct_Id(id) > 0) throw ApiException.conflict(null, "Sản phẩm đã có biến thể, không xóa được.");
+        try {
+            products.delete(product);
+            products.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw ApiException.conflict(null, "Sản phẩm đã gắn với lô, phiếu mua hoặc khuyến mãi, không xóa được.");
+        }
     }
 
     /** Chỉ bật bán được khi có ít nhất một biến thể đang bán. */

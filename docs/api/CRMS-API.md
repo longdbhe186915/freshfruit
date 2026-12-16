@@ -145,7 +145,7 @@ Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết m�
 
 | Method và đường dẫn               | Làm gì                                          |
 |-----------------------------------|-------------------------------------------------|
-| GET `/api/trang-chu`              | Thông tin shop, danh mục, nổi bật, đang vào mùa |
+| GET `/api/trang-chu`              | Danh mục, sản phẩm nổi bật, đang vào mùa        |
 | GET `/api/san-pham`               | Duyệt, tìm (tuKhoa), lọc, sắp xếp, phân trang   |
 | GET `/api/san-pham/{id}`          | Chi tiết, biến thể, giá, tồn khả dụng           |
 | GET `/api/tim-kiem/goi-y?tuKhoa=` | Gợi ý khi gõ                                    |
@@ -157,7 +157,7 @@ Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết m�
 | GET `/api/cua-hang/trang-thai` ★  | Cửa hàng đang mở/đóng                           |
 
 Hiện có:
-- `GET /api/trang-chu` công khai (hỗ trợ lọc nhóm `?danhMucId=` và `?mua=spring|summer|autumn|winter`), trả `{cua_hang: {gio_mo, gio_dong, dang_mo}, danh_muc: [{id, ten, anh, so_san_pham}], san_pham: [...]}` (tối đa 8 sản phẩm nổi bật ưu tiên còn hàng và đúng mùa).
+- `GET /api/trang-chu` công khai (hỗ trợ lọc nhóm `?danhMucId=` và `?mua=spring|summer|autumn|winter`), trả `{danh_muc: [{id, ten, anh, so_san_pham}], san_pham: [...], khuyen_mai: [...]}` (tối đa 8 sản phẩm nổi bật ưu tiên còn hàng và đúng mùa). Khách có thể đặt hàng mọi lúc.
 - `GET /api/san-pham` công khai (hỗ trợ `?tuKhoa=`), trả mảng `{id, ten, mo_ta, danh_muc_id, ten_danh_muc, anh, gia, quy_cach, sku_id, mua, ton_kha_dung, bien_the: [{sku_id, quy_cach, gia, ton_kha_dung}]}`.
 - `GET /api/san-pham/{id}` công khai, trả chi tiết một sản phẩm theo cùng cấu trúc kèm đầy đủ biến thể và tồn khả dụng do backend tính (`CartRepository.sellable`). Chưa có phân trang trên `/api/san-pham`.
 
@@ -168,7 +168,7 @@ Gợi ý trên trang chủ (đề xuất): dùng danh sách từ `GET /api/san-p
 Tồn và chi tiết catalog:
 
 - `GET /api/san-pham` và `GET /api/combo/cong-khai`: mỗi mục có thêm `het_hang`. Mục còn niêm yết vẫn xuất hiện khi hết hàng.
-- `GET /api/san-pham/{id}` trả `sku_id`, `gia`, `quy_cach` của SKU có giá thấp nhất còn hàng. Nếu hết hàng toàn bộ, vẫn hiển thị giá thấp nhất đang niêm yết. Trang chi tiết lấy `so_luong_con_ban` và `han_gan_nhat` từ phần tử `bien_the` có cùng `sku_id`. Giá lấy từ `v_current_prices`. Tồn gồm gói khả dụng và gói đóng thêm được từ lô đạt còn hạn. Hạn gần nhất chỉ xét lô cấp được ít nhất một gói.
+- `GET /api/san-pham/{id}` trả `sku_id`, `gia`, `quy_cach` của SKU có giá thấp nhất còn hàng. Nếu hết hàng toàn bộ, vẫn hiển thị giá thấp nhất đang niêm yết. Trang chi tiết hiển thị tồn kho theo `sku_id` đang chọn và ẩn `han_gan_nhat`. Giá lấy từ `v_current_prices`. Tồn gồm gói khả dụng và gói đóng thêm được từ lô đạt còn hạn. Hạn gần nhất chỉ xét lô cấp được ít nhất một gói.
 - `GET /api/combo/{id}`: trả thông tin công khai, `thanh_phan` kèm quy cách và số gói trong combo, `so_luong_con_ban`, `han_gan_nhat`, `het_hang`. Hạn trả theo `YYYY-MM-DD` hoặc null; mục không công khai trả 404.
 
 Bộ chọn địa chỉ trong hồ sơ và thanh toán
@@ -187,7 +187,7 @@ Bộ chọn địa chỉ trong hồ sơ và thanh toán
 | PATCH `/api/gio-hang/dong/{id}`                  | Sửa số lượng `{so_luong}` (1–99, không quá tồn); trang giỏ cho gõ số hoặc bấm +/- |
 | DELETE `/api/gio-hang/dong/{id}`                 | Xóa dòng                                                                      |
 | DELETE `/api/gio-hang`                           | Xóa toàn bộ giỏ                                                               |
-| POST `/api/gio-hang/dong/{id}/chap-nhan-gia-moi` | Chấp nhận giá mới                                                             |
+| POST `/api/gio-hang/chap-nhan-gia-moi` | Chấp nhận giá mới                                                             |
 | POST `/api/gio-hang/gop`                         | Khách đã đăng nhập chọn `{lua_chon: "gop" \| "bo"}` cho giỏ tạm (sau khi được hỏi) |
 | POST `/api/dat-hang/tinh-tam`                    | `{dia_chi_id, voucher_id?, diem_su_dung?}`: kiểm giỏ, phí ship, voucher, điểm, tổng tiền (gọi khi mở và khi đổi địa chỉ, voucher, điểm, giỏ). Trả thêm `loai_don` (`le`\|`lo`), `phi_co_ban`, `phu_phi_lo`, `con_thieu_de_mien_phi`, `giai_thich` |
 | POST `/api/don-hang`                             | `{dia_chi_id, phuong_thuc: cod\|online, khoa_chong_trung, voucher_id?, diem_su_dung?}` -> `{id}`. Khách không chọn ngày, giờ giao; `delivery_date` ghi ngày đặt. Đơn online: hạn trả = giờ đặt + `freshfruit.thanh-toan.han-phut` (5 phút). Đặt đơn COD hoặc online (chống trùng); phí ship ghi vào `ship_fee_snapshot`; `ngay_giao`, `khung_gio_id` gửi lên thì bỏ qua |
@@ -210,6 +210,14 @@ Bộ chọn địa chỉ trong hồ sơ và thanh toán
 | ~~POST `/api/quan-tri/ngoai-le/{id}/xu-ly`~~     | Bỏ (15/12), như trên                                                          |
 | POST `/api/quan-tri/tac-vu/huy-don-qua-han`      | Chạy ngay hủy đơn quá hạn                                                     |
 | POST `/api/quan-tri/tac-vu/tu-hoan-tat-don`      | Chạy ngay tự hoàn tất đơn (làm nếu còn thời gian)                             |
+
+## Giảm giá theo quy cách
+
+- Shop Owner mở `GET /shop-owner/khuyen-mai` để xem sản phẩm từ `GET /api/quan-tri/san-pham`, quy cách và lịch giảm từ `GET /api/quan-tri/bien-the`. Trang `GET /shop-owner/voucher` quản lý mã giảm giá qua các API voucher hiện có.
+- Chỉ Shop Owner được ghi lịch trên màn `/shop-owner/khuyen-mai`, có CSRF. `GET /api/quan-tri/bien-the` giữ `gia` gốc và có thêm `khuyen_mai` gồm `so_tien_giam`, `bat_dau`, `ket_thuc` hoặc null.
+- `PUT /api/quan-tri/bien-the/{id}/khuyen-mai` đặt hoặc thay lịch của SKU. Gửi `{so_tien_giam, bat_dau, ket_thuc}` với số nguyên đồng dương không vượt giá gốc, thời gian địa phương Việt Nam dạng `yyyy-MM-ddTHH:mm`. Lịch có hiệu lực từ đầu đến trước mốc kết thúc. `DELETE` cùng URL gỡ lịch. Trả `{ok:true}`, 400 nếu tiền hoặc thời gian sai, 404 nếu SKU ngoài shop, 409 nếu chưa có giá bán.
+- `GET /api/trang-chu` có thêm `khuyen_mai` gồm các sản phẩm có quy cách đang giảm. Trên trang chủ, danh sách và chi tiết, `gia` là giá hiện tại. Mỗi biến thể đang giảm có `gia_goc` và `ket_thuc_khuyen_mai` (ISO UTC). Giỏ dùng `gia_hien_tai` và cùng hai trường này khi có giảm.
+- `POST /api/gio-hang/chap-nhan-gia-moi` cập nhật giá lúc thêm theo giá đang áp dụng. Khi hết hạn, khách thấy giá mới cùng thông báo. `POST /api/don-hang` có thể gửi thêm `tam_tinh` là tiền hàng khách đang thấy trước voucher và điểm. Nếu khác giá máy chủ tính lại, trả 409 `PRICE_CHANGED` để cập nhật tổng trước khi gửi lại. Giá ghi đơn luôn do máy chủ tính.
 
 ## Voucher, điểm, combo, chiến dịch
 

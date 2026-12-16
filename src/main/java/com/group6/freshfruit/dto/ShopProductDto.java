@@ -2,6 +2,7 @@ package com.group6.freshfruit.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -28,7 +29,11 @@ public record ShopProductDto(
     }
 
     /** Một biến thể đang mở bán kèm tồn khả dụng theo đơn vị quy cách của chính biến thể đó. */
-    public record VariantDto(Long sku_id, String quy_cach, BigDecimal gia, Long ton_kha_dung, LocalDate han_gan_nhat) {
+    public record VariantDto(Long sku_id, String quy_cach, BigDecimal gia, Long ton_kha_dung, LocalDate han_gan_nhat,
+                             BigDecimal gia_goc, Instant ket_thuc_khuyen_mai) {
+        public VariantDto(Long sku, String unit, BigDecimal price, Long available, LocalDate expiry) {
+            this(sku, unit, price, available, expiry, null, null);
+        }
         public VariantDto(Long sku, String unit, BigDecimal price, Long available) { this(sku, unit, price, available, null); }
         @com.fasterxml.jackson.annotation.JsonProperty("so_luong_con_ban")
         public long so_luong_con_ban() { return ton_kha_dung == null ? 0 : ton_kha_dung; }

@@ -1,5 +1,6 @@
 package com.group6.freshfruit.dto;
 
+import java.math.BigDecimal;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -15,7 +16,12 @@ public record PlaceOrderRequest(
         @NotBlank(message = "Không được để trống.") @Pattern(regexp = "cod|online", message = "Định dạng không hợp lệ.") String phuong_thuc,
         @NotBlank(message = "Không được để trống.") String khoa_chong_trung,
         Long voucher_id,
-        @PositiveOrZero(message = "Số điểm không được âm.") Integer diem_su_dung) {
+        @PositiveOrZero(message = "Số điểm không được âm.") Integer diem_su_dung,
+        @PositiveOrZero BigDecimal tam_tinh) {
+
+    public PlaceOrderRequest(Long address, String method, String key, Long voucher, Integer points) {
+        this(address, method, key, voucher, points, null);
+    }
 
     /** Đặt đơn không khuyến mãi, gọn cho test và luồng không dùng voucher, điểm. */
     public PlaceOrderRequest(Long dia_chi_id, String phuong_thuc, String khoa_chong_trung) {

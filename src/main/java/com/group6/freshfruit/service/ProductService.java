@@ -21,7 +21,8 @@ import com.group6.freshfruit.repository.ProductVariantRepository.SellableLot;
 import com.group6.freshfruit.util.ImageStorage;
 import com.group6.freshfruit.util.DemoProductImages;
 import com.group6.freshfruit.util.TextSearch;
-import java.math.BigDecimal;
+import com.group6.freshfruit.util.PromotionPricing;
+import com.group6.freshfruit.util.PromotionPricing.Price;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -47,9 +48,11 @@ public class ProductService {
     private final FruitTypeRepository plantTypes;
     private final ProductVariantRepository variants;
     private final VariantPriceRepository prices;
+    private final PromotionPricing pricing;
 
     ProductService(ProductRepository products, ProductImageRepository images, CategoryRepository categories,
-                   FruitTypeRepository plantTypes, ProductVariantRepository variants, VariantPriceRepository prices) {
+                   FruitTypeRepository plantTypes, ProductVariantRepository variants, VariantPriceRepository prices, PromotionPricing pricing) {
+        this.pricing = pricing;
         this.products = products;
         this.images = images;
         this.categories = categories;
@@ -84,10 +87,7 @@ public class ProductService {
         var variantsByProduct = variants.findSellingByProductIds(productIds).stream()
                 .collect(Collectors.groupingBy(v -> v.getProduct().getId()));
         var variantIds = variantsByProduct.values().stream().flatMap(List::stream).map(ProductVariant::getId).toList();
-        Map<Long, BigDecimal> currentPrices = variantIds.isEmpty() ? Map.of()
-                : prices.currentPrices(variantIds).stream().collect(Collectors.toMap(
-                        VariantPriceRepository.CurrentPriceRow::getVariantId,
-                        VariantPriceRepository.CurrentPriceRow::getPrice));
+        var currentPrices = storefrontPrices(variantIds);
         Map<Long, Long> sellableMap = loadSellable(variantIds);
         var stockLots = stockByVariant(variantIds);
         var imagesByProduct = images.findByProductIdInOrderByProductIdAscIdAsc(productIds).stream()
@@ -156,21 +156,18 @@ public class ProductService {
                 .filter(ProductVariant::isOnSale)
                 .toList();
         var ids = selling.stream().map(ProductVariant::getId).toList();
-        Map<Long, BigDecimal> priceMap = ids.isEmpty() ? Map.of()
-                : prices.currentPrices(ids).stream().collect(Collectors.toMap(
-                        VariantPriceRepository.CurrentPriceRow::getVariantId,
-                        VariantPriceRepository.CurrentPriceRow::getPrice));
-        // Nếu test cũ chỉ mock prices.currentPrice(...) thì fallback đọc từng biến thể.
-        if (priceMap.isEmpty() && !selling.isEmpty()) {
-            var fallback = new LinkedHashMap<Long, BigDecimal>();
-            for (var v : selling) {
-                prices.currentPrice(v.getId()).ifPresent(val -> fallback.put(v.getId(), val));
-            }
-            priceMap = fallback;
-        }
+        var priceMap = storefrontPrices(ids);
         var dto = toStoreDto(product, selling, priceMap, loadSellable(ids), stockByVariant(ids), images.findByProductIdOrderById(product.getId()));
         if (dto == null) throw ApiException.notFound("Không có sản phẩm này.");
         return dto;
+    }
+
+    private Map<Long, Price> storefrontPrices(List<Long> ids) {
+        if (ids.isEmpty()) return Map.of();
+        var now = pricing.now();
+        return prices.currentPrices(ids).stream().collect(Collectors.toMap(
+                VariantPriceRepository.CurrentPriceRow::getVariantId,
+                row -> pricing.quote(row.getPrice(), row.getPromotion(), now)));
     }
 
     private Map<Long, Long> loadSellable(List<Long> variantIds) {
@@ -193,19 +190,22 @@ public class ProductService {
     }
 
     private ShopProductDto toStoreDto(Product product, List<ProductVariant> productVariants,
-                                             Map<Long, BigDecimal> priceMap, Map<Long, Long> sellableMap, Map<Long, List<SellableLot>> lots,
+                                             Map<Long, Price> priceMap, Map<Long, Long> sellableMap, Map<Long, List<SellableLot>> lots,
                                              List<ProductImage> productImages) {
         List<VariantDto> options = productVariants.stream()
                 .filter(ProductVariant::isOnSale)
                 .filter(v -> priceMap.containsKey(v.getId()))
                 .sorted(Comparator.comparing((ProductVariant v) -> sellableMap.getOrDefault(v.getId(), 0L) <= 0)
-                        .thenComparing(v -> priceMap.get(v.getId()))
+                        .thenComparing(v -> priceMap.get(v.getId()).amount())
                         .thenComparing(ProductVariant::getId))
-                .map(v -> new VariantDto(
-                        v.getId(),
-                        v.getQuantity().stripTrailingZeros().toPlainString() + " " + v.getUnit().getCode(),
-                        priceMap.get(v.getId()),
-                        sellableMap.get(v.getId()), StorefrontStock.variant(lots.getOrDefault(v.getId(), List.of())).expiry()))
+                .map(v -> {
+                    var price = priceMap.get(v.getId());
+                    return new VariantDto(v.getId(),
+                            v.getQuantity().stripTrailingZeros().toPlainString() + " " + v.getUnit().getCode(),
+                            price.amount(), sellableMap.get(v.getId()),
+                            StorefrontStock.variant(lots.getOrDefault(v.getId(), List.of())).expiry(),
+                            price.original(), price.until());
+                })
                 .toList();
         if (options.isEmpty()) return null;
         var primary = options.get(0);

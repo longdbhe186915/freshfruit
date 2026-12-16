@@ -84,15 +84,10 @@
                 <a th:href="@{/#home-guide}">Hướng dẫn đặt &amp; giao hàng</a>
                 <a th:href="@{/gio-hang}">Giỏ hàng</a>
                 <a th:href="@{/khieu-nai}">Khiếu nại &amp; hoàn tiền</a>
-                <p class="footer-note">Giao tại Hà Nội trong 7 ngày tới; thanh toán COD hoặc FreshFruit Pay.</p>
             </div>
             <div class="footer-col">
                 <h4>Thông tin cửa hàng</h4>
                 <div class="footer-meta-list">
-                    <div class="footer-meta-item">
-                        <strong>Giờ nhận đơn</strong>
-                        <span data-footer-store-hours th:text="${storeHoursText ?: '07:00 – 21:00 hằng ngày'}">07:00 – 21:00 hằng ngày</span>
-                    </div>
                     <div class="footer-meta-item">
                         <strong>Khu vực giao hàng</strong>
                         <span>Nội thành Hà Nội (các vùng giao đang mở)</span>
@@ -120,7 +115,7 @@
 
 <!-- ===== Script + toast dùng chung ===== -->
 <th:block th:fragment="scripts">
-    <div class="toast-stack" id="toastStack"></div>
+    <div class="toast-stack" id="toastStack" aria-live="polite"></div>
     <script th:src="@{/js/main.js}"></script>
     <script th:src="@{/js/shared/ui.js}"></script>
     <script th:src="@{/js/shared/thong-bao.js}"></script>

@@ -16,13 +16,17 @@ import com.group6.freshfruit.repository.ProductImageRepository;
 import com.group6.freshfruit.repository.ProductVariantRepository;
 import com.group6.freshfruit.repository.VariantPriceRepository;
 import com.group6.freshfruit.repository.ProductRepository;
+import com.group6.freshfruit.util.PromotionPricing;
 import java.math.BigDecimal;
+import java.time.Clock;
+import tools.jackson.databind.json.JsonMapper;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class CategoryRuleTest {
+    private final PromotionPricing pricing = new PromotionPricing(new JsonMapper(), Clock.systemUTC());
 
     @Test
     void cannotSellProductWithoutSellingVariant() {
@@ -30,7 +34,7 @@ class CategoryRuleTest {
         var product = new Product();
         product.setStatusCode("draft");
         when(products.findById(1L)).thenReturn(Optional.of(product));
-        var service = new ProductService(products, null, null, null, mock(ProductVariantRepository.class), null);
+        var service = new ProductService(products, null, null, null, mock(ProductVariantRepository.class), null, pricing);
 
         assertThrows(ApiException.class, () -> service.setSelling(1L, true));
         assertEquals("draft", product.getStatusCode());
@@ -40,7 +44,7 @@ class CategoryRuleTest {
     void storefrontReturnsEmptyWhenNoVisibleProductsAreForSale() {
         var products = mock(ProductRepository.class);
         when(products.findStorefrontProducts()).thenReturn(List.of());
-        var service = new ProductService(products, null, null, null, null, null);
+        var service = new ProductService(products, null, null, null, null, null, pricing);
 
         assertEquals(List.of(), service.storefront());
         verify(products).findStorefrontProducts();
@@ -53,7 +57,7 @@ class CategoryRuleTest {
         hidden.setStatusCode("on_sale");
         hidden.setCategory(new Category()); // danh mục mặc định là chưa hiện
         when(products.findById(1L)).thenReturn(Optional.of(hidden));
-        var service = new ProductService(products, null, null, null, null, null);
+        var service = new ProductService(products, null, null, null, null, null, pricing);
 
         var missing = assertThrows(ApiException.class, () -> service.storefrontProduct(1L));
         assertEquals("Không có sản phẩm này.", missing.getMessage());
@@ -104,7 +108,7 @@ class CategoryRuleTest {
         image.setPrimaryImage(true);
         when(images.findByProductIdInOrderByProductIdAscIdAsc(List.of(productId))).thenReturn(List.of(image));
 
-        var service = new ProductService(products, images, null, null, variants, prices);
+        var service = new ProductService(products, images, null, null, variants, prices, pricing);
         var result = service.storefront();
 
         assertEquals(1, result.size());
@@ -125,7 +129,7 @@ class CategoryRuleTest {
 
     @Test
     void featuredProductsFilterByCategoryAndSeasonWithoutLoadingWholeCatalogToClient() {
-        var service = new ProductService(null, null, null, null, null, null);
+        var service = new ProductService(null, null, null, null, null, null, pricing);
         var p1 = new com.group6.freshfruit.dto.ShopProductDto(
                 1L, "Dâu tây", "", 11L, "Nhập khẩu", "/images/dau.jpg",
                 new BigDecimal("150000"), "500 g", 101L, List.of("spring", "winter"), 5L, List.of());

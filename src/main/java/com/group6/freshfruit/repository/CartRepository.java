@@ -1,5 +1,6 @@
 package com.group6.freshfruit.repository;
 
+import com.group6.freshfruit.util.PromotionPricing;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -47,7 +48,10 @@ public class CartRepository {
 
     private final JdbcClient jdbc;
 
-    CartRepository(JdbcClient jdbc) {
+    private final PromotionPricing pricing;
+
+    CartRepository(JdbcClient jdbc, PromotionPricing pricing) {
+        this.pricing = pricing;
         this.jdbc = jdbc;
     }
 
@@ -65,12 +69,32 @@ public class CartRepository {
 
     /** Dòng giỏ của tài khoản (OrderService dùng khi tính tiền, đặt đơn). */
     public List<Map<String, Object>> items(long userId) {
-        return jdbc.sql(itemsSql("c.user_id = ?")).param(userId).query().listOfRows();
+        return pricedItems("c.user_id = ?", userId);
     }
 
     /** Dòng của một giỏ bất kỳ (tài khoản hoặc giỏ tạm). */
     public List<Map<String, Object>> itemsOfCart(long cartId) {
-        return jdbc.sql(itemsSql("c.id = ?")).param(cartId).query().listOfRows();
+        return pricedItems("c.id = ?", cartId);
+    }
+
+    private List<Map<String, Object>> pricedItems(String where, long id) {
+        var rows = jdbc.sql(itemsSql(where)).param(id).query().listOfRows();
+        applyPromotions(rows);
+        return rows;
+    }
+
+    void applyPromotions(List<Map<String, Object>> rows) {
+        var now = pricing.now();
+        for (var item : rows) {
+            String schedule = (String) item.remove("promotion");
+            if (schedule == null || item.get("combo_id") != null) continue;
+            var price = pricing.quote((BigDecimal) item.get("gia_hien_tai"), schedule, now);
+            if (price.original() != null) {
+                item.put("gia_hien_tai", price.amount());
+                item.put("gia_goc", price.original());
+                item.put("ket_thuc_khuyen_mai", price.until());
+            }
+        }
     }
 
     private static String itemsSql(String where) {
@@ -79,7 +103,7 @@ public class CartRepository {
                        COALESCE(p.name, c2.name) AS ten,
                        (SELECT i.url FROM product_images i WHERE i.product_id = p.id ORDER BY i.is_primary DESC, i.id LIMIT 1) AS anh,
                        v.quantity AS so_luong_quy_cach, u.code AS don_vi, ci.quantity AS so_luong,
-                       ci.unit_price_when_added AS gia_luc_them,
+                       ci.unit_price_when_added AS gia_luc_them, promo.value_text AS promotion,
                        CASE WHEN ci.combo_id IS NOT NULL THEN c2.price ELSE cp.price END AS gia_hien_tai,
                        ((ci.combo_id IS NOT NULL AND c2.status_code = 'active')
                         OR (p.status_code = 'on_sale' AND v.status_code = 'on_sale' AND cp.price IS NOT NULL)) AS con_ban,
@@ -97,7 +121,7 @@ public class CartRepository {
                 LEFT JOIN combos c2 ON c2.id = ci.combo_id
                 LEFT JOIN weight_units u ON u.id = v.weight_unit_id
                 LEFT JOIN v_current_prices cp ON cp.variant_id = v.id
-                """ + "WHERE " + where + " ORDER BY ci.id";
+                """ + VariantPriceRepository.PROMOTION_JOIN + " WHERE " + where + " ORDER BY ci.id";
     }
 
     // ---------- Giỏ tạm (khách chưa đăng nhập) ----------
@@ -141,10 +165,12 @@ public class CartRepository {
     /** Biến thể đang bán kèm giá hiện hành; rỗng nếu ngừng bán hoặc chưa có giá. */
     public Optional<BigDecimal> sellingPrice(long variantId) {
         return jdbc.sql("""
-                SELECT cp.price FROM product_variants v JOIN products p ON p.id = v.product_id
+                SELECT cp.price, promo.value_text FROM product_variants v JOIN products p ON p.id = v.product_id
                 JOIN v_current_prices cp ON cp.variant_id = v.id
+                """ + VariantPriceRepository.PROMOTION_JOIN + """
                 WHERE v.id = ? AND v.status_code = 'on_sale' AND p.status_code = 'on_sale'""")
-                .param(variantId).query(BigDecimal.class).optional();
+                .param(variantId).query((rs, n) -> pricing.quote(rs.getBigDecimal(1), rs.getString(2), pricing.now()).amount())
+                .optional();
     }
 
     public long available(long variantId) {
@@ -188,9 +214,12 @@ public class CartRepository {
 
     /** Cập nhật giá lúc thêm về giá hiện hành khi khách đã xem thông báo đổi giá. */
     public void refreshPrices(long cartId) {
-        jdbc.sql("""
-                UPDATE cart_items ci JOIN v_current_prices cp ON cp.variant_id = ci.variant_id
-                SET ci.unit_price_when_added = cp.price WHERE ci.cart_id = ?""").param(cartId).update();
+        for (var item : itemsOfCart(cartId)) {
+            var current = (BigDecimal) item.get("gia_hien_tai");
+            if (item.get("sku_id") == null || current == null || current.compareTo((BigDecimal) item.get("gia_luc_them")) == 0) continue;
+            jdbc.sql("UPDATE cart_items SET unit_price_when_added = ? WHERE cart_id = ? AND id = ?")
+                    .params(current, cartId, item.get("id")).update();
+        }
     }
 
     public int remove(long cartId, long itemId) {

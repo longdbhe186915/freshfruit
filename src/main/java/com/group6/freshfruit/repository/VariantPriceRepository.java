@@ -12,17 +12,39 @@ import org.springframework.data.repository.query.Param;
 /** Giá bán. Giá hiện hành do view v_current_prices tính. */
 public interface VariantPriceRepository extends JpaRepository<VariantPrice, Long> {
 
+    String PROMOTION_JOIN = """
+             LEFT JOIN app_settings promo ON promo.shop_id = p.shop_id
+                AND promo.setting_key = CONCAT('promotion_variant_', v.id)
+            """;
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description)
+            VALUES (:shop, CONCAT('promotion_variant_', :id), :schedule, 'text', 'Lịch giảm giá theo quy cách')
+            ON DUPLICATE KEY UPDATE value_text = :schedule
+            """, nativeQuery = true)
+    void savePromotion(@Param("shop") long shop, @Param("id") long id, @Param("schedule") String schedule);
+
+    @Modifying
+    @Query(value = "DELETE FROM app_settings WHERE shop_id = :shop AND setting_key = CONCAT('promotion_variant_', :id)", nativeQuery = true)
+    void removePromotion(@Param("shop") long shop, @Param("id") long id);
+
     @Query(value = "SELECT price FROM v_current_prices WHERE variant_id = :id", nativeQuery = true)
     Optional<BigDecimal> currentPrice(@Param("id") Long variantId);
 
     /** Giá hiện hành cho nhiều biến thể, dùng cùng view với currentPrice để giữ quy tắc giá. */
-    @Query(value = "SELECT variant_id AS variantId, price AS price FROM v_current_prices "
-            + "WHERE variant_id IN (:ids)", nativeQuery = true)
+    @Query(value = """
+            SELECT cp.variant_id AS variantId, cp.price AS price, promo.value_text AS promotion
+            FROM v_current_prices cp
+            JOIN product_variants v ON v.id = cp.variant_id
+            JOIN products p ON p.id = v.product_id
+            """ + PROMOTION_JOIN + " WHERE cp.variant_id IN (:ids)", nativeQuery = true)
     List<CurrentPriceRow> currentPrices(@Param("ids") List<Long> variantIds);
 
     interface CurrentPriceRow {
         Long getVariantId();
         BigDecimal getPrice();
+        String getPromotion();
     }
 
     /** Thời điểm lấy theo giờ DB để khớp view; người đổi tra theo email đăng nhập. */

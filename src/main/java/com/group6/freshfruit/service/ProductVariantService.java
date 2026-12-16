@@ -2,6 +2,7 @@ package com.group6.freshfruit.service;
 
 import com.group6.freshfruit.config.ApiException;
 import com.group6.freshfruit.dto.PriceHistoryDto;
+import com.group6.freshfruit.dto.Promotion;
 import com.group6.freshfruit.dto.WeightUnitDto;
 import com.group6.freshfruit.dto.ProductVariantDto;
 import com.group6.freshfruit.entity.ProductVariant;
@@ -13,8 +14,10 @@ import com.group6.freshfruit.repository.ProductRepository;
 import com.group6.freshfruit.repository.VariantPriceRepository;
 import com.group6.freshfruit.repository.ProductVariantRepository;
 import com.group6.freshfruit.repository.WeightUnitRepository;
+import com.group6.freshfruit.util.PromotionPricing;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,9 +37,11 @@ public class ProductVariantService {
     private final CartRepository cart;
     private final CostCeilingRepository ceilings;
     private final UserRepository people;
+    private final PromotionPricing pricing;
 
     ProductVariantService(ProductVariantRepository variants, VariantPriceRepository prices, ProductRepository products,
-                   WeightUnitRepository units, CartRepository cart, CostCeilingRepository ceilings, UserRepository people) {
+                   WeightUnitRepository units, CartRepository cart, CostCeilingRepository ceilings, UserRepository people, PromotionPricing pricing) {
+        this.pricing = pricing;
         this.ceilings = ceilings;
         this.people = people;
         this.cart = cart;
@@ -50,11 +55,15 @@ public class ProductVariantService {
     public List<ProductVariantDto> list(Long productId) {
         // shortcut: tính "còn bán được" từng biến thể bằng một truy vấn riêng, đủ cho vài trăm biến thể; gộp thành một truy vấn khi nhiều hơn.
         var rows = productId == null ? variants.findAll(Sort.by("id")) : variants.findByProduct_IdOrderById(productId);
+        if (rows.isEmpty()) return List.of();
+        var priceRows = prices.currentPrices(rows.stream().map(ProductVariant::getId).toList()).stream()
+                .collect(Collectors.toMap(VariantPriceRepository.CurrentPriceRow::getVariantId, row -> row));
         var ceilingOf = ceilings.byVariant(people.shopId());
         return rows.stream()
                 .map(v -> new ProductVariantDto(v.getId(), v.getSku(), v.getQuantity(), v.getUnit().getCode(),
-                        prices.currentPrice(v.getId()).orElse(null), v.isOnSale(), BigDecimal.valueOf(cart.available(v.getId())),
-                        variants.usageCount(v.getId()) > 0, v.getProduct().getId(), v.getProduct().getName(), ceilingOf.get(v.getId())))
+                        priceRows.containsKey(v.getId()) ? priceRows.get(v.getId()).getPrice() : null, v.isOnSale(), BigDecimal.valueOf(cart.available(v.getId())),
+                        variants.usageCount(v.getId()) > 0, v.getProduct().getId(), v.getProduct().getName(), ceilingOf.get(v.getId()),
+                        priceRows.containsKey(v.getId()) ? pricing.schedule(priceRows.get(v.getId()).getPromotion()) : null))
                 .toList();
     }
 
@@ -90,6 +99,24 @@ public class ProductVariantService {
         variant.setQuantity(quantity);
         variant.setUnit(unit(unitCode));
         if (price != null) prices.add(id, price, email);
+    }
+
+    public void setPromotion(long id, Promotion form) {
+        long shop = requireShop(id);
+        var base = prices.currentPrice(id).orElseThrow(() -> ApiException.conflict("gia", "Quy cách chưa có giá bán."));
+        form.validate(base, pricing.now());
+        prices.savePromotion(shop, id, pricing.encode(form));
+    }
+
+    public void removePromotion(long id) {
+        prices.removePromotion(requireShop(id), id);
+    }
+
+    private long requireShop(long id) {
+        long shop = people.shopId();
+        if (!Long.valueOf(shop).equals(find(id).getProduct().getShopId()))
+            throw ApiException.notFound("Không có biến thể này.");
+        return shop;
     }
 
     public void setSelling(Long id, boolean selling) {

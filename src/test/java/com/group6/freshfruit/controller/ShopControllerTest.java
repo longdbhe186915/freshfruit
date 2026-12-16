@@ -12,8 +12,6 @@ import com.group6.freshfruit.dto.HomePageDto.CategorySummary;
 import com.group6.freshfruit.dto.ShopProductDto;
 import com.group6.freshfruit.dto.ShopProductDto.VariantDto;
 import com.group6.freshfruit.service.ProductService;
-import com.group6.freshfruit.service.StoreHours;
-import com.group6.freshfruit.service.StoreHoursService;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -29,33 +27,24 @@ class ShopControllerTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean ProductService products;
-    @MockitoBean StoreHoursService storeHours;
 
     @Test
-    void guestSeesAllDayOpenStatus() throws Exception {
-        when(storeHours.doc()).thenReturn(StoreHours.CA_NGAY);
-        when(products.storefront(null)).thenReturn(List.of());
-        mvc.perform(get("/api/trang-chu")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.cua_hang.gio_mo").value("00:00"))
-                .andExpect(jsonPath("$.cua_hang.gio_dong").value("00:00"))
-                .andExpect(jsonPath("$.cua_hang.dang_mo").value(true));
-    }
-
-    @Test
-    void guestCanLoadHomeSummaryWithStoreHoursCategoriesAndFeaturedProducts() throws Exception {
+    void guestCanLoadHomeCategoriesAndFeaturedProductsWithoutStoreHours() throws Exception {
         var featured = new ShopProductDto(
                 1L, "Dâu tây", "Tươi", 2L, "Trái cây", "/images/dau.jpg",
                 new BigDecimal("150000"), "500 g", 9L, List.of("spring"), 8L,
-                List.of(new VariantDto(9L, "500 g", new BigDecimal("150000"), 8L, java.time.LocalDate.of(2027, 1, 3)),
+                List.of(new VariantDto(9L, "500 g", new BigDecimal("150000"), 8L, java.time.LocalDate.of(2027, 1, 3),
+                        new BigDecimal("180000"), java.time.Instant.parse("2030-01-01T00:00:00Z")),
                         new VariantDto(10L, "1 kg", new BigDecimal("280000"), 0L)));
-        when(storeHours.doc()).thenReturn(StoreHours.MAC_DINH);
         when(products.storefront(null)).thenReturn(List.of(featured));
         when(products.homepageCategories(any())).thenReturn(List.of(new CategorySummary(2L, "Trái cây", "/images/dau.jpg", 1)));
         when(products.featuredProducts(any(), any(), anyInt())).thenReturn(List.of(featured));
 
         mvc.perform(get("/api/trang-chu")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.cua_hang.gio_mo").value("07:00"))
-                .andExpect(jsonPath("$.cua_hang.gio_dong").value("21:00"))
+                .andExpect(jsonPath("$.cua_hang").doesNotExist())
+                .andExpect(jsonPath("$.khuyen_mai[0].bien_the[0].gia_goc").value(180000))
+                .andExpect(jsonPath("$.khuyen_mai[0].bien_the[0].gia").value(150000))
+                .andExpect(jsonPath("$.khuyen_mai[0].bien_the[0].ket_thuc_khuyen_mai").value("2030-01-01T00:00:00Z"))
                 .andExpect(jsonPath("$.danh_muc[0].ten").value("Trái cây"))
                 .andExpect(jsonPath("$.san_pham[0].ton_kha_dung").value(8))
                 .andExpect(jsonPath("$.san_pham[0].het_hang").value(false))
@@ -85,6 +74,8 @@ class ShopControllerTest {
                 new BigDecimal("35000"), "1 kg", 9L, List.of("autumn")));
         mvc.perform(get("/api/san-pham/1")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.ten").value("Táo"))
+                .andExpect(jsonPath("$.mo_ta").value("Táo giòn"))
+                .andExpect(jsonPath("$.anh").value("/images/tao.jpg"))
                 .andExpect(jsonPath("$.sku_id").value(9));
     }
 }

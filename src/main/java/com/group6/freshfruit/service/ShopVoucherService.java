@@ -37,6 +37,7 @@ public class ShopVoucherService {
     /** Trạng thái DB mà shop được sửa thông tin. */
     private static final Set<String> SUA_DUOC = Set.of("scheduled", "active", "paused");
     private static final Set<String> LOAI_GIAM = Set.of("percent", "fixed");
+    private static final List<String> HANG = VoucherRepository.HANG_THANH_VIEN;
 
     private final VoucherRepository vouchers;
     private final UserRepository people;
@@ -73,6 +74,7 @@ public class ShopVoucherService {
         if (vouchers.findIdByCode(shopId, ma).isPresent()) {
             throw ApiException.conflict("ma", "Mã voucher đã tồn tại.");
         }
+        List<String> hangDuocDung = kiemHang(form.hang_duoc_dung());
         kiemGiaTri(form.loai(), form.gia_tri(), form.tran_giam());
         LocalDateTime batDau = ngay(form.bat_dau(), "bat_dau");
         LocalDateTime ketThuc = ngay(form.ket_thuc(), "ket_thuc");
@@ -96,6 +98,7 @@ public class ShopVoucherService {
                 form.tran_giam(), orZero(form.don_toi_thieu()), total, form.nguoi_nhan_id(),
                 batDau, ketThuc, trangThai);
         vouchers.setMaxUsesPerCustomer(shopId, voucherId, soLanMoiKhach);
+        if (!hangDuocDung.isEmpty()) vouchers.setAllowedTiers(shopId, voucherId, hangDuocDung);
         return voucherId;
     }
 
@@ -107,6 +110,10 @@ public class ShopVoucherService {
         if (!SUA_DUOC.contains(hienTai.trangThai())) {
             throw ApiException.conflict(null, "Voucher đã kết thúc, không sửa được.");
         }
+        if (form.hang_duoc_dung() != null && hienTai.voucherBoiThuong()) {
+            throw ApiException.invalid("hang_duoc_dung", "Voucher bồi thường không nhận cấu hình hạng.");
+        }
+        List<String> hangDuocDung = form.hang_duoc_dung() == null ? null : kiemHang(form.hang_duoc_dung());
         if (form.ten() != null && form.ten().isBlank()) {
             throw ApiException.invalid("ten", "Tên voucher không được để trống.");
         }
@@ -124,6 +131,7 @@ public class ShopVoucherService {
                 form.so_luong(), form.don_toi_thieu(), form.tran_giam(), ketThuc) == 0) {
             throw ApiException.conflict(null, "Voucher vừa thay đổi trạng thái, hãy tải lại.");
         }
+        if (hangDuocDung != null) vouchers.setAllowedTiers(shopId, id, hangDuocDung);
     }
 
     /** Đổi trạng thái theo hành động của shop: bật, tạm dừng, kết thúc sớm. */
@@ -193,6 +201,7 @@ public class ShopVoucherService {
         long voucherId = vouchers.insert(shopId, ma, form.ten().trim(), form.loai(), form.gia_tri(),
                 form.tran_giam(), orZero(form.don_toi_thieu()), 1, form.nguoi_nhan_id(),
                 batDau, ketThuc, "active");
+        vouchers.markCompensation(shopId, voucherId);
         vouchers.setMaxUsesPerCustomer(shopId, voucherId, 1);
         vouchers.luu(form.nguoi_nhan_id(), voucherId);
         return voucherId;
@@ -215,6 +224,16 @@ public class ShopVoucherService {
         if (tranGiam != null && tranGiam.signum() <= 0) {
             throw ApiException.invalid("tran_giam", "Trần giảm phải lớn hơn 0.");
         }
+    }
+
+    private static List<String> kiemHang(List<String> tiers) {
+        if (tiers == null || tiers.isEmpty()) return List.of();
+        if (tiers.size() > HANG.size() || tiers.stream().anyMatch(tier -> tier == null || !HANG.contains(tier))
+                || tiers.stream().distinct().count() != tiers.size()) {
+            throw ApiException.invalid("hang_duoc_dung", "Danh sách hạng không hợp lệ hoặc có hạng bị lặp.");
+        }
+        if (tiers.size() == HANG.size()) return List.of();
+        return HANG.stream().filter(tiers::contains).toList();
     }
 
     /**

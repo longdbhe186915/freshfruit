@@ -86,7 +86,7 @@ class MyOrdersTest {
         var points = mock(RewardPointService.class);
         var date = LocalDate.of(2026, 12, 16);
         var clock = Clock.fixed(date.atStartOfDay(TimeUtil.VN).toInstant(), TimeUtil.VN);
-        var checkout = new OrderService(orders, cart, addresses, people, new VoucherService(vouchers, people),
+        var checkout = new OrderService(orders, cart, addresses, people, new VoucherService(vouchers, people, points),
                 points, combos, clock, mock(NotificationService.class), BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
         var sale = BigDecimal.valueOf(40000);
         var net = BigDecimal.valueOf(36000);
@@ -95,7 +95,7 @@ class MyOrdersTest {
         when(addresses.find(7L, 1L)).thenReturn(Optional.of(Map.of("vung_id", 2L)));
         when(addresses.zone(2L)).thenReturn(Optional.of(Map.of("phi_ship", BigDecimal.ZERO)));
         when(vouchers.apDungDuoc(21L, 7L)).thenReturn(Optional.of(new VoucherRepository.VoucherApDung(
-                21L, "TEN", "percent", BigDecimal.TEN, null, sale, null, 10, 0, 1, 0)));
+                21L, "TEN", "percent", BigDecimal.TEN, null, sale, null, 10, 0, 1, 0, List.of(), false)));
         when(points.tinhDiem(7L, net, 0)).thenReturn(new RewardPointService.KetQuaDiem(0, 0, BigDecimal.ZERO, 0, 0));
         when(orders.lotsFor(9L, date)).thenReturn(List.of(new OrderRepository.LoCon(3L, 1, BigDecimal.ZERO, true)));
 

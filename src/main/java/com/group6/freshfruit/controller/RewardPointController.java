@@ -25,7 +25,7 @@ class RewardPointController {
         this.service = service;
     }
 
-    /** `{soDu, daTich, daDung, diemMoiVnd, vndMoiDiem, tranPhanTram}`. */
+    /** Tóm tắt điểm, điểm xét hạng và hạng thành viên của khách đang đăng nhập. */
     @GetMapping("/api/ho-so/diem")
     Object tomTat(Principal user) {
         return service.tomTat(service.userId(user.getName()));

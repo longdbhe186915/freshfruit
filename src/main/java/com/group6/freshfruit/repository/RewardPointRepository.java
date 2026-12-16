@@ -11,8 +11,7 @@ import org.springframework.stereotype.Repository;
  * LUỒNG: RewardPointService -> RewardPointRepository -> loyalty_transactions + view v_loyalty_balances.
  * LƯU Ý KHI SỬA:
  * - Bảng là IMMUTABLE_ROW: không UPDATE, không DELETE. Hoàn điểm = ghi thêm dòng `refund_on_cancel` dương.
- * - Chống cộng trùng bằng cách kiểm "đã có dòng cùng (order_id, txn_type_code)" TRƯỚC khi insert,
- *   nhưng hai request đồng thời vẫn có thể lọt; xem ghi chú ở RewardPointService.
+ * - Chống cộng trùng bằng cách khóa dòng user trước khi kiểm "đã có dòng cùng (order_id, txn_type_code)".
  * - Số dư đọc từ view `v_loyalty_balances` nếu có; nếu view chưa có, dùng SUM trên bảng gốc.
  */
 @Repository
@@ -34,6 +33,15 @@ public class RewardPointRepository {
     public int soDu(long userId) {
         return jdbc.sql("SELECT COALESCE(SUM(points), 0) FROM loyalty_transactions WHERE user_id = ?")
                 .param(userId).query(Integer.class).single();
+    }
+
+    /** Tổng điểm xét hạng chỉ lấy giao dịch earn dương, không tính hoàn hoặc điều chỉnh thủ công. */
+    public long diemXetHang(long userId) {
+        return jdbc.sql("""
+                        SELECT COALESCE(SUM(points), 0)
+                        FROM loyalty_transactions
+                        WHERE user_id = ? AND txn_type_code = 'earn' AND points > 0""")
+                .param(userId).query(Long.class).single();
     }
 
     /** Tìm một trang khách hoạt động và số dư cho màn Shop Owner. */
@@ -118,10 +126,10 @@ public class RewardPointRepository {
                 .param(userId).query().listOfRows();
     }
 
-    /** Tổng điểm đã tích lũy (chỉ cộng) và tổng đã dùng (trị tuyệt đối), cho thẻ số dư. */
+    /** Tổng điểm earn trọn đời và tổng đã dùng (trị tuyệt đối), cho thẻ số dư. */
     public Map<String, Object> tongHop(long userId) {
         return jdbc.sql("""
-                        SELECT COALESCE(SUM(CASE WHEN txn_type_code IN ('earn', 'refund_on_cancel') AND points > 0
+                        SELECT COALESCE(SUM(CASE WHEN txn_type_code = 'earn' AND points > 0
                                                  THEN points ELSE 0 END), 0) AS da_tich,
                                COALESCE(-SUM(CASE WHEN txn_type_code = 'redeem' AND points < 0
                                                   THEN points ELSE 0 END), 0) AS da_dung

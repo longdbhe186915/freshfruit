@@ -1,5 +1,8 @@
 # plan.md — Việc đang làm
 
+## Sửa lỗi biên dịch MyOrdersTest (16/12/2026)
+- [x] Cập nhật test checkout theo constructor `VoucherService` và record `VoucherApDung` mới. `mvn -o -Dtest=MyOrdersTest test` qua (5 test); `mvn -o verify -DexcludedGroups=db` qua (384 test).
+
 ## Hiện thời hạn khuyến mãi cố định cho khách (16/12/2026, Hiếu)
 - [x] Thay đếm ngược bằng giờ và ngày kết thúc theo giờ Việt Nam trên trang chủ, danh sách và chi tiết sản phẩm. Hẹn cập nhật giá tại mốc hết hạn.
 - [x] Kiểm tra hiển thị qua ngày, nhiều hạn khác nhau và giá sau khi hết hạn. Giữ nguyên luồng giỏ hàng, thanh toán và voucher.
@@ -23,6 +26,22 @@
 - [x] Bỏ giờ nhận đơn ở trang chủ, API và chân trang. Test mô phỏng tính tiền và đặt COD lúc 23 giờ 30 theo giờ Việt Nam đã qua.
 - [x] Sửa ảnh chi tiết sản phẩm và combo, giữ ô “Chưa có ảnh” nếu thiếu ảnh. Hiển thị một dòng hàng tồn kho theo SKU, ẩn hạn dùng và bỏ thông tin lặp.
 - [x] Rà soát bằng ponytail-review branch. 81 test JavaScript và 353 test Java qua với Maven verify loại nhóm DB. Chưa kiểm tra trực quan do công cụ trình duyệt mất kết nối.
+
+## Voucher theo hạng thành viên (16/12/2026)
+- [x] Người dùng xác nhận nội dung SPEC/API local đã được duyệt và là nguồn triển khai; file SPEC vẫn hiển thị Draft/untracked trên nhánh `agent/loyalty-tiers`.
+- [x] Người dùng duyệt kế hoạch; SPEC local được xác nhận là nguồn chuẩn để triển khai.
+- [x] Thêm `RewardPointService.hangThanhVien(userId)` và test mốc 0/500/1.000/2.000. `mvn -o verify -DexcludedGroups=db` qua: 361 test, 0 lỗi.
+- [x] Lưu/đọc danh sách hạng, kiểm tra đầu vào, hiển thị API shop và đánh dấu voucher bồi thường qua `app_settings`; test create/update và bồi thường.
+- [x] `mvn -o verify -DexcludedGroups=db` qua: 365 test, 0 lỗi.
+- [x] Lọc kho/danh sách phát hành; kiểm tra hạng khi lưu và checkout, giữ quyền voucher cũ/riêng/bồi thường; `mvn -o verify -DexcludedGroups=db` qua sau task 3.
+- [x] Form chủ shop chọn nhiều hạng, không chọn/đủ hạng là dùng chung, giữ cấu hình khi sửa; hiển thị phạm vi và nhãn bồi thường. Thêm 4 JS test mục tiêu.
+- [x] Đối chiếu acceptance criteria; `mvn -o verify -DexcludedGroups=db` qua (372 test Java), `node --test src/test/js/*.test.cjs` qua (68 test), syntax checks và `git diff --check` đều qua. Nhóm DB chưa chạy.
+
+## Hạng thành viên theo điểm (16/12/2026)
+- [x] Cấu hình ngưỡng/hệ số bốn hạng trên màn Shop Owner; điểm xét hạng và “Đã tích lũy” lấy tổng `earn` trọn đời; khách thấy hạng, hệ số và điểm xét hạng ở trang Điểm thưởng.
+- [x] Khi đơn hoàn tất, áp dụng hệ số theo hạng trước khi ghi điểm, làm tròn xuống; khóa khách trong transaction để tuần tự hóa các lần cộng điểm, không hồi tố sổ điểm.
+- [x] Sửa mốc `min` lệch `step` ở hai ô tiền để các giá trị tròn (bội số 1.000đ và 100đ) được nhập; thêm assertion UI test.
+- [x] Test: `mvn -o verify -DexcludedGroups=db` (360 test Java), `node --test src/test/js/*.test.cjs` (64 test JS), `node --check` cho hai script và `git diff --check` đều qua. Chưa kiểm UI trực tiếp trên trình duyệt; chưa chạy nhóm test DB.
 
 ## Long: gộp develop lần 2 vào LongDB (16/12/2026)
 - [x] Nhận báo cáo doanh thu, đối soát giá vốn, sửa giá vốn `insertDocLine`, gợi ý tìm kiếm và nhãn 24/24 ở trang chủ, chân trang từ develop.

@@ -66,10 +66,9 @@ Database **không** kiểm soát việc chuyển trạng thái và phân quyền
 
 `order_status_history` do trigger tự ghi. **Code không tự insert.** Muốn lưu người đổi và lý do thì đặt `status_changed_by`, `status_reason` trong cùng câu UPDATE đơn.
 
-### 3.4 Khiếu nại và đánh giá
+### 3.4 Khiếu nại
 - Khiếu nại: chủ đơn, trong `complaint_window_hours` (24h) kể từ `delivered`; tạo `complaints` (`submitted`) + `complaint_items` + `complaint_events` cùng transaction. `damaged`/`spoiled` bắt buộc có ảnh.
 - `submitted` → `reviewing` ⇄ `awaiting_customer` → `compensating` → `resolved`, hoặc `rejected`/`withdrawn`. Đã đóng thì không mở lại.
-- Đánh giá: đơn `completed`, đúng chủ đơn, chỉ dòng SKU (không phải dòng combo), 1–5 sao. Phản hồi của shop là dòng `reviews` có `parent_review_id`.
 
 ## 4. Sổ kho (quan trọng nhất)
 
@@ -888,7 +887,7 @@ Dong thoi gian xu ly khieu nai, khong sua
 - CHECK: `((photos is null) or (json_type(photos) = 'ARRAY'))`
 
 ### reviews
-Danh gia san pham cua khach
+Đối tượng legacy trong schema dùng chung. Tính năng đánh giá đã gỡ khỏi ứng dụng ngày 16/12/2026; không còn route, giao diện hay importer sử dụng bảng này. Giữ mô tả dưới đây để phản ánh đúng schema hiện có, không thực hiện xóa bảng/dữ liệu.
 
 - `id bigint unsigned`
 - `order_item_id bigint unsigned?` → order_items.id — NULL = dong tra loi (phan hoi)

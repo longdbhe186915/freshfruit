@@ -28,7 +28,7 @@ class DemoData {
     List<Map<String, Object>> variants;
     final Map<Long, Long> lots = new HashMap<>();
     final List<Long> customers = new ArrayList<>(), vouchers = new ArrayList<>(), combos = new ArrayList<>();
-    final List<Long> delivered = new ArrayList<>(), completed = new ArrayList<>();
+    final List<Long> delivered = new ArrayList<>();
 
     DemoData(ConfigurableApplicationContext ctx) { this.ctx = ctx; db = ctx.getBean(JdbcClient.class); }
     long n(String sql, Object... args) { return db.sql(sql).params(args).query(Long.class).single(); }
@@ -205,9 +205,7 @@ class DemoData {
                 service.approve(order,"shopowner@freshfruit.test");
                 if(kind==2) repo.changeStatus(order,"confirmed","picking","DEMO đang nhặt hàng",staff);
                 else if(kind>=3) {
-                    var pick=db.sql("SELECT DISTINCT lt.id,lt.qr_code FROM stock_document_lines l JOIN stock_documents d ON d.id=l.document_id JOIN lots lt ON lt.id=l.lot_id WHERE d.order_id=? AND d.doc_type_code='reserve'").param(order)
-                            .query((r,n)->new StockOutRequest.Quet(r.getLong(1),r.getString(2))).list();
-                    long shipment=export.export(order,new StockOutRequest(pick),"staff@freshfruit.test");
+                    long shipment=export.export(order,new StockOutRequest(),"staff@freshfruit.test");
                     if(kind>=4) shipping.assign(shipment,driver);
                     if(kind>=5) {
                         var assigned = (Map<?, ?>) shipping.detailForShop(shipment).get("van_don");
@@ -219,7 +217,7 @@ class DemoData {
                         var codTotal = (BigDecimal) ((Map<?, ?>) shipping.detailForStaff(shipment,"giaohang@freshfruit.test").get("van_don")).get("tong_tien");
                         shipping.finish(shipment,new CompleteDeliveryRequest("success",null,List.of("/images/hero-fruit-basket.webp"),"DEMO bằng chứng minh họa, không phải giao dịch thật",codTotal),"giaohang@freshfruit.test");
                         delivered.add(order);
-                        if(kind==8) { service.confirmReceived(order,email); completed.add(order); }
+                        if(kind==8) service.confirmReceived(order,email);
                     }
                 }
             }
@@ -228,7 +226,7 @@ class DemoData {
     }
 
     void afterSales() {
-        progress("Tạo khiếu nại, bồi thường và đánh giá");
+        progress("Tạo khiếu nại và bồi thường");
         String[] states={"submitted","reviewing","awaiting_customer","compensating","resolved","rejected","withdrawn"};
         for(int i=0;i<7;i++) {
             long order=delivered.get(i), u=n("SELECT user_id FROM orders WHERE id=?",order);
@@ -248,12 +246,6 @@ class DemoData {
             }
             if(i==5) exec("UPDATE complaints SET status_code='rejected',resolution_note='DEMO bằng chứng không khớp sản phẩm',resolved_by=?,resolved_at=NOW(3) WHERE id=?",owner,c);
             if(i==6) exec("UPDATE complaints SET status_code='withdrawn' WHERE id=?",c);
-        }
-        for(int i=0;i<completed.size();i++) {
-            long order=completed.get(i),u=n("SELECT user_id FROM orders WHERE id=?",order);
-            long review=insert("reviews","order_item_id,author_id,rating,content,photos",n("SELECT MIN(id) FROM order_items WHERE order_id=?",order),u,3+i%3,"DEMO trái cây tươi, đóng gói cẩn thận. Đánh giá mẫu "+(i+1),"[]");
-            if(i<4) insert("reviews","parent_review_id,author_id,content,photos",review,owner,"DEMO FreshFruit cảm ơn bạn đã mua hàng!","[]");
-            if(i==completed.size()-1) exec("UPDATE reviews SET is_hidden=1,moderated_by=?,moderation_reason='DEMO đánh giá ẩn để xem màn kiểm duyệt' WHERE id=?",user("admin@freshfruit.test"),review);
         }
     }
 

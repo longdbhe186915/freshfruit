@@ -1,14 +1,16 @@
 'use strict';
 /*
  * Màn quản lý giao hàng dùng chung cho nhân viên kho (/staff/giao-hang) và chủ shop (/shop-owner/giao-hang):
- * danh sách vận đơn, phân công nhân viên giao, xác nhận bàn giao, hẹn giao lại và yêu cầu hoàn kho.
- * LUỒNG: GET /api/quan-tri/van-don?trangThai= và GET /api/quan-tri/nhan-vien-giao-hang;
+ * đơn chờ xuất và vận đơn, kiểm phiếu nhặt/xuất kho, phân công, bàn giao, hẹn lại và hoàn kho.
+ * LUỒNG: GET /api/quan-tri/hang-doi-xuat, /van-don, /nhan-vien-giao-hang; lọc nhóm/trạng thái tại giao diện.
  * phân công: POST /api/quan-tri/van-don/{id}/phan-cong {nhan_vien_id};
  * bàn giao: POST /api/quan-tri/van-don/{id}/ban-giao; hẹn lại: /giao-lai; hoàn kho: /hoan-kho (DeliveryController -> DeliveryService).
  */
 (() => {
-    if (new URLSearchParams(location.search).has('id')) return;
+    const params = new URLSearchParams(location.search);
+    if (params.has('id')) return;
     const STATE = {
+        cho_xuat: ['Chờ xuất kho', 'warning'],
         created: ['Chờ phân công', 'warning'],
         assigned: ['Đã phân công', 'info'],
         handed_over: ['Đã bàn giao', 'info'],
@@ -23,61 +25,148 @@
     const fmtTime = (v) => v ? new Date(v).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '';
     const norm = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
     const canHandOver = (s) => s.trang_thai === 'assigned' && Boolean(s.nhan_vien_id) && Boolean(s.phan_cong_luc) && !s.ban_giao_luc;
+    const STAGES = {
+        all: ['Tất cả', null],
+        cho_xuat: ['Chờ xuất kho', ['cho_xuat']],
+        ban_giao: ['Chờ bàn giao', ['created', 'assigned']],
+        dang_giao: ['Đang giao', ['handed_over', 'in_transit', 'rescheduled', 'failed']],
+        hoan_kho: ['Hoàn kho', ['returning']],
+        hoan_tat: ['Hoàn tất', ['delivered', 'returned']]
+    };
     let staff = [];
     let rows = [];
     let searchQuery = '';
+    let requestedOrder = params.get('don');
+    let stage = requestedOrder ? 'cho_xuat' : 'all';
+    let loadRequest = 0;
+    let pickRequest = 0;
+    const inStage = (s, key = stage) => !STAGES[key][1] || STAGES[key][1].includes(s.trang_thai);
+    const newestFirst = (a, b) => (Date.parse(b.ngay_dat) || 0) - (Date.parse(a.ngay_dat) || 0)
+        || Number(b.don_id || b.id) - Number(a.don_id || a.id) || Number(b.id) - Number(a.id);
 
     $('#ngocActions').innerHTML = '<button class="btn btn-outline" type="button" data-refresh-shipments>Làm mới</button>';
 
-    async function readJson(url) {
+    async function readJson(url, list = true) {
         const res = await fetch(url, { headers: { Accept: 'application/json' } });
         if (res.redirected) throw new Error('Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.');
         const data = res.headers.get('Content-Type')?.includes('application/json') ? await res.json() : null;
         if (!res.ok) throw new Error(data?.message || 'Không tải được dữ liệu giao hàng.');
-        if (!Array.isArray(data)) throw new Error('Không tải được dữ liệu giao hàng.');
+        if (list ? !Array.isArray(data) : !data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Không tải được dữ liệu giao hàng.');
         return data;
     }
 
     function renderStats() {
         $('#ngocStats').innerHTML = `
-            <div class="card stat-card"><div><div class="value">${rows.length}</div><div class="label">Tổng vận đơn</div></div></div>
+            <div class="card stat-card"><div><div class="value">${rows.filter((s) => s.trang_thai === 'cho_xuat').length}</div><div class="label">Đơn chờ xuất kho</div></div></div>
             <div class="card stat-card"><div><div class="value">${rows.filter((s) => ['created', 'assigned'].includes(s.trang_thai)).length}</div><div class="label">Chờ phân công / bàn giao</div></div></div>
-            <div class="card stat-card"><div><div class="value">${rows.filter((s) => ['handed_over', 'in_transit', 'rescheduled'].includes(s.trang_thai)).length}</div><div class="label">Đang giao / hẹn lại</div></div></div>
-            <div class="card stat-card"><div><div class="value">${rows.filter((s) => ['failed', 'returning', 'returned'].includes(s.trang_thai)).length}</div><div class="label">Thất bại / hoàn kho</div></div></div>`;
+            <div class="card stat-card"><div><div class="value">${rows.filter((s) => inStage(s, 'dang_giao')).length}</div><div class="label">Đang giao / cần xử lý</div></div></div>
+            <div class="card stat-card"><div><div class="value">${rows.filter((s) => s.trang_thai === 'returning').length}</div><div class="label">Chờ nhận hoàn kho</div></div></div>`;
+    }
+
+    function renderStages() {
+        $('#ngocStages').innerHTML = Object.entries(STAGES).map(([key, [label]]) =>
+            `<button class="${stage === key ? 'active' : ''}" type="button" data-delivery-stage="${key}" aria-pressed="${stage === key}">${label} (${rows.filter(s => inStage(s, key)).length})</button>`
+        ).join('');
     }
 
     function renderTable() {
         const q = norm(searchQuery).trim();
-        const visible = q ? rows.filter((s) => norm(`${s.ma_van_don} ${s.ma_don} ${s.nguoi_nhan} ${s.sdt} ${s.dia_chi} ${s.ten_vung} ${s.nhan_vien || ''}`).includes(q)) : rows;
+        const status = $('#shipStatus').value;
+        const candidates = rows.filter(s => inStage(s) && (!status || s.trang_thai === status));
+        const visible = q ? candidates.filter((s) => norm(`${s.ma_van_don || ''} ${s.ma_don} ${s.nguoi_nhan} ${s.sdt} ${s.dia_chi} ${s.ten_vung} ${s.nhan_vien || ''}`).includes(q)) : candidates;
         const countEl = $('#shipCount');
-        if (countEl) countEl.textContent = `${visible.length} / ${rows.length} vận đơn`;
+        if (countEl) countEl.textContent = `${visible.length} / ${candidates.length} đơn · Mới nhất trước`;
         $('#ngocContent').innerHTML = visible.length ? `<div class="card"><div class="table-wrap"><table class="data-table">
-            <thead><tr><th>Vận đơn</th><th>Đơn</th><th>Người nhận</th><th>Giao</th><th>Tiền thu COD</th><th>Trạng thái</th><th>Nhân viên</th><th>Thao tác</th></tr></thead>
-            <tbody>${visible.map((s) => `<tr><td class="nowrap">${esc(s.ma_van_don)}</td><td class="nowrap">${esc(s.ma_don)}</td>
+            <thead><tr><th>Vận đơn</th><th>Đơn</th><th>Người nhận</th><th>Đặt lúc (VN)</th><th>Thanh toán</th><th>Trạng thái</th><th>Nhân viên</th><th>Thao tác</th></tr></thead>
+            <tbody>${visible.map((s) => `<tr><td class="nowrap">${s.cho_xuat ? 'Chưa tạo' : esc(s.ma_van_don)}</td><td class="nowrap">${esc(s.ma_don)}</td>
                 <td>${esc(s.nguoi_nhan)}<div class="small muted">${esc(s.sdt)} · ${esc(s.dia_chi)}, ${esc(s.ten_vung)}</div></td>
-                <td class="nowrap">${fmtDate(s.ngay_giao)}${s.hen_lai_luc ? `<div class="small">Hẹn lại: ${esc(fmtTime(s.hen_lai_luc))}</div>` : ''}</td><td class="nowrap">${s.phuong_thuc === 'cod' ? money(s.tong_tien) : 'Đã trả online'}</td>
+                <td class="nowrap">${esc(fmtTime(s.ngay_dat) || '—')}${s.hen_lai_luc ? `<div class="small">Hẹn lại: ${esc(fmtTime(s.hen_lai_luc))}</div>` : ''}</td><td class="nowrap">${s.phuong_thuc === 'cod' ? `COD ${money(s.tong_tien)}` : 'Đã trả online'}</td>
                 <td>${badge(s.trang_thai)}${s.ban_giao_luc ? `<div class="small muted">Bàn giao: ${esc(fmtTime(s.ban_giao_luc))}</div>` : ''}${s.yeu_cau_hoan_luc ? `<div class="small muted">Yêu cầu hoàn: ${esc(fmtTime(s.yeu_cau_hoan_luc))}</div>` : ''}${s.so_lan_giao ? `<div class="small muted">${s.so_lan_giao} lần giao</div>` : ''}</td><td>${esc(s.nhan_vien || '—')}</td>
-                <td><div class="ngoc-actions"><a class="btn btn-outline btn-sm" href="?id=${encodeURIComponent(s.id)}">Xem chi tiết</a>${['created', 'assigned'].includes(s.trang_thai) ? `<select class="select" data-assign="${s.id}" aria-label="Chọn nhân viên giao"><option value="">Chọn nhân viên...</option>
+                <td><div class="ngoc-actions">${s.cho_xuat ? `<button class="btn btn-primary btn-sm" type="button" data-export-order="${s.don_id}">Kiểm hàng và xuất kho</button>` : `<a class="btn btn-outline btn-sm" href="?id=${encodeURIComponent(s.id)}">Xem chi tiết</a>`}${['created', 'assigned'].includes(s.trang_thai) ? `<select class="select" data-assign="${s.id}" aria-label="Chọn nhân viên giao"><option value="">Chọn nhân viên...</option>
                     ${staff.map((u) => `<option value="${u.id}" ${u.id === s.nhan_vien_id ? 'selected' : ''}>${esc(u.ten)}</option>`).join('')}</select>` : ''}${canHandOver(s) ? `<button class="btn btn-primary btn-sm" type="button" data-handover="${s.id}">Xác nhận bàn giao</button>` : ''}${s.trang_thai === 'failed' ? `<button class="btn btn-primary btn-sm" type="button" data-reschedule="${s.id}">Hẹn giao lại</button><button class="btn btn-danger btn-sm" type="button" data-return-request="${s.id}">Yêu cầu hoàn kho</button>` : ''}${s.trang_thai === 'returning' ? `<button class="btn btn-primary btn-sm" type="button" data-receive-return="${s.id}">Kho nhận hàng hoàn</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div></div>`
-            : `<div class="card empty-state">${rows.length ? 'Không có vận đơn khớp từ khóa tìm kiếm.' : 'Chưa có vận đơn. Vận đơn được tạo khi kho xuất hàng cho đơn.'}</div>`;
+            : `<div class="card empty-state">${q ? 'Không có đơn khớp từ khóa tìm kiếm.' : 'Chưa có đơn trong nhóm này.'}</div>`;
     }
 
     async function load() {
-        const status = $('#shipStatus').value;
-        $('#ngocContent').innerHTML = '<div class="card empty-state" role="status">Đang tải danh sách vận đơn...</div>';
+        const request = ++loadRequest;
+        $('#ngocContent').innerHTML = '<div class="card empty-state" role="status">Đang tải đơn hàng và vận đơn...</div>';
         try {
-            [staff, rows] = await Promise.all([
+            const [people, shipments, queue] = await Promise.all([
                 readJson('/api/quan-tri/nhan-vien-giao-hang'),
-                readJson(`/api/quan-tri/van-don${status ? `?trangThai=${encodeURIComponent(status)}` : ''}`)
+                readJson('/api/quan-tri/van-don'),
+                readJson('/api/quan-tri/hang-doi-xuat')
             ]);
+            if (request !== loadRequest) return;
+            staff = people;
+            rows = [...queue.map(o => ({ ...o, id: `order-${o.don_id}`, cho_xuat: true,
+                trang_thai: 'cho_xuat', nguoi_nhan: o.nguoi_nhan || o.khach })), ...shipments].sort(newestFirst);
         } catch (err) {
+            if (request !== loadRequest) return;
             $('#ngocStats').innerHTML = '';
+            $('#ngocStages').innerHTML = '';
             $('#ngocContent').innerHTML = `<div class="card empty-state"><p role="alert">${esc(err.message || 'Không tải được danh sách vận đơn.')}</p>
                 <button class="btn btn-outline mt-16" type="button" data-retry-shipments>Thử lại</button></div>`;
             return;
         }
         renderStats();
+        renderStages();
         renderTable();
+        if (requestedOrder) {
+            const id = requestedOrder;
+            requestedOrder = null;
+            const order = rows.find(s => s.cho_xuat && String(s.don_id) === id);
+            if (order) await pickOrder(order);
+            else toast('Đơn không còn trong hàng đợi xuất kho. Kiểm tra trong danh sách vận đơn.', 'warning');
+        }
+    }
+
+    async function pickOrder(order) {
+        const request = ++pickRequest;
+        $('#ngocTitle').textContent = 'Kiểm tra xuất kho';
+        $('#ngocBody').innerHTML = '<p role="status">Đang tải danh sách hàng cần nhặt...</p>';
+        openModal('ngocModal');
+        try {
+            const slip = await readJson(`/api/quan-tri/don-hang/${encodeURIComponent(order.don_id)}/phieu-nhat`, false);
+            if (request !== pickRequest || $('#ngocTitle').textContent !== 'Kiểm tra xuất kho') return;
+            if (!Array.isArray(slip.dong) || !slip.dong.length) throw new Error('Đơn không còn hàng giữ để xuất. Vui lòng làm mới danh sách.');
+            $('#ngocBody').innerHTML = `<form id="ngocExportForm">
+                <p>Kiểm hàng thực tế của đơn <strong>${esc(slip.ma_don)}</strong> theo các lô và số lượng dưới đây trước khi xác nhận.</p>
+                <div class="table-wrap"><table class="data-table"><thead><tr><th>SKU</th><th>Sản phẩm</th><th>Lô</th><th>Hạn dùng</th><th>Số lượng</th></tr></thead>
+                <tbody>${slip.dong.map(d => `<tr><td>${esc(d.sku)}</td><td>${esc(d.ten_san_pham)}</td><td>${esc(d.ma_lo)}</td><td>${esc(fmtDate(d.han_dung))}</td><td>${esc(d.so_luong)}</td></tr>`).join('')}</tbody></table></div>
+                <p id="exportError" class="notice notice-danger mt-16" role="alert" hidden></p>
+                <div class="modal-footer modal-footer-flat"><button class="btn btn-outline" type="button" data-modal-close>Hủy</button><button class="btn btn-primary" type="submit" id="exportSubmit">Xác nhận xuất kho</button></div></form>`;
+            let sending = false;
+            $('#ngocExportForm').addEventListener('submit', async e => {
+                e.preventDefault();
+                if (sending) return;
+                sending = true;
+                const button = $('#exportSubmit');
+                button.disabled = true;
+                button.textContent = 'Đang xuất kho...';
+                $('#exportError').hidden = true;
+                try {
+                    const result = await postJson(`/api/quan-tri/don-hang/${encodeURIComponent(order.don_id)}/xuat-kho`, {});
+                    if (!Number.isSafeInteger(Number(result?.van_don_id)) || Number(result.van_don_id) <= 0) throw new Error('Chưa nhận được mã vận đơn. Hãy làm mới danh sách trước khi thử lại.');
+                    closeModalFrom(button);
+                    stage = 'ban_giao';
+                    searchQuery = '';
+                    $('#shipSearch').value = '';
+                    $('#shipStatus').value = '';
+                    toast('Đã xuất kho và tạo vận đơn. Chọn nhân viên giao, sau đó xác nhận bàn giao.');
+                } catch (err) {
+                    $('#exportError').textContent = err.message || 'Không xuất kho được.';
+                    $('#exportError').hidden = false;
+                } finally {
+                    sending = false;
+                    button.disabled = false;
+                    button.textContent = 'Xác nhận xuất kho';
+                }
+                await load();
+            });
+        } catch (err) {
+            if (request !== pickRequest || $('#ngocTitle').textContent !== 'Kiểm tra xuất kho') return;
+            $('#ngocBody').innerHTML = `<p class="notice notice-danger" role="alert">${esc(err.message || 'Không tải được phiếu nhặt.')}</p><div class="modal-footer modal-footer-flat"><button class="btn btn-outline" type="button" data-modal-close>Đóng</button></div>`;
+        }
     }
 
     function schedule(s) {
@@ -210,6 +299,20 @@
 
     document.addEventListener('click', (e) => {
         if (e.target.closest('[data-retry-shipments]') || e.target.closest('[data-refresh-shipments]')) { load(); return; }
+        const stageButton = e.target.closest('[data-delivery-stage]');
+        if (stageButton && STAGES[stageButton.dataset.deliveryStage]) {
+            stage = stageButton.dataset.deliveryStage;
+            $('#shipStatus').value = '';
+            renderStages();
+            renderTable();
+            return;
+        }
+        const exportButton = e.target.closest('[data-export-order]');
+        if (exportButton && !exportButton.disabled) {
+            const order = rows.find(s => s.cho_xuat && String(s.don_id) === String(exportButton.dataset.exportOrder));
+            if (order) return pickOrder(order);
+            return;
+        }
         const scheduleBtn = e.target.closest('[data-reschedule]');
         if (scheduleBtn && !scheduleBtn.disabled) {
             const shipment = rows.find(item => String(item.id) === String(scheduleBtn.dataset.reschedule));
@@ -228,9 +331,9 @@
         if (s) confirmHandOver(s, btn);
     });
 
-    $('#ngocToolbar').innerHTML = `<div class="search"><input class="input" id="shipSearch" type="search" aria-label="Tìm vận đơn" placeholder="Tìm mã vận đơn, đơn hàng, khách, SĐT..."></div><select class="select" id="shipStatus" aria-label="Lọc trạng thái vận đơn"><option value="">Mọi trạng thái</option>
+    $('#ngocToolbar').innerHTML = `<div class="search"><input class="input" id="shipSearch" type="search" aria-label="Tìm đơn hàng hoặc vận đơn" placeholder="Tìm mã đơn, vận đơn, khách, SĐT..."></div><select class="select" id="shipStatus" aria-label="Lọc trạng thái"><option value="">Mọi trạng thái</option>
         ${Object.entries(STATE).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select><span class="spacer"></span><span class="muted small" id="shipCount"></span>`;
     $('#shipSearch').addEventListener('input', (e) => { searchQuery = e.target.value; renderTable(); });
-    $('#shipStatus').addEventListener('change', load);
+    $('#shipStatus').addEventListener('change', renderTable);
     load();
 })();

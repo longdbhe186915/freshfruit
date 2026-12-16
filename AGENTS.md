@@ -36,7 +36,7 @@ Một project Spring Boot, không tách thư mục frontend/backend:
   | guest | `guest/` | Chưa đăng nhập: trang chủ, xem sản phẩm, đăng nhập, đăng ký | `/` |
   | customer | `customer/` | Khách đã đăng nhập: giỏ hàng, thanh toán, đơn hàng, tài khoản, khiếu nại | `/` |
   | admin | `admin/` | Quản trị hệ thống: tài khoản, phân quyền, cấu hình | `/admin/**` |
-  | shop-owner | `shop-owner/` | Chủ shop: quản lý shop (sản phẩm, danh mục, tồn kho, giá, voucher), doanh thu, báo cáo, duyệt khiếu nại, đánh giá | `/shop-owner/**` |
+  | shop-owner | `shop-owner/` | Chủ shop: quản lý shop (sản phẩm, danh mục, tồn kho, giá, voucher), doanh thu, báo cáo, duyệt khiếu nại | `/shop-owner/**` |
   | staff | `staff/` | Nhân viên cửa hàng: xử lý đơn, kho, hỗ trợ khiếu nại | `/staff/**` |
   | field-staff | `field-staff/` | Nhân viên hiện trường (giao hàng): đơn cần giao, cập nhật giao hàng | `/field-staff/**` |
 

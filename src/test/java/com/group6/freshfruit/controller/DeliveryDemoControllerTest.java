@@ -21,16 +21,27 @@ class DeliveryDemoControllerTest {
     @Autowired MockMvc mvc;
 
     @Test
+    @WithMockUser(roles = "STAFF")
+    void legacyExportLinkOpensUnifiedDeliveryPageAndKeepsOrder() throws Exception {
+        mvc.perform(get("/staff/xuat-kho")).andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/staff/giao-hang"));
+        mvc.perform(get("/staff/xuat-kho?don=507")).andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/staff/giao-hang?don=507"));
+        mvc.perform(get("/staff/giao-hang")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"ngocStages\"")))
+                .andExpect(content().string(containsString("Xuất kho và giao hàng")))
+                .andExpect(content().string(not(containsString("href=\"/staff/xuat-kho\""))));
+    }
+
+    @Test
     @WithMockUser(roles = {"ADMIN", "SHOP_OWNER", "STAFF", "DELIVERY_STAFF", "CUSTOMER"})
     void demoPagesRenderWithSharedStyleAndFeatureScript() throws Exception {
         String[][] routes = {
             {"/field-staff/giao-hang", "field-staff/delivery/giao-hang", "/js/field-staff/giao-hang.js"},
             {"/khieu-nai", "customer/complaint/khieu-nai", "/js/shared/khieu-nai.js"},
-            {"/danh-gia", "customer/review/danh-gia", "/js/demo/khieu-nai-danh-gia.js"},
             {"/staff/giao-hang", "staff/delivery/giao-hang", "/js/shared/giao-hang-quan-ly.js"},
             {"/shop-owner/giao-hang", "shop-owner/delivery/giao-hang", "/js/shared/giao-hang-quan-ly.js"},
-            {"/shop-owner/khieu-nai", "shop-owner/complaint/khieu-nai", "/js/shared/khieu-nai.js"},
-            {"/shop-owner/danh-gia", "shop-owner/review/danh-gia", "/js/demo/khieu-nai-danh-gia.js"}
+            {"/shop-owner/khieu-nai", "shop-owner/complaint/khieu-nai", "/js/shared/khieu-nai.js"}
         };
         for (String[] route : routes) {
             mvc.perform(get(route[0]))
@@ -41,11 +52,25 @@ class DeliveryDemoControllerTest {
                 .andExpect(content().string(containsString("id=\"ngocContent\"")));
         }
         mvc.perform(get("/khieu-nai")).andExpect(content().string(containsString("href=\"/don-hang-cua-toi\"")));
-        mvc.perform(get("/danh-gia")).andExpect(content().string(containsString("href=\"/don-hang-cua-toi\"")));
         mvc.perform(get("/field-staff/giao-hang"))
                 .andExpect(content().string(containsString("href=\"/field-staff/thong-bao\"")))
                 .andExpect(content().string(containsString("action=\"/dang-xuat\"")))
                 .andExpect(content().string(not(containsString("href=\"/gio-hang\""))));
+    }
+
+    @Test
+    void removedProductReviewsAreUnavailableWhileComplaintsStillRender() throws Exception {
+        mvc.perform(get("/danh-gia").with(user("customer@test").roles("CUSTOMER")))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/shop-owner/danh-gia").with(user("owner@test").roles("SHOP_OWNER")))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/shop-owner/khieu-nai").with(user("owner@test").roles("SHOP_OWNER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("/danh-gia"))))
+                .andExpect(content().string(containsString("/js/shared/khieu-nai.js")));
+        mvc.perform(get("/khieu-nai").with(user("customer@test").roles("CUSTOMER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("khieu-nai-danh-gia.js"))));
     }
 
     @Test

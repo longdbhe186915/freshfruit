@@ -6,7 +6,7 @@
   Dữ liệu: thật, đọc và ghi qua API vào DB.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout/admin :: head('Quản lý giao hàng')}"></head>
+<head th:replace="~{layout/admin :: head('Xuất kho và giao hàng')}"></head>
 <body data-page="ngoc-delivery" data-admin="true">
-<th:block th:replace="~{shared/giao-hang :: shell('Quản lý giao hàng', 'Vận đơn tạo khi kho xuất hàng; phân công nhân viên giao tại đây.', 'staff-giao-hang')}"></th:block>
+<th:block th:replace="~{shared/giao-hang :: shell('Xuất kho và giao hàng', 'Kiểm hàng, xác nhận xuất kho, phân công và bàn giao trên cùng màn hình. Đơn mới nhất xếp trước.', 'staff-giao-hang')}"></th:block>
 </body></html>

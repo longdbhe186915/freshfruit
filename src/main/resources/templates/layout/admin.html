@@ -25,7 +25,6 @@
             <a th:href="@{/shop-owner/giao-hang}" class="nav-item" th:classappend="${active == 'owner-giao-hang'} ? 'active' : ''">Giao hàng</a>
             <a th:href="@{/shop-owner/hoan-tien}" class="nav-item" th:classappend="${active == 'owner-hoan-tien'} ? 'active' : ''">Hoàn tiền</a>
             <a th:href="@{/shop-owner/khieu-nai}" class="nav-item" th:classappend="${active == 'owner-khieu-nai'} ? 'active' : ''">Khiếu nại</a>
-            <a th:href="@{/shop-owner/danh-gia}" class="nav-item" th:classappend="${active == 'owner-danh-gia'} ? 'active' : ''">Đánh giá</a>
             <a th:href="@{/shop-owner/khuyen-mai}" class="nav-item" th:classappend="${active == 'owner-khuyen-mai'} ? 'active' : ''">Khuyến mãi</a>
             <a th:href="@{/shop-owner/voucher}" class="nav-item" th:classappend="${active == 'owner-voucher'} ? 'active' : ''">Voucher</a>
             <a th:href="@{/shop-owner/combo}" class="nav-item" th:classappend="${active == 'owner-combo'} ? 'active' : ''">Combo</a>
@@ -48,10 +47,9 @@
             <a th:href="@{/staff/nhap-hang}" class="nav-item" th:classappend="${active == 'staff-nhap-hang'} ? 'active' : ''">Nhập hàng</a>
             <a th:href="@{/staff/lo}" class="nav-item" th:classappend="${active == 'staff-lo'} ? 'active' : ''">Lô hàng</a>
             <a th:href="@{/staff/ton-kho}" class="nav-item" th:classappend="${active == 'staff-ton-kho'} ? 'active' : ''">Tồn kho</a>
-            <a th:href="@{/staff/xuat-kho}" class="nav-item" th:classappend="${active == 'staff-xuat-kho'} ? 'active' : ''">Xuất kho</a>
             <a th:href="@{/staff/phieu-kho}" class="nav-item" th:classappend="${active == 'staff-phieu-kho'} ? 'active' : ''">Lịch sử tồn kho</a>
             <a th:href="@{/staff/hoan-hang}" class="nav-item" th:classappend="${active == 'staff-hoan-hang'} ? 'active' : ''">Hoàn hàng</a>
-            <a th:href="@{/staff/giao-hang}" class="nav-item" th:classappend="${active == 'staff-giao-hang'} ? 'active' : ''">Giao hàng</a>
+            <a th:href="@{/staff/giao-hang}" class="nav-item" th:classappend="${active == 'staff-giao-hang'} ? 'active' : ''">Xuất kho và giao hàng</a>
         </th:block>
         <th:block th:if="${#strings.startsWith(active, 'farm-')}">
             <div class="nav-label">Farm Owner</div>

@@ -107,7 +107,7 @@ async function openProduct(description, selectedId = 1, detail = {}, search = ''
     };
     const context = vm.createContext({
         document,
-        setInterval() {}, setTimeout() {}, clearTimeout() {}, location: new URL("https://shop.test/san-pham/" + selectedId + search), URLSearchParams,
+        setTimeout() {}, clearTimeout() {}, location: new URL("https://shop.test/san-pham/" + selectedId + search), URLSearchParams,
         MutationObserver: class { observe() {} },
         postJson: async (url, data) => { elements.set('cartRequest', { url, ...data }); },
         fetch: async (url) => ({
@@ -143,6 +143,7 @@ test('Liên kết khuyến mãi mở và thêm đúng quy cách, kể cả khi c
         ]
     }, '?sku=43');
     assert.match(elements.get('#detailPrice').innerHTML, /80.000 đ<\/strong><s>95.000 đ<\/s>/);
+    assert.match(elements.get('#detailPrice').innerHTML, /Đến hết \d{2}:\d{2} ngày \d{2}\/\d{2}\/\d{4}/);
     assert.equal(elements.get('#detailStock').textContent, 'Hàng tồn kho: 3');
     await elements.get('#detailAdd').click();
     assert.equal(elements.get('cartRequest').sku_id, 43);

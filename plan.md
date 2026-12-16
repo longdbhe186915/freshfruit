@@ -1,5 +1,8 @@
 # plan.md — Việc đang làm
 
+## Sửa lỗi biên dịch MyOrdersTest (16/12/2026)
+- [x] Cập nhật test checkout theo constructor `VoucherService` và record `VoucherApDung` mới. `mvn -o -Dtest=MyOrdersTest test` qua (5 test); `mvn -o verify -DexcludedGroups=db` qua (384 test).
+
 ## Hiện thời hạn khuyến mãi cố định cho khách (16/12/2026, Hiếu)
 - [x] Thay đếm ngược bằng giờ và ngày kết thúc theo giờ Việt Nam trên trang chủ, danh sách và chi tiết sản phẩm. Hẹn cập nhật giá tại mốc hết hạn.
 - [x] Kiểm tra hiển thị qua ngày, nhiều hạn khác nhau và giá sau khi hết hạn. Giữ nguyên luồng giỏ hàng, thanh toán và voucher.

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Swimlane theo đặc tả CRMS: sản phẩm, biến thể, tồn kho</title>
+<style>
+body{font-family:Segoe UI,Arial,sans-serif;margin:24px;background:#fff;color:#222}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:32px 0 6px}p.n{font-size:13px;color:#555;margin:2px 0 8px;max-width:1100px}
+svg{width:100%;height:auto;border:1px solid #ddd;border-radius:6px}
+.lane-l{font-size:13px;font-weight:600}.nt{font-size:12px}
+.leg span{display:inline-block;margin-right:16px;font-size:12px}.leg i{display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-right:4px;border:1px solid #888}
+td,th{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:top}
+</style></head><body>
+<h1>Swimlane theo đặc tả CRMS: sản phẩm, biến thể và tồn kho</h1>
+<p class="n">Nguồn: Dac-ta-Use-Case-CRMS.docx (UC09–UC14, UC16–UC25, UC58). Bảng cuối liệt kê chỗ code hiện tại lệch đặc tả.</p>
+<div class="leg"><span><i style="background:#FFF4D6"></i>Việc của người</span><span><i style="background:#E4F0FF"></i>Hệ thống</span><span>Nét đứt = phụ thuộc</span></div>
+<h2>A. UC09 → UC10 → UC12 → UC13 → UC11: lên kệ</h2><svg id="d1"></svg>
+<h2>B. UC16–UC19, UC14: nhà cung cấp, phiếu mua, lô</h2><svg id="d2"></svg>
+<h2>C. UC20 → UC22 → UC58: đóng gói, giữ hàng, xuất, hoàn kho</h2><svg id="d3"></svg>
+<h2>D. UC21, UC23, UC24, UC25: vận hành tồn</h2><svg id="d4"></svg>
+<h2>Đặc tả lệch code hiện tại</h2>
+<table id="dl" style="border-collapse:collapse;font-size:13px;max-width:1150px"></table>
+<script>
+const NW=146,NH=54,COLW=164,LW=120,LANEH=96,PAD=20;
+function draw(id,lanes,nodes,edges){
+  const cols=Math.max(...Object.values(nodes).map(n=>n.c))+1;
+  const W=LW+cols*COLW+PAD, H=lanes.length*LANEH+8;
+  const s=document.getElementById(id);s.setAttribute('viewBox','0 0 '+W+' '+H);
+  let o='<defs><marker id="a'+id+'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9z" fill="#555"/></marker></defs>';
+  lanes.forEach((l,i)=>{
+    o+='<rect x="0" y="'+i*LANEH+'" width="'+W+'" height="'+LANEH+'" fill="'+(i%2?'#fafafa':'#f2f4f7')+'" stroke="#ccc"/>';
+    o+='<rect x="0" y="'+i*LANEH+'" width="'+(LW-10)+'" height="'+LANEH+'" fill="#dde3ea" stroke="#ccc"/>';
+    o+='<text class="lane-l" x="'+(LW-10)/2+'" y="'+(i*LANEH+LANEH/2+4)+'" text-anchor="middle">'+l+'</text>';
+  });
+  const P={};
+  for(const k in nodes){const n=nodes[k];P[k]={x:LW+n.c*COLW+(COLW-NW)/2,y:n.l*LANEH+(LANEH-NH)/2};}
+  edges.forEach(e=>{
+    const a=e[0],b=e[1],dx=e[2]||0,dash=e[3],A=P[a],B=P[b];
+    const x1=A.x+NW,y1=A.y+NH/2,x2=B.x,y2=B.y+NH/2;
+    let d;
+    if(Math.abs(y1-y2)<1) d='M'+x1+' '+y1+'H'+x2;
+    else if(x2>x1+4){const xm=(x1+x2)/2+dx;d='M'+x1+' '+y1+'H'+xm+'V'+y2+'H'+x2;}
+    else{const sx=A.x+NW/2,ex=B.x+NW/2,up=B.y<A.y,y0=up?A.y:A.y+NH,ym=y0+(up?-1:1)*(Math.abs(B.y-A.y)-NH)/2;d='M'+sx+' '+y0+'V'+ym+'H'+ex+'V'+(up?B.y+NH:B.y);}
+    o+='<path d="'+d+'" fill="none" stroke="#555" stroke-width="1.3" '+(dash?'stroke-dasharray="5 4"':'')+' marker-end="url(#a'+id+')"/>';
+  });
+  for(const k in nodes){const n=nodes[k],p=P[k];
+    o+='<rect x="'+p.x+'" y="'+p.y+'" width="'+NW+'" height="'+NH+'" rx="6" fill="'+(n.t==='sys'?'#E4F0FF':'#FFF4D6')+'" stroke="#777"/>';
+    n.s.split('\n').forEach((x,i,arr)=>{o+='<text class="nt" x="'+(p.x+NW/2)+'" y="'+(p.y+NH/2+(i-(arr.length-1)/2)*14+4)+'" text-anchor="middle" '+(i==0?'font-weight="600"':'')+'>'+x+'</text>';});
+  }
+  s.innerHTML=o;
+}
+const O='Shop Owner',K='Staff (kho)',S='Hệ thống',C='Khách hàng',D='Delivery Staff';
+
+draw('d1',[O,S,C],{
+ a:{l:0,c:0,s:'UC09 Danh mục\nthêm, sửa, ẩn/hiện'},
+ b:{l:0,c:1,s:'UC10 Thêm sản phẩm\ntên, danh mục, loại cây'},
+ c:{l:1,c:2,t:'sys',s:'Kiểm trùng tên\ntrong danh mục, lưu'},
+ d:{l:0,c:3,s:'UC10 Ảnh, mùa\nUC12 Thêm biến thể'},
+ e:{l:1,c:4,t:'sys',s:'Kiểm trùng quy cách\nsinh SKU, tồn đầu 0'},
+ f:{l:0,c:5,s:'UC13 Nhập giá bán'},
+ g:{l:1,c:6,t:'sys',s:'So giá nhập cao nhất\nlưu + ghi lịch sử giá'},
+ h:{l:0,c:7,s:'UC11 Bật bán\nsản phẩm'},
+ i:{l:1,c:8,t:'sys',s:'Cần biến thể đang bán\nvà loại cây, rồi hiện web'},
+ j:{l:2,c:9,s:'Duyệt, tìm, xem\nsản phẩm'}
+},[['a','b'],['b','c',-10],['c','d',-10],['d','e',-10],['e','f',-10],['f','g',-10],['g','h',-10],['h','i',-10],['i','j',6]]);
+
+draw('d2',[O,K,S],{
+ a:{l:0,c:0,s:'UC16 Nhà cung cấp\nthêm, sửa, ngừng'},
+ b:{l:1,c:1,s:'UC17 Lập phiếu mua\nNCC, dòng, hạn dùng'},
+ h:{l:2,c:1,t:'sys',s:'Lô thu hoạch\n(từ luồng canh tác)'},
+ c:{l:2,c:2,t:'sys',s:'Sinh lô MN + QR\nđơn giá lấy từ phiếu'},
+ d:{l:1,c:3,s:'UC18 Kiểm chất lượng\nkg đạt / không đạt, lý do'},
+ p:{l:0,c:3,s:'UC14 Nhập giá nhập/kg\ncho lô thu hoạch'},
+ e:{l:2,c:4,t:'sys',s:'Lô đạt\nsẵn sàng đóng gói'},
+ f:{l:2,c:5,t:'sys',s:'UC19 Định kỳ khóa lô\nquá hạn, khả dụng = 0'},
+ g:{l:1,c:5,s:'UC19 Tra cứu lô\nlịch sử khóa'}
+},[['a','b'],['b','c',6],['c','d',6],['d','e',6],['h','p',-8],['p','e',-6],['e','f'],['f','g',0,1]]);
+
+draw('d3',[K,O,S,C,D],{
+ a:{l:0,c:0,s:'UC20 Đóng gói\nSKU + lô, ghi hao hụt'},
+ b:{l:2,c:1,t:'sys',s:'Kiểm tổng kg ≤ kg đạt\nphiếu packing, tăng tồn'},
+ c:{l:3,c:2,s:'Đặt đơn'},
+ d:{l:2,c:3,t:'sys',s:'Giữ hàng FEFO\nphiếu reserve'},
+ e:{l:1,c:4,s:'UC31 Duyệt đơn'},
+ f:{l:0,c:5,s:'UC22 Soạn, quét QR\nHoàn tất xuất'},
+ g:{l:2,c:6,t:'sys',s:'Phiếu issue, trừ tồn\nchốt giá nhập vào dòng'},
+ h:{l:4,c:7,s:'Giao hàng\nthất bại: ghi lý do'},
+ i:{l:0,c:8,s:'UC58 Nhận hàng hoàn\nđếm thực nhận, chất lượng'},
+ j:{l:2,c:9,t:'sys',s:'Phiếu return_in\nchỉ hàng đạt nhập lại'}
+},[['a','b',-10],['b','d',0,1],['c','d',-10],['d','e',-10],['e','f',-10],['f','g',-10],['g','h',-10],['h','i',-10],['i','j',-10]]);
+
+draw('d4',[K,O,S],{
+ a:{l:0,c:0,s:'UC23 Phiếu hủy hàng\nlô hết hạn, hàng hư'},
+ b:{l:1,c:0,s:'UC24 Điều chỉnh tồn\nsố thực đếm + lý do'},
+ c:{l:2,c:1,t:'sys',s:'Kiểm lý do, không âm\nkhông vượt tồn'},
+ d:{l:2,c:2,t:'sys',s:'Lập chứng từ\ndisposal / adjustment'},
+ e:{l:0,c:3,s:'UC25 Tra cứu phiếu\nphiếu đã lập không sửa'},
+ f:{l:0,c:4,s:'UC21 Xem tồn\nthực tế, giữ, khả dụng'},
+ g:{l:2,c:4,t:'sys',s:'Cảnh báo SKU tồn thấp\nđơn chờ xuất'}
+},[['a','c',-10],['b','c',10],['c','d'],['d','e'],['e','f'],['g','f',0,1]]);
+
+const rows=[
+['UC17','Staff lập phiếu mua; hệ thống sinh lô MN + QR ngay','Chủ shop lập phiếu; lô chỉ sinh lúc kiểm chất lượng (kg đạt > 0)'],
+['UC20','Staff đóng gói SKU thủ công, ghi hao hụt','Không có màn đóng gói: hệ thống tự ghi packing khi khách đặt đơn'],
+['UC24','Shop Owner và Staff đều điều chỉnh tồn','SecurityConfig: POST /phieu-kho chỉ STAFF, WAREHOUSE_STAFF'],
+['UC13','Giá bán thấp hơn giá nhập: từ chối, báo giá tối thiểu','ProductVariantService.setPrice còn shortcut, chưa chặn'],
+['UC12','Đơn vị cân kg, g; đơn vị chỉ xem','Chặn đơn vị g, chỉ kg; biến thể mới ở trạng thái stopped'],
+['UC10/11','Loại cây bắt buộc để bật bán','ProductService.save tự gán loại cây đầu tiên nếu thiếu; setSelling chỉ kiểm biến thể'],
+['UC22','Quét QR đối chiếu SKU, lô; cho đổi lô hợp lệ','StockOutService.export lấy hàng đang giữ, chưa thấy quét QR hay đổi lô'],
+['UC23','Staff lập phiếu hủy','Có; thêm tự hủy lô quá hạn lúc 00:05']];
+document.getElementById('dl').innerHTML='<tr style="background:#dde3ea"><th>UC</th><th>Đặc tả</th><th>Code hiện tại</th></tr>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('');
+</script></body></html>

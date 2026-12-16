@@ -1,5 +1,10 @@
 # plan.md — Việc đang làm
 
+## Hiện thời hạn khuyến mãi cố định cho khách (16/12/2026, Hiếu)
+- [x] Thay đếm ngược bằng giờ và ngày kết thúc theo giờ Việt Nam trên trang chủ, danh sách và chi tiết sản phẩm. Hẹn cập nhật giá tại mốc hết hạn.
+- [x] Kiểm tra hiển thị qua ngày, nhiều hạn khác nhau và giá sau khi hết hạn. Giữ nguyên luồng giỏ hàng, thanh toán và voucher.
+- [x] Đã rà soát bằng ponytail-review branch. Qua 90 test JavaScript và 365 test Java với Maven verify loại nhóm DB. Chưa kiểm tra trực quan trên trình duyệt.
+
 ## Tách Khuyến mãi và Voucher cho Shop Owner (16/12/2026, Hiếu)
 - [x] Tách đường dẫn, menu và giao diện. Trang Khuyến mãi hiển thị sản phẩm theo quy cách, giá và lịch giảm. Trang Voucher giữ nguyên thao tác mã giảm giá.
 - [x] Chuyển form khuyến mãi từ Biến thể và giá sang trang riêng, dùng lại API hiện có. Kiểm tra phân quyền, bộ lọc, sửa và gỡ lịch.

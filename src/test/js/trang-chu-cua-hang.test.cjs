@@ -45,7 +45,7 @@ function createHarness({ fetchImpl, postImpl } = {}) {
     const toasts = [];
     const ctx = {
         URLSearchParams, Date, Number, Math, encodeURIComponent, Promise, Array, Object, Boolean, String, CustomEvent: class {},
-        setTimeout, clearTimeout, setInterval: () => 1, clearInterval() {},
+        setTimeout, clearTimeout,
         HTMLImageElement: class {},
         document,
         window: { addEventListener() {}, dispatchEvent() {}, scrollTo() {} },
@@ -65,8 +65,8 @@ function createHarness({ fetchImpl, postImpl } = {}) {
     return { ctx, node, docListeners, toasts };
 }
 
-test('Trang chủ chọn đúng SKU giảm, gạch giá gốc và đếm ngược cả khi còn hơn 24 giờ', async () => {
-    const end = '2030-01-03T05:10:02Z';
+test('Trang chủ chọn đúng SKU giảm, hiện hạn cố định theo giờ Việt Nam và tự ẩn khi hết hạn', async () => {
+    const end = '2030-01-03T17:05:00Z';
     const offer = { id: 8, ten: 'Nho', gia: 25000, sku_id: 81, quy_cach: '250 g', bien_the: [
         { sku_id: 81, gia: 25000, quy_cach: '250 g', ton_kha_dung: 4 },
         { sku_id: 82, gia: 40000, gia_goc: 50000, ket_thuc_khuyen_mai: end, quy_cach: '500 g', ton_kha_dung: 2 }
@@ -76,20 +76,49 @@ test('Trang chủ chọn đúng SKU giảm, gạch giá gốc và đếm ngượ
     });
     let now = Date.parse('2030-01-02T00:00:00Z');
     ctx.Date = class extends Date { static now() { return now; } };
+    const scheduled = [];
+    ctx.setTimeout = (fn, delay) => scheduled.push({ fn, delay });
     await ctx.initHome();
     const html = node('[data-promotion-products]').innerHTML;
     assert.match(html, /data-selected-sku="82"/);
     assert.ok(html.includes('href="/san-pham/8?sku=82"'));
     assert.match(html, /40000 đ<\/strong><s>50000 đ<\/s>/);
-    assert.match(html, /Còn 29 giờ 10 phút 02 giây/);
+    assert.ok(html.includes('Đến hết 00:05 ngày 04/01/2030'));
+    assert.doesNotMatch(html, /giờ|phút|giây/);
+    assert.equal(scheduled.length, 1);
+    assert.equal(scheduled[0].delay, Date.parse(end) - now);
     assert.equal(node('#home-promotions').hidden, false);
     const p = ctx.mapStore(offer);
     assert.doesNotMatch(ctx.productCard(p, 81), /<s>/);
     now = Date.parse(end);
-    ctx.updateSaleTimes();
+    scheduled[0].fn();
+    assert.equal(scheduled.length, 1);
     assert.equal(node('#home-promotions').hidden, true);
     assert.doesNotMatch(ctx.productCard(p, 82), /<s>|40000 đ/);
     assert.match(ctx.productCard(p, 82), /50000 đ/);
+});
+
+test('Khi các ưu đãi hết hạn khác nhau, chỉ đổi giá của thẻ đã tới hạn', () => {
+    const { ctx } = createHarness();
+    let now = Date.parse('2030-01-02T00:00:00Z');
+    ctx.Date = class extends Date { static now() { return now; } };
+    const scheduled = new Map();
+    ctx.setTimeout = (fn, delay) => { scheduled.set(delay, fn); return delay; };
+    ctx.clearTimeout = (id) => scheduled.delete(id);
+    const labels = [90000, 30000].map((delay) => {
+        const until = now + delay;
+        ctx.saleMarkup({ until, price: 40000, original: 50000 });
+        return { dataset: { saleEnd: String(until), original: '50000' }, parentElement: { textContent: '40000 đ' } };
+    });
+    ctx.$$ = () => labels;
+    assert.deepEqual([...scheduled.keys()], [30000]);
+    now += 30000;
+    scheduled.get(30000)();
+    assert.equal(labels[1].parentElement.textContent, '50000 đ');
+    assert.equal(labels[0].parentElement.textContent, '40000 đ');
+    now += 60000;
+    scheduled.get(60000)();
+    assert.equal(labels[0].parentElement.textContent, '50000 đ');
 });
 
 test('Giỏ tự lấy giá mới ngay khi ưu đãi đầu tiên hết hạn', () => {

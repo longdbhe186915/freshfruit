@@ -306,38 +306,42 @@ function initHeaderSearch() {
 /* =====================================================================
    THẺ SẢN PHẨM + BIẾN THỂ + TỒN KHẢ DỤNG
    ===================================================================== */
-function saleTime(end, now = Date.now()) {
-    const seconds = Math.max(0, Math.ceil((end - now) / 1000));
-    const pad = (n) => String(n).padStart(2, '0');
-    return `Còn ${Math.floor(seconds / 3600)} giờ ${pad(Math.floor(seconds / 60) % 60)} phút ${pad(seconds % 60)} giây`;
-}
-
+const saleHour = new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+});
+const saleDate = new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric'
+});
 const onSale = (v) => v?.original != null && v.until > Date.now();
-let saleTimer;
+let saleTimeout;
+let scheduledEnd = Infinity;
 let nextOfferEnd = Infinity;
 
 function saleMarkup(v) {
-    if (!saleTimer) saleTimer = setInterval(updateSaleTimes, 1000);
+    scheduleSaleExpiry(v.until);
     return `<span class="sale-price"><strong>${money(v.price)}</strong><s>${money(v.original)}</s>
-        <time data-sale-end="${v.until}" data-original="${v.original}" datetime="${new Date(v.until).toISOString()}">${saleTime(v.until)}</time></span>`;
+        <time data-sale-end="${v.until}" data-original="${v.original}" datetime="${new Date(v.until).toISOString()}">Đến hết ${saleHour.format(v.until)} ngày ${saleDate.format(v.until)}</time></span>`;
 }
 
-function updateSaleTimes() {
-    const timers = $$('[data-sale-end]');
-    if (!timers.length && nextOfferEnd === Infinity) {
-        clearInterval(saleTimer);
-        saleTimer = null;
-        return;
-    }
+// Chỉ hẹn một lần cho mốc gần nhất, kể cả khi nhiều thẻ cùng giảm giá.
+function scheduleSaleExpiry(end) {
+    if (end >= scheduledEnd) return;
+    clearTimeout(saleTimeout);
+    scheduledEnd = end;
+    saleTimeout = setTimeout(expireSales, Math.min(end - Date.now(), 2147483647));
+}
+
+function expireSales() {
+    scheduledEnd = Infinity;
     const now = Date.now();
-    for (const timer of timers) {
-        const end = Number(timer.dataset.saleEnd);
-        if (now < end) timer.textContent = saleTime(end, now);
-        else {
-            timer.parentElement.textContent = money(Number(timer.dataset.original));
-        }
+    let nextEnd = Infinity;
+    for (const label of $$('[data-sale-end]')) {
+        const end = Number(label.dataset.saleEnd);
+        if (now < end) nextEnd = Math.min(nextEnd, end);
+        else label.parentElement.textContent = money(Number(label.dataset.original));
     }
     if (now >= nextOfferEnd) renderPromotions();
+    scheduleSaleExpiry(Math.min(nextEnd, nextOfferEnd));
 }
 
 function renderPromotions() {

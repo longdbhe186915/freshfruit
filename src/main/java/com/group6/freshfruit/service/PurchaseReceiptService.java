@@ -29,7 +29,11 @@ public class PurchaseReceiptService {
     private final InventoryRepository kho;
     private final UserRepository people;
 
-    PurchaseReceiptService(PurchaseReceiptRepository receipts, InventoryRepository kho, UserRepository people) {
+    private final NotificationService notifications;
+
+    PurchaseReceiptService(PurchaseReceiptRepository receipts, InventoryRepository kho, UserRepository people,
+            NotificationService notifications) {
+        this.notifications = notifications;
         this.people = people;
         this.receipts = receipts;
         this.kho = kho;
@@ -112,6 +116,16 @@ public class PurchaseReceiptService {
         }
         receipts.markChecked(lineId, form.kg_dat(), form.kg_khong_dat(), noReason ? null : form.ly_do().trim(), user(email));
         if (form.kg_dat().signum() > 0) receipts.insertLot(lineId, DocumentCode.tao("MN"), expiry);
+        // Chỉ báo chủ shop khi có điều bất thường: có kg không đạt hoặc hạn thật sớm hơn hạn trên phiếu.
+        boolean earlier = form.kg_dat().signum() > 0 && expiry.isBefore(onReceipt);
+        if (form.kg_khong_dat().signum() > 0 || earlier) {
+            var line = receipts.describeLine(lineId);
+            notifications.guiChoVaiTro("shop_owner", "system", "Kiểm hàng có bất thường: phiếu " + line.get("ma"),
+                    line.get("ten_san_pham") + ": không đạt " + form.kg_khong_dat().stripTrailingZeros().toPlainString() + " kg"
+                            + (earlier ? ", hạn sử dụng thật " + expiry + " sớm hơn phiếu " + onReceipt : "")
+                            + (noReason ? "" : ". Lý do: " + form.ly_do().trim()),
+                    null);
+        }
     }
 
     private long user(String email) {

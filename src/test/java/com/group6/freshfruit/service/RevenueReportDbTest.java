@@ -128,6 +128,8 @@ class RevenueReportDbTest {
         Long product = products.save(null, new ProductRequest("Táo " + suffix, "", category, plant, List.of()));
         Long sku500 = variants.create(product, new BigDecimal("500"), "g", null, null);
         Long sku1kg = variants.create(product, BigDecimal.ONE, "kg", null, null);
+        variants.setSelling(sku500, true);
+        variants.setSelling(sku1kg, true);
         variants.setPrice(sku500, new BigDecimal("75000"), owner);
         variants.setPrice(sku1kg, new BigDecimal("150000"), owner);
         variants.setSelling(sku500, true);

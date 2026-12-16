@@ -1,12 +1,16 @@
 package com.group6.freshfruit.controller;
 
+import com.group6.freshfruit.dto.LowStockRequest;
 import com.group6.freshfruit.dto.StockSlipRequest;
 import com.group6.freshfruit.service.InventoryService;
 import jakarta.validation.Valid;
 import java.security.Principal;
+import java.util.Map;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -30,6 +34,22 @@ class InventoryController {
     @GetMapping("/ton-kho/tong-quan")
     Object overview() {
         return service.overview();
+    }
+
+    @GetMapping("/ton-kho/san-pham")
+    Object productStock() {
+        return service.productStock();
+    }
+
+    @GetMapping("/ton-kho/san-pham/{id}/chi-tiet")
+    Object productDetail(@PathVariable Long id, Authentication auth) {
+        return service.productDetail(id, auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_SHOP_OWNER")));
+    }
+
+    @PutMapping("/ton-kho/san-pham/{id}/nguong")
+    Object setLowStock(@PathVariable Long id, @Valid @RequestBody LowStockRequest form) {
+        service.setLowStock(id, form);
+        return Map.of("ok", true);
     }
 
     @GetMapping("/phieu-kho")

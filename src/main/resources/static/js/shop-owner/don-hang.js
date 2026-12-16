@@ -4,11 +4,12 @@
  * LUỒNG: danh sách GET /api/quan-tri/don-hang (lọc ở trình duyệt theo mã, khách, trạng thái, thanh toán; mới nhất trước);
  * chi tiết (?id=) GET /api/quan-tri/don-hang/{id}; duyệt POST .../duyet; từ chối POST .../tu-choi {ly_do}.
  * Server kiểm đơn còn "chờ xác nhận"; từ chối thì nhả hàng đang giữ về kho.
+ * Trước khi duyệt: GET .../canh-bao-gia-von; có biến thể vượt giá vốn tối đa thì hiện hộp thoại chỉ có "Xác nhận" hoặc "Không", chưa duyệt thì không gọi POST.
  */
 (() => {
     const viewing = new URLSearchParams(location.search).get('id');
     const { when, payBadge, summary, itemsTable, delivery, timeline } = DH;
-    let orders = [], rejecting = null;
+    let orders = [], rejecting = null, approving = null;
 
     // Trạng thái có ô thống kê ở đầu trang; bộ lọc luôn có các trạng thái này.
     const STAT_STATUSES = ['pending_confirm', 'pending_payment', 'confirmed', 'rejected'];
@@ -76,17 +77,38 @@
         }
     }
 
+    async function approveOrder(id) {
+        try {
+            await postJson(`/api/quan-tri/don-hang/${id}/duyet`);
+            toast('Đã duyệt đơn, đơn chuyển sang kho.');
+        } catch (err) {
+            toast(err.message, 'error');
+        }
+        load();
+    }
+
+    // Mỗi biến thể vượt giá vốn tối đa: liệt kê các lô đơn này sẽ lấy, lô vượt được đánh dấu.
+    const costWarningHtml = (w) => `<div class="callout warning"><strong>${esc(w.ten_san_pham)} ${esc(w.quy_cach)}</strong> (${esc(w.sku)}), giá vốn tối đa ${money(w.gia_tran)}/${esc(w.don_vi_gia)}
+        <ul>${w.lo.map((l) => `<li>${esc(l.so_goi)} gói lô ${esc(l.ma_lo)}, giá vốn ${money(l.gia_von)}/${esc(w.don_vi_gia)}${l.vuot ? ` <strong>(vượt ${money(l.gia_von - w.gia_tran)})</strong>` : ''}</li>`).join('')}</ul></div>`;
+
     document.addEventListener('click', async (e) => {
         const approve = e.target.closest('[data-approve]');
         const reject = e.target.closest('[data-reject]');
         if (approve) {
+            let warnings = [];
             try {
-                await postJson(`/api/quan-tri/don-hang/${approve.dataset.approve}/duyet`);
-                toast('Đã duyệt đơn, đơn chuyển sang kho.');
-            } catch (err) {
-                toast(err.message, 'error');
+                warnings = await fetch(`/api/quan-tri/don-hang/${approve.dataset.approve}/canh-bao-gia-von`).then((r) => (r.ok ? r.json() : []));
+            } catch { /* không lấy được cảnh báo thì vẫn cho duyệt như cũ */ }
+            if (warnings.length) {
+                approving = approve.dataset.approve;
+                $('#costWarnBody').innerHTML = warnings.map(costWarningHtml).join('');
+                openModal('costWarnModal');
+            } else {
+                await approveOrder(approve.dataset.approve);
             }
-            load();
+        } else if (e.target.closest('#costWarnOk')) {
+            closeModalFrom(e.target);
+            await approveOrder(approving);
         } else if (reject) {
             rejecting = reject.dataset.reject;
             $('#rejectForm').reset();

@@ -94,6 +94,20 @@
     </form>
 </div>
 
+<div class="modal-backdrop" id="costWarnModal">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="costWarnTitle">
+        <div class="modal-header"><h3 id="costWarnTitle">Giá vốn đơn này vượt mức tối đa</h3></div>
+        <div class="modal-body">
+            <div id="costWarnBody"></div>
+            <p>Bạn có muốn tiếp tục duyệt đơn này không?</p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" type="button" data-modal-close>Không</button>
+            <button class="btn btn-primary" type="button" id="costWarnOk">Xác nhận</button>
+        </div>
+    </div>
+</div>
+
 <th:block th:replace="~{layout/admin :: scripts}"></th:block>
 <script th:src="@{/js/shared/don-hang-ui.js}"></script>
 <script th:src="@{/js/shop-owner/don-hang.js}"></script>

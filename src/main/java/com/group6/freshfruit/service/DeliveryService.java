@@ -280,6 +280,9 @@ public class DeliveryService {
                     "Giao đơn " + shipment.get("ma_don") + " chưa thành công",
                     "Nhân viên giao hàng sẽ liên hệ để giao lại cho bạn.",
                     "{\"order_id\":" + orderId + "}"));
+            notifications.guiChoVaiTro("shop_owner", "order_status", "Giao thất bại đơn " + shipment.get("ma_don"),
+                    "Vận đơn " + shipment.get("ma_van_don") + " giao không thành công, cần hẹn giao lại hoặc hoàn kho.",
+                    "{\"order_id\":" + orderId + "}");
         }
     }
 

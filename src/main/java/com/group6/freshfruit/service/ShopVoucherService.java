@@ -216,7 +216,7 @@ public class ShopVoucherService {
     /* ---------- Kiểm dữ liệu đầu vào ---------- */
 
     private void kiemGiaTri(String loai, BigDecimal giaTri, BigDecimal tranGiam) {
-        if (!LOAI_GIAM.contains(loai)) throw ApiException.invalid("loai", "Batchại giảm không hợp lệ.");
+        if (!LOAI_GIAM.contains(loai)) throw ApiException.invalid("loai", "Loại giảm không hợp lệ.");
         if ("percent".equals(loai) && giaTri.compareTo(BigDecimal.valueOf(100)) > 0) {
             throw ApiException.invalid("gia_tri", "Giảm theo phần trăm không vượt quá 100%.");
         }

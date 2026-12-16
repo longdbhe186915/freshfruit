@@ -311,12 +311,6 @@ a.stat-card:hover { box-shadow: var(--shadow); }
 .row-top { align-items: flex-start; }
 .ngoc-actions { align-items: center; }
 .ngoc-actions .select { width: auto; min-width: 155px; max-width: 195px; padding: 6px 10px; font-size: 13px; }
-.ngoc-filter-group { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.ngoc-check-pill {
-    display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px;
-    border: 1px solid var(--color-border); border-radius: var(--radius-sm);
-    background: var(--color-bg); cursor: pointer;
-}
 .top.row-middle { align-items: center; }
 .mt-8 { margin-top: 8px; }
 .mb-16 { margin-bottom: 16px; }
@@ -734,6 +728,13 @@ body:has(main.ord-page) { background: var(--color-bg-soft); }
 .ord-page .ord-hint { margin: 12px 0; font-size: 13px; color: var(--color-muted); }
 .ord-page .ord-summary .summary-list { gap: 8px; font-size: 14px; }
 .ord-page .ord-summary .summary-list + .summary-list { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--color-border); }
+.ord-page .ord-summary .summary-row { flex-wrap: wrap; align-items: baseline; }
+.ord-page .ord-deadline-row { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--color-brand-soft); border: 1px solid var(--color-brand-border); }
+.ord-page .ord-deadline-row.ord-deadline-expired { background: var(--color-danger-light); border-color: var(--color-danger); }
+.ord-page .ord-deadline-value { color: var(--color-primary-dark); }
+.ord-page .ord-claim-list { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--color-border); }
+.ord-page .ord-claim-item { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--color-surface); border: 1px solid var(--color-border); }
+.ord-page .ord-claim-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .ord-page .summary-row.total { font-size: 16px; }
 
 .ord-page .ord-alert { padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--color-border); font-size: 14px; margin-bottom: 16px; }

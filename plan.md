@@ -1,5 +1,25 @@
 # plan.md — Việc đang làm
 
+## Gộp main và đẩy nhánh cá nhân (16/12/2026)
+- [x] Fetch origin/main và origin/future/ngoc; main đã là tổ tiên của HEAD, git merge origin/main trả Already up to date, không có xung đột. Giữ toàn bộ thay đổi local, không đẩy lên main/develop.
+- [x] Tự rà soát bản gộp theo ponytail: quyền sở hữu đơn, mốc khiếu nại theo server, UTC/VN, chặn phản hồi cũ/nhấn xuất trùng, luồng xuất/phân công/bàn giao riêng; sửa tiêu chí QR cũ trong spec cho khớp yêu cầu đã bỏ QR. Maven verify loại DB qua 372 test Java, 96 test JS với TZ=America/Los_Angeles, diff --check sạch. Cấu hình local vẫn ignored; bản sao lưu tài khoản nằm ngoài repo. Không chạy lại test DB trên Railway vừa dọn; SQL đã kiểm cấu trúc nhưng chưa thử phục hồi trên MySQL trống.
+- [x] Đóng gói 44 file đã kiểm tra để xuất bản lên future/ngoc; cấu hình local và bản sao lưu riêng không được stage. Bước xuất bản chỉ cập nhật nhánh cá nhân bằng push thường, đối chiếu HEAD local/remote ở cuối tác vụ.
+
+## Dọn dữ liệu Railway để test lại, giữ tài khoản (16/12/2026)
+- [x] Sao lưu riêng đầy đủ cấu trúc và 1.970 dòng của 55 bảng vào C:/Users/Admin/.codex/railway-reset-backup-20261216-1918/full-backup.sql (ngoài Git, chứa dữ liệu tài khoản riêng tư). Kiểm checksum SHA-256, số INSERT từng bảng, bỏ cột generated khỏi INSERT và đặt trigger sau dữ liệu khi phục hồi. Chưa thử phục hồi vào một MySQL độc lập. Người dùng yêu cầu rõ xóa dữ liệu nghiệp vụ Railway; không xóa tài khoản, phân quyền hoặc thay logic trigger.
+- [x] Dọn trống 45 bảng nghiệp vụ gồm catalog/kho/đơn/thanh toán/giao hàng/khiếu nại/canh tác; giữ users/user_roles/roles/shops/lookup_values/weight_units/plant_types/delivery_zones/delivery_slots và 19 cấu hình nền để vẫn tạo sản phẩm/địa chỉ/đơn mới được; xóa 20 marker/khuyến mãi/cấu hình gắn dữ liệu cũ. Tổng xóa 1.749 dòng, còn 221 dòng tài khoản/dữ liệu nền.
+- [x] Fingerprint toàn bộ dữ liệu tài khoản và các bảng giữ nguyên khớp bản sao lưu: 23 users, 8 roles, 23 user_roles. Đối chiếu DDL không đổi (55 bảng, 18 view, 8 routine, 23 trigger), kiểm tất cả khóa ngoại không có orphan, bật lại foreign_key_checks. Không gỡ/bỏ qua logic trigger.
+- [x] Thêm freshfruit.demo-accounts=false vào YAML document cuối cấu hình local (không đọc/in bí mật, file vẫn Git-ignored), xác minh Spring nhận false. Chạy server kiểm tra tạm cổng 8081: 4 tài khoản khách/chủ shop/kho/giao hàng đăng nhập và mở màn hình được; API đơn/khiếu nại/vận đơn/chờ xuất đều []; báo cáo doanh thu/giá vốn/tổn thất/lãi lỗ bằng 0. Dừng đúng server tạm và kiểm kê lại: cả 45 bảng vẫn trống. Máy khác bật demo-accounts vẫn có thể tạo lại hàng mẫu khi khởi động; không commit/push thay đổi local.
+
+## Xuất cấu trúc Railway để chia sẻ (16/12/2026)
+- [x] Đọc trực tiếp MySQL Railway 9.7.4, xuất docs/DB/freshfruit-schema-20261216.sql UTF-8 không BOM: 55 bảng, 18 view, 7 function, 1 procedure, 23 trigger; nguồn không có event. Không sửa DB nguồn, không xuất dữ liệu hoặc thông tin đăng nhập.
+- [x] Kiểm đủ 104 CREATE, thứ tự phụ thuộc view và 31 cặp delimiter; giữ cột mới/khóa ngoại/CHECK, bỏ DEFINER/tên schema nguồn và bộ đếm AUTO_INCREMENT để import vào DB trống tự chọn. Có docs/DB/HUONG-DAN-IMPORT-SCHEMA.md, ghi rõ cần dữ liệu nền riêng và chưa thử import trên MySQL trống độc lập. Kiểm tra tĩnh và git diff --check qua; chưa commit/push.
+
+## Cập nhật Git và giữ thay đổi local (16/12/2026)
+- [x] Sao lưu toàn bộ thay đổi và file mới vào stash trước khi fast-forward future/ngoc từ bfea8a5 tới develop 37edfec (PR #39, 8 commit mới).
+- [x] Khôi phục thay đổi local; hợp nhất plan.md, trang quản lý và menu: giữ chi tiết tồn kho/khuyến mãi/voucher mới, màn giao hàng gộp, hạn khiếu nại và việc bỏ đánh giá. Giữ stash dự phòng, không push.
+- [x] Bản gộp cuối qua Maven verify loại nhóm DB: 372 test Java, 96 test JS, diff --check sạch. Ghép thêm dependency khiếu nại vào hai test checkout mới của develop. HTTP thật kiểm khuyến mãi/voucher, giao hàng gộp/link cũ, thông tin hạn khiếu nại, phép tính báo cáo và 404 các màn đánh giá đều qua. Cấu hình VNPay local vẫn được Git bỏ qua; chưa chạy toàn bộ nhóm DB hoặc kiểm trực quan mobile, không commit/push các thay đổi local.
+
 ## Tách Khuyến mãi và Voucher cho Shop Owner (16/12/2026, Hiếu)
 - [x] Tách đường dẫn, menu và giao diện. Trang Khuyến mãi hiển thị sản phẩm theo quy cách, giá và lịch giảm. Trang Voucher giữ nguyên thao tác mã giảm giá.
 - [x] Chuyển form khuyến mãi từ Biến thể và giá sang trang riêng, dùng lại API hiện có. Kiểm tra phân quyền, bộ lọc, sửa và gỡ lịch.
@@ -18,6 +38,26 @@
 - [x] Bỏ giờ nhận đơn ở trang chủ, API và chân trang. Test mô phỏng tính tiền và đặt COD lúc 23 giờ 30 theo giờ Việt Nam đã qua.
 - [x] Sửa ảnh chi tiết sản phẩm và combo, giữ ô “Chưa có ảnh” nếu thiếu ảnh. Hiển thị một dòng hàng tồn kho theo SKU, ẩn hạn dùng và bỏ thông tin lặp.
 - [x] Rà soát bằng ponytail-review branch. 81 test JavaScript và 353 test Java qua với Maven verify loại nhóm DB. Chưa kiểm tra trực quan do công cụ trình duyệt mất kết nối.
+
+## Gỡ tính năng đánh giá sản phẩm (16/12/2026)
+- [x] Gỡ hai route/màn khách và chủ shop, menu/nút, script demo không còn nơi dùng và test riêng của đánh giá; giữ các thay đổi giao hàng và hạn khiếu nại đang có. Dọn CSS chỉ dùng cho demo đã bỏ.
+- [x] Importer không còn tạo đánh giá/phản hồi/ẩn; cập nhật lời gọi DTO xuất kho không QR để importer biên dịch với code hiện tại. Dọn mô tả API/lộ trình; tài liệu schema ghi bảng legacy không còn dùng, không xóa bảng/dữ liệu DB dùng chung và không chạy importer.
+- [x] Maven verify loại nhóm DB: 351 test Java qua, 84 test JS qua; importer biên dịch qua. HTTP thực tế: hai màn và script đánh giá trả 404; đơn hàng không còn nút, khiếu nại/API và giao hàng vẫn 200. Không còn tham chiếu đánh giá sản phẩm trong src/main hoặc tools/demo. Chưa chạy toàn bộ nhóm DB/kiểm trực quan mobile; chưa commit/push.
+
+## Thời hạn khiếu nại trên trang chi tiết đơn hàng `/don-hang-cua-toi/{id}` (16/12/2026)
+- [x] Tái sử dụng nguồn tính thời hạn trong `KhieuNaiRepository`/`KhieuNaiService` (`complaint_window_hours`, mốc `delivered` đầu tiên trong `order_status_history`, giữ nguyên với `completed`, điều kiện biên `NOW(3) <= han_khieu_nai`), bổ sung khối `khieu_nai` vào `GET /api/don-hang/{id}` (`OrderService.detailForCustomer` -> `KhieuNaiService.thongTinChoDon`) trả ISO UTC có `Z`, giữ kiểm tra sở hữu 404, không ghi/đổi trạng thái khi đọc.
+- [x] Hiển thị khối `Thời hạn khiếu nại` dưới `Giao hàng và thanh toán` trên `/don-hang-cua-toi/{id}` theo `Asia/Ho_Chi_Minh` (`DH.thoiDiemVn`), đồng bộ nút `Khiếu nại đơn này` theo backend, xử lý đủ trường hợp chưa giao / còn hạn / hết hạn / hủy-từ chối-giao thất bại / thiếu mốc `delivered` / hàng đã có khiếu nại, giữ danh sách và link xem khiếu nại đã gửi, tự cập nhật khi hết hạn trên trang và khi quay lại tab (`visibilitychange`).
+- [x] Cập nhật `docs/api/CRMS-API.md` và bổ sung test (`KhieuNaiWindowTest`, `MyOrdersTest`, `KhieuNaiLuongTest`, `gio-viet-nam.test.cjs`, `don-hang-chi-tiet.test.cjs`): `mvn -o verify -DexcludedGroups=db` qua 350/350 test; `KhieuNaiLuongTest,OrderFlowTest` qua 11/11 test DB rollback; `node --test src/test/js/*.test.*` (`TZ=America/Los_Angeles`) qua 85/85 test; `git diff --check` và kiểm tra quy ước giao diện sạch. Chưa kiểm trực quan trên trình duyệt thật hoặc chạy toàn bộ các test `@Tag("db")` khác ngoài `KhieuNaiLuongTest` và `OrderFlowTest`; chưa commit/push.
+
+## Gộp xuất kho vào xử lý giao hàng (16/12/2026)
+- [x] Gộp hàng đợi confirmed, xem phiếu nhặt và xác nhận xuất vào /staff/giao-hang (dùng chung với màn chủ shop), giữ API/transaction xuất kho hiện tại. Xuất thành công chuyển nhóm Chờ bàn giao để phân công và xác nhận riêng.
+- [x] Sắp mọi danh sách theo orders.created_at DESC, orders.id DESC; thêm nhóm chờ xuất/chờ bàn giao/đang giao/hoàn kho/hoàn tất, giữ tìm kiếm và thao tác hiện có. Hiển thị thời điểm đặt theo giờ Việt Nam; chặn tải danh sách/phiếu nhặt cũ ghi đè phản hồi mới.
+- [x] /staff/xuat-kho cũ redirect /staff/giao-hang, giữ ?don= để mở phiếu nhặt; menu kho chỉ còn một mục Xuất kho và giao hàng. Giữ file cũ để tương thích lịch sử, không thay schema/CSRF/trạng thái nghiệp vụ.
+- [x] Maven verify loại DB: 345 test Java qua; 80 test JS qua (thêm 3 ca gộp/sắp mới/nhấn trùng/lỗi). DeliveryQueueDbTest chỉ đọc DB: 1 test qua. Smoke HTTP bằng staff xác nhận 9 đơn chờ xuất, 34 vận đơn xếp mới trước, link cũ redirect đúng; không xuất đơn thật trong kiểm tra. Chưa kiểm trực quan trên điện thoại; chưa commit/push.
+
+## Lấy code mới và cấu hình VNPay local (16/12/2026)
+- [x] Fast-forward future/ngoc tới develop bfea8a5 (PR #36), nhận tích hợp VNPay và cập nhật canh tác; không có xung đột.
+- [x] Đã thêm hai giá trị VNPay người dùng cung cấp vào application-local.yml (Git bỏ qua, không tracked), giữ cấu hình hiện có. Khởi tạo Spring riêng xác minh thuộc tính khớp yêu cầu và tự kiểm chữ ký thành công; không gọi thanh toán bên ngoài. Maven verify loại nhóm DB: 344 test Java qua; 77 test JS qua. Chưa thử giao dịch VNPay thực tế hoặc chạy toàn bộ nhóm DB; chỉ plan.md thay đổi ngoài file local.
 
 ## Long: gộp develop lần 2 vào LongDB (16/12/2026)
 - [x] Nhận báo cáo doanh thu, đối soát giá vốn, sửa giá vốn `insertDocLine`, gợi ý tìm kiếm và nhãn 24/24 ở trang chủ, chân trang từ develop.

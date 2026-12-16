@@ -15,7 +15,7 @@ API chủ shop (chỉ SHOP_OWNER): GET /api/quan-tri/khieu-nai và /{id}; POST /
 
 Nguồn thời gian là NOW(3) DB, hạn = lần delivered đầu tiên + complaint_window_hours của shop. Chỉ đơn delivered/completed thuộc khách; kiểm lần nữa trong transaction và khóa dòng orders trước complaints để đồng bộ với hoàn tiền. Dòng có blocks_new_claim=1 không được gửi thêm (kể cả đã bồi thường); rejected/withdrawn mở lại theo trigger nhưng vẫn phải trong hạn. Unique open_guard là lớp chặn cuối. Số lượng/giá dùng snapshot order_items, hỗ trợ cả combo theo dòng đơn gốc.
 
-400 đầu vào sai, 403 sai vai/CSRF, 404 sai chủ/không tồn tại, 409 quá hạn/sai trạng thái/dòng đã có khiếu nại. Hạn được kiểm trước và trigger DB tiếp tục kiểm. Upload có thể còn tệp chưa gắn khiếu nại nếu người dùng hủy form; chưa tự dọn tệp ở demo. Không nhập dữ liệu localStorage vào DB tự động. Đánh giá sản phẩm vẫn là luồng riêng.
+400 đầu vào sai, 403 sai vai/CSRF, 404 sai chủ/không tồn tại, 409 quá hạn/sai trạng thái/dòng đã có khiếu nại. Hạn được kiểm trước và trigger DB tiếp tục kiểm. Upload có thể còn tệp chưa gắn khiếu nại nếu người dùng hủy form; chưa tự dọn tệp ở demo. Không nhập dữ liệu localStorage vào DB tự động.
 
 Giao diện `/khieu-nai` và `/shop-owner/khieu-nai` giữ style hiện có. Danh sách đọc tối đa 100 khiếu nại mới nhất của tài khoản/shop, tìm/lọc trong số đó; chưa phân trang toàn bộ lịch sử. Đơn cũ quá hạn không hiện trong form tạo: demo bằng đơn vừa giao thành công, không kéo dài cấu hình chung để bỏ qua quy tắc. Bồi thường demo chỉ dùng hoàn tiền thủ công hiện có, không thêm voucher/đổi hàng.
 

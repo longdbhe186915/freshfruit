@@ -13,7 +13,7 @@
 
 <!-- ===== Sidebar Admin ===== -->
 <aside th:fragment="sidebar(active)" class="sidebar">
-    <a th:href="${#strings.startsWith(active, 'owner-')} ? @{/shop-owner/tong-quan} : (${#strings.startsWith(active, 'staff-')} ? @{/staff/tong-quan} : (${#strings.startsWith(active, 'farm-')} ? @{/farm-owner/tien-do} : (${#strings.startsWith(active, 'field-')} ? @{/field-staff/tien-do} : @{/admin})))" class="brand">
+    <a th:href="${#strings.startsWith(active, 'owner-')} ? @{/shop-owner/tong-quan} : (${#strings.startsWith(active, 'staff-')} ? @{/staff/tong-quan} : (${#strings.startsWith(active, 'farm-')} ? @{/farm-owner/mua-vu} : (${#strings.startsWith(active, 'field-')} ? @{/field-staff/mua-vu} : @{/admin})))" class="brand">
         <strong class="brand-name">FreshFruit</strong>
     </a>
     <nav aria-label="Menu quản trị">
@@ -54,7 +54,6 @@
         </th:block>
         <th:block th:if="${#strings.startsWith(active, 'farm-')}">
             <div class="nav-label">Farm Owner</div>
-            <a th:href="@{/farm-owner/tien-do}" class="nav-item" th:classappend="${active == 'farm-tien-do'} ? 'active' : ''">Tiến độ mùa vụ</a>
             <a th:href="@{/farm-owner/mua-vu}" class="nav-item" th:classappend="${active == 'farm-mua-vu'} ? 'active' : ''">Mùa vụ</a>
             <a th:href="@{/farm-owner/nha-kinh}" class="nav-item" th:classappend="${active == 'farm-nha-kinh'} ? 'active' : ''">Nhà kính</a>
             <a th:href="@{/farm-owner/giong-cay}" class="nav-item" th:classappend="${active == 'farm-giong-cay'} ? 'active' : ''">Giống cây</a>
@@ -65,10 +64,8 @@
         </th:block>
         <th:block th:if="${#strings.startsWith(active, 'field-')}">
             <div class="nav-label">Field Staff</div>
-            <a th:href="@{/field-staff/tien-do}" class="nav-item" th:classappend="${active == 'field-tien-do'} ? 'active' : ''">Tiến độ mùa vụ</a>
             <a th:href="@{/field-staff/mua-vu}" class="nav-item" th:classappend="${active == 'field-mua-vu'} ? 'active' : ''">Mùa vụ</a>
             <a th:href="@{/field-staff/nhat-ky}" class="nav-item" th:classappend="${active == 'field-nhat-ky'} ? 'active' : ''">Nhật ký canh tác</a>
-            <a th:href="@{/field-staff/tinh-trang}" class="nav-item" th:classappend="${active == 'field-tinh-trang'} ? 'active' : ''">Tình trạng nhà kính</a>
             <a th:href="@{/field-staff/su-co}" class="nav-item" th:classappend="${active == 'field-su-co'} ? 'active' : ''">Sự cố</a>
             <a th:href="@{/field-staff/de-xuat}" class="nav-item" th:classappend="${active == 'field-de-xuat'} ? 'active' : ''">Đề xuất thu hoạch</a>
             <a th:href="@{/field-staff/lo-thu-hoach}" class="nav-item" th:classappend="${active == 'field-lo-thu-hoach'} ? 'active' : ''">Lô thu hoạch</a>

@@ -63,7 +63,18 @@ class HarvestController {
 
     @PostMapping("/ban-giao/{id}/nhan-kho")
     Object receive(@PathVariable long id, @Valid @RequestBody NhanKho form, Principal user) {
-        service.receive(id, form.received_kg(), user.getName());
+        service.receive(id, form.received_kg(), user.getName(), form.rejection_reason());
+        return Map.of("data", Map.of("id", id));
+    }
+
+    @GetMapping("/lo/{id}/anh-truy-xuat")
+    Object photos(@PathVariable long id) {
+        return Map.of("data", service.photos(id));
+    }
+
+    @PutMapping("/lo/{id}/anh-truy-xuat")
+    Object selectPhotos(@PathVariable long id, @Valid @RequestBody AnhTruyXuat form) {
+        service.selectPhotos(id, form.photos());
         return Map.of("data", Map.of("id", id));
     }
 

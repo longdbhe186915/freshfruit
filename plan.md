@@ -575,6 +575,22 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [x] Field Staff xác nhận kg đạt từng lần bàn giao. Farm Owner bật/tắt QR. Khách xem quy trình thực tế từ giống tới bàn giao.
 - [x] Rà soát Ponytail Review. mvn verify đạt 164 test, Node đạt 4 test. Chưa in và quét tem bằng điện thoại thật.
 
+## Tinh gọn quản lý và minh chứng
+- [x] Gộp tiến độ vào mùa vụ, hiện chi tiết nhà kính, bảo vệ quy trình đã dùng, gắn quy trình với giống, dùng cả nhà kính và xem ảnh tại chỗ. Đối chiếu minh chứng theo lô với kho và giao hàng.
+- Đã rà soát Ponytail Review, mvn verify đạt 306/306, JavaScript đạt 6/6. Chưa thử quét QR và in trên thiết bị thật. Kho dùng biên nhận, chưa có ảnh nhận riêng.
+
+- [x] Bỏ màn tình trạng nhà kính, hiện mọi mùa vụ và thao tác theo dòng cho nhân viên. Bổ sung nguồn giống vào hồ sơ và QR, kiểm tra dữ liệu cũ.
+- Ponytail Review và mvn verify đạt 306/306. Node đạt 7/7, gồm 101 vụ và đổi nguồn giống. Chưa quét QR bằng điện thoại.
+
+- [x] 16/12 — Rà 11 luồng canh tác, mô tả hợp đồng API, kiểm tra ràng buộc một bàn giao, mất mùa, công việc theo kỳ và truy xuất theo lô. Không sửa schema.
+- Kiểm tra 16/12 theo Ponytail Review. Maven verify 306/306 trong một JVM (-DforkCount=0), Node 9/9, đóng gói lại sau chỉnh giao diện. Chưa chạy trình duyệt, điện thoại hoặc thử đồng thời nhiều phiên. Chưa thay đổi quyền tải file toàn hệ thống và nghiệp vụ điều chỉnh kho.
+
+- [x] Tìm kiếm và lọc trên các danh sách canh tác. Dùng chung bộ lọc theo màn, giữ điều kiện trên URL, kiểm tra lọc toàn bộ trang, ngày và trạng thái.
+- Ponytail Review, Maven verify 306/306, Node 13/13, package thành công. Lọc phía trình duyệt sau khi lấy đủ trang. Chưa kiểm tra trực tiếp trên trình duyệt và điện thoại.
+
+- [x] Đồng bộ đầu vào thu hoạch, bàn giao và kiểm đạt theo luồng kho. Kiểm tra kết quả qua LoService, giữ nguyên nguồn harvested và quyền nhập giá của Shop Owner.
+- Ponytail Review, Maven verify 307/307, Node 13/13. Kiểm thử MySQL qua LoService xác nhận kg đạt và giá nhập trống. Chưa thao tác trình duyệt.
+
 ## Hồ sơ và cửa hàng công khai
 - [x] Thêm sửa địa chỉ, danh mục 34 tỉnh/thành và ánh xạ các vùng Hà Nội theo tên hành chính của vùng đang mở.
 - [x] Hiện tồn theo biến thể, chi tiết combo, nhãn hết hàng và gợi ý tìm kiếm.

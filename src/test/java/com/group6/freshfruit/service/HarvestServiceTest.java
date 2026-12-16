@@ -23,15 +23,22 @@ class HarvestServiceTest {
         when(farm.rows(anyString(), any(Object[].class))).thenReturn(List.of(Map.of("handed_kg", BigDecimal.TEN, "lot_id", 3L)));
         when(users.userId("field")).thenReturn(Optional.of(7L));
         when(farm.update(startsWith("UPDATE handovers"), any(Object[].class))).thenReturn(1, 0);
-        service.receive(2, BigDecimal.ONE, "field");
-        assertThrows(ApiException.class, () -> service.receive(2, BigDecimal.ONE, "field"));
+        service.receive(2, BigDecimal.ONE, "field", "Dập");
+        assertThrows(ApiException.class, () -> service.receive(2, BigDecimal.ONE, "field", "Dập"));
         verify(farm).update(startsWith("UPDATE lots"), eq(BigDecimal.ONE), eq(3L));
+    }
+
+    @Test
+    void loaiMotPhanPhaiCoLyDo() {
+        when(farm.rows(anyString(), any(Object[].class))).thenReturn(List.of(Map.of("handed_kg", BigDecimal.TEN)));
+        assertThrows(ApiException.class, () -> service.receive(2, new BigDecimal("9.999"), "field", "  "));
+        verify(farm, never()).update(anyString(), any(Object[].class));
     }
 
     @Test
     void khongVuotKgGiao() {
         when(farm.rows(anyString(), any(Object[].class))).thenReturn(List.of(Map.of("handed_kg", BigDecimal.ONE)));
-        assertThrows(ApiException.class, () -> service.receive(2, BigDecimal.TEN, "field"));
+        assertThrows(ApiException.class, () -> service.receive(2, BigDecimal.TEN, "field", null));
         verify(farm, never()).update(anyString(), any(Object[].class));
     }
 

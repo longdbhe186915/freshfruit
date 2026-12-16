@@ -14,12 +14,33 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Quy tắc: mã nhà kính không trùng; quy trình đã dùng cho mùa vụ thì không sửa, chỉ tạo phiên bản mới.
+ * Quy tắc: mã nhà kính không trùng; quy trình đã dùng cho mùa vụ thì không sửa hoặc xóa.
  * LUỒNG: farm-owner/*.js -> FarmController -> FarmService -> FarmRepository.
  */
 @Service
 @Transactional
 public class FarmService {
+
+    private static final tools.jackson.databind.ObjectMapper SOURCE_JSON = new tools.jackson.databind.json.JsonMapper();
+
+    static Map<String, Object> withSource(Map<String, Object> row) {
+        if (row.get("seed_source") == null) return row;
+        var copy = new java.util.LinkedHashMap<>(row);
+        copy.put("seed_source", SOURCE_JSON.readValue(row.get("seed_source").toString(), NguonGiong.class));
+        return copy;
+    }
+
+    static void saveSource(FarmRepository farm, long shop, String key, NguonGiong source) {
+        if (source == null) {
+            farm.update("DELETE FROM app_settings WHERE shop_id = ? AND setting_key = ?", shop, key);
+            return;
+        }
+        String value = SOURCE_JSON.writeValueAsString(source);
+        if (value.length() > 1000) throw ApiException.invalid("seed_source", "Thông tin nguồn giống quá dài.");
+        farm.update("INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description) "
+                + "VALUES (?, ?, ?, 'text', 'Nguồn giống') AS incoming ON DUPLICATE KEY UPDATE value_text = incoming.value_text",
+                shop, key, value);
+    }
 
     private final FarmRepository farm;
     private final ProductRepository products;
@@ -35,40 +56,42 @@ public class FarmService {
         int offset = (Math.min(Math.max(page, 1), 100_000) - 1) * limit;
         String like = "%" + keyword.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
         long shop = products.shopId();
-        return Map.of("data", farm.page(list, shop, like, limit, offset),
+        return Map.of("data", farm.page(list, shop, like, limit, offset).stream().map(FarmService::withSource).toList(),
                 "meta", Map.of("tong", farm.count(list, shop, like)));
     }
 
     // ---------- Nhà kính ----------
 
     public long createGreenhouse(NhaKinh f) {
-        checkCode(f.code().trim(), 0);
+        String code = "NK-" + java.util.UUID.randomUUID().toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT);
         return farm.insert("INSERT INTO greenhouses (shop_id, code, name, area_m2, description, status_code) VALUES (?, ?, ?, ?, ?, 'active')",
-                products.shopId(), f.code().trim(), f.name().trim(), f.area_m2(), text(f.description()));
+                products.shopId(), code, f.name().trim(), f.area_m2(), text(f.description()));
     }
 
     public void updateGreenhouse(long id, NhaKinh f) {
         requireGreenhouse(id);
-        checkCode(f.code().trim(), id);
-        farm.update("UPDATE greenhouses SET code = ?, name = ?, area_m2 = ?, description = ? WHERE id = ?",
-                f.code().trim(), f.name().trim(), f.area_m2(), text(f.description()), id);
+        if (occupied(id) && !farm.exists("SELECT COUNT(*) FROM greenhouses WHERE id = ? AND area_m2 = ?", id, f.area_m2())) {
+            throw ApiException.conflict("area_m2", "Không thể đổi diện tích khi đang trồng.");
+        }
+        farm.update("UPDATE greenhouses SET name = ?, area_m2 = ?, description = ? WHERE id = ?",
+                f.name().trim(), f.area_m2(), text(f.description()), id);
     }
 
     public void setGreenhouseStatus(long id, String status) {
         requireGreenhouse(id);
+        if (!"active".equals(status) && occupied(id)) {
+            throw ApiException.conflict("status_code", "Nhà kính đang có mùa vụ, chưa thể ngừng hoặc bảo trì.");
+        }
         farm.update("UPDATE greenhouses SET status_code = ? WHERE id = ?", status, id);
     }
 
-    private void requireGreenhouse(long id) {
-        if (!farm.exists("SELECT COUNT(*) FROM greenhouses WHERE id = ? AND shop_id = ?", id, products.shopId())) {
-            throw ApiException.notFound("Không có nhà kính này.");
-        }
+    private boolean occupied(long id) {
+        return !farm.rows("SELECT id FROM crop_cycles WHERE greenhouse_id = ? AND occupies_greenhouse = 1 FOR UPDATE", id).isEmpty();
     }
 
-    private void checkCode(String code, long exceptId) {
-        if (farm.exists("SELECT COUNT(*) FROM greenhouses WHERE shop_id = ? AND code = ? AND id <> ?",
-                products.shopId(), code, exceptId)) {
-            throw ApiException.conflict("code", "Mã nhà kính đã tồn tại.");
+    private void requireGreenhouse(long id) {
+        if (farm.rows("SELECT id FROM greenhouses WHERE id = ? AND shop_id = ? FOR UPDATE", id, products.shopId()).isEmpty()) {
+            throw ApiException.notFound("Không có nhà kính này.");
         }
     }
 
@@ -76,15 +99,39 @@ public class FarmService {
 
     public long createVariety(GiongCay f) {
         checkVariety(f, 0);
-        return farm.insert("INSERT INTO plant_varieties (plant_type_id, name, traits, expected_growth_days, suitable_conditions, is_active) VALUES (?, ?, ?, ?, ?, 1)",
-                f.plant_type_id(), f.name().trim(), f.traits().trim(), f.expected_growth_days(), f.suitable_conditions().trim());
+        long id = farm.insert("INSERT INTO plant_varieties (plant_type_id, name, traits, expected_growth_days, suitable_conditions, is_active) VALUES (?, ?, ?, ?, ?, 1)",
+                f.plant_type_id(), f.name().trim(), f.traits().trim(), f.expected_growth_days(), text(f.suitable_conditions()));
+        saveSettings(id, f);
+        return id;
     }
 
     public void updateVariety(long id, GiongCay f) {
         requireVariety(id);
         checkVariety(f, id);
+        if (!farm.rows("SELECT v.id FROM plant_varieties v JOIN crop_cycles c ON c.variety_id = v.id "
+                + "WHERE v.id = ? AND (v.plant_type_id <> ? OR BINARY v.name <> BINARY ?) LIMIT 1 FOR UPDATE",
+                id, f.plant_type_id(), f.name().trim()).isEmpty()) {
+            throw ApiException.conflict("name", "Giống đã lập vụ, không được đổi tên hoặc loại cây.");
+        }
         farm.update("UPDATE plant_varieties SET plant_type_id = ?, name = ?, traits = ?, expected_growth_days = ?, suitable_conditions = ? WHERE id = ?",
-                f.plant_type_id(), f.name().trim(), f.traits().trim(), f.expected_growth_days(), f.suitable_conditions().trim(), id);
+                f.plant_type_id(), f.name().trim(), f.traits().trim(), f.expected_growth_days(), text(f.suitable_conditions()), id);
+        saveSettings(id, f);
+    }
+
+    private void saveSettings(long id, GiongCay f) {
+        if (f.procedure_id() != null && farm.rows("SELECT id FROM cultivation_procedures WHERE id = ? AND plant_type_id = ? "
+                + "AND status_code = 'active' FOR UPDATE", f.procedure_id(), f.plant_type_id()).isEmpty()) {
+            throw ApiException.invalid("procedure_id", "Quy trình phải đang hoạt động và cùng loại cây.");
+        }
+        long shop = products.shopId();
+        String upsert = "INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description) "
+                + "VALUES (?, ?, ?, ?, ?) AS new_value ON DUPLICATE KEY UPDATE value_text = new_value.value_text";
+        farm.update(upsert, shop, "farm_density_" + id, f.density().toPlainString(), "decimal", "Mật độ cây/m² của giống");
+        if (f.procedure_id() == null) {
+            farm.update("DELETE FROM app_settings WHERE shop_id = ? AND setting_key = ?", shop, "farm_procedure_" + id);
+        } else {
+            farm.update(upsert, shop, "farm_procedure_" + id, f.procedure_id().toString(), "int", "Quy trình mặc định của giống");
+        }
     }
 
     public void setVarietyActive(long id, boolean active) {
@@ -119,38 +166,46 @@ public class FarmService {
         var found = farm.rows("SELECT id, plant_type_id, name, version, standards_note, status_code FROM cultivation_procedures WHERE id = ?", id);
         if (found.isEmpty()) throw ApiException.notFound("Không có quy trình này.");
         var result = new java.util.LinkedHashMap<>(found.get(0));
+        result.put("applied", farm.rows("SELECT c.id, g.name AS greenhouse_name, v.name AS variety_name FROM crop_cycles c "
+                + "JOIN greenhouses g ON g.id=c.greenhouse_id JOIN plant_varieties v ON v.id=c.variety_id "
+                + "WHERE c.shop_id=? AND c.procedure_id=? ORDER BY c.id DESC", products.shopId(), id));
         result.put("stages", farm.rows("SELECT id, seq, name, expected_days, watering_guide, fertilizing_guide, pest_guide, environment_guide "
                 + "FROM procedure_stages WHERE procedure_id = ? ORDER BY seq", id));
         return result;
     }
 
-    /** source_id = null là quy trình mới (phiên bản 1); có source_id là phiên bản kế tiếp của quy trình đó. */
     public long createProcedure(QuyTrinh f) {
-        long plantType = f.plant_type_id();
-        String name = f.name().trim();
-        if (f.source_id() != null) {
-            var source = procedure(f.source_id());
-            plantType = ((Number) source.get("plant_type_id")).longValue();
-            name = (String) source.get("name");
-        } else {
-            requirePlantType(plantType);
-            if (farm.exists("SELECT COUNT(*) FROM cultivation_procedures WHERE plant_type_id = ? AND name = ?", plantType, name)) {
-                throw ApiException.conflict("name", "Quy trình đã tồn tại.");
-            }
+        requirePlantType(f.plant_type_id());
+        if (farm.exists("SELECT COUNT(*) FROM cultivation_procedures WHERE plant_type_id = ? AND name = ?", f.plant_type_id(), f.name().trim())) {
+            throw ApiException.conflict("name", "Quy trình đã tồn tại.");
         }
-        // Hai người cùng tạo một phiên bản: UNIQUE (plant_type_id, name, version) chặn, API trả 409.
         long id = farm.insert("INSERT INTO cultivation_procedures (plant_type_id, name, version, standards_note, status_code) "
-                        + "SELECT ?, ?, COALESCE(MAX(version), 0) + 1, ?, 'active' FROM cultivation_procedures WHERE plant_type_id = ? AND name = ?",
-                plantType, name, text(f.standards_note()), plantType, name);
+                + "VALUES (?, ?, 1, ?, 'active')", f.plant_type_id(), f.name().trim(), text(f.standards_note()));
         saveStages(id, f.stages());
         return id;
     }
 
-    public void updateProcedure(long id, QuyTrinh f) {
-        var current = procedure(id);
-        if (farm.exists("SELECT COUNT(*) FROM crop_cycles WHERE procedure_id = ?", id)) {
-            throw ApiException.conflict(null, "Quy trình đã dùng cho mùa vụ, hãy tạo phiên bản mới.");
+    private Map<String, Object> unusedProcedure(long id) {
+        var rows = farm.rows("SELECT name, plant_type_id FROM cultivation_procedures WHERE id = ? FOR UPDATE", id);
+        if (rows.isEmpty()) throw ApiException.notFound("Không có quy trình này.");
+        if (!farm.rows("SELECT id FROM crop_cycles WHERE procedure_id = ? LIMIT 1 FOR UPDATE", id).isEmpty()) {
+            throw ApiException.conflict(null, "Quy trình đã áp dụng cho mùa vụ, không thể sửa hoặc xóa.");
         }
+        if (!farm.rows("SELECT id FROM app_settings WHERE LEFT(setting_key,15) = 'farm_procedure_' AND value_text = ? LIMIT 1 FOR UPDATE",
+                Long.toString(id)).isEmpty()) {
+            throw ApiException.conflict(null, "Hãy gỡ quy trình khỏi giống cây trước.");
+        }
+        return rows.getFirst();
+    }
+
+    public void deleteProcedure(long id) {
+        unusedProcedure(id);
+        farm.update("DELETE FROM procedure_stages WHERE procedure_id = ?", id);
+        farm.update("DELETE FROM cultivation_procedures WHERE id = ?", id);
+    }
+
+    public void updateProcedure(long id, QuyTrinh f) {
+        var current = unusedProcedure(id);
         requirePlantType(f.plant_type_id());
         boolean renamed = !Objects.equals(current.get("name"), f.name().trim())
                 || ((Number) current.get("plant_type_id")).longValue() != f.plant_type_id();

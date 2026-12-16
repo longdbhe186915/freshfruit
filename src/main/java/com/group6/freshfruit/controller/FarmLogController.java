@@ -29,6 +29,24 @@ class FarmLogController {
         return Map.of("data", Map.of("id", service.diary(id, form, user.getName())));
     }
 
+    @PostMapping("/mua-vu/nhat-ky-nhieu")
+    Object batch(@Valid @RequestBody FarmLogRequest.Nhieu form, Principal user) {
+        service.batch(form.entries(), user.getName());
+        return Map.of("data", form.entries().size());
+    }
+
+    @PostMapping("/mua-vu/{id}/ket-thuc")
+    Object close(@PathVariable long id, @Valid @RequestBody FarmLogRequest form, Principal user) {
+        service.close(id, form, user.getName());
+        return Map.of("data", id);
+    }
+
+    @PostMapping("/su-co/{id}/xac-nhan")
+    Object resolve(@PathVariable long id, @Valid @RequestBody FarmLogRequest form, Principal user) {
+        service.resolve(id, form, user.getName());
+        return Map.of("data", id);
+    }
+
     @PostMapping("/mua-vu/{id}/tinh-trang")
     Object condition(@PathVariable long id, @Valid @RequestBody FarmLogRequest form, Principal user) {
         return Map.of("data", Map.of("id", service.condition(id, form, user.getName())));

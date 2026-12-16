@@ -68,6 +68,9 @@ import org.springframework.test.context.transaction.AfterTransaction;
 @SpringBootTest(properties = "freshfruit.vnpay.hash-secret=" + OrderFlowTest.VNPAY_BI_MAT_TEST)
 class OrderFlowTest {
 
+    @Autowired com.group6.freshfruit.repository.UserRepository users;
+    private String customer;
+    private long customerId;
     static final String VNPAY_BI_MAT_TEST = "bi-mat-chi-de-test";
 
     @Autowired PurchaseReceiptService receipts;
@@ -102,6 +105,11 @@ class OrderFlowTest {
 
     @BeforeEach
     void gioThat() {
+        // Giỏ demo có thể đã chứa sản phẩm. Mỗi test dùng khách riêng trong transaction tự hoàn tác.
+        customer = UUID.randomUUID() + "@example.test";
+        String phone = "09" + java.util.concurrent.ThreadLocalRandom.current().nextInt(10000000, 100000000);
+        customerId = users.insertUser(null, "Khách kiểm thử", customer, phone, UUID.randomUUID().toString());
+        users.addRole(customerId, "customer");
         datGio(Instant.now());
     }
 
@@ -115,7 +123,6 @@ class OrderFlowTest {
     @Test
     void cartOrderApproveAndCancel() {
         String staff = jdbc.sql("SELECT email FROM users WHERE phone = '0900000003'").query(String.class).single();
-        String customer = jdbc.sql("SELECT email FROM users WHERE phone = '0900000005'").query(String.class).single();
         String owner = jdbc.sql("SELECT email FROM users WHERE phone = '0900000002'").query(String.class).single();
         String suffix = UUID.randomUUID().toString().substring(0, 8);
 
@@ -250,8 +257,6 @@ class OrderFlowTest {
     @Test
     void onlineThanhToanVaHuyQuaHan() {
         String staff = jdbc.sql("SELECT email FROM users WHERE phone = '0900000003'").query(String.class).single();
-        String customer = jdbc.sql("SELECT email FROM users WHERE phone = '0900000005'").query(String.class).single();
-        long customerId = jdbc.sql("SELECT id FROM users WHERE phone = '0900000005'").query(Long.class).single();
         String owner = jdbc.sql("SELECT email FROM users WHERE phone = '0900000002'").query(String.class).single();
         String suffix = UUID.randomUUID().toString().substring(0, 8);
 
@@ -356,7 +361,6 @@ class OrderFlowTest {
     @SuppressWarnings("unchecked")
     void datPhiShipLeVaLo() {
         String staff = jdbc.sql("SELECT email FROM users WHERE phone = '0900000003'").query(String.class).single();
-        String customer = jdbc.sql("SELECT email FROM users WHERE phone = '0900000005'").query(String.class).single();
         String owner = jdbc.sql("SELECT email FROM users WHERE phone = '0900000002'").query(String.class).single();
         String suffix = UUID.randomUUID().toString().substring(0, 8);
 

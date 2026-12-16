@@ -15,14 +15,31 @@ import org.springframework.web.server.ResponseStatusException;
 public class TraceabilityController {
     private final TraceabilityService service;
 
-    TraceabilityController(TraceabilityService service) {
+    private final com.group6.freshfruit.service.HarvestService harvest;
+
+    TraceabilityController(TraceabilityService service, com.group6.freshfruit.service.HarvestService harvest) {
+        this.harvest = harvest;
         this.service = service;
     }
 
+    @GetMapping("/farm-owner/lo/{id}/xem-truoc")
+    String preview(@PathVariable long id, Model model, HttpServletResponse response) {
+        var code = harvest.lot(id).get("qr_code");
+        if (code == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        response.setHeader("Cache-Control", "private, no-store");
+        model.addAttribute("preview", true);
+        model.addAttribute("lot", service.preview(code.toString()).orElse(null));
+        return "guest/trace/truy-xuat";
+    }
+
     @GetMapping("/truy-xuat/{code}")
-    String page(@PathVariable String code, Model model, HttpServletResponse response) {
+    String page(@PathVariable String code, Model model, HttpServletResponse response, java.security.Principal principal) {
         var trace = service.find(code);
         if (trace.isEmpty()) response.setStatus(404);
+        response.setHeader("Cache-Control", "private, no-store");
+        if (trace.isPresent() && !trace.get().containsKey("notice") && principal != null) {
+            model.addAttribute("deliveries", service.deliveries(code, principal.getName()));
+        }
         model.addAttribute("lot", trace.orElse(null));
         return "guest/trace/truy-xuat";
     }

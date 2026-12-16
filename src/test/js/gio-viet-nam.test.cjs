@@ -36,6 +36,10 @@ test('payment deadline and line thumbnail helpers keep the old output', () => {
     assert.equal(ctx.D.hanVn('2026-12-15T16:21:00Z'), '23:21 ngày 15/12/2026');
     assert.equal(ctx.D.hanVn('2026-12-15T17:05:00Z'), '00:05 ngày 16/12/2026');
     assert.equal(ctx.D.hanVn(null), '');
+    assert.equal(ctx.D.thoiDiemVn('2026-12-16T06:10:21.000000Z'), '13:10:21 16/12/2026');
+    assert.equal(ctx.D.thoiDiemVn('2026-12-16T18:05:09.000000Z'), '01:05:09 17/12/2026');
+    assert.equal(ctx.D.thoiDiemVn('2026-12-16T17:00:00.000000Z'), '00:00:00 17/12/2026');
+    assert.equal(ctx.D.thoiDiemVn(null), '');
     assert.equal(ctx.D.thumb({ ten: ' cam', anh: '/a.jpg' }, 'cart-thumb'),
         '<span class="ord-thumb cart-thumb" aria-hidden="true">C<img src="/a.jpg" alt=""></span>');
     assert.equal(ctx.D.thumb({}), '<span class="ord-thumb" aria-hidden="true">?</span>');

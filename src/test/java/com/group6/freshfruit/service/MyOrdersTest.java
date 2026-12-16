@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.group6.freshfruit.config.ApiException;
@@ -41,6 +42,7 @@ class MyOrdersTest {
     OrderRepository orders;
     UserRepository people;
     ComboRepository combos;
+    KhieuNaiService complaints;
     OrderService service;
 
     @BeforeEach
@@ -48,10 +50,11 @@ class MyOrdersTest {
         orders = mock(OrderRepository.class);
         people = mock(UserRepository.class);
         combos = mock(ComboRepository.class);
+        complaints = mock(KhieuNaiService.class);
         when(people.userId(EMAIL)).thenReturn(Optional.of(7L));
         service = new OrderService(orders, mock(CartRepository.class), mock(AddressRepository.class), people,
                 mock(VoucherService.class), mock(RewardPointService.class), combos,
-                Clock.systemUTC(), mock(NotificationService.class),
+                Clock.systemUTC(), mock(NotificationService.class), complaints,
                 BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
     }
 
@@ -63,7 +66,7 @@ class MyOrdersTest {
         var date = LocalDate.of(2026, 12, 16);
         var clock = Clock.fixed(date.atTime(23, 30).atZone(TimeUtil.VN).toInstant(), TimeUtil.VN);
         var checkout = new OrderService(orders, cart, addresses, people, mock(VoucherService.class),
-                points, combos, clock, mock(NotificationService.class), BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
+                points, combos, clock, mock(NotificationService.class), complaints, BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
         var price = BigDecimal.valueOf(50000);
         when(cart.items(7L)).thenReturn(List.of(Map.of("sku_id", 9L, "so_luong", 1, "gia_hien_tai", price, "con_ban", true)));
         when(addresses.find(7L, 1L)).thenReturn(Optional.of(Map.of("vung_id", 2L)));
@@ -87,7 +90,7 @@ class MyOrdersTest {
         var date = LocalDate.of(2026, 12, 16);
         var clock = Clock.fixed(date.atStartOfDay(TimeUtil.VN).toInstant(), TimeUtil.VN);
         var checkout = new OrderService(orders, cart, addresses, people, new VoucherService(vouchers, people, points),
-                points, combos, clock, mock(NotificationService.class), BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
+                points, combos, clock, mock(NotificationService.class), complaints, BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
         var sale = BigDecimal.valueOf(40000);
         var net = BigDecimal.valueOf(36000);
         when(cart.items(7L)).thenReturn(List.of(Map.of("sku_id", 9L, "so_luong", 1, "gia_goc", BigDecimal.valueOf(50000),
@@ -169,5 +172,26 @@ class MyOrdersTest {
         assertEquals(HttpStatus.NOT_FOUND, assertThrows(ApiException.class, () -> service.confirmReceived(5L, EMAIL)).status());
         verify(orders, never()).find(anyLong());
         verify(orders, never()).changeStatus(anyLong(), anyString(), anyString(), any(), anyLong());
+        verifyNoInteractions(complaints);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void chiTietDonTraThongTinThoiHanKhieuNaiTuService() {
+        when(orders.ownerOf(1L)).thenReturn(Optional.of(7L));
+        when(orders.find(1L)).thenReturn(Optional.of(dong(1L, 7L)));
+        when(complaints.thongTinChoDon(1L, 7L)).thenReturn(Map.of(
+                "so_gio", 24,
+                "trang_thai_thoi_han", "CON_HAN",
+                "du_dieu_kien", true,
+                "giao_thanh_cong_luc", "2026-12-16T06:10:21.000000Z",
+                "han_khieu_nai", "2026-12-17T06:10:21.000000Z"));
+
+        var detail = service.detailForCustomer(1L, EMAIL);
+        var kn = (Map<String, Object>) detail.get("khieu_nai");
+        assertEquals("CON_HAN", kn.get("trang_thai_thoi_han"));
+        assertEquals(true, kn.get("du_dieu_kien"));
+        assertEquals("2026-12-17T06:10:21.000000Z", kn.get("han_khieu_nai"));
+        verify(complaints).thongTinChoDon(1L, 7L);
     }
 }

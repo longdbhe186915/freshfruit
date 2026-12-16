@@ -26,12 +26,28 @@ const DH = (() => {
         return 'Theo dõi trạng thái và lịch sử trong chi tiết đơn hàng.';
     };
 
+    // Tách thành phần ngày giờ theo Asia/Ho_Chi_Minh từ ISO UTC; chuỗi không hợp lệ thì trả null.
+    const vnParts = (iso) => {
+        if (!iso) return null;
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return null;
+        return Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Ho_Chi_Minh',
+            hour: '2-digit', minute: '2-digit', second: '2-digit',
+            day: '2-digit', month: '2-digit', year: 'numeric', hourCycle: 'h23'
+        }).formatToParts(d).map((x) => [x.type, x.value]));
+    };
+
+    // Thời điểm ISO UTC -> "HH:mm:ss dd/MM/yyyy" giờ Việt Nam; không hợp lệ thì chuỗi rỗng.
+    const thoiDiemVn = (iso) => {
+        const p = vnParts(iso);
+        return p ? `${p.hour}:${p.minute}:${p.second} ${p.day}/${p.month}/${p.year}` : '';
+    };
+
     // Hạn thanh toán ISO UTC -> "HH:mm ngày dd/MM/yyyy" giờ Việt Nam; không có hạn thì chuỗi rỗng.
     const hanVn = (iso) => {
-        if (!iso) return '';
-        const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit',
-            day: '2-digit', month: '2-digit', year: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
-        return `${p.hour}:${p.minute} ngày ${p.day}/${p.month}/${p.year}`;
+        const p = vnParts(iso);
+        return p ? `${p.hour}:${p.minute} ngày ${p.day}/${p.month}/${p.year}` : '';
     };
 
     // Ảnh dòng hàng trong khung cố định: chưa có ảnh hoặc ảnh lỗi thì khung vẫn giữ chỗ và hiện chữ cái đầu.
@@ -67,5 +83,5 @@ const DH = (() => {
     const timeline = (o) => `<ul class="timeline">${[...o.lich_su].reverse().map((h) => `<li><strong>${esc((STATUS[h.trang_thai] || {}).label || h.trang_thai)}</strong>
         <span class="when">${when(h.thoi_diem)} · ${esc(h.nguoi_doi || 'Hệ thống')}</span>${h.ly_do ? `<div class="small">Lý do: ${esc(h.ly_do)}</div>` : ''}</li>`).join('')}</ul>`;
 
-    return { when, hanVn, thumb, baoMuaLai, nextStep, payBadge, summary, itemsTable, delivery, timeline };
+    return { when, hanVn, thoiDiemVn, thumb, baoMuaLai, nextStep, payBadge, summary, itemsTable, delivery, timeline };
 })();

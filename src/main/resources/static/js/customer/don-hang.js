@@ -17,8 +17,25 @@
  * LUỒNG: JS -> OrderController -> OrderService -> OrderRepository. Số liệu luôn đọc từ DB, không lưu ở trình duyệt.
  */
 (() => {
-    const { when, summary, delivery, timeline } = DH;
+    const { when, thoiDiemVn, summary, delivery, timeline } = DH;
     const MUA_LAI = ['cancelled', 'rejected', 'delivery_failed', 'delivered', 'completed'];
+    const CLAIM_STATES = {
+        submitted: ['Chờ tiếp nhận', 'info'],
+        reviewing: ['Đang xem xét', 'info'],
+        awaiting_customer: ['Chờ khách bổ sung', 'warning'],
+        compensating: ['Đang bồi thường', 'info'],
+        resolved: ['Đã giải quyết', 'success'],
+        rejected: ['Đã từ chối', 'danger'],
+        withdrawn: ['Đã rút', '']
+    };
+    const CLAIM_REASONS = {
+        damaged: 'Hàng hỏng',
+        spoiled: 'Hàng thối',
+        wrong_item: 'Sai sản phẩm',
+        missing: 'Thiếu hàng',
+        other: 'Lý do khác'
+    };
+    const CLAIM_OPEN = ['submitted', 'reviewing', 'awaiting_customer', 'compensating'];
     const canCancel = (o) => o.trang_thai === 'pending_payment' || o.trang_thai === 'pending_confirm';
     const canBuyAgain = (o) => MUA_LAI.includes(o.trang_thai);
     const get = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error('Không tìm thấy đơn hàng.'))));
@@ -28,6 +45,7 @@
 
     // Nút thanh toán: chỉ đơn chờ thanh toán còn hạn, không đếm ngược. Một setInterval ngầm kiểm hạn mọi nút; qua hạn thì gọi onExpire (vẽ lại từ server).
     let onExpire = () => {};
+    let onTick = () => {};
     const conHan = (o) => o.trang_thai === 'pending_payment' && o.han_thanh_toan && new Date(o.han_thanh_toan) > Date.now();
     const payButton = (o, size = 'btn-sm', text = 'Thanh toán lại') => (conHan(o)
         ? `<button class="btn btn-primary ${size}" type="button" data-pay="${o.id}" data-han="${esc(o.han_thanh_toan)}">${text}</button>` : '');
@@ -39,6 +57,7 @@
             if (new Date(b.dataset.han) - Date.now() <= 0) { b.remove(); expired = true; }
         });
         if (expired) setTimeout(() => onExpire(), 1500); // chờ một nhịp để giờ server cũng đã qua hạn
+        onTick();
     };
     setInterval(tick, 1000);
 
@@ -89,6 +108,89 @@
             <strong>${money(i.thanh_tien)}</strong></div>`).join('')}</div>`;
 
     const reasonOf = (o) => (o.ly_do && ['cancelled', 'rejected', 'delivery_failed'].includes(o.trang_thai) ? o.ly_do : '');
+
+    const submittedClaimsHtml = (kn) => {
+        const claims = Array.isArray(kn?.da_gui) ? kn.da_gui : [];
+        if (!claims.length) return '';
+        const stillProcessing = kn.trang_thai_thoi_han === 'HET_HAN' && claims.some((c) => CLAIM_OPEN.includes(c.trang_thai));
+        return `${stillProcessing ? '<p class="small muted mt-16 m-0">Khiếu nại đã gửi đúng hạn vẫn tiếp tục được xử lý.</p>' : ''}
+            <div class="ord-claim-list mt-16">
+                <div class="small muted">Khiếu nại đã gửi (${claims.length})</div>
+                ${claims.map((c) => {
+                    const st = CLAIM_STATES[c.trang_thai] || [c.trang_thai || '', ''];
+                    const reasonLabel = CLAIM_REASONS[c.ly_do] || c.ly_do || 'Khiếu nại';
+                    const timeText = thoiDiemVn(c.tao_luc);
+                    return `<div class="ord-claim-item">
+                        <div class="ord-claim-meta">
+                            <strong>Khiếu nại #${esc(c.id)}</strong>
+                            <span class="badge ${st[1] ? `badge-${st[1]}` : ''}">${esc(st[0])}</span>
+                        </div>
+                        <div class="small muted">${esc(reasonLabel)}${timeText ? ` · ${esc(timeText)}` : ''}</div>
+                        <a class="ord-link small" href="/khieu-nai?id=${encodeURIComponent(c.id)}">Xem khiếu nại đã gửi</a>
+                    </div>`;
+                }).join('')}
+            </div>`;
+    };
+
+    const complaintCardInner = (o) => {
+        const kn = o.khieu_nai;
+        if (!kn) return '';
+        let badgeText = 'Chưa xác định';
+        let badgeCls = 'badge-warning';
+        let body = '';
+        switch (kn.trang_thai_thoi_han) {
+            case 'CON_HAN':
+                badgeText = 'Còn thời hạn khiếu nại';
+                badgeCls = 'badge-success';
+                body = `<div class="summary-list">
+                        <div class="summary-row"><span class="muted">Đã giao lúc</span><strong>${esc(thoiDiemVn(kn.giao_thanh_cong_luc))}</strong></div>
+                        <div class="summary-row ord-deadline-row"><span class="muted">Hạn gửi khiếu nại</span><strong class="ord-deadline-value">${esc(thoiDiemVn(kn.han_khieu_nai))}</strong></div>
+                    </div>
+                    <p class="small muted mt-16 m-0">${esc(kn.ly_do || 'Thời hạn được tính từ khi giao thành công.')}</p>
+                    ${kn.du_dieu_kien ? `<div class="mt-16"><a class="btn btn-outline btn-block" href="/khieu-nai?don_id=${encodeURIComponent(o.id)}" data-complaint-create>Khiếu nại đơn này</a></div>` : ''}`;
+                break;
+            case 'DA_CO_KHIEU_NAI':
+                badgeText = 'Đã có khiếu nại';
+                badgeCls = 'badge-info';
+                body = `<div class="summary-list">
+                        <div class="summary-row"><span class="muted">Đã giao lúc</span><strong>${esc(thoiDiemVn(kn.giao_thanh_cong_luc))}</strong></div>
+                        <div class="summary-row"><span class="muted">Hạn gửi khiếu nại</span><strong>${esc(thoiDiemVn(kn.han_khieu_nai))}</strong></div>
+                    </div>
+                    <div class="notice notice-info mt-16 m-0">${esc(kn.ly_do || 'Hàng trong đơn đã có khiếu nại đang xử lý hoặc đã được bồi thường, không thể gửi thêm khiếu nại mới.')}</div>`;
+                break;
+            case 'HET_HAN':
+                badgeText = 'Đã hết hạn';
+                badgeCls = 'badge-danger';
+                body = `<div class="notice notice-danger m-0"><strong>Đã hết thời hạn gửi khiếu nại mới.</strong></div>
+                    <div class="summary-list mt-16">
+                        ${kn.giao_thanh_cong_luc ? `<div class="summary-row"><span class="muted">Đã giao lúc</span><span>${esc(thoiDiemVn(kn.giao_thanh_cong_luc))}</span></div>` : ''}
+                        <div class="summary-row ord-deadline-row ord-deadline-expired"><span class="muted">Hạn khiếu nại</span><strong>${esc(thoiDiemVn(kn.han_khieu_nai))}</strong></div>
+                    </div>
+                    <p class="small muted mt-16 m-0">${kn.so_gio != null ? `Đã quá ${esc(kn.so_gio)} giờ kể từ khi giao thành công nên không thể gửi khiếu nại mới.` : 'Thời hạn gửi khiếu nại mới đã kết thúc.'}</p>`;
+                break;
+            case 'CHUA_GIAO':
+                badgeText = 'Chưa giao thành công';
+                badgeCls = 'badge-warning';
+                body = `<p class="m-0">${esc(kn.ly_do || (kn.so_gio != null ? `Bạn có thể gửi khiếu nại trong vòng ${kn.so_gio} giờ kể từ khi đơn được giao thành công.` : 'Chưa xác định được thời hạn khiếu nại.'))}</p>
+                    <p class="small muted mt-8 m-0">Thời hạn chỉ bắt đầu tính khi đơn hàng chuyển sang trạng thái đã giao thành công.</p>`;
+                break;
+            case 'KHONG_AP_DUNG':
+                badgeText = 'Chưa đủ điều kiện';
+                badgeCls = '';
+                body = `<p class="m-0">Đơn hàng chưa đủ điều kiện khiếu nại sau nhận hàng.</p>
+                    ${kn.ly_do ? `<p class="small muted mt-8 m-0">${esc(kn.ly_do)}</p>` : ''}`;
+                break;
+            default:
+                badgeText = 'Chưa xác định';
+                badgeCls = 'badge-warning';
+                body = `<div class="notice notice-warning m-0">${esc(kn.ly_do || 'Chưa xác định được thời hạn khiếu nại do thiếu mốc thời gian giao hàng thành công.')}</div>`;
+                break;
+        }
+        return `<div class="ord-card-head"><h2>Thời hạn khiếu nại</h2><span class="badge ${badgeCls}">${esc(badgeText)}</span></div>
+            <div class="ord-card-body">${body}${submittedClaimsHtml(kn)}</div>`;
+    };
+
+    const complaintCard = (o) => (o.khieu_nai ? `<section class="ord-card" id="complaintWindowCard">${complaintCardInner(o)}</section>` : '');
 
     const pages = {
         // Màn đặt thành công: tóm tắt đơn vừa tạo và bước tiếp theo.
@@ -176,15 +278,56 @@
         async 'ord-detail'() {
             const id = document.body.dataset.orderId;
             const root = $('#detailRoot');
+            let currentOrder = null;
+            let serverOffsetMs = 0;
+            let loadSeq = 0;
+            let loading = false;
+            let lastLoadAt = 0;
+            let expiredHandledFor = null;
+            let syncTimer = null;
+
+            const checkComplaintExpiry = () => {
+                const kn = currentOrder?.khieu_nai;
+                if (!kn || !kn.trong_thoi_han || !kn.han_khieu_nai) return;
+                const deadlineMs = Date.parse(kn.han_khieu_nai);
+                if (!Number.isFinite(deadlineMs)) return;
+                // Giữ điều kiện biên của backend: NOW(3) <= han_khieu_nai vẫn còn hạn; vượt quá mới hết hạn.
+                if (Date.now() + serverOffsetMs <= deadlineMs) return;
+                if (expiredHandledFor === kn.han_khieu_nai) return;
+                expiredHandledFor = kn.han_khieu_nai;
+                currentOrder = {
+                    ...currentOrder,
+                    khieu_nai: {
+                        ...kn,
+                        trong_thoi_han: false,
+                        du_dieu_kien: false,
+                        trang_thai_thoi_han: 'HET_HAN',
+                        ly_do: 'Đã hết thời hạn gửi khiếu nại mới.'
+                    }
+                };
+                document.querySelectorAll('[data-complaint-create]').forEach((el) => el.remove());
+                const card = $('#complaintWindowCard');
+                if (card) card.innerHTML = complaintCardInner(currentOrder);
+                if (syncTimer) clearTimeout(syncTimer);
+                syncTimer = setTimeout(() => draw(), 1000);
+            };
+
             const draw = async () => {
+                if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
+                const seq = ++loadSeq;
+                loading = true;
                 try {
                     const o = await get(`/api/don-hang/${id}`);
+                    if (seq !== loadSeq) return;
+                    lastLoadAt = Date.now();
+                    currentOrder = o;
+                    const parsedServerNow = o.khieu_nai?.hien_tai_luc ? Date.parse(o.khieu_nai.hien_tai_luc) : NaN;
+                    serverOffsetMs = Number.isFinite(parsedServerNow) ? parsedServerNow - Date.now() : 0;
                     $('#detailTitle').textContent = `Đơn ${o.ma}`;
                     $('#detailSub').innerHTML = `${statusBadge(o.trang_thai)}<span class="small muted">Đặt lúc ${when(o.ngay_dat)}</span>`;
                     $('#detailActions').innerHTML = `${payButton(o, '')}${buyAgainButton(o, 'btn-primary')}
                         ${o.trang_thai === 'delivered' ? '<button class="btn btn-primary" type="button" id="receiveOrder">Đã nhận hàng</button>' : ''}
-                        ${canCancel(o) ? '<button class="btn btn-outline ord-btn-danger" type="button" id="cancelOrder">Hủy đơn</button>' : ''}
-                        ${['delivered', 'completed'].includes(o.trang_thai) ? `<a class="btn btn-outline" href="/khieu-nai?don_id=${encodeURIComponent(o.id)}">Khiếu nại đơn này</a>` : ''}`;
+                        ${canCancel(o) ? '<button class="btn btn-outline ord-btn-danger" type="button" id="cancelOrder">Hủy đơn</button>' : ''}`;
                     root.innerHTML = `${reasonOf(o) ? `<div class="ord-alert ord-alert-danger">${esc(reasonOf(o))}</div>` : ''}
                         ${payNote(o) ? `<div class="ord-alert ord-alert-warning">${payNote(o)}</div>` : ''}
                         <div class="ord-layout">
@@ -193,7 +336,10 @@
                                     <div class="ord-card-body ord-card-foot">${summary(o)}</div></section>
                                 <section class="ord-card"><div class="ord-card-head"><h2>Tiến trình</h2></div><div class="ord-card-body">${timeline(o)}</div></section>
                             </div>
-                            <aside class="ord-card ord-summary"><div class="ord-card-head"><h2>Giao hàng và thanh toán</h2></div><div class="ord-card-body">${delivery(o)}</div></aside>
+                            <aside class="ord-stack ord-summary">
+                                <section class="ord-card"><div class="ord-card-head"><h2>Giao hàng và thanh toán</h2></div><div class="ord-card-body">${delivery(o)}</div></section>
+                                ${complaintCard(o)}
+                            </aside>
                         </div>`;
                     $('#cancelOrder')?.addEventListener('click', () => openModal('cancelModal'));
                     tick();
@@ -202,11 +348,21 @@
                         draw();
                     });
                 } catch (err) {
+                    if (seq !== loadSeq) return;
                     $('#detailActions').innerHTML = '';
                     root.innerHTML = `<div class="ord-card ord-empty"><p>${esc(err.message)}</p><a class="btn btn-outline btn-sm" href="/don-hang-cua-toi">Về danh sách đơn</a></div>`;
+                } finally {
+                    if (seq === loadSeq) loading = false;
                 }
             };
             onExpire = draw;
+            onTick = checkComplaintExpiry;
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && !loading && Date.now() - lastLoadAt >= 1000) {
+                    expiredHandledFor = null;
+                    draw();
+                }
+            });
             $('#cancelReason').innerHTML = ['Đổi ý, không muốn mua nữa', 'Đặt nhầm sản phẩm', 'Muốn đổi địa chỉ giao hàng', 'Lý do khác']
                 .map((r) => `<option>${esc(r)}</option>`).join('');
             $('#cancelForm').addEventListener('submit', async (e) => {

@@ -14,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Xuất kho một đơn đã duyệt: nhân viên kiểm tra phiếu nhặt rồi xác nhận ghi phiếu xuất,
  * đơn chuyển nhặt hàng rồi đã xuất kho, và tạo vận đơn chờ phân công.
- * LUỒNG: staff/xuat-kho.js -> DeliveryController -> StockOutService -> OrderRepository + DeliveryRepository.
+ * LUỒNG: shared/giao-hang-quan-ly.js (màn xuất kho và giao hàng) -> DeliveryController -> StockOutService -> OrderRepository + DeliveryRepository.
  *
  * LƯU Ý KHI SỬA:
  * - Xuất kho phải đi hai bước confirmed -> picking -> shipped_out; DB chỉ cho tạo vận đơn khi đơn đã ở shipped_out (trigger ORDER_NOT_READY).

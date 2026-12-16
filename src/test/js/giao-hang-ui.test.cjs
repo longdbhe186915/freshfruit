@@ -34,7 +34,7 @@ function createDom({ admin = false } = {}) {
     return { node, document, docListeners };
 }
 
-async function runStaff({ shipments, postImpl } = {}) {
+async function runStaff({ shipments = [], queue = [], slip, postImpl, query = '' } = {}) {
     const dom = createDom({ admin: true });
     const toasts = [];
     const modals = [];
@@ -44,7 +44,7 @@ async function runStaff({ shipments, postImpl } = {}) {
     vm.runInNewContext(staffSource, {
         URLSearchParams, Date, Number, encodeURIComponent, Promise, Array, Object, Boolean, String,
         document: dom.document,
-        location: { search: '', pathname: '/staff/giao-hang' },
+        location: { search: query, pathname: '/staff/giao-hang' },
         $: dom.node,
         esc: escape,
         money: (n) => `${n} đ`,
@@ -57,6 +57,14 @@ async function runStaff({ shipments, postImpl } = {}) {
             fetches.push(url);
             if (url.startsWith('/api/quan-tri/nhan-vien-giao-hang')) {
                 return { ok: true, redirected: false, headers: { get: () => 'application/json' }, json: async () => [{ id: 7, ten: 'Shipper A' }] };
+            }
+            if (url.startsWith('/api/quan-tri/hang-doi-xuat')) {
+                const list = typeof queue === 'function' ? queue() : queue;
+                return { ok:true,headers:{get:()=> 'application/json'},json:async()=>list };
+            }
+            if (url.endsWith('/phieu-nhat')) {
+                if (slip instanceof Error) return {ok:false,headers:{get:()=> 'application/json'},json:async()=>({message:slip.message})};
+                return {ok:true,headers:{get:()=> 'application/json'},json:async()=>slip};
             }
             loadCount += 1;
             const list = typeof shipments === 'function' ? shipments(loadCount) : shipments;
@@ -97,6 +105,76 @@ async function runDriver({ shipments, postImpl, uploadImpl, clock = { now: Date.
     await new Promise(setImmediate);
     return { ...dom, toasts, timers, html: () => dom.node('#ngocContent').innerHTML };
 }
+
+test('unified warehouse list sorts newest orders first across queue and shipments, with id breaking time ties', async () => {
+    const ui = await runStaff({
+        queue:[
+            {don_id:99,ma_don:'OLD-QUEUE',ngay_dat:'2026-12-16T21:00:00Z',nguoi_nhan:'<Khách>',phuong_thuc:'cod',tong_tien:100},
+            {don_id:1,ma_don:'NEW-QUEUE-1',ngay_dat:'2026-12-16T22:00:00Z',phuong_thuc:'cod'},
+            {don_id:3,ma_don:'NEW-QUEUE-3',ngay_dat:'2026-12-16T22:00:00Z',phuong_thuc:'cod'}
+        ],
+        shipments:[{id:900,don_id:200,ma_don:'OLDER-SHIPMENT',ma_van_don:'VD-OLD',ngay_dat:'2026-12-15T23:00:00Z',trang_thai:'created'}]
+    });
+    const html=ui.html();
+    assert.ok(html.indexOf('NEW-QUEUE-3')<html.indexOf('NEW-QUEUE-1'));
+    assert.ok(html.indexOf('NEW-QUEUE-1')<html.indexOf('OLD-QUEUE'));
+    assert.ok(html.indexOf('OLD-QUEUE')<html.indexOf('OLDER-SHIPMENT'));
+    assert.match(html,/&lt;Khách&gt;/);
+    assert.match(html,/data-export-order="1"/);
+    assert.ok(!html.includes('?id=order-'));
+    ui.docListeners.click[0]({target:{closest:s=>s==='[data-delivery-stage]'?{dataset:{deliveryStage:'ban_giao'}}:null}});
+    assert.match(ui.html(),/OLDER-SHIPMENT/);
+    assert.doesNotMatch(ui.html(),/NEW-QUEUE/);
+    assert.equal(ui.fetches.filter(url=>url==='/api/quan-tri/hang-doi-xuat').length,1);
+});
+
+test('export requires confirmation, blocks duplicate submissions and moves the new shipment to handover without bypassing assignment', async () => {
+    let exported=false,resolvePost;
+    const posts=[];
+    const ui=await runStaff({
+        queue:()=>exported?[]:[{don_id:42,ma_don:'DH-42',ngay_dat:'2026-12-16T01:00:00Z',phuong_thuc:'cod'}],
+        shipments:()=>exported?[{id:77,don_id:42,ma_don:'DH-42',ma_van_don:'VD-77',trang_thai:'created',ngay_dat:'2026-12-16T01:00:00Z'}]:[],
+        slip:{ma_don:'DH-42',dong:[{sku:'FF-1',ten_san_pham:'Dâu <tây>',ma_lo:'LOT-1',han_dung:'2026-12-30',so_luong:2}]},
+        postImpl:(url,body)=>new Promise(resolve=>{posts.push({url,body});resolvePost=resolve;})
+    });
+    await ui.docListeners.click[0]({target:{closest:s=>s==='[data-export-order]'?{dataset:{exportOrder:'42'}}:null}});
+    assert.equal(posts.length,0);
+    assert.match(ui.node('#ngocBody').innerHTML,/Dâu &lt;tây&gt;/);
+    assert.match(ui.node('#ngocBody').innerHTML,/LOT-1/);
+    const submit=ui.node('#ngocExportForm').on_submit({preventDefault(){}});
+    await ui.node('#ngocExportForm').on_submit({preventDefault(){}});
+    assert.equal(posts.length,1);
+    assert.equal(posts[0].url,'/api/quan-tri/don-hang/42/xuat-kho');
+    assert.equal(JSON.stringify(posts[0].body),'{}');
+    assert.equal(ui.node('#exportSubmit').disabled,true);
+    exported=true;resolvePost({van_don_id:77});await submit;
+    assert.match(ui.html(),/VD-77/);
+    assert.match(ui.html(),/data-assign="77"/);
+    assert.doesNotMatch(ui.html(),/data-export-order="42"|data-handover="77"/);
+    assert.ok(ui.modals.some(m=>m.action==='close'));
+    assert.match(ui.node('#ngocStages').innerHTML,/class="active"[^>]*data-delivery-stage="ban_giao"/);
+});
+
+test('legacy order deep link opens pick list, and changed order or missing stock does not create a shipment', async () => {
+    const queue=[{don_id:42,ma_don:'DH-42',phuong_thuc:'cod'}];
+    let posted=0;
+    const ui=await runStaff({queue,query:'?don=42',
+        slip:{ma_don:'DH-42',dong:[{sku:'FF-1',ma_lo:'LOT-1',so_luong:1}]},
+        postImpl:async()=>{posted++;throw new Error('Đơn đã được xuất bởi nhân viên khác.');}
+    });
+    assert.match(ui.node('#ngocBody').innerHTML,/ngocExportForm/);
+    await ui.node('#ngocExportForm').on_submit({preventDefault(){}});
+    assert.equal(posted,1);
+    assert.equal(ui.node('#exportSubmit').disabled,false);
+    assert.match(ui.node('#exportError').textContent,/nhân viên khác/);
+    assert.equal(ui.node('#exportError').hidden,false);
+    const empty=await runStaff({queue,query:'?don=42',slip:{ma_don:'DH-42',dong:[]},postImpl:async()=>{posted++;}});
+    assert.match(empty.node('#ngocBody').innerHTML,/không còn hàng giữ/);
+    assert.doesNotMatch(empty.node('#ngocBody').innerHTML,/ngocExportForm/);
+    const failed=await runStaff({queue,query:'?don=42',slip:new Error('Không tải được <phiếu>.')});
+    assert.match(failed.node('#ngocBody').innerHTML,/&lt;phiếu&gt;/);
+    assert.equal(posted,1);
+});
 
 test('staff screen renders handed_over state and shows handover button only for eligible assigned shipments', async () => {
     const rows = [

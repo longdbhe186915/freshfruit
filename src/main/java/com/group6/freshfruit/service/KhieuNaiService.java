@@ -71,6 +71,72 @@ public class KhieuNaiService {
         return detail(repo.shop(id,users.shopId()).orElseThrow(() -> ApiException.notFound("Không có khiếu nại này.")));
     }
 
+    private static final Set<String> CLOSED_NO_DELIVERY = Set.of("cancelled", "rejected", "delivery_failed");
+
+    /** Thông tin thời hạn và điều kiện khiếu nại cho màn chi tiết đơn của khách, dùng chung nguồn với /api/khieu-nai. */
+    @Transactional(readOnly = true)
+    public Map<String,Object> thongTinChoDon(long orderId, long userId) {
+        var order = repo.ownOrder(orderId, userId).orElseThrow(() -> ApiException.notFound("Không có đơn hàng này."));
+        return buildOrderComplaintInfo(order, repo.orderItems(orderId), repo.byOrder(orderId, userId));
+    }
+
+    static Map<String,Object> buildOrderComplaintInfo(Map<String,Object> order, List<Map<String,Object>> items, List<Map<String,Object>> submitted) {
+        String status = Objects.toString(order.get("trang_thai"), "");
+        Integer hours = order.get("so_gio") instanceof Number n ? n.intValue() : null;
+        String deliveredAt = order.get("giao_thanh_cong_luc") == null ? null : order.get("giao_thanh_cong_luc").toString();
+        String deadline = order.get("han_khieu_nai") == null ? null : order.get("han_khieu_nai").toString();
+        String serverNow = order.get("hien_tai_luc") == null ? null : order.get("hien_tai_luc").toString();
+        boolean inWindow = yes(order.get("du_dieu_kien"));
+        boolean hasClaimableItem = items != null && items.stream().anyMatch(d -> !yes(d.get("da_khieu_nai")));
+
+        String windowState;
+        String reason;
+        boolean eligible = false;
+        String outDeliveredAt = deliveredAt;
+        String outDeadline = deadline;
+
+        if (CLOSED_NO_DELIVERY.contains(status)) {
+            windowState = "KHONG_AP_DUNG";
+            reason = "Đơn hàng chưa từng giao thành công nên chưa đủ điều kiện khiếu nại sau nhận hàng.";
+            outDeliveredAt = null;
+            outDeadline = null;
+        } else if (!"delivered".equals(status) && !"completed".equals(status)) {
+            windowState = "CHUA_GIAO";
+            reason = hours != null && hours >= 0
+                    ? "Bạn có thể gửi khiếu nại trong vòng " + hours + " giờ kể từ khi đơn được giao thành công."
+                    : "Chưa xác định được thời hạn khiếu nại.";
+            outDeliveredAt = null;
+            outDeadline = null;
+        } else if (deliveredAt == null || deadline == null || hours == null) {
+            windowState = "CHUA_XAC_DINH";
+            reason = "Chưa xác định được thời hạn khiếu nại do thiếu mốc thời gian giao hàng thành công.";
+            outDeliveredAt = null;
+            outDeadline = null;
+        } else if (!inWindow) {
+            windowState = "HET_HAN";
+            reason = "Đã hết thời hạn gửi khiếu nại mới.";
+        } else if (!hasClaimableItem) {
+            windowState = "DA_CO_KHIEU_NAI";
+            reason = "Hàng trong đơn đã có khiếu nại đang xử lý hoặc đã được bồi thường, không thể gửi thêm khiếu nại mới.";
+        } else {
+            windowState = "CON_HAN";
+            reason = "Thời hạn được tính từ khi giao thành công.";
+            eligible = true;
+        }
+
+        var out = new LinkedHashMap<String,Object>();
+        out.put("so_gio", hours);
+        out.put("giao_thanh_cong_luc", outDeliveredAt);
+        out.put("han_khieu_nai", outDeadline);
+        out.put("hien_tai_luc", serverNow);
+        out.put("trong_thoi_han", inWindow && outDeliveredAt != null && outDeadline != null);
+        out.put("du_dieu_kien", eligible);
+        out.put("trang_thai_thoi_han", windowState);
+        out.put("ly_do", reason);
+        out.put("da_gui", submitted == null ? List.of() : submitted);
+        return out;
+    }
+
     @Transactional(readOnly = true)
     public Map<String,Object> eligible(String email) {
         var orders = repo.orders(user(email)).stream().filter(o -> yes(o.get("du_dieu_kien"))).map(o -> {

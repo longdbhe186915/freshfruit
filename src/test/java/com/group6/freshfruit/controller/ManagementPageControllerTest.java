@@ -42,7 +42,8 @@ class ManagementPageControllerTest {
     @WithMockUser(roles = {"SHOP_OWNER", "STAFF"})
     void menuShowsOnlyTheRoleOfTheArea() throws Exception {
         mvc.perform(get("/staff/ton-kho"))
-                .andExpect(content().string(containsString("/staff/xuat-kho")))
+                .andExpect(content().string(containsString("/staff/giao-hang")))
+                .andExpect(content().string(not(containsString("/staff/xuat-kho"))))
                 .andExpect(content().string(not(containsString("/shop-owner/"))));
     }
 

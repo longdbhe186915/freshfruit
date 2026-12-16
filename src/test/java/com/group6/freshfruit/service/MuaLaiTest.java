@@ -50,7 +50,8 @@ class MuaLaiTest {
         when(cart.cartId(KHACH)).thenReturn(GIO);
         service = new OrderService(orders, cart, mock(AddressRepository.class), people,
                 mock(VoucherService.class), mock(RewardPointService.class), combos,
-                Clock.systemUTC(), mock(NotificationService.class), BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
+                Clock.systemUTC(), mock(NotificationService.class), mock(KhieuNaiService.class),
+                BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
     }
 
     private static Map<String, Object> sku(long variantId, int soLuong, String ten) {

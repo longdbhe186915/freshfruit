@@ -15,6 +15,9 @@ public class KhieuNaiRepository {
     private static final String ORDER = """
         SELECT o.id AS don_id,o.order_no AS ma_don,o.status_code AS trang_thai,
                fn_setting_int(o.shop_id,'complaint_window_hours') AS so_gio,
+               DATE_FORMAT(NOW(3),'%Y-%m-%dT%H:%i:%s.%fZ') AS hien_tai_luc,
+               DATE_FORMAT((SELECT MIN(h.changed_at) FROM order_status_history h WHERE h.order_id=o.id AND h.to_code='delivered'),
+                 '%Y-%m-%dT%H:%i:%s.%fZ') AS giao_thanh_cong_luc,
                DATE_FORMAT(TIMESTAMPADD(HOUR,fn_setting_int(o.shop_id,'complaint_window_hours'),
                  (SELECT MIN(h.changed_at) FROM order_status_history h WHERE h.order_id=o.id AND h.to_code='delivered')),
                  '%Y-%m-%dT%H:%i:%s.%fZ') AS han_khieu_nai,
@@ -64,6 +67,16 @@ public class KhieuNaiRepository {
     }
     public void lockItems(long order) {
         jdbc.sql("SELECT id FROM order_items WHERE order_id=? ORDER BY id FOR UPDATE").param(order).query(Long.class).list();
+    }
+    public List<Map<String,Object>> byOrder(long order, long user) {
+        return jdbc.sql("""
+            SELECT c.id,c.reason_code AS ly_do,c.status_code AS trang_thai,
+                   DATE_FORMAT(c.created_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS tao_luc,
+                   c.refund_amount AS so_tien_hoan,
+                   DATE_FORMAT(c.compensated_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS boi_thuong_luc
+            FROM complaints c JOIN orders o ON o.id=c.order_id
+            WHERE c.order_id=? AND c.user_id=? AND o.user_id=? ORDER BY c.id DESC
+            """).params(order,user,user).query().listOfRows();
     }
     public Optional<Map<String,Object>> own(long id, long user) {
         return jdbc.sql(CLAIM + " WHERE c.id=? AND c.user_id=? AND o.user_id=?")

@@ -300,11 +300,9 @@ class OrderFlowTest {
         String baoShop = "SELECT COUNT(*) FROM notifications WHERE user_id = ? AND JSON_EXTRACT(payload, '$.order_id') = ?";
         assertEquals(0L, jdbc.sql(baoShop).params(ownerId, paid).query(Long.class).single(), "chưa trả thì shop chưa được báo");
         assertEquals("pending_payment", orders.detail(paid).get("trang_thai"));
-        // Danh sách "Đơn của tôi" đọc từ DB thật (cả khi gom đơn guest theo SĐT): hạn là chuỗi ISO UTC.
-        for (boolean gom : new boolean[] {false, true}) {
-            var mine = orders.lichSuMua(customer, gom).stream().filter(r -> ((Number) r.get("id")).longValue() == paid).findFirst().orElseThrow();
-            assertEquals(han.toString(), mine.get("han_thanh_toan"));
-        }
+        // Danh sách "Đơn của tôi" đọc từ DB thật: hạn là chuỗi ISO UTC.
+        var mine = orders.lichSuMua(customer).stream().filter(r -> ((Number) r.get("id")).longValue() == paid).findFirst().orElseThrow();
+        assertEquals(han.toString(), mine.get("han_thanh_toan"));
         assertEquals(LocalDateTime.ofInstant(han, ZoneOffset.UTC), jdbc.sql("SELECT payment_due_at FROM orders WHERE id = ?")
                 .param(paid).query(LocalDateTime.class).single());
         assertEquals(0L, jdbc.sql(conBan).params(lot, sku).query(Long.class).single(), "gói chỉ được đóng khi đặt đơn: đóng 2, giữ cả 2");

@@ -9,12 +9,10 @@
  *   Hủy thanh toán -> hỏi lại ngay trên trang, khách đồng ý thì POST /api/don-hang/{don_hang_id}/huy {ly_do}
  *                    (cùng đường hủy đơn ở chi tiết đơn: nhả hàng, hoàn điểm) -> /don-hang-cua-toi/{id}: đơn "Đã hủy", có nút Mua lại.
  *                    Đơn đã hủy hoặc không còn chờ thanh toán thì trang chỉ báo và đưa link xem đơn.
- * Đã bỏ nút "Giả lập thanh toán thất bại" (15/12); endpoint POST /api/thanh-toan/gia-lap/{ma} phía server vẫn để nguyên.
  */
 (() => {
     const root = $('#gatewayRoot');
     const ma = new URLSearchParams(location.search).get('ma');
-    const fmtHan = (s) => (s ? `${s.slice(11, 16)} ngày ${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '');
     const ketQuaUrl = () => `/thanh-toan/ket-qua?ma=${encodeURIComponent(ma)}`;
     const buttons = () => root.querySelectorAll('[data-action]');
     let donHangId = null;
@@ -36,7 +34,7 @@
         show(`<div class="summary-list">
                 <div class="summary-row"><span class="muted">Mã giao dịch</span><strong>${esc(gd.ma_giao_dich)}</strong></div>
                 <div class="summary-row"><span class="muted">Đơn hàng</span><strong>${esc(gd.ma_don)}</strong></div>
-                <div class="summary-row"><span class="muted">Hạn thanh toán</span><strong>${esc(fmtHan(gd.han))}</strong></div>
+                <div class="summary-row"><span class="muted">Hạn thanh toán</span><strong>${esc(DH.hanVn(gd.han_thanh_toan))}</strong></div>
                 <div class="summary-row"><span class="muted">Còn lại</span><strong id="gwCountdown"></strong></div>
                 <div class="summary-row total"><span>Số tiền</span><span>${money(gd.so_tien)}</span></div>
             </div>

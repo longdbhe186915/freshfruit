@@ -15,7 +15,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
  * - Khóa: taoLink khóa đơn; xuLy khóa giao dịch + đơn. Báo lại kết quả (IPN và trang trả về cùng tới) không xử lý lần hai.
  * - Ngoại lệ `late_payment`, `paid_after_cancel` không mở lại đơn; shop xử lý ngoài hệ thống.
  * - Số tiền VNPay báo khác số tiền giao dịch: không ghi gì, trả RspCode 04 (VNPay sẽ không coi là thành công).
- * - Nút giả lập chỉ cho thanh toán thất bại (test hết hạn); tắt bằng freshfruit.vnpay.gia-lap-that-bai=false.
+ * - giaLap() không còn API gọi tới (đã bỏ nút và endpoint), chỉ test gọi; chỉ cho kết quả thất bại.
  * - Thông báo đi qua OrderService: trả xong mới báo shop có đơn mới; thất bại còn hạn chỉ báo khách.
  */
 @Service
@@ -50,19 +49,16 @@ public class PaymentService {
     private final Clock clock;
     private final OrderService donHang;
     private final CongVnpay vnpay;
-    private final boolean choGiaLapThatBai;
 
     /** `clock`: bean ở config/ClockConfig; so với cột datetime qua TimeUtil.utc(clock). Test truyền Clock.fixed. */
     PaymentService(PaymentRepository giaoDich, OrderRepository orders, UserRepository people, Clock clock,
-            OrderService donHang, CongVnpay vnpay,
-            @Value("${freshfruit.vnpay.gia-lap-that-bai:true}") boolean choGiaLapThatBai) {
+            OrderService donHang, CongVnpay vnpay) {
         this.giaoDich = giaoDich;
         this.orders = orders;
         this.people = people;
         this.clock = clock;
         this.donHang = donHang;
         this.vnpay = vnpay;
-        this.choGiaLapThatBai = choGiaLapThatBai;
     }
 
     /**
@@ -108,11 +104,10 @@ public class PaymentService {
     }
 
     /**
-     * Nút giả lập trên trang thanh toán: chỉ cho kết quả thất bại, để thử trả lại và hết hạn.
-     * Thanh toán thành công chỉ đến từ VNPay (vnpayBaoKetQua).
+     * Giả lập kết quả cho test: chỉ thất bại, để thử trả lại và hết hạn. Thanh toán thành công chỉ đến từ VNPay (vnpayBaoKetQua).
+     * shortcut: giữ vì HoanTienGiaLapDbTest, RevenueReportDbTest còn gọi; bỏ khi các test đó chuyển sang IPN có chữ ký như OrderFlowTest.
      */
     public PaymentResult.HanhDong giaLap(String ma, String ketQua, String email) {
-        if (!choGiaLapThatBai) throw ApiException.notFound("Không có chức năng này.");
         if (!THAT_BAI.equals(ketQua)) {
             throw ApiException.invalid("ket_qua", "Chỉ giả lập được thanh toán thất bại; thanh toán thật qua VNPay.");
         }
@@ -195,7 +190,6 @@ public class PaymentService {
         out.remove("user_id");
         out.put("han", TimeUtil.sangVn(han));
         out.put("han_thanh_toan", OrderService.hanIso(han)); // cho đếm ngược ở trang thanh toán VNPay
-        out.put("gia_lap_that_bai", choGiaLapThatBai);
         out.put("co_the_tra_lai", "pending_payment".equals(r.get("trang_thai_don")) && han != null
                 && TimeUtil.utc(clock).isBefore(han));
         return out;

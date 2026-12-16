@@ -1,6 +1,5 @@
 package com.group6.freshfruit.controller;
 
-import com.group6.freshfruit.dto.SimulatedPaymentResultRequest;
 import com.group6.freshfruit.dto.CreatePaymentLinkRequest;
 import com.group6.freshfruit.service.PaymentService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -74,12 +73,6 @@ class PaymentController {
         }
         String toi = ma == null ? "/don-hang-cua-toi" : "/thanh-toan/ket-qua?ma=" + URLEncoder.encode(ma, StandardCharsets.UTF_8);
         return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(toi)).build();
-    }
-
-    /** Nút giả lập trên trang thanh toán: chỉ `{ket_qua: "that_bai"}`; trả hành động đã làm. */
-    @PostMapping("/api/thanh-toan/gia-lap/{ma}")
-    Map<String, String> giaLap(@PathVariable String ma, @RequestBody SimulatedPaymentResultRequest form, Principal user) {
-        return Map.of("hanh_dong", service.giaLap(ma, form.ket_qua(), user.getName()).name());
     }
 
     /** Chỉ đọc, không ghi DB. */

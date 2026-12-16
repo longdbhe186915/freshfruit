@@ -26,13 +26,19 @@
     const selectedPoints = () => ($('#ckUsePoints').checked ? Math.max(0, Number($('#ckPoints').value) || 0) : 0);
 
     async function load() {
-        [items, addresses, options, wallets, pointSummary] = await Promise.all([
-            fetch('/api/gio-hang').then((r) => r.json()).then((gio) => gio.dong),
-            fetch('/api/ho-so/dia-chi').then((r) => r.json()),
-            fetch('/api/ho-so/tuy-chon-giao-hang').then((r) => r.json()),
-            fetch('/api/ho-so/voucher').then((r) => (r.ok ? r.json() : [])),
-            fetch('/api/ho-so/diem').then((r) => (r.ok ? r.json() : pointSummary))
-        ]);
+        const json = (r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))));
+        try {
+            [items, addresses, options, wallets, pointSummary] = await Promise.all([
+                fetch('/api/gio-hang').then(json).then((gio) => gio.dong),
+                fetch('/api/ho-so/dia-chi').then(json),
+                fetch('/api/ho-so/tuy-chon-giao-hang').then(json),
+                fetch('/api/ho-so/voucher').then((r) => (r.ok ? r.json() : [])),
+                fetch('/api/ho-so/diem').then((r) => (r.ok ? r.json() : pointSummary))
+            ]);
+        } catch {
+            $('#placeOrder').disabled = true;
+            return toast('Không tải được giỏ hàng hoặc địa chỉ. Vui lòng tải lại trang.', 'error');
+        }
         selectedAddress = (addresses.find((a) => a.mac_dinh) || addresses[0] || {}).id ?? null;
         drawAddresses();
         drawVouchers();
@@ -189,6 +195,7 @@
     });
 
     // Vừa bấm "Mua lại": báo các món không thêm được vào giỏ (don-hang.js để câu báo trong sessionStorage).
+    // shortcut: giống DH.thumb và DH.baoMuaLai nhưng chép lại, vì ho-so.test.js nạp file này mà không nạp don-hang-ui.js.
     const baoMuaLai = sessionStorage.getItem('ff_mua_lai_bao');
     if (baoMuaLai) {
         sessionStorage.removeItem('ff_mua_lai_bao');

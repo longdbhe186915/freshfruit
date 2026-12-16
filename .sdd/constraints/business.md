@@ -41,7 +41,7 @@
 
 ## Thanh toán
 
-- Thanh toán online qua VNPay (2.1.0, sandbox khi dev). Mỗi lần thanh toán là một dòng `payment_transactions` với `gateway_code` = `vnpay`. Kết quả từ IPN và ReturnUrl phải đúng chữ ký HMAC-SHA512 và đúng số tiền rồi mới qua hàm xử lý kết quả; trang kết quả chỉ đọc trạng thái. Mã TMN và HashSecret chỉ để ở biến môi trường hoặc `application-local.yml`. Nút "Giả lập thanh toán thất bại" chỉ dùng khi dev (`freshfruit.vnpay.gia-lap-that-bai`). *(sửa 15/12, Long: chờ nhóm đồng ý)*
+- Thanh toán online qua VNPay (2.1.0, sandbox khi dev). Mỗi lần thanh toán là một dòng `payment_transactions` với `gateway_code` = `vnpay`. Kết quả từ IPN và ReturnUrl phải đúng chữ ký HMAC-SHA512 và đúng số tiền rồi mới qua hàm xử lý kết quả; trang kết quả chỉ đọc trạng thái. Mã TMN và HashSecret chỉ để ở biến môi trường hoặc `application-local.yml`. *(sửa 15/12, Long: chờ nhóm đồng ý)*
 - COD không có dòng `payment_transactions`; trạng thái tiền nằm ở `orders.payment_status_code`.
 - Ngoại lệ (`txn_exception`) dùng: `late_payment`, `paid_after_cancel`. `amount_mismatch` có trong DB nhưng không dùng (cổng giả lập trả đúng số tiền giao dịch). Hàm xử lý kết quả ghi ngoại lệ và không mở lại đơn. Màn Shop Owner xử lý ngoại lệ: làm nếu còn thời gian.
 

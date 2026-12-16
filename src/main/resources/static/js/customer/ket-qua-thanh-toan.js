@@ -3,14 +3,13 @@
  * Kết quả thanh toán (templates/customer/payment/ket-qua-thanh-toan.html). Chỉ đọc, không ghi DB.
  * LUỒNG:
  *   tải trang      -> GET /api/thanh-toan/ket-qua?ma=  nhận {trang_thai_gd, ngoai_le, so_tien, don_hang_id, ma_don,
- *                     trang_thai_don, thanh_toan, han, co_the_tra_lai}
+ *                     trang_thai_don, thanh_toan, han, han_thanh_toan (ISO), co_the_tra_lai}
  *   thanh toán lại -> POST /api/thanh-toan/tao-link {don_hang_id}, nhận {url} rồi chuyển sang trang thanh toán VNPay (/thanh-toan/vnpay?ma=).
  *   xem chi tiết   -> nút "Xem chi tiết đơn hàng" mở /don-hang-cua-toi/{id}; khách không bắt buộc thanh toán lại.
  */
 (() => {
     const root = $('#resultRoot');
     const ma = new URLSearchParams(location.search).get('ma');
-    const fmtHan = (s) => (s ? `${s.slice(11, 16)} ngày ${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '');
 
     // Một trạng thái -> [tiêu đề, loại notice, câu báo].
     function state(r) {
@@ -24,7 +23,7 @@
             return ['Thanh toán thành công', 'info', `Cửa hàng đã nhận ${money(r.so_tien)} cho đơn ${esc(r.ma_don)}. Đơn đang chờ cửa hàng xác nhận.`];
         }
         if (r.co_the_tra_lai) {
-            return ['Chưa thanh toán thành công', 'warning', `Vui lòng thanh toán lại trước ${esc(fmtHan(r.han))}.`];
+            return ['Chưa thanh toán thành công', 'warning', `Vui lòng thanh toán lại trước ${esc(DH.hanVn(r.han_thanh_toan))}.`];
         }
         return ['Đơn không còn chờ thanh toán', 'danger', `Đơn ${esc(r.ma_don)} đã hết hạn thanh toán hoặc đã hủy.`];
     }

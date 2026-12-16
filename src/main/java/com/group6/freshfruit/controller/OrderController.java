@@ -40,10 +40,9 @@ class OrderController {
         return Map.of("id", service.place(form, user.getName()));
     }
 
-    /** `gomDonGuest=true` thì thêm đơn giao tới SĐT của khách dù thuộc người khác, cờ `don_guest`. */
     @GetMapping("/api/don-hang")
-    Object mine(@RequestParam(value = "gomDonGuest", defaultValue = "false") boolean gomDonGuest, Principal user) {
-        return service.lichSuMua(user.getName(), gomDonGuest);
+    Object mine(Principal user) {
+        return service.lichSuMua(user.getName());
     }
 
     @GetMapping("/api/don-hang/{id}")

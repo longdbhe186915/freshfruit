@@ -32,12 +32,7 @@
     const payButton = (o, size = 'btn-sm', text = 'Thanh toán lại') => (conHan(o)
         ? `<button class="btn btn-primary ${size}" type="button" data-pay="${o.id}" data-han="${esc(o.han_thanh_toan)}">${text}</button>` : '');
     // Hạn thanh toán theo giờ Việt Nam: "23:21 ngày 15/12/2026".
-    const hanVn = (iso) => {
-        const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit',
-            day: '2-digit', month: '2-digit', year: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
-        return `${p.hour}:${p.minute} ngày ${p.day}/${p.month}/${p.year}`;
-    };
-    const payNote = (o) => (conHan(o) ? `Vui lòng thanh toán lại trước ${hanVn(o.han_thanh_toan)}.` : '');
+    const payNote = (o) => (conHan(o) ? `Vui lòng thanh toán lại trước ${DH.hanVn(o.han_thanh_toan)}.` : '');
     const tick = () => {
         let expired = false;
         document.querySelectorAll('[data-han]').forEach((b) => {
@@ -122,14 +117,13 @@
         },
 
         // Danh sách đơn của khách, lọc theo mã và trạng thái ở trình duyệt.
-        // gomDonGuest=true: server trả thêm đơn giao tới SĐT của khách dù thuộc người khác (cờ don_guest).
         async 'ord-my-orders'() {
             const empty = $('#myOrdersEmpty');
             let orders = [];
             let current = '';
             const load = async () => {
                 try {
-                    orders = await get('/api/don-hang?gomDonGuest=true');
+                    orders = await get('/api/don-hang');
                 } catch {
                     $('#myOrdersEmptyText').textContent = 'Không tải được danh sách đơn hàng. Vui lòng tải lại trang.';
                     empty.hidden = false;
@@ -154,16 +148,15 @@
                 empty.hidden = rows.length > 0;
                 $('#myOrdersList').innerHTML = rows.map((o) => `<article class="ord-order">
                     <div class="ord-order-head">
-                        <div><a class="ord-order-code" ${o.don_guest ? '' : `href="/don-hang-cua-toi/${o.id}"`}>${esc(o.ma)}</a>
+                        <div><a class="ord-order-code" href="/don-hang-cua-toi/${o.id}">${esc(o.ma)}</a>
                         <span class="small muted">${when(o.ngay_dat)}${o.phuong_thuc ? ' · ' + esc(PAY_METHOD[o.phuong_thuc] || o.phuong_thuc) : ''}</span></div>
                         ${statusBadge(o.trang_thai)}
                     </div>
-                    ${o.don_guest ? '<p class="small muted"><span class="ord-tag">Đơn khách vãng lai</span> đặt cùng số điện thoại của bạn</p>' : ''}
                     ${o.mon ? `<p class="ord-order-items" title="${esc(o.mon)}">${esc(o.mon)}</p>` : ''}
                     ${reasonOf(o) ? `<p class="ord-order-reason">${esc(reasonOf(o))}</p>` : ''}
-                    ${!o.don_guest && payNote(o) ? `<p class="ord-order-pay">${payNote(o)}</p>` : ''}
+                    ${payNote(o) ? `<p class="ord-order-pay">${payNote(o)}</p>` : ''}
                     <div class="ord-order-foot"><span class="small muted">Tổng tiền <strong class="ord-money">${money(o.tong_tien)}</strong></span>
-                    ${o.don_guest ? '' : `<div class="ord-actions">${payButton(o)}${buyAgainButton(o)}<a class="btn btn-ghost btn-sm" href="/don-hang-cua-toi/${o.id}">Chi tiết</a></div>`}</div>
+                    <div class="ord-actions">${payButton(o)}${buyAgainButton(o)}<a class="btn btn-ghost btn-sm" href="/don-hang-cua-toi/${o.id}">Chi tiết</a></div></div>
                 </article>`).join('');
                 tick();
             };

@@ -105,7 +105,7 @@ public class OrderService {
         long userId = user(email);
         var items = cart.items(userId);
         if (items.isEmpty()) throw ApiException.conflict(null, "Giỏ hàng đang trống.");
-        var zone = zoneOf(form.dia_chi_id(), userId);
+        var zone = zoneOf(address(form.dia_chi_id(), userId));
         BigDecimal subtotal = subtotal(items);
         return tinhTien(userId, items, subtotal, phiShip(zone, subtotal, userId), form.voucher_id(),
                 form.diem_su_dung() == null ? 0 : form.diem_su_dung());
@@ -115,18 +115,17 @@ public class OrderService {
     public long place(PlaceOrderRequest form, String email) {
         long userId = user(email);
         var existing = orders.byIdempotencyKey(userId, form.khoa_chong_trung());
-        if (existing.isPresent()) return ((Number) existing.get().get("id")).longValue();
-        if (form.voucher_id() != null) {
-            vouchers.khoaChoDatHang(form.voucher_id());
+        if (existing.isEmpty() && form.voucher_id() != null) {
+            vouchers.khoaChoDatHang(form.voucher_id()); // khóa rồi đọc lại: hai lần gửi cùng lúc chỉ một lần tạo đơn
             existing = orders.byIdempotencyKey(userId, form.khoa_chong_trung());
-            if (existing.isPresent()) return ((Number) existing.get().get("id")).longValue();
         }
+        if (existing.isPresent()) return ((Number) existing.get().get("id")).longValue();
 
         var items = cart.items(userId);
         if (items.isEmpty()) throw ApiException.conflict(null, "Giỏ hàng đang trống.");
-        var address = addresses.find(userId, form.dia_chi_id()).orElseThrow(() -> ApiException.invalid("dia_chi_id", "Địa chỉ không tồn tại."));
+        var address = address(form.dia_chi_id(), userId);
         long zoneId = ((Number) address.get("vung_id")).longValue();
-        var zone = addresses.zone(zoneId).orElseThrow(() -> ApiException.conflict("dia_chi_id", "Vùng giao của địa chỉ đã đóng."));
+        var zone = zoneOf(address);
 
         // Tính tiền hàng từ giá hiện hành và kiểm từng dòng còn bán, đủ tồn; phí ship theo giỏ lúc đặt.
         BigDecimal subtotal = subtotal(items);
@@ -178,43 +177,16 @@ public class OrderService {
                 "Khách hàng vừa đặt đơn " + orderNo + ", đang chờ xác nhận.", orderPayload(orderId));
     }
 
-    @Transactional(readOnly = true)
-    public List<Map<String, Object>> mine(String email) {
-        return orders.list(user(email), null);
-    }
-
-    /** Cột duy nhất được trả cho dòng `don_guest` (đơn không thuộc người đang đăng nhập). */
-    static final List<String> COT_DON_GUEST = List.of("ma", "ngay_dat", "ngay_giao", "tong_tien", "trang_thai");
-
-    /**
-     * Lịch sử mua hàng. `gomDonGuest` = true thì thêm các đơn giao tới SĐT của khách dù thuộc người khác,
-     * gắn cờ `don_guest` = true; các dòng đó chỉ có COT_DON_GUEST. Chỉ đọc, không đổi chủ đơn (orders.user_id NOT NULL).
-     */
-    public List<Map<String, Object>> lichSuMua(String email, boolean gomDonGuest) {
+    /** Lịch sử mua hàng: chỉ đơn của chính tài khoản, mỗi dòng kèm `mon` và hạn thanh toán ISO. */
+    public List<Map<String, Object>> lichSuMua(String email) {
         long userId = user(email);
         huyDonQuaHanCua(userId);
         var mon = orders.tomTatMon(userId);
-        String phone = gomDonGuest ? people.phoneOf(userId).orElse("") : "";
-        if (phone.isBlank()) return orders.list(userId, null).stream().map(row -> voiMon(voiHanIso(row), mon)).toList();
-        return orders.lichSuMuaGomGuest(userId, phone).stream()
-                .map(row -> {
-                    if (((Number) row.get("don_guest")).intValue() != 1) {
-                        var copy = voiMon(voiHanIso(row), mon);
-                        copy.put("don_guest", false);
-                        return copy;
-                    }
-                    // Đơn của tài khoản khác giao tới SĐT này: không lộ tên, SĐT, id người đặt hay địa chỉ.
-                    var guest = new LinkedHashMap<String, Object>();
-                    for (String key : COT_DON_GUEST) guest.put(key, row.get(key));
-                    guest.put("don_guest", true);
-                    return (Map<String, Object>) guest;
-                })
-                .toList();
+        return orders.list(userId, null).stream().map(row -> voiMon(voiHanIso(row), mon)).toList();
     }
 
     public Map<String, Object> detailForCustomer(long id, String email) {
-        long userId = user(email);
-        if (!orders.ownerOf(id).filter(o -> o == userId).isPresent()) throw ApiException.notFound("Không có đơn này.");
+        long userId = chuDon(id, email);
         huyDonQuaHanCua(userId);
         return detail(id);
     }
@@ -230,8 +202,7 @@ public class OrderService {
 
     /** Khách hủy khi đơn chưa được duyệt. Hoàn điểm đã dùng trong cùng transaction với việc nhả hàng. */
     public void cancel(long id, String reason, String email) {
-        long userId = user(email);
-        if (!orders.ownerOf(id).filter(o -> o == userId).isPresent()) throw ApiException.notFound("Không có đơn này.");
+        long userId = chuDon(id, email);
         String from = orders.status(id).orElseThrow();
         if (!from.equals("pending_payment") && !from.equals("pending_confirm")) throw ApiException.conflict(null, "Đơn đã được duyệt, không hủy được.");
         String lyDo = blank(reason) ? "Khách hủy đơn" : reason.trim();
@@ -257,8 +228,7 @@ public class OrderService {
      */
     @Transactional
     public Map<String, Object> muaLai(long id, String email) {
-        long userId = user(email);
-        if (!orders.ownerOf(id).filter(o -> o == userId).isPresent()) throw ApiException.notFound("Không có đơn này.");
+        long userId = chuDon(id, email);
         String status = orders.status(id).orElseThrow(() -> ApiException.notFound("Không có đơn này."));
         if (!MUA_LAI_DUOC.contains(status)) throw ApiException.conflict(null, "Chỉ mua lại được đơn đã hủy hoặc đã nhận hàng.");
         long cartId = cart.cartId(userId);
@@ -329,8 +299,7 @@ public class OrderService {
 
     /** Khách xác nhận đã nhận hàng: đơn giao xong thì hoàn tất và được cộng điểm. */
     public void confirmReceived(long id, String email) {
-        long userId = user(email);
-        if (!orders.ownerOf(id).filter(o -> o == userId).isPresent()) throw ApiException.notFound("Không có đơn này.");
+        long userId = chuDon(id, email);
         // Đang ở delivered (hoặc đã completed do job tự hoàn tất): chuyển tiếp rồi mới tích điểm.
         String from = orders.status(id).orElseThrow(() -> ApiException.notFound("Không có đơn này."));
         if ("delivered".equals(from)) {
@@ -364,16 +333,16 @@ public class OrderService {
         return order;
     }
 
-    /**
-     * `han_thanh_toan` (cột UTC) đổi sang chuỗi ISO có múi giờ (`...Z`) để trình duyệt đếm ngược đúng ở mọi máy.
-     * null với đơn COD.
-     */
     /** Thêm `mon` ("Táo × 2, Cam × 1") để danh sách đơn hiện món mà không phải mở chi tiết. */
     private static Map<String, Object> voiMon(Map<String, Object> row, Map<Long, String> mon) {
         row.put("mon", mon.get(((Number) row.get("id")).longValue()));
         return row;
     }
 
+    /**
+     * `han_thanh_toan` (cột UTC) đổi sang chuỗi ISO có múi giờ (`...Z`) để trình duyệt tính đúng giờ Việt Nam ở mọi máy.
+     * null với đơn COD.
+     */
     static Map<String, Object> voiHanIso(Map<String, Object> row) {
         var out = new LinkedHashMap<>(row);
         out.put("han_thanh_toan", hanIso((LocalDateTime) row.get("han_thanh_toan")));
@@ -503,15 +472,19 @@ public class OrderService {
         BigDecimal sum = BigDecimal.ZERO;
         for (var item : items) {
             if (!Boolean.TRUE.equals(toBool(item.get("con_ban")))) throw ApiException.conflict(null, item.get("ten") + " đã ngừng bán, hãy xóa khỏi giỏ.");
-            sum = sum.add(((BigDecimal) item.get("gia_hien_tai")).multiply(BigDecimal.valueOf(((Number) item.get("so_luong")).longValue())));
+            sum = sum.add(lineTotal(item));
         }
         return sum;
     }
 
-    /** Vùng giao của địa chỉ đã chọn; phí ship miễn khi đạt ngưỡng của vùng. */
-    private Map<String, Object> zoneOf(Long diaChiId, long userId) {
+    /** Địa chỉ đã chọn của chính khách. */
+    private Map<String, Object> address(Long diaChiId, long userId) {
         if (diaChiId == null) throw ApiException.invalid("dia_chi_id", "Chọn địa chỉ giao hàng.");
-        var address = addresses.find(userId, diaChiId).orElseThrow(() -> ApiException.invalid("dia_chi_id", "Địa chỉ không tồn tại."));
+        return addresses.find(userId, diaChiId).orElseThrow(() -> ApiException.invalid("dia_chi_id", "Địa chỉ không tồn tại."));
+    }
+
+    /** Vùng giao của địa chỉ; vùng đã đóng thì báo ở ô địa chỉ. */
+    private Map<String, Object> zoneOf(Map<String, Object> address) {
         long zoneId = ((Number) address.get("vung_id")).longValue();
         return addresses.zone(zoneId).orElseThrow(() -> ApiException.conflict("dia_chi_id", "Vùng giao của địa chỉ đã đóng."));
     }
@@ -615,5 +588,12 @@ public class OrderService {
 
     private long user(String email) {
         return people.userId(email).orElseThrow(() -> ApiException.invalid(null, "Không xác định được người dùng."));
+    }
+
+    /** Id của khách nếu đơn là của khách; đơn người khác thì coi như không có (404). */
+    private long chuDon(long id, String email) {
+        long userId = user(email);
+        if (!orders.ownerOf(id).filter(o -> o == userId).isPresent()) throw ApiException.notFound("Không có đơn này.");
+        return userId;
     }
 }

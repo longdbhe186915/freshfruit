@@ -26,6 +26,25 @@ const DH = (() => {
         return 'Theo dõi trạng thái và lịch sử trong chi tiết đơn hàng.';
     };
 
+    // Hạn thanh toán ISO UTC -> "HH:mm ngày dd/MM/yyyy" giờ Việt Nam; không có hạn thì chuỗi rỗng.
+    const hanVn = (iso) => {
+        if (!iso) return '';
+        const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit',
+            day: '2-digit', month: '2-digit', year: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+        return `${p.hour}:${p.minute} ngày ${p.day}/${p.month}/${p.year}`;
+    };
+
+    // Ảnh dòng hàng trong khung cố định: chưa có ảnh hoặc ảnh lỗi thì khung vẫn giữ chỗ và hiện chữ cái đầu.
+    const thumb = (l, cls = '') => `<span class="ord-thumb${cls ? ` ${cls}` : ''}" aria-hidden="true">${esc((l.ten || '?').trim().charAt(0).toUpperCase())}${l.anh ? `<img src="${esc(l.anh)}" alt="">` : ''}</span>`;
+
+    // Vừa bấm "Mua lại" (customer/don-hang.js để câu báo món không thêm được trong sessionStorage): hiện bằng toast rồi xóa.
+    const baoMuaLai = () => {
+        const bao = sessionStorage.getItem('ff_mua_lai_bao');
+        if (!bao) return;
+        sessionStorage.removeItem('ff_mua_lai_bao');
+        toast(bao, 'error');
+    };
+
     const payBadge = (s) => `<span class="badge badge-${(PAY_STATUS[s] || ['', ''])[1]}">${esc((PAY_STATUS[s] || [s])[0])}</span>`;
 
     const summary = (o) => `<div class="summary-list">
@@ -48,5 +67,5 @@ const DH = (() => {
     const timeline = (o) => `<ul class="timeline">${[...o.lich_su].reverse().map((h) => `<li><strong>${esc((STATUS[h.trang_thai] || {}).label || h.trang_thai)}</strong>
         <span class="when">${when(h.thoi_diem)} · ${esc(h.nguoi_doi || 'Hệ thống')}</span>${h.ly_do ? `<div class="small">Lý do: ${esc(h.ly_do)}</div>` : ''}</li>`).join('')}</ul>`;
 
-    return { when, nextStep, payBadge, summary, itemsTable, delivery, timeline };
+    return { when, hanVn, thumb, baoMuaLai, nextStep, payBadge, summary, itemsTable, delivery, timeline };
 })();

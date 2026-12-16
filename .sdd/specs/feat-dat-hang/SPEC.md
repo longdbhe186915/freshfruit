@@ -46,7 +46,6 @@ Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đ
 - WHEN VNPay gọi IPN (`GET /api/thanh-toan/vnpay-ipn`) hoặc đưa khách về ReturnUrl (`GET /thanh-toan/vnpay-tra-ve`) THE SYSTEM SHALL kiểm chữ ký, mã giao dịch, số tiền rồi qua cùng hàm xử lý kết quả. IPN trả `RspCode` theo VNPay (`97` sai chữ ký, `01` không thấy, `04` sai tiền, `02` đã xử lý, `00` xong, `99` lỗi).
 - WHEN VNPay báo thành công (`vnp_ResponseCode` = `00` và `vnp_TransactionStatus` = `00`) THE SYSTEM SHALL: giao dịch `success`, đơn `pending_payment → pending_confirm`, `payment_status` = `paid`.
 - WHEN VNPay báo thất bại THE SYSTEM SHALL đặt giao dịch `failed`, đơn giữ nguyên chờ tới hạn; khách tạo link mới bằng nút "Tiếp tục thanh toán" khi còn hạn.
-- WHILE `freshfruit.vnpay.gia-lap-that-bai` = true (mặc định khi dev) THE SYSTEM SHALL hiện nút "Giả lập thanh toán thất bại" để thử trả lại và hết hạn. Nút chỉ báo thất bại, không báo thành công. Tắt khi chạy thật.
 - IF thanh toán thành công tới khi đơn đã hủy hoặc quá hạn THEN THE SYSTEM SHALL ghi giao dịch `success` với `exception_code` = `paid_after_cancel` (đơn đã hủy) hoặc `late_payment` (quá hạn), không mở lại đơn.
 - WHEN cùng một kết quả được báo lại THE SYSTEM SHALL không xử lý lần hai.
 - THE SYSTEM SHALL cho trang kết quả chỉ đọc trạng thái, không ghi DB.
@@ -59,7 +58,7 @@ Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đ
 ### 2.7 Đơn của tôi và duyệt đơn
 - WHEN khách mở "Đơn của tôi" THE SYSTEM SHALL liệt kê đơn của khách (mới nhất trước), mỗi dòng có mã đơn, ngày đặt, các món (`mon`), tổng tiền, phương thức thanh toán, badge trạng thái, lý do khi đã hủy; lọc theo trạng thái (chỉ hiện trạng thái khách đang có đơn, kèm số đơn) và tìm theo mã đơn ở trình duyệt, không phân trang.
 - WHEN khách bấm "Mua lại" ở đơn `cancelled`, `rejected`, `delivery_failed`, `delivered` hoặc `completed` THE SYSTEM SHALL cho các món của đơn vào giỏ tài khoản theo giá hiện tại (cộng dồn, tối đa 99, không quá tồn khả dụng), bỏ qua món ngừng bán hoặc hết hàng và báo khách, rồi mở thẳng trang thanh toán; nếu giỏ còn dòng ngừng bán, vượt tồn hay cần hỏi gộp giỏ thì mở trang giỏ để khách sửa trước (`POST /api/don-hang/{id}/mua-lai`). Đơn đang xử lý trả 409.
-- WHEN danh sách gồm cả đơn của tài khoản khác giao tới SĐT của khách (`gomDonGuest=true`) THE SYSTEM SHALL chỉ trả `ma`, `ngay_dat`, `ngay_giao`, `tong_tien`, `trang_thai` và cờ `don_guest` cho các dòng đó; không trả tên, SĐT, `user_id`, địa chỉ của người đặt; không cho mở chi tiết.
+- Danh sách Đơn hàng của tôi chỉ gồm đơn của chính tài khoản; không gom đơn của tài khoản khác theo SĐT (bỏ 16/12, Long).
 - WHEN khách mở chi tiết đơn THE SYSTEM SHALL hiện danh sách món (dòng combo kèm các món thành phần, không hiện ô SKU trống), tạm tính, phí ship, giảm voucher, giảm điểm, tổng, người nhận, địa chỉ, phương thức và trạng thái thanh toán, lịch sử trạng thái.
 - WHILE đơn online `pending_payment` còn hạn THE SYSTEM SHALL hiện nút "Tiếp tục thanh toán" kèm đếm ngược ở cả danh sách và chi tiết; hết hạn thì ẩn nút.
 - WHEN khách hủy đơn `pending_payment` hoặc `pending_confirm` THE SYSTEM SHALL chuyển `cancelled`, ghi lý do, nhả hàng, hoàn điểm. IF đơn đã `confirmed` trở đi THEN THE SYSTEM SHALL từ chối (HTTP 409).

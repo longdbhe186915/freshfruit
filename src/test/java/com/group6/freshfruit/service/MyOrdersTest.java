@@ -25,7 +25,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -52,7 +51,7 @@ class MyOrdersTest {
                 BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
     }
 
-    private static Map<String, Object> dong(long id, long userId, int donGuest) {
+    private static Map<String, Object> dong(long id, long userId) {
         Map<String, Object> r = new HashMap<>();
         r.put("id", id);
         r.put("user_id", userId);
@@ -64,47 +63,31 @@ class MyOrdersTest {
         r.put("khach", "Người đặt khác");
         r.put("sdt_khach", "0911111111");
         r.put("dia_chi", "1 Phố Thử");
-        r.put("don_guest", donGuest);
         return r;
     }
 
     @Test
-    void donGuestChiTraCotTomTat() {
-        when(people.phoneOf(7L)).thenReturn(Optional.of("0900000005"));
-        when(orders.lichSuMuaGomGuest(7L, "0900000005")).thenReturn(List.of(dong(1L, 7L, 0), dong(2L, 9L, 1)));
-
-        var rows = service.lichSuMua(EMAIL, true);
-
-        assertEquals(Set.of("ma", "ngay_dat", "ngay_giao", "tong_tien", "trang_thai", "don_guest"), rows.get(1).keySet());
-        assertEquals(true, rows.get(1).get("don_guest"));
-        assertEquals("DH-2", rows.get(1).get("ma"));
-        // Đơn của chính khách giữ đủ cột để mở chi tiết.
-        assertEquals(false, rows.get(0).get("don_guest"));
-        assertTrue(rows.get(0).containsKey("id") && rows.get(0).containsKey("dia_chi"));
-    }
-
-    @Test
     void hanThanhToanTraIsoUtcODanhSachVaChiTiet() {
-        var row = dong(1L, 7L, 0);
+        var row = dong(1L, 7L);
         row.put("han_thanh_toan", LocalDateTime.of(2026, 12, 15, 3, 20, 5)); // cột UTC
         when(orders.list(7L, null)).thenReturn(List.of(row));
         when(orders.ownerOf(1L)).thenReturn(Optional.of(7L));
         when(orders.find(1L)).thenReturn(Optional.of(row));
 
-        assertEquals("2026-12-15T03:20:05Z", service.lichSuMua(EMAIL, false).get(0).get("han_thanh_toan"));
+        assertEquals("2026-12-15T03:20:05Z", service.lichSuMua(EMAIL).get(0).get("han_thanh_toan"));
         assertEquals("2026-12-15T03:20:05Z", service.detailForCustomer(1L, EMAIL).get("han_thanh_toan"));
 
-        var cod = dong(2L, 7L, 0);
+        var cod = dong(2L, 7L);
         cod.put("han_thanh_toan", null);
         when(orders.list(7L, null)).thenReturn(List.of(cod));
-        assertEquals(null, service.lichSuMua(EMAIL, false).get(0).get("han_thanh_toan"), "đơn COD không có hạn");
+        assertEquals(null, service.lichSuMua(EMAIL).get(0).get("han_thanh_toan"), "đơn COD không có hạn");
     }
 
     @Test
     @SuppressWarnings("unchecked")
     void chiTietComboLietKeMonBenTrong() {
         when(orders.ownerOf(1L)).thenReturn(Optional.of(7L));
-        when(orders.find(1L)).thenReturn(Optional.of(dong(1L, 7L, 0)));
+        when(orders.find(1L)).thenReturn(Optional.of(dong(1L, 7L)));
         Map<String, Object> sku = new HashMap<>(Map.of("id", 10L, "sku", "CAM-1KG", "ten", "Cam", "so_luong", 1));
         Map<String, Object> combo = new HashMap<>(Map.of("id", 11L, "combo_id", 3L, "ten", "Combo sáng", "so_luong", 2));
         combo.put("sku", null);

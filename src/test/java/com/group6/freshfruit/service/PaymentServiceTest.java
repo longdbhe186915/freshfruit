@@ -64,11 +64,11 @@ class PaymentServiceTest {
         clock = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), com.group6.freshfruit.util.TimeUtil.VN);
         donHang = mock(OrderService.class);
         service = taoService(new CongVnpay("TESTTMN", BI_MAT, "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html",
-                "http://localhost:8080/thanh-toan/vnpay-tra-ve"), true);
+                "http://localhost:8080/thanh-toan/vnpay-tra-ve"));
     }
 
-    private PaymentService taoService(CongVnpay vnpay, boolean giaLapThatBai) {
-        return new PaymentService(repo, orders, people, clock, donHang, vnpay, giaLapThatBai);
+    private PaymentService taoService(CongVnpay vnpay) {
+        return new PaymentService(repo, orders, people, clock, donHang, vnpay);
     }
 
     private void don(long userId, String phuongThuc, String trangThai, LocalDateTime han) {
@@ -179,7 +179,7 @@ class PaymentServiceTest {
     @Test
     void urlVnpayTuChoiKhiChuaCauHinhHetHanHoacKhongPhaiCuaMinh() {
         giaoDich(7L, "created", "pending_payment");
-        var chuaCauHinh = taoService(new CongVnpay("", "", "https://x", "http://y"), true);
+        var chuaCauHinh = taoService(new CongVnpay("", "", "https://x", "http://y"));
         assertEquals(HttpStatus.CONFLICT, status(() -> chuaCauHinh.urlVnpay(MA, EMAIL, "1.1.1.1")));
         giaoDich(7L, "created", "pending_payment", NOW);
         assertEquals(HttpStatus.CONFLICT, status(() -> service.urlVnpay(MA, EMAIL, "1.1.1.1")), "đúng hạn là hết hạn");
@@ -308,9 +308,6 @@ class PaymentServiceTest {
         assertEquals("ket_qua", thanhCong.field());
         giaoDich(8L, "created", "pending_payment");
         assertEquals(HttpStatus.NOT_FOUND, status(() -> service.giaLap(MA, "that_bai", EMAIL)));
-        giaoDich(7L, "created", "pending_payment");
-        var tat = taoService(new CongVnpay("TESTTMN", BI_MAT, "https://x", "http://y"), false);
-        assertEquals(HttpStatus.NOT_FOUND, status(() -> tat.giaLap(MA, "that_bai", EMAIL)), "đã tắt giả lập");
         khongGhiGi();
     }
 

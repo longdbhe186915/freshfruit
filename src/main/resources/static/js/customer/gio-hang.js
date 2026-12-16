@@ -15,7 +15,9 @@
     const MAX_QTY = 99;
 
     async function load() {
-        const gio = await (await fetch('/api/gio-hang')).json();
+        const res = await fetch('/api/gio-hang').catch(() => null);
+        if (!res?.ok) return toast('Không tải được giỏ hàng. Vui lòng tải lại trang.', 'error');
+        const gio = await res.json();
         items = gio.dong;
         draw();
         updateCartBadge();
@@ -25,8 +27,7 @@
         }
     }
 
-    // Ảnh sản phẩm trong khung cố định: chưa có ảnh hoặc ảnh lỗi (demo/cua-hang.js ẩn ảnh lỗi) thì khung vẫn giữ chỗ và hiện chữ cái đầu.
-    const thumb = (l) => `<span class="ord-thumb cart-thumb" aria-hidden="true">${esc((l.ten || '?').trim().charAt(0).toUpperCase())}${l.anh ? `<img src="${esc(l.anh)}" alt="">` : ''}</span>`;
+    const thumb = (l) => DH.thumb(l, 'cart-thumb');
     const priceOf = (l) => Number(l.gia_hien_tai ?? l.gia_luc_them);
 
     // Mỗi dòng một hàng: ảnh, tên + quy cách + đơn giá, ô số lượng, thành tiền, nút xóa.
@@ -60,9 +61,8 @@
         // Cảnh báo giá đổi, hết hàng, ngừng bán so với lúc thêm.
         const warnings = [];
         for (const l of items) {
-            if (l.combo_id != null && !l.con_ban) warnings.push(`${l.ten} đã ngừng bán, hãy xóa khỏi giỏ.`);
+            if (!l.con_ban) warnings.push(`${l.ten} đã ngừng bán, hãy xóa khỏi giỏ.`);
             else if (l.combo_id != null && Number(l.ton_kha_dung) <= 0) warnings.push(`${l.ten} đã hết thành phần, hãy xóa khỏi giỏ.`);
-            else if (l.sku_id != null && !l.con_ban) warnings.push(`${l.ten} đã ngừng bán, hãy xóa khỏi giỏ.`);
             else if (l.so_luong > l.ton_kha_dung) warnings.push(`${l.ten} chỉ còn ${l.ton_kha_dung} trong kho, hãy giảm số lượng.`);
             else if (Number(l.gia_hien_tai) !== Number(l.gia_luc_them)) warnings.push(`${l.ten} đổi giá từ ${money(l.gia_luc_them)} thành ${money(l.gia_hien_tai)}.`);
         }
@@ -124,11 +124,6 @@
     });
     $('#acceptPrices').addEventListener('click', () => run(() => postJson('/api/gio-hang/chap-nhan-gia-moi')));
     $('#goCheckout').addEventListener('click', () => { location.href = '/thanh-toan'; });
-    // Vừa bấm "Mua lại" ở trang đơn hàng: báo các món không thêm được (don-hang.js để câu báo trong sessionStorage).
-    const baoMuaLai = sessionStorage.getItem('ff_mua_lai_bao');
-    if (baoMuaLai) {
-        sessionStorage.removeItem('ff_mua_lai_bao');
-        toast(baoMuaLai, 'error');
-    }
+    DH.baoMuaLai();
     load();
 })();

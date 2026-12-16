@@ -32,6 +32,16 @@ class ShopControllerTest {
     @MockitoBean StoreHoursService storeHours;
 
     @Test
+    void guestSeesAllDayOpenStatus() throws Exception {
+        when(storeHours.doc()).thenReturn(StoreHours.CA_NGAY);
+        when(products.storefront(null)).thenReturn(List.of());
+        mvc.perform(get("/api/trang-chu")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cua_hang.gio_mo").value("00:00"))
+                .andExpect(jsonPath("$.cua_hang.gio_dong").value("00:00"))
+                .andExpect(jsonPath("$.cua_hang.dang_mo").value(true));
+    }
+
+    @Test
     void guestCanLoadHomeSummaryWithStoreHoursCategoriesAndFeaturedProducts() throws Exception {
         var featured = new ShopProductDto(
                 1L, "Dâu tây", "Tươi", 2L, "Trái cây", "/images/dau.jpg",

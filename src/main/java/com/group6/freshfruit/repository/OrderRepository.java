@@ -54,18 +54,6 @@ public class OrderRepository {
                 .params(userId, userId, status, status).query().listOfRows();
     }
 
-    /**
-     * Đơn của khách cộng các đơn giao tới SĐT của khách nhưng thuộc người khác (đơn khách vãng lai).
-     * Chỉ đọc: schema bắt `orders.user_id` NOT NULL nên không gán lại chủ đơn (xem SPEC).
-     * Trả kèm `don_guest` = 1 cho đơn không phải của chính khách.
-     */
-    public List<Map<String, Object>> lichSuMuaGomGuest(long userId, String phone) {
-        // Khoảng trắng trước WHERE: HEADER kết thúc không có dấu cách (giống list()).
-        return jdbc.sql("SELECT h.*, (h.user_id <> ?) AS don_guest FROM (" + HEADER
-                        + " WHERE (o.user_id = ? OR (o.ship_to_phone = ? AND o.user_id <> ?))) h ORDER BY h.id DESC")
-                .params(userId, userId, phone, userId).query().listOfRows();
-    }
-
     /** Tóm tắt món của mọi đơn một khách, cho danh sách Đơn hàng của tôi: order_id -> "Táo × 2, Cam × 1". */
     public Map<Long, String> tomTatMon(long userId) {
         var out = new java.util.HashMap<Long, String>();
@@ -258,9 +246,9 @@ public class OrderRepository {
     public void insertDocLine(long docId, long lotId, long variantId, int delta, long orderId) {
         jdbc.sql("""
                 INSERT INTO stock_document_lines (document_id, lot_id, variant_id, quantity_delta, kg_delta, unit_cost_snapshot, unit_price_snapshot)
-                SELECT ?, lt.id, v.id, ?, 0, ROUND(COALESCE(lt.unit_cost_per_kg, 0) * v.quantity, 2),
+                SELECT ?, lt.id, v.id, ?, 0, ROUND(lt.unit_cost_per_kg * v.quantity * u.factor_to_kg, 2),
                        (SELECT oi.unit_price_snapshot FROM order_items oi WHERE oi.order_id = ? AND oi.variant_id = v.id LIMIT 1)
-                FROM lots lt, product_variants v WHERE lt.id = ? AND v.id = ?""")
+                FROM lots lt, product_variants v JOIN weight_units u ON u.id = v.weight_unit_id WHERE lt.id = ? AND v.id = ?""")
                 .params(docId, delta, orderId, lotId, variantId).update();
     }
 

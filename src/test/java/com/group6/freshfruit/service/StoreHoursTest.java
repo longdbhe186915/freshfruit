@@ -45,6 +45,16 @@ class StoreHoursTest {
     }
 
     @Test
+    void caNgayNhanDonCaTruocGioMoSauGioDongVaQuaNuaDemVn() {
+        var gio = StoreHours.tuChuoi("00:00", "00:00");
+        assertEquals(StoreHours.CA_NGAY, gio);
+        assertTrue(gio.caNgay());
+        for (int[] moc : new int[][] {{0, 0}, {6, 59}, {21, 0}, {21, 1}, {23, 59}}) {
+            assertTrue(gio.dangMo(luc(moc[0], moc[1])));
+        }
+    }
+
+    @Test
     void tuChuoiSaiBaoDungO() {
         assertEquals("gio_mo", assertThrows(ApiException.class, () -> StoreHours.tuChuoi("7:00", "21:00")).field());
         assertEquals("gio_mo", assertThrows(ApiException.class, () -> StoreHours.tuChuoi(null, "21:00")).field());

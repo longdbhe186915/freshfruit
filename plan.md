@@ -1,5 +1,9 @@
 # plan.md — Việc đang làm
 
+## Long: gộp develop lần 2 vào LongDB (16/12/2026)
+- [x] Nhận báo cáo doanh thu, đối soát giá vốn, sửa giá vốn `insertDocLine`, gợi ý tìm kiếm và nhãn 24/24 ở trang chủ, chân trang từ develop.
+- [x] Giữ quyết định của Long: không có màn cấu hình giờ bán, không kiểm tra đóng cửa khi đặt, không ngày giao. Xóa lại `StoreHoursController`, `DeliveryDate`, `cau-hinh-ban-hang.js` và test của chúng; test 24/24 trong `StoreHoursTest` chỉ còn phần đọc giờ.
+
 ## Long: gộp develop (tên tiếng Anh) vào LongDB (16/12/2026)
 - [x] Giữ tên lớp và cấu trúc mới của develop, mang thay đổi F4/F5 của Long sang: không chọn ngày giao, không đóng cửa, Mua lại, tự hủy đơn quá hạn thanh toán, VNPay, Hủy thanh toán trên trang thanh toán, nút "Xem chi tiết đơn hàng".
 - [x] Giữ phần mới của develop: tự đóng gói khi giữ tồn, `salesOfProduct`, form địa chỉ dùng chung `initAddressForm`, link "Khiếu nại đơn này", CSS chuyển sang `customer.css`.
@@ -11,6 +15,41 @@
 - [x] VNPay thật 2.1.0: `CongVnpay` (ký/kiểm HMAC-SHA512), `POST /api/thanh-toan/vnpay/{ma}`, IPN, ReturnUrl; trang thanh toán có "Hủy thanh toán", bỏ nút giả lập. Khóa để trong env/`application-local.yml`, không commit.
 - [x] Đơn hàng của tôi: nút Mua lại, chỉ lọc trạng thái đang có đơn, "Vui lòng thanh toán lại trước …" kèm nút "Thanh toán lại".
 - [x] Duyệt đơn: bỏ câu "Đơn cũ nhất…", lọc mặc định "Mọi trạng thái", chỉ hiện trạng thái có trên trang.
+## Gộp và đẩy code lên future/ngoc (16/12/2026)
+- [x] Lưu toàn bộ thay đổi nhận đơn 24/24, báo cáo doanh thu và đối soát giá vốn tại commit 90f5c1c. Gộp develop e223d99 (12 commit mới) vào future/ngoc; chỉ xung đột plan.md, giữ ghi nhận của cả hai phía. Có stash dự phòng trước khi gộp.
+- [x] Chốt bản gộp để đẩy lên future/ngoc: Maven verify loại nhóm DB qua 336 test Java, toàn bộ 68 test JS qua, không còn xung đột/diff lỗi. API thật báo cáo (lãi gộp 4.276.850đ), trang chủ 24/24, phân trang điểm thưởng và combo công khai đều qua. Giữ stash dự phòng; chưa kiểm thủ công toàn bộ giao diện hoặc chạy lại toàn bộ nhóm DB sau gộp.
+
+## Đối soát giá vốn để báo cáo phản ánh đúng số tiền (16/12/2026)
+- [x] Theo yêu cầu làm rõ của người dùng: sửa số liệu báo cáo, giữ nguyên chứng từ và trigger DB. Đã xác minh cả 32 dòng sai x1000 đều có phiếu packing trước đó cùng lô/SKU ghi giá vốn chuẩn.
+- [x] StockCostReconciliation chỉ quy đổi khi khớp lỗi g/kg và có phiếu packing gốc làm bằng chứng; API công khai giá gốc/giá đối soát, vẫn cảnh báo sai lệch không xác minh được. Đồng bộ giá vốn bán, nhận hoàn và đang giao. Ghi chú đối soát thu gọn trong details, bỏ tên bảng kỹ thuật trên giao diện.
+- [x] API thật kỳ 10–16/12/2026: doanh thu thuần 6.800.000đ, giá vốn 2.460.150đ, tổn thất 63.000đ, lãi gộp 4.276.850đ; nhập hoàn đạt 105.000đ, đang giao 1.057.700đ. 11 dòng issue trong báo cáo được đối soát; không còn cảnh báo giá vốn chưa xác minh. Chi tiết theo ngày/sản phẩm khớp tổng.
+- [x] Maven verify loại nhóm DB: 333 test Java qua; nhóm tập trung 25 test qua gồm 4 test DB (đối soát chỉ đọc và luồng nghiệp vụ rollback), 64 test JS qua. Đối chiếu bản sao xác nhận cả 32 dòng gốc và định nghĩa trigger không thay đổi. Chưa kiểm trực quan toàn bộ giao diện; chưa commit/push.
+
+## Sửa dữ liệu giá vốn lịch sử theo yêu cầu (16/12/2026)
+- [x] Đối chiếu đúng DB railway/shop 1: 32 dòng sai x1000 (11 issue, 17 reserve, 3 release, 1 return_in), chỉ xét đơn vị g/hệ số 0.001 và giá cũ khớp chính xác công thức lỗi. Không sửa số lượng hoặc trạng thái đơn.
+- [x] Công cụ bảo trì đã biên dịch và chạy --inspect thành công; giữ riêng tại C:/Users/Admin/.codex/RepairLegacyStockCosts.java. Bản sao đầy đủ 32 dòng và định nghĩa trigger tại C:/Users/Admin/.codex/revenue-data-backups/stock-cost-20261216-004841-821. Chưa chạy --apply, DB chưa thay đổi.
+- [x] Người dùng làm rõ cần số liệu báo cáo hợp lý: chuyển sang đối soát có phiếu packing gốc làm bằng chứng, giữ nguyên trg_stock_document_lines_bu và dữ liệu lịch sử. Không tiếp tục phương án tạm gỡ trigger.
+
+## Báo cáo doanh thu và lãi/lỗ gộp `/shop-owner/doanh-thu` (16/12/2026)
+- [x] Rà soát & sửa nguồn giá vốn: sửa `OrderRepository.insertDocLine()` để nhân thêm `weight_units.factor_to_kg` (khớp `insertPackLine()` và `InventoryService.perUnit()`) và bỏ `COALESCE(..., 0)` tránh mặc định thiếu giá vốn thành 0; rà soát dữ liệu cũ chỉ đọc (11 dòng `issue`, 17 `reserve`, 3 `release`, 1 `return_in` của SKU 500g bị lệch x1000 và 2 lô thu hoạch `unit_cost_per_kg IS NULL`, không tự sửa DB lịch sử).
+- [x] API báo cáo thật cho `SHOP_OWNER`: `RevenueReportController` (`GET /api/quan-tri/doanh-thu?tu=&den=`), `RevenueReportService`, `RevenueReportRepository`, `RevenueReportDto`; khóa quyền `hasRole("SHOP_OWNER")` trong `SecurityConfig` và khóa theo `shop_id` của tài khoản đang đăng nhập (`UserRepository.shopIdOf`).
+- [x] Quy tắc tính `BigDecimal` theo `Asia/Ho_Chi_Minh`: tách truy vấn đơn giao thành công lần đầu (`order_status_history`), dòng đơn/combo (`net_paid_snapshot`), phiếu xuất (`issue`), hoàn tiền (`order_refunds` `completed` vs `approved`, không cộng trùng `complaints`), nhận hoàn (`shipment_returns` / `return_in`), hao hụt/hủy kho (`loss` theo kg, `disposal` theo gói), loại trừ `reserve`/`release`/`packing`/`expiry_lock`; phân bổ hoàn theo `complaint_items` hoặc `Chưa phân bổ`; cảnh báo `"Chưa đủ dữ liệu giá vốn"` khi thiếu hoặc nghi sai; giữ truy vết đơn, lô, phiếu kho, phiếu hoàn và tách riêng khối dòng tiền + phí ship.
+- [x] Giao diện `/shop-owner/doanh-thu`: sửa `templates/shop-owner/report/doanh-thu.html` (chuyển fragment `scripts` vào trong `<body>`, giữ layout Shop Owner xanh) và viết `static/js/shop-owner/doanh-thu.js` + `static/css/admin/admin.css` (bộ lọc Hôm nay / 7 ngày / 30 ngày / Tùy chọn, 4 thẻ tổng, dòng tiền, phí ship tách riêng, ghi chú `"Chưa bao gồm chi phí vận hành và chi phí giao hàng thực tế"`, cảnh báo thiếu/nghi sai giá vốn, bảng theo ngày, theo sản phẩm/SKU/combo, bảng truy vết, trạng thái tải/rỗng/lỗi-thử lại).
+- [x] Cập nhật `docs/api/CRMS-API.md`, `docs/QUY-TAC-DOANH-THU.md` và kiểm tra đầy đủ: `mvn -o verify -DexcludedGroups=db` (333/333 test Java qua, gồm 14 test `RevenueReportCalculationTest` và 7 test `RevenueReportControllerTest`), tổ hợp 7 lớp DB (`StockCostSnapshotDbTest`, `RevenueReportDbTest`, `OrderFlowTest`, `OrderMultiLotTest`, `InventoryFlowTest`, `RefundFlowTest`, `HoanTienGiaLapDbTest`: 18/18 test DB rollback qua), `node --test src/test/js/*.test.*` (63/63 test JS qua), kiểm tra quy ước giao diện và `git diff --check` sạch; chưa kiểm tra trực quan trên trình duyệt; chưa commit/push.
+
+## Nhận đơn 24/24 theo yêu cầu (15/12/2026)
+- [x] Hỗ trợ cấu hình 00:00–00:00 là nhận đơn cả ngày; cập nhật kiểm tra server, lựa chọn 24/24 ở cấu hình chủ shop và nhãn trang chủ/footer. Không đổi schema.
+- [x] Giữ thời gian chuẩn bị, sức chứa ngày giao; chế độ cả ngày tính mốc giao hôm nay tới 22:00 (2 giờ trước hết ngày). Sau đó vẫn đặt đơn cho ngày khác đủ điều kiện.
+- [x] Đã lưu 00:00–00:00 trên DB dùng chung qua API chủ shop có CSRF, đọc lại đúng cấu hình; /api/trang-chu trả dang_mo=true, footer trả nhãn 24/24. Khách lấy được 8 ngày giao (7 ngày chọn được tại thời điểm kiểm tra). Không tạo đơn thử hoặc sửa đơn có sẵn.
+- [x] Kiểm thử giờ Việt Nam qua nửa đêm, quyền/CSRF, mốc giao trong ngày và UI cấu hình. 312 test Java không dùng DB và 61 test JS qua; chưa kiểm thủ công bằng trình duyệt hoặc chạy toàn bộ nhóm test DB; chưa commit/push.
+
+## Áp dụng migration ảnh combo trên DB dùng chung (15/12/2026)
+- [x] Người dùng yêu cầu sửa lỗi thiếu combos.image_url. Kiểm tra đúng DB railway: 4 combo, chưa có cột image_url.
+- [x] Chạy UpdateComboImage bằng java.exe với devtools restart tắt: APPLIED database=railway. Sau sửa vẫn 4 combo, cột varchar(500) NULL=YES; chạy lại trả ALREADY_APPLIED. SalesListRepositoryTest + ComboServiceTest: 11 test qua. API /api/combo/cong-khai (3 combo công khai) và /api/combo/{id} đều 200. Không sửa dữ liệu combo; chỉ cập nhật ghi nhận trong plan.md, chưa commit/push tài liệu. Chưa kiểm trực quan thao tác tải ảnh combo trên trình duyệt.
+
+## Sửa gợi ý tìm kiếm chính (16/12/2026, Hiếu)
+- [x] Dùng `#headerSearchResults` trong header, gợi ý tối đa 5 sản phẩm ngẫu nhiên khi ô trống và lọc từ ký tự đầu tiên, ưu tiên tên bắt đầu bằng từ khóa. Dùng lại danh sách từ `/api/san-pham`.
+- [x] Kiểm tra mở, gõ tiếng Việt, xóa, đóng và thử lại khi tải lỗi. 63 test JavaScript và 311 test Java qua (`mvn -o verify -DexcludedGroups=db`). Thử trên Chrome với header thật và dữ liệu mẫu, gõ `d` hiện Dâu tây, `da` thu hẹp kết quả, Xóa và Escape hoạt động.
 
 ## Gộp cập nhật voucher/tìm kiếm phát sinh trong lúc bàn giao (15/12/2026)
 - [x] Gộp develop 1ffbf12 (PR #28), giữ thiết kế header/hero/footer, tích hợp gợi ý tìm kiếm và voucher công khai. Toàn bộ JS: 59 test qua.
@@ -474,7 +513,7 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [ ] `DonHangService.cancel`: sửa điều kiện báo shop trong cancel (dòng Hiếu thêm), cần báo Hiếu trong PR. Chỉ báo shop khi hủy từ `pending_confirm`; đơn online chưa trả thì shop chưa từng được báo.
 
 ### 8. Đơn của tôi: không lộ dữ liệu đơn guest (15/12)
-- [ ] `DonHangService.lichSuMua`: dòng `don_guest` chỉ trả `ma, ngay_dat, ngay_giao, tong_tien, trang_thai, don_guest` (bỏ `khach`, `sdt_khach`, `user_id`, địa chỉ...).
+- [x] (16/12: bỏ hẳn gom đơn Guest, lịch sử mua chỉ có đơn của chính tài khoản) `DonHangService.lichSuMua`: dòng `don_guest` chỉ trả `ma, ngay_dat, ngay_giao, tong_tien, trang_thai, don_guest` (bỏ `khach`, `sdt_khach`, `user_id`, địa chỉ...).
 - [ ] Test Mockito `MyOrdersTest`: dòng guest chỉ có 6 khóa; xem, hủy, xác nhận đã nhận đơn người khác trả 404.
 
 ### 9. Chốt nghiệp vụ ngày giao, phí ship, FreshFruit Pay, đơn của tôi (15/12, chưa code)
@@ -546,3 +585,6 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [x] Hồ sơ khách hàng đã bỏ menu bên cạnh, chuyển Xóa vào hộp sửa có xác nhận và kiểm tra địa chỉ chi tiết ở cả giao diện và API. Đã rà luồng dùng chung với thanh toán. Maven verify qua 290 test ngoài nhóm DB, Node qua 13 test, gồm 3 test hồ sơ.
 - [x] Mở chi tiết combo từ trang chủ cho cả khách và người đã đăng nhập. Dùng chung form địa chỉ giữa hồ sơ và thanh toán, tự chọn địa chỉ mới và tính lại phí giao. Qua 291 test Java ngoài nhóm DB, 15 test JS và kiểm tra Chrome với dữ liệu mô phỏng.
 - [x] Merge origin/develop (3676ca8) vào Hieu, giữ route hai nhánh và ghép ảnh combo với tồn, hạn dùng. Maven verify qua 299 test ngoài nhóm DB và Node qua 50 test.
+
+## Gọn code F4/F5 (Ponytail, 16/12, Long)
+- [x] Bỏ gom đơn Guest ở Đơn hàng của tôi; bỏ cờ `gia-lap-that-bai` và endpoint `/api/thanh-toan/gia-lap/{ma}` (giữ `PaymentService.giaLap` cho test DB của nhóm); gộp hàm lặp ở `OrderService`; JS dùng chung ảnh dòng hàng, hạn thanh toán và câu báo Mua lại qua `DH`; giỏ và trang thanh toán báo lỗi khi tải dữ liệu thất bại. Logic và giao diện giữ nguyên.

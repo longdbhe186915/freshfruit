@@ -74,7 +74,7 @@ class OverdueCancelTest {
         when(orders.cancelOverdue(9L, BAY_GIO_UTC)).thenReturn(1);
         when(orders.ownerOf(9L)).thenReturn(Optional.of(7L));
 
-        service.lichSuMua("khach@x.vn", false);
+        service.lichSuMua("khach@x.vn");
 
         verify(orders).cancelOverdue(9L, BAY_GIO_UTC);
         verify(points).hoanDiemKhiHuy(9L);

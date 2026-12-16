@@ -29,7 +29,7 @@ public class CartRepository {
                       FROM lots lt
                       JOIN weight_units wu ON wu.id = V.weight_unit_id
                       LEFT JOIN v_stock_by_lot_variant s ON s.lot_id = lt.id AND s.variant_id = V.id
-                      WHERE lt.product_id = V.product_id AND lt.status_code = 'passed' AND lt.expires_on >= CURDATE()), 0)"""
+                      WHERE lt.product_id = V.product_id AND lt.status_code = 'passed' AND lt.sales_paused = 0 AND lt.expires_on >= CURDATE()), 0)"""
                 .replace("V.", v + ".");
     }
 

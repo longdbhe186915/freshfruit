@@ -33,28 +33,38 @@ public class VoucherService {
 
     private final VoucherRepository vouchers;
     private final UserRepository people;
+    private final RewardPointService points;
 
-    VoucherService(VoucherRepository vouchers, UserRepository people) {
+    VoucherService(VoucherRepository vouchers, UserRepository people, RewardPointService points) {
         this.vouchers = vouchers;
         this.people = people;
+        this.points = points;
     }
 
     /** Voucher công khai đang phát cho trang cửa hàng/sản phẩm và trang chủ voucher. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> dangPhat(long userId) {
-        return vouchers.congKhai(userId);
+        String tier = points.hangThanhVien(userId);
+        return vouchers.congKhai(userId).stream()
+                .filter(v -> !laBoiThuong(v) && apDungChoHang(v, tier))
+                .toList();
     }
 
     /** Như dangPhat nhưng cho khách chưa đăng nhập: không đánh dấu đã lưu. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> dangPhatCongKhai() {
-        return vouchers.congKhai(null);
+        return vouchers.congKhai(null).stream()
+                .filter(v -> !laBoiThuong(v) && moiHang(v))
+                .toList();
     }
 
     /** Inventory voucher cá nhân: đã lưu + voucher riêng được cấp. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> kho(long userId) {
-        return vouchers.khoCuaKhach(userId);
+        String tier = points.hangThanhVien(userId);
+        return vouchers.khoCuaKhach(userId).stream()
+                .filter(v -> laBoiThuong(v) || apDungChoHang(v, tier))
+                .toList();
     }
 
     /**
@@ -65,6 +75,7 @@ public class VoucherService {
     public void luu(long userId, long voucherId) {
         var voucher = vouchers.apDungDuoc(voucherId, userId)
                 .orElseThrow(() -> ApiException.notFound("Voucher không tồn tại hoặc đã hết hiệu lực."));
+        kiemHang(voucher, userId);
         if (!voucher.conLuot()) throw ApiException.conflict(null, "Voucher đã hết lượt.");
         vouchers.luu(userId, voucherId);
     }
@@ -88,6 +99,7 @@ public class VoucherService {
         if (voucherId == null) return null;
         var voucher = vouchers.apDungDuoc(voucherId, userId).orElseThrow(() ->
                 ApiException.invalid("voucher_id", "Voucher không tồn tại, đã hết hiệu lực hoặc không dành cho bạn."));
+        kiemHang(voucher, userId);
         if (!voucher.conLuot()) throw ApiException.conflict("voucher_id", "Voucher đã hết lượt sử dụng.");
         if (voucher.daDungCuaKhach() >= voucher.soLanToiDaMoiKhach()) {
             throw ApiException.conflict("voucher_id", "Bạn đã sử dụng voucher này đủ số lần cho phép.");
@@ -97,6 +109,45 @@ public class VoucherService {
                     "Đơn tối thiểu " + voucher.donToiThieu().setScale(0, RoundingMode.DOWN) + " đ mới dùng được mã này.");
         }
         return new VoucherDaKiem(voucher, tienGiam(voucher, tienHang));
+    }
+
+    private void kiemHang(VoucherApDung voucher, long userId) {
+        if (voucher.voucherBoiThuong()) {
+            if (voucher.nguoiNhanId() == null || voucher.nguoiNhanId() != userId) {
+                throw ApiException.invalid("voucher_id", "Voucher bồi thường không dành cho bạn.");
+            }
+            return;
+        }
+        if (!apDungChoHang(voucher.hangDuocDung(), points.hangThanhVien(userId))) {
+            throw ApiException.invalid("voucher_id", "Voucher không dành cho hạng thành viên hiện tại.");
+        }
+    }
+
+    private static boolean apDungChoHang(Map<String, Object> voucher, String tier) {
+        return apDungChoHang(danhSachHang(voucher), tier);
+    }
+
+    private static boolean apDungChoHang(List<String> eligibleTiers, String tier) {
+        return eligibleTiers.isEmpty() || eligibleTiers.size() == VoucherRepository.HANG_THANH_VIEN.size()
+                || eligibleTiers.contains(tier);
+    }
+
+    private static boolean moiHang(Map<String, Object> voucher) {
+        List<String> eligibleTiers = danhSachHang(voucher);
+        return eligibleTiers.isEmpty() || eligibleTiers.size() == VoucherRepository.HANG_THANH_VIEN.size();
+    }
+
+    private static List<String> danhSachHang(Map<String, Object> voucher) {
+        Object value = voucher.get("hang_duoc_dung");
+        if (value instanceof List<?> tiers && tiers.stream().allMatch(String.class::isInstance)) {
+            return tiers.stream().map(String.class::cast).toList();
+        }
+        throw new IllegalStateException("Thiếu danh sách hạng trong dữ liệu voucher.");
+    }
+
+    private static boolean laBoiThuong(Map<String, Object> voucher) {
+        Object value = voucher.get("voucher_boi_thuong");
+        return Boolean.TRUE.equals(value) || value instanceof Number number && number.intValue() != 0;
     }
 
     /** Tiền giảm của voucher, không vượt tiền hàng. */

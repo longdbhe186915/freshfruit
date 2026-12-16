@@ -1,55 +1,23 @@
 'use strict';
 /*
- * Màn lô hàng (shop-owner và staff dùng chung). Có ?id= thì là chi tiết, không thì là danh sách.
- * Danh sách: GET /api/quan-tri/san-pham (cho ô lọc sản phẩm) rồi GET /api/quan-tri/lo -> mảng lô -> tìm theo mã lô/sản phẩm/nhà cung cấp, lọc sản phẩm, nguồn, trạng thái, khoảng hạn dùng, phân trang bằng BO.list.
- * Chi tiết: GET /lo/{id}; chủ shop PATCH giá nhập; GET /lo/{id}/tem?sku_id= để in tem QR.
+ * Chi tiết một lô, mở từ màn tồn kho bằng ?id=. GET /lo/{id}; chủ shop PATCH giá nhập; GET /lo/{id}/tem?sku_id= để in tem QR.
  */
 (() => {
-    const base = BO.owner ? '/shop-owner/lo' : '/staff/lo';
+    const listUrl = BO.owner ? '/shop-owner/ton-kho' : '/staff/ton-kho';
     const id = BO.params().get('id');
     const source = (l) => l.nguon === 'thu_hoach' ? 'Thu hoạch' : 'Mua ngoài';
     const status = (l) => [
         l.dat ? BO.badge('Đạt', 'success') : BO.badge('Chưa đạt', 'info'),
         l.sap_het_han && BO.badge('Sắp hết hạn', 'warning'),
         l.can_huy && BO.badge('Cần hủy', 'danger'),
-        l.bi_khoa && BO.badge('Đã khóa', 'danger')
+        l.bi_khoa && BO.badge('Đã khóa', 'danger'),
+        l.tam_dung && BO.badge('Tạm dừng bán', 'warning')
     ].filter(Boolean).join(' ');
 
-    const has = (text, v) => String(text ?? '').toLowerCase().includes(v.trim().toLowerCase());
-
-    function listPage() {
-        BO.view(BO.app, () => BO.get('/api/quan-tri/san-pham'), (products) => {
-            const table = BO.list(BO.app, {
-                heads: ['Mã lô', 'Sản phẩm', 'Nguồn', 'Nhà cung cấp', 'Hạn dùng', 'Kg đạt', 'Đã đóng', 'Trạng thái', 'Thao tác'],
-                load: () => BO.get('/api/quan-tri/lo'),
-                empty: 'Không có lô phù hợp.',
-                filters: [
-                    { name: 'q', html: BO.search('q', 'Tìm theo mã lô, sản phẩm hoặc nhà cung cấp'), test: (l, q) => has(l.ma_lo, q) || has(l.ten_san_pham, q) || has(l.ten_nguon, q) },
-                    { name: 'san_pham', html: BO.filter('san_pham', 'Mọi sản phẩm', products.map((p) => [p.id, p.ten])), test: (l, id) => String(l.product_id) === id },
-                    { name: 'nguon', html: BO.filter('nguon', 'Mọi nguồn', [['thu_hoach', 'Thu hoạch'], ['mua_ngoai', 'Mua ngoài']]), test: (l, v) => l.nguon === v },
-                    { name: 'loc', html: BO.filter('loc', 'Mọi trạng thái', [['dat', 'Đã đạt'], ['sap_het_han', 'Sắp hết hạn'], ['can_huy', 'Cần hủy'], ['bi_khoa', 'Đã khóa']]), test: (l, v) => !!l[v] },
-                    { name: 'han_tu', html: '<input class="input cell-input" type="date" name="han_tu" aria-label="Hạn dùng từ ngày">', test: (l, v) => l.han_dung >= v },
-                    { name: 'han_den', html: '<input class="input cell-input" type="date" name="han_den" aria-label="Hạn dùng đến ngày">', test: (l, v) => l.han_dung <= v }
-                ],
-                row: (l) => `<tr><td>${esc(l.ma_lo)}</td><td>${esc(l.ten_san_pham)}</td><td>${source(l)}</td><td>${esc(l.ten_nguon)}</td><td>${BO.date(l.han_dung)}</td>
-                    <td>${l.kg_dat == null ? '' : BO.kg(l.kg_dat)}</td><td>${BO.kg(l.kg_da_dong)}</td><td>${status(l)}</td>
-                    <td class="cell-actions"><a class="btn btn-outline btn-sm" href="${base}?id=${esc(l.id)}">Chi tiết</a></td></tr>`
-            });
-            if (!BO.owner) return;
-            BO.actions.innerHTML = '<button class="btn btn-danger" type="button">Khóa lô hết hạn ngay</button>';
-            BO.actions.onclick = (e) => {
-                if (!e.target.closest('button')) return;
-                BO.confirm('Khóa lô hết hạn', 'Khóa mọi lô đã quá hạn ngay bây giờ? Tồn khả dụng của các lô này sẽ về 0.', 'Chạy khóa lô', async () => {
-                    const result = await BO.send('/api/quan-tri/tac-vu/khoa-lo-het-han', {});
-                    toast(`Đã khóa ${BO.num(result.so_lo_khoa)} lô.`);
-                    table.reload();
-                });
-            };
-        });
-    }
+    const canPause = (l) => BO.owner && l.dat && !l.bi_khoa;
 
     function detailPage() {
-        BO.actions.innerHTML = `<a class="btn btn-outline" href="${base}">Về danh sách</a>`;
+        BO.actions.innerHTML = `<a class="btn btn-outline" href="${listUrl}">Về tồn kho</a>`;
         const url = `/api/quan-tri/lo/${encodeURIComponent(id)}`;
         const row = (label, value) => `<div class="summary-row"><span class="muted">${label}</span><span>${value}</span></div>`;
         const load = () => BO.view(BO.app, () => BO.get(url), draw);
@@ -65,6 +33,9 @@
                     ${row('Sản phẩm', esc(l.ten_san_pham))}${row('Nguồn', `${source(l)}: ${esc(l.ten_nguon)}`)}
                     ${row('Ngày thu hoạch', BO.date(l.ngay_thu_hoach))}${row('Kg đạt', l.kg_dat == null ? 'Chưa kiểm' : BO.kg(l.kg_dat))}
                     ${row('Kg đã đóng', BO.kg(l.kg_da_dong))}${row('Hạn dùng', BO.date(l.han_dung))}</div>${price}</div></div>
+                ${canPause(l) ? `<div class="card"><div class="card-header"><h3>Bán lô này</h3></div><div class="card-body">
+                    <p class="muted">${l.tam_dung ? 'Lô đang tạm dừng: đơn mới không lấy hàng từ lô này. Hạn dùng vẫn chạy, lô quá hạn vẫn bị khóa như thường.' : 'Tạm dừng để bán lô khác trước. Tồn kho và hạn dùng giữ nguyên, mở bán lại lúc nào cũng được.'}</p>
+                    <button class="btn ${l.tam_dung ? 'btn-primary' : 'btn-outline'}" type="button" id="pause">${l.tam_dung ? 'Mở bán lại' : 'Tạm dừng bán'}</button></div></div>` : ''}
                 ${l.nguon !== 'thu_hoach' ? '' : `<div class="card"><div class="card-header"><h3>Tem QR</h3></div><div class="card-body">
                     ${l.sku?.length ? `<div class="toolbar"><select class="select" id="temSku" aria-label="SKU">${BO.options(l.sku.map((s) => [s.id, s.sku]), '', 'Chọn SKU')}</select></div><div id="tem"></div>`
                         : '<div class="empty-state">Chưa có SKU để in tem.</div>'}</div></div>`}
@@ -89,14 +60,34 @@
                     save.disabled = false;
                 }
             };
+            const pause = $('#pause');
+            if (pause) pause.onclick = async () => {
+                pause.disabled = true;
+                try {
+                    await BO.send(`${url}/tam-dung`, { tam_dung: !l.tam_dung }, 'PATCH');
+                    toast(l.tam_dung ? 'Đã mở bán lại lô.' : 'Đã tạm dừng bán lô.');
+                    load();
+                } catch (err) {
+                    toast(err.message || 'Không đổi được trạng thái lô.');
+                    pause.disabled = false;
+                }
+            };
             const sku = $('#temSku');
             if (sku) sku.onchange = () => {
                 const host = $('#tem');
                 if (!sku.value) { BO.clear(host, ''); return; }
                 BO.view(host, () => BO.get(`${url}/tem?sku_id=${encodeURIComponent(sku.value)}`), (t) => {
-                    host.innerHTML = `<div class="sticker">${t.qr_url ? `<img src="${esc(t.qr_url)}" width="176" height="176" alt="QR lô ${esc(t.ma_lo)}, SKU ${esc(t.sku)}">` : '<p class="text-danger">Máy chủ chưa trả ảnh QR.</p>'}
+                    const qr = t.qr_code && traceLabel(t.qr_code, 176);
+                    const message = l.nguon === 'mua_ngoai' ? 'Chưa hỗ trợ truy xuất canh tác cho lô mua ngoài.'
+                        : 'Chưa thể in tem. Kiểm tra hạn dùng, trạng thái nhận kho và việc bật truy xuất của Farm Owner.';
+                    host.innerHTML = `<div class="sticker">${qr ? qr.svg : ''}
                         <div><strong>${esc(t.ten_san_pham)}</strong><div>SKU: ${esc(t.sku)}</div><div>Lô: ${esc(t.ma_lo)}</div><div>Hạn dùng: ${BO.date(t.han_dung)}</div></div></div>
-                        ${t.qr_url ? '<button class="btn btn-primary mt-16" type="button" id="print">In tem</button>' : ''}`;
+                        <div class="toolbar mt-16">
+                            ${qr ? `<a class="btn btn-outline" href="${esc(qr.url.href)}" target="_blank" rel="noopener">Xem trang khách</a>
+                                <button class="btn btn-primary" type="button" id="print">In tem</button>
+                                ${qr.local ? '<span class="text-danger">Mã dùng localhost. Hãy mở bằng địa chỉ điện thoại truy cập được trước khi in.</span>' : ''}`
+                                : `<span role="status">${message}</span>`}
+                        </div>`;
                     if ($('#print')) $('#print').onclick = () => window.print();
                 });
             };
@@ -104,5 +95,6 @@
         load();
     }
 
-    if (id) detailPage(); else listPage();
+    // Danh sách lô nằm trong màn tồn kho; vào /lo không kèm ?id= thì chuyển sang đó.
+    if (id) detailPage(); else location.replace(listUrl);
 })();

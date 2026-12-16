@@ -151,6 +151,11 @@ public class HarvestService {
         String photos = f.photos() == null || f.photos().isEmpty() ? null : json.writeValueAsString(f.photos());
         farm.insert("INSERT INTO harvests (crop_cycle_id, proposal_id, lot_id, harvested_on, quantity_kg, harvested_by, photos) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 cycleId, f.proposal_id(), lotId, f.harvested_on(), f.quantity_kg(), userId(email), photos);
+        for (String url : TraceabilityService.urls(json, photos).stream().distinct().toList()) {
+            farm.update("INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description) "
+                    + "VALUES (?, ?, ?, 'text', 'Ảnh thu hoạch trên QR')", products.shopId(),
+                    "farm_photo_" + lotId + "_" + url.substring("/uploads/".length()), url);
+        }
         // Đợt cuối thì kết thúc mùa vụ và trả nhà kính.
         farm.update("UPDATE crop_cycles SET status_code = ?, occupies_greenhouse = ? WHERE id = ?",
                 f.final_harvest() ? "completed" : "harvesting", f.final_harvest() ? 0 : 1, cycleId);
@@ -209,52 +214,6 @@ public class HarvestService {
         if (changed != 1) throw ApiException.conflict(null, "Lần bàn giao đã được xác nhận.");
         if (kg.signum() > 0) {
             farm.update("UPDATE lots SET accepted_kg = accepted_kg + ?, status_code = 'passed' WHERE id = ?", kg, line.get("lot_id"));
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public List<Map<String, Object>> photos(long lotId) {
-        var lot = requireLot(lotId);
-        var selected = TraceabilityService.approved(farm, products.shopId(), lotId);
-        var rows = farm.rows("""
-                SELECT COALESCE(s.name, 'Nhật ký') AS stage, DATE(r.recorded_at + INTERVAL 7 HOUR) AS day_logged, r.photos
-                FROM farm_records r LEFT JOIN procedure_stages s ON s.id = r.stage_id
-                JOIN harvests h ON h.crop_cycle_id = r.crop_cycle_id
-                JOIN crop_cycles c ON c.id = r.crop_cycle_id
-                WHERE h.id = ? AND r.record_type_code = 'log' AND r.photos IS NOT NULL AND r.recorded_at <= h.created_at AND r.created_at <= h.created_at
-                AND DATE(r.recorded_at + INTERVAL 7 HOUR) BETWEEN c.start_date AND h.harvested_on
-                AND r.recorded_at <= COALESCE((SELECT MIN(b.handed_at) FROM handovers b WHERE b.harvest_id = h.id
-                    AND b.received_kg > 0), UTC_TIMESTAMP(3))
-                UNION ALL SELECT 'Thu hoạch', harvested_on, photos FROM harvests WHERE id = ?
-                ORDER BY day_logged
-                """, lot.get("harvest_id"), lot.get("harvest_id"));
-        var result = new java.util.ArrayList<Map<String, Object>>();
-        for (var row : rows) {
-            for (var url : TraceabilityService.urls(json, row.get("photos"))) {
-                result.add(Map.of("url", url, "stage", row.get("stage"), "day", row.get("day_logged").toString(),
-                        "selected", selected.contains(url)));
-            }
-        }
-        return result;
-    }
-
-    public void selectPhotos(long lotId, List<String> urls) {
-        long shop = products.shopId();
-        if (farm.rows("SELECT id FROM lots WHERE id = ? AND shop_id = ? FOR UPDATE", lotId, shop).isEmpty()) {
-            throw ApiException.notFound("Không tìm thấy lô.");
-        }
-        var available = photos(lotId).stream().map(p -> p.get("url")).collect(java.util.stream.Collectors.toSet());
-        if (!available.containsAll(urls)) throw ApiException.invalid("photos", "Ảnh không thuộc nhật ký hoặc thu hoạch của lô.");
-        var old = TraceabilityService.approved(farm, shop, lotId);
-        var selected = java.util.Set.copyOf(urls);
-        String prefix = "farm_photo_" + lotId + "_";
-        for (String url : old) {
-            if (!selected.contains(url)) farm.update("DELETE FROM app_settings WHERE shop_id = ? AND setting_key = ?",
-                    shop, prefix + url.substring("/uploads/".length()));
-        }
-        for (String url : selected) {
-            if (!old.contains(url)) farm.update("INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description) "
-                    + "VALUES (?, ?, ?, 'text', 'Ảnh truy xuất đã duyệt')", shop, prefix + url.substring("/uploads/".length()), url);
         }
     }
 

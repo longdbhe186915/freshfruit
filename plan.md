@@ -1,5 +1,11 @@
 # plan.md — Việc đang làm
 
+## Gộp develop mới sau a93e262 (16/12/2026)
+- [x] Fetch các nhánh; develop có 12 commit mới tới aac487f (PR #43), main không có commit mới. Tạo nhánh dự phòng backup/ngoc-before-develop-20261216-a93e262 và bắt đầu merge vào future/ngoc.
+- [x] Giải quyết hai file xung đột: giữ cả lịch sử plan và bổ sung đồng thời dependency điểm thưởng mới/khung khiếu nại vào MyOrdersTest; giữ màn xuất kho–giao hàng và hạn khiếu nại hiện tại.
+- [x] Maven verify loại DB qua 399 test Java, Node qua 104 test JS với TZ=America/Los_Angeles, diff --check sạch. Cấu hình local vẫn ignored và Spring nhận demo-accounts=false. Kiểm tra chỉ đọc thấy Railway thiếu lots.sales_paused, không tự sửa DB hoặc tạo lại demo. Đã bổ sung bước migration vào hướng dẫn import; code kho/đặt hàng mới cần áp dụng tools/db/20261216-lot-sales-paused.sql trước khi dùng. Chưa kiểm thử toàn bộ DB/UI sau merge.
+- [x] Bản gộp đã sẵn sàng cho merge commit và push thường lên future/ngoc; giữ nhánh dự phòng, kiểm chứng HEAD/remote trong bước xuất bản cuối.
+
 ## Gộp main và đẩy nhánh cá nhân (16/12/2026)
 - [x] Fetch origin/main và origin/future/ngoc; main đã là tổ tiên của HEAD, git merge origin/main trả Already up to date, không có xung đột. Giữ toàn bộ thay đổi local, không đẩy lên main/develop.
 - [x] Tự rà soát bản gộp theo ponytail: quyền sở hữu đơn, mốc khiếu nại theo server, UTC/VN, chặn phản hồi cũ/nhấn xuất trùng, luồng xuất/phân công/bàn giao riêng; sửa tiêu chí QR cũ trong spec cho khớp yêu cầu đã bỏ QR. Maven verify loại DB qua 372 test Java, 96 test JS với TZ=America/Los_Angeles, diff --check sạch. Cấu hình local vẫn ignored; bản sao lưu tài khoản nằm ngoài repo. Không chạy lại test DB trên Railway vừa dọn; SQL đã kiểm cấu trúc nhưng chưa thử phục hồi trên MySQL trống.
@@ -19,6 +25,13 @@
 - [x] Sao lưu toàn bộ thay đổi và file mới vào stash trước khi fast-forward future/ngoc từ bfea8a5 tới develop 37edfec (PR #39, 8 commit mới).
 - [x] Khôi phục thay đổi local; hợp nhất plan.md, trang quản lý và menu: giữ chi tiết tồn kho/khuyến mãi/voucher mới, màn giao hàng gộp, hạn khiếu nại và việc bỏ đánh giá. Giữ stash dự phòng, không push.
 - [x] Bản gộp cuối qua Maven verify loại nhóm DB: 372 test Java, 96 test JS, diff --check sạch. Ghép thêm dependency khiếu nại vào hai test checkout mới của develop. HTTP thật kiểm khuyến mãi/voucher, giao hàng gộp/link cũ, thông tin hạn khiếu nại, phép tính báo cáo và 404 các màn đánh giá đều qua. Cấu hình VNPay local vẫn được Git bỏ qua; chưa chạy toàn bộ nhóm DB hoặc kiểm trực quan mobile, không commit/push các thay đổi local.
+## Sửa lỗi biên dịch MyOrdersTest (16/12/2026)
+- [x] Cập nhật test checkout theo constructor `VoucherService` và record `VoucherApDung` mới. `mvn -o -Dtest=MyOrdersTest test` qua (5 test); `mvn -o verify -DexcludedGroups=db` qua (384 test).
+
+## Hiện thời hạn khuyến mãi cố định cho khách (16/12/2026, Hiếu)
+- [x] Thay đếm ngược bằng giờ và ngày kết thúc theo giờ Việt Nam trên trang chủ, danh sách và chi tiết sản phẩm. Hẹn cập nhật giá tại mốc hết hạn.
+- [x] Kiểm tra hiển thị qua ngày, nhiều hạn khác nhau và giá sau khi hết hạn. Giữ nguyên luồng giỏ hàng, thanh toán và voucher.
+- [x] Đã rà soát bằng ponytail-review branch. Qua 90 test JavaScript và 365 test Java với Maven verify loại nhóm DB. Chưa kiểm tra trực quan trên trình duyệt.
 
 ## Tách Khuyến mãi và Voucher cho Shop Owner (16/12/2026, Hiếu)
 - [x] Tách đường dẫn, menu và giao diện. Trang Khuyến mãi hiển thị sản phẩm theo quy cách, giá và lịch giảm. Trang Voucher giữ nguyên thao tác mã giảm giá.
@@ -58,6 +71,21 @@
 ## Lấy code mới và cấu hình VNPay local (16/12/2026)
 - [x] Fast-forward future/ngoc tới develop bfea8a5 (PR #36), nhận tích hợp VNPay và cập nhật canh tác; không có xung đột.
 - [x] Đã thêm hai giá trị VNPay người dùng cung cấp vào application-local.yml (Git bỏ qua, không tracked), giữ cấu hình hiện có. Khởi tạo Spring riêng xác minh thuộc tính khớp yêu cầu và tự kiểm chữ ký thành công; không gọi thanh toán bên ngoài. Maven verify loại nhóm DB: 344 test Java qua; 77 test JS qua. Chưa thử giao dịch VNPay thực tế hoặc chạy toàn bộ nhóm DB; chỉ plan.md thay đổi ngoài file local.
+## Voucher theo hạng thành viên (16/12/2026)
+- [x] Người dùng xác nhận nội dung SPEC/API local đã được duyệt và là nguồn triển khai; file SPEC vẫn hiển thị Draft/untracked trên nhánh `agent/loyalty-tiers`.
+- [x] Người dùng duyệt kế hoạch; SPEC local được xác nhận là nguồn chuẩn để triển khai.
+- [x] Thêm `RewardPointService.hangThanhVien(userId)` và test mốc 0/500/1.000/2.000. `mvn -o verify -DexcludedGroups=db` qua: 361 test, 0 lỗi.
+- [x] Lưu/đọc danh sách hạng, kiểm tra đầu vào, hiển thị API shop và đánh dấu voucher bồi thường qua `app_settings`; test create/update và bồi thường.
+- [x] `mvn -o verify -DexcludedGroups=db` qua: 365 test, 0 lỗi.
+- [x] Lọc kho/danh sách phát hành; kiểm tra hạng khi lưu và checkout, giữ quyền voucher cũ/riêng/bồi thường; `mvn -o verify -DexcludedGroups=db` qua sau task 3.
+- [x] Form chủ shop chọn nhiều hạng, không chọn/đủ hạng là dùng chung, giữ cấu hình khi sửa; hiển thị phạm vi và nhãn bồi thường. Thêm 4 JS test mục tiêu.
+- [x] Đối chiếu acceptance criteria; `mvn -o verify -DexcludedGroups=db` qua (372 test Java), `node --test src/test/js/*.test.cjs` qua (68 test), syntax checks và `git diff --check` đều qua. Nhóm DB chưa chạy.
+
+## Hạng thành viên theo điểm (16/12/2026)
+- [x] Cấu hình ngưỡng/hệ số bốn hạng trên màn Shop Owner; điểm xét hạng và “Đã tích lũy” lấy tổng `earn` trọn đời; khách thấy hạng, hệ số và điểm xét hạng ở trang Điểm thưởng.
+- [x] Khi đơn hoàn tất, áp dụng hệ số theo hạng trước khi ghi điểm, làm tròn xuống; khóa khách trong transaction để tuần tự hóa các lần cộng điểm, không hồi tố sổ điểm.
+- [x] Sửa mốc `min` lệch `step` ở hai ô tiền để các giá trị tròn (bội số 1.000đ và 100đ) được nhập; thêm assertion UI test.
+- [x] Test: `mvn -o verify -DexcludedGroups=db` (360 test Java), `node --test src/test/js/*.test.cjs` (64 test JS), `node --check` cho hai script và `git diff --check` đều qua. Chưa kiểm UI trực tiếp trên trình duyệt; chưa chạy nhóm test DB.
 
 ## Long: gộp develop lần 2 vào LongDB (16/12/2026)
 - [x] Nhận báo cáo doanh thu, đối soát giá vốn, sửa giá vốn `insertDocLine`, gợi ý tìm kiếm và nhãn 24/24 ở trang chủ, chân trang từ develop.
@@ -81,7 +109,12 @@
 
 ## Chi tiết tồn kho theo sản phẩm (16/12/2026)
 - [x] `GET /ton-kho/san-pham/{id}/chi-tiet` (`InventoryController` -> `InventoryService.productDetail` -> `InventoryRepository`), trang `/shop-owner/chi-tiet-ton-kho` và `/staff/chi-tiet-ton-kho` (`shared/chi-tiet-ton-kho.js`), nút "Chi tiết" ở thẻ sản phẩm trong `shared/ton-kho.js`. Chủ shop thấy doanh thu, giá vốn, lãi; nhân viên không. Test phân quyền (7) và test DB chỉ đọc (3) qua. Chưa xem trên trình duyệt.
-- [ ] Demo biên lãi dự kiến (chỉ chủ shop) trong `shared/chi-tiet-ton-kho.js`: giá vốn gói từng lô, giá vốn bình quân tồn, cảnh báo dưới ngưỡng lãi tối thiểu (ngưỡng lưu ở trình duyệt, chưa ghi DB). Chưa xem trên trình duyệt; chờ chủ shop chốt ngưỡng chung hay theo quy cách.
+- [x] Đã bỏ phần biên lãi (%) và ngưỡng lãi tối thiểu khỏi `shared/chi-tiet-ton-kho.js` theo chủ shop; còn giá vốn gói, giá vốn bình quân tồn, doanh thu, giá vốn, lãi bằng tiền.
+- [x] Tắt biến thể cuối cùng đang bán thì sản phẩm tự chuyển `off_sale` (`ProductVariantService.setSelling`), test trong `CategoryRuleTest`. Bật lại biến thể không tự mở bán sản phẩm.
+- [x] Chặn vai trò khác khách mua hàng: `SecurityConfig` đặt `hasRole("CUSTOMER")` cho đặt đơn, thanh toán, đơn của tôi, voucher, điểm, địa chỉ; giỏ chỉ mở cho khách chưa đăng nhập và khách hàng. Test trong `OrderApiPermissionTest`. Chưa ẩn nút Giỏ hàng/Tài khoản ở header cho vai trò khác.
+- [x] Bỏ bán theo gam: `ProductVariantService` từ chối đơn vị `g` khi tạo/sửa và bỏ `g` khỏi danh sách đơn vị; dữ liệu mẫu `SampleProducts` đổi 500 g thành 0,5 kg. Biến thể gam đã có vẫn chạy. Test `CategoryRuleTest.cannotCreateVariantInGrams`.
+- [x] Tự hủy hàng lô quá hạn lúc 00:05: `ExpiredLotScheduler` gọi `InventoryService.disposeExpired` (phiếu hủy cho gói chưa giữ, phiếu hao hụt cho kg thô, chủ shop đứng tên) rồi mới khóa lô. Lô chưa có giá nhập bị bỏ qua và báo chủ shop. Test `ExpiredStockDisposalTest`. Chưa chạy trên DB thật; spec `feat-kho` cần cập nhật và Tấn duyệt.
+- [x] "Điều chỉnh" chỉ làm việc với kg của cả lô (`shared/ton-kho.js` gửi số kg đếm thực, `InventoryService.adjustLot` tự tính): đếm dư cộng kg thô (`adjustment`), đếm thiếu trừ kg thô (`loss`), chưa đủ thì hủy gói rảnh (`disposal`) và cộng lại kg dư; không động tới gói đang giữ cho đơn. Bỏ nút "Ghi hao hụt" ở đầu màn. Test `StockAdjustByKgTest` (mock). Chưa chạy DB thật: còn phụ thuộc cờ `lookup_values` của `adjustment`, `loss`, `disposal`.
 
 ## Gộp và đẩy code lên future/ngoc (16/12/2026)
 - [x] Lưu toàn bộ thay đổi nhận đơn 24/24, báo cáo doanh thu và đối soát giá vốn tại commit 90f5c1c. Gộp develop e223d99 (12 commit mới) vào future/ngoc; chỉ xung đột plan.md, giữ ghi nhận của cả hai phía. Có stash dự phòng trước khi gộp.
@@ -672,3 +705,6 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 
 ## Gọn code F4/F5 (Ponytail, 16/12, Long)
 - [x] Bỏ gom đơn Guest ở Đơn hàng của tôi; bỏ cờ `gia-lap-that-bai` và endpoint `/api/thanh-toan/gia-lap/{ma}` (giữ `PaymentService.giaLap` cho test DB của nhóm); gộp hàm lặp ở `OrderService`; JS dùng chung ảnh dòng hàng, hạn thanh toán và câu báo Mua lại qua `DH`; giỏ và trang thanh toán báo lỗi khi tải dữ liệu thất bại. Logic và giao diện giữ nguyên.
+
+- [x] 16/12 — Dùng chung QR truy xuất cho tem SKU kho và Farm Owner. 8 kiểm thử kho và canh tác đạt. Đã kiểm tra SVG, chưa in thực tế.
+- [x] 16/12 — Hủy trước ngày không cần lý do, bỏ nguồn giống, ghi tay giai đoạn và mô tả công khai theo từng lần, bỏ duyệt ảnh và giữ riêng tư dữ liệu cũ. Đạt 23 kiểm thử Java liên quan và 78 kiểm thử JS.

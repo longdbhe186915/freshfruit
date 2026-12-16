@@ -53,7 +53,7 @@
             ${pair('Phân công lúc', time(s.phan_cong_luc))}${pair('Bàn giao lúc', time(s.ban_giao_luc))}
             ${s.hen_lai_luc ? pair('Hẹn giao lại', time(s.hen_lai_luc)) : ''}${s.hoan_kho_luc ? pair('Kho nhận hoàn', time(s.hoan_kho_luc)) : ''}</div></div></section>
             <section class="card mt-24"><div class="card-header"><h2>Hàng trong đơn</h2></div><div class="table-wrap"><table class="data-table">
-            <thead><tr><th>Sản phẩm / Combo</th><th>SKU / Quy cách</th><th>Số lượng</th><th>Đơn giá</th><th>Thực trả</th></tr></thead><tbody>
+            <thead><tr><th>Sản phẩm / Combo</th><th>SKU / Biến thể</th><th>Số lượng</th><th>Đơn giá</th><th>Thực trả</th></tr></thead><tbody>
             ${data.dong_hang.map(i => `<tr><td>${esc(i.ten)}</td><td>${i.la_combo ? 'Combo' : `${esc(i.sku)} · ${esc(num(i.quy_cach))} ${esc(i.don_vi)}`}</td><td>${esc(i.so_luong)}</td><td>${money(i.don_gia)}</td><td>${money(i.thuc_tra)}</td></tr>`).join('') || '<tr><td colspan="5">Chưa có dòng hàng.</td></tr>'}
             </tbody></table></div></section>
             ${(s.yeu_cau_hoan_ly_do || s.yeu_cau_hoan_boi || s.yeu_cau_hoan_luc) ? `<section class="card mt-24"><div class="card-header"><h2>Yêu cầu hoàn kho</h2></div><div class="card-body"><div class="summary-list">${pair('Thời điểm yêu cầu', time(s.yeu_cau_hoan_luc))}${pair('Người yêu cầu', s.yeu_cau_hoan_boi)}${pair('Lý do hoàn kho', s.yeu_cau_hoan_ly_do)}</div></div></section>` : ''}

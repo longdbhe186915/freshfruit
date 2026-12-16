@@ -18,7 +18,8 @@
             rule = {
                 diem_moi_vnd: result.diemMoiVnd,
                 vnd_moi_diem: result.vndMoiDiem,
-                tran_phan_tram: result.tranPhanTram
+                tran_phan_tram: result.tranPhanTram,
+                hang_thanh_vien: result.hangThanhVien
             };
             renderRule();
         } catch (e) {
@@ -28,17 +29,31 @@
 
     function renderRule() {
         BO.app.innerHTML = `<form class="card" id="ruleForm" novalidate>
-            <div class="card-header"><h3>Ba con số quyết định ví điểm</h3></div>
+            <div class="card-header"><h3>Quy tắc điểm và hạng thành viên</h3></div>
             <div class="card-body">
                 <div class="form-grid">
                     ${BO.input('diem_moi_vnd', 'Số tiền hàng để được 1 điểm (đồng)', {
-                        type: 'number', value: rule.diem_moi_vnd, attrs: 'min="1" step="1000" required' })}
+                        type: 'number', value: rule.diem_moi_vnd, attrs: 'min="1000" step="1000" required' })}
                     ${BO.input('vnd_moi_diem', '1 điểm trừ được (đồng)', {
-                        type: 'number', value: rule.vnd_moi_diem, attrs: 'min="1" step="100" required' })}
+                        type: 'number', value: rule.vnd_moi_diem, attrs: 'min="100" step="100" required' })}
                     ${BO.input('tran_phan_tram', 'Trần trừ điểm (% giá trị hàng)', {
                         type: 'number', value: rule.tran_phan_tram, attrs: 'min="0" max="100" step="1" required' })}
                 </div>
-                <p class="small muted mt-16">Thay đổi áp dụng ngay cho lần tính tiền tiếp theo; đơn đã đặt giữ nguyên điểm đã dùng.</p>
+                <h4 class="mt-24">Hạng và hệ số tích điểm</h4>
+                <p class="small muted">Điểm xét hạng lấy từ điểm tích lũy trên đơn đã hoàn tất. Hệ số từ x0,01 đến x10; hạng mới áp dụng từ lần tích điểm tiếp theo.</p>
+                <div class="form-grid">
+                    ${rule.hang_thanh_vien.map((tier) => `
+                        ${BO.input(`diem_${tier.ma}`, `${tier.ten}: điểm xét hạng tối thiểu`, {
+                            type: 'number', value: tier.diemToiThieu,
+                            attrs: tier.ma === 'member'
+                                ? 'min="0" max="0" step="1" readonly'
+                                : 'min="1" max="9007199254740991" step="1" required' })}
+                        ${BO.input(`he_so_${tier.ma}`, `Hệ số tích điểm hạng ${tier.ten}`, {
+                            type: 'number', value: tier.heSo, attrs: 'min="0.01" max="10" step="0.01" required' })}
+                    `).join('')}
+                </div>
+                <p class="small muted mt-16">Ngưỡng phải tăng theo thứ tự Thành viên, Bạc, Vàng, Kim Cương. Thay đổi ngưỡng đánh giá lại hạng hiện tại; giao dịch điểm cũ không thay đổi.</p>
+                <p class="small muted mt-16">Thay đổi quy tắc điểm áp dụng cho giao dịch tương lai; đơn đã đặt giữ nguyên điểm đã dùng.</p>
             </div>
             <div class="modal-footer"><button class="btn btn-primary" type="submit">Lưu quy tắc</button></div>
         </form>
@@ -61,12 +76,18 @@
                 const result = await BO.send('/api/quan-tri/quy-tac-diem', {
                     diem_moi_vnd: Number(values.diem_moi_vnd),
                     vnd_moi_diem: Number(values.vnd_moi_diem),
-                    tran_phan_tram: Number(values.tran_phan_tram)
+                    tran_phan_tram: Number(values.tran_phan_tram),
+                    hang_thanh_vien: rule.hang_thanh_vien.map((tier) => ({
+                        ma: tier.ma,
+                        diem_toi_thieu: tier.ma === 'member' ? 0 : Number(values[`diem_${tier.ma}`]),
+                        he_so: Number(values[`he_so_${tier.ma}`])
+                    }))
                 }, 'PUT');
                 rule = {
                     diem_moi_vnd: result.diemMoiVnd,
                     vnd_moi_diem: result.vndMoiDiem,
-                    tran_phan_tram: result.tranPhanTram
+                    tran_phan_tram: result.tranPhanTram,
+                    hang_thanh_vien: result.hangThanhVien
                 };
                 renderRule();
                 toast('Đã lưu quy tắc điểm.');

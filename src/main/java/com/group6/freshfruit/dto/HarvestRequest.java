@@ -25,7 +25,6 @@ public final class HarvestRequest {
 
     public record NhanKho(@NotNull @DecimalMin("0") @Digits(integer = 9, fraction = 3) BigDecimal received_kg, @Size(max = 255) String rejection_reason) {}
 
-    public record AnhTruyXuat(@NotNull List<@NotBlank String> photos) {}
 
     public record TruyXuat(@NotNull Boolean is_public_trace) {}
 }

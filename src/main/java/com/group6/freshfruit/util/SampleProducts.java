@@ -37,7 +37,7 @@ class SampleProducts implements ApplicationRunner {
 
     /** danh mục, tên, mô tả, số lượng, đơn vị, giá, ảnh tĩnh, mùa (xuân/hạ/thu/đông). */
     private static final Object[][] HANG = {
-            {"Nội địa", "Dâu tây Đà Lạt", "Dâu Đà Lạt, vụ đông–xuân.", "500", "g", "150000", "/images/dau.jpg",
+            {"Nội địa", "Dâu tây Đà Lạt", "Dâu Đà Lạt, vụ đông–xuân.", "0.5", "kg", "150000", "/images/dau.jpg",
                     List.of("winter", "spring")},
             {"Nội địa", "Dưa hấu", "Dưa hấu ruột đỏ, vụ xuân.", "1", "kg", "18000", "/images/dua-hau.jpg",
                     List.of("spring")},
@@ -51,7 +51,7 @@ class SampleProducts implements ApplicationRunner {
                     List.of("winter", "spring")},
             {"Nội địa", "Xoài cát Hòa Lộc", "Xoài chín cây, ngọt, vụ xuân–hạ.", "1", "kg", "89000", "/images/xoai.jpg",
                     List.of("spring", "summer")},
-            {"Nội địa", "Sơ ri", "Sơ ri Gò Công, vụ xuân.", "500", "g", "39000", "/images/dau.jpg",
+            {"Nội địa", "Sơ ri", "Sơ ri Gò Công, vụ xuân.", "0.5", "kg", "39000", "/images/dau.jpg",
                     List.of("spring")},
             {"Nội địa", "Mít", "Mít Thái đầu vụ xuân–hạ.", "1", "kg", "32000", "/images/xoai.jpg",
                     List.of("spring", "summer")},
@@ -85,7 +85,7 @@ class SampleProducts implements ApplicationRunner {
                     List.of("winter")},
             {"Nội địa", "Chuối già", "Chuối chín tự nhiên.", "1", "kg", "28000", "/images/chuoi.jpg",
                     List.of("spring", "summer", "autumn", "winter")},
-            {"Nhập khẩu", "Cherry Chile", "Cherry Chile/Úc/NZ, vụ đông–xuân.", "500", "g", "249000", "/images/dao.jpg",
+            {"Nhập khẩu", "Cherry Chile", "Cherry Chile/Úc/NZ, vụ đông–xuân.", "0.5", "kg", "249000", "/images/dao.jpg",
                     List.of("winter", "spring")},
             {"Nhập khẩu", "Táo Fuji", "Táo giòn, chua nhẹ.", "1", "kg", "79000", "/images/tao.jpg",
                     List.of("spring", "summer", "autumn", "winter")},
@@ -97,7 +97,7 @@ class SampleProducts implements ApplicationRunner {
                     List.of("spring", "summer")},
             {"Nhập khẩu", "Cam vàng", "Cam vàng nhập, vụ thu–đông.", "1", "kg", "72000", "/images/cam.jpg",
                     List.of("autumn", "winter")},
-            {"Nhập khẩu", "Cherry Mỹ", "Cherry Mỹ/Canada, vụ hạ.", "500", "g", "269000", "/images/dao.jpg",
+            {"Nhập khẩu", "Cherry Mỹ", "Cherry Mỹ/Canada, vụ hạ.", "0.5", "kg", "269000", "/images/dao.jpg",
                     List.of("summer")},
             {"Nhập khẩu", "Xuân đào", "Xuân đào nhập khẩu, vụ hạ–thu.", "1", "kg", "99000", "/images/dao.jpg",
                     List.of("summer", "autumn")},
@@ -105,7 +105,7 @@ class SampleProducts implements ApplicationRunner {
                     List.of("autumn")},
             {"Nhập khẩu", "Kiwi vàng", "Kiwi ruột vàng.", "1", "kg", "99000", "/images/kiwi.jpg",
                     List.of("winter", "spring")},
-            {"Nhập khẩu", "Dâu tây", "Dâu nhập / Đà Lạt đóng hộp mẫu.", "500", "g", "150000", "/images/dau.jpg",
+            {"Nhập khẩu", "Dâu tây", "Dâu nhập / Đà Lạt đóng hộp mẫu.", "0.5", "kg", "150000", "/images/dau.jpg",
                     List.of("winter", "spring")},
     };
 
@@ -157,6 +157,7 @@ class SampleProducts implements ApplicationRunner {
                 productId = productService.save(null, new ProductRequest(name, (String) row[2], categoryId, plantId, seasons));
                 Long skuId = variants.create(productId, new BigDecimal((String) row[3]), (String) row[4], null, null);
                 variants.setPrice(skuId, new BigDecimal((String) row[5]), OWNER);
+                variants.setSelling(skuId, true);
                 productService.setSelling(productId, true);
                 created++;
             } else {

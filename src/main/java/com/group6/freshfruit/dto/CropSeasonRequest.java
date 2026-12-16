@@ -11,7 +11,6 @@ public record CropSeasonRequest(
         @NotNull Long variety_id,
         @NotNull Long procedure_id,
         @NotNull LocalDate start_date,
-        @NotNull LocalDate expected_harvest_date,
-        @NotNull @Valid FarmRequest.NguonGiong seed_source) {
+        @NotNull LocalDate expected_harvest_date) {
     public record NhieuNhaKinh(@NotEmpty List<@NotNull @Valid CropSeasonRequest> plans) {}
 }

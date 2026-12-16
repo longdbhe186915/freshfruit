@@ -11,7 +11,7 @@ GET mua-vu, mua-vu/tien-do và hồ sơ trả stage_name, expected_stage, last_r
 
 POST /api/quan-tri/mua-vu/tao-nhieu (Farm Owner) nhận {plans: [...]} với mỗi phần tử giống POST mua-vu. Không trùng greenhouse_id. Trả {data: [id,...]} theo thứ tự gửi, rollback toàn bộ khi lỗi. GET nha-kinh trả thêm occupied.
 
-Hồ sơ mùa vụ trả care_activities và hướng dẫn từng giai đoạn. POST nhat-ky nhận thêm activities (danh sách hoạt động chọn từ hồ sơ), note dùng cho ghi chú riêng.
+POST nhat-ky nhận stage_name và note bắt buộc, performed_at và photos tùy chọn. Mỗi lần ghi là một mục công khai riêng trên QR. Ghi chú riêng kiểu cũ không công khai.
 
 POST /api/quan-tri/ban-giao/{id}/nhan-kho chỉ dành cho Field Staff. received_kg là số kg đạt của lần bàn giao, từ 0 đến kg giao. Mỗi lần chỉ xác nhận một lần. Farm Owner quản lý QR sau khi lô đạt. GET /truy-xuat/{maQr} và GET /api/truy-xuat/{maQr} công khai giống, nhật ký chăm sóc được phép công bố, ngày thu và bàn giao của lô đang bật QR.
 
@@ -19,15 +19,15 @@ DELETE /api/quan-tri/quy-trinh-canh-tac/{id} chỉ cho Farm Owner, trả 409 n�
 
 POST/PUT giong-cay nhận density (cây/m², dương) và procedure_id tùy chọn cùng loại cây. Tạo/sửa mùa vụ tự lấy diện tích và làm tròn xuống số cây theo mật độ. Quy trình gắn với giống được bảo vệ tới khi gỡ liên kết, quy trình đã dùng trong mùa vụ luôn được giữ.
 
-GET và PUT /api/quan-tri/lo/{id}/anh-truy-xuat dành cho Farm Owner duyệt ảnh theo lô. PUT nhận photos là tập đường dẫn đã chọn từ nhật ký và thu hoạch của lô. Trang /truy-xuat/{maQr} in phiếu minh chứng nội bộ, ảnh công khai mặc định rỗng. Khi chủ đơn đăng nhập, trang HTML bổ sung hành trình giao của chính họ, API công khai không có đơn hàng.
+Ảnh nhật ký và thu hoạch mới xuất hiện tự động trên QR khi công khai. Ảnh cũ giữ quyền hiển thị trước đây. Không còn API duyệt ảnh.
 
 ### Nguồn giống
-POST/PUT mua-vu yêu cầu seed_source gồm supplier, origin và lot_code tùy chọn. Giống chỉ lưu mô tả và thông số canh tác.
+POST/PUT mua-vu không yêu cầu nguồn giống. POST ket-thuc cho phép gửi {} khi hủy vụ planned hoặc approved trước ngày trồng. Các trường hợp khác cần note.
 
 ## Vòng đời canh tác ngày 16/12
 - POST mua-vu/duyet-nhieu nhận ids. POST mua-vu/{id}/ket-thuc nhận note và photos. Farm Owner.
 - POST mua-vu/nhat-ky-nhieu nhận entries theo từng cycle_id và bản ghi diary. Field Staff. Ghi tất cả hoặc rollback.
-- POST lo/{id}/ban-giao chỉ một lần. Xung đột 409. Mã nhà kính do máy chủ cấp. Nguồn khai báo khi lập vụ, không nhận ngày nhập mới.
+- POST lo/{id}/ban-giao chỉ một lần. Xung đột 409. Mã nhà kính do máy chủ cấp.
 
 POST su-co/{id}/xac-nhan thuộc chủ vườn, cần note. GET su-co ưu tiên overdue sau 7 ngày không cập nhật.
 
@@ -35,6 +35,6 @@ GET /farm-owner/lo/{id}/xem-truoc chỉ cho Farm Owner, trả HTML nội dung QR
 
 Nhật ký nhận performed_at (giờ Việt Nam, yyyy-MM-ddTHH:mm) tùy chọn, tự lưu giờ hệ thống nếu bỏ trống. Nhận kho cần rejection_reason tối đa 255 ký tự khi kg đạt thấp hơn kg giao.
 
-Nhật ký mới cần stage_id thuộc quy trình. Với Bón phân, Phun thuốc, inputs_used cần ghi tên và lượng thực tế. Mỗi hướng dẫn giai đoạn lưu lịch theo dạng “Mỗi N ngày · Tên việc · Nội dung”. Hướng dẫn cũ vẫn hiển thị nguyên văn. GET truy-xuat công khai trả notice thay cho hồ sơ khi lô đã bật bị khóa hoặc hết hạn.
+Mỗi hướng dẫn giai đoạn lưu lịch theo dạng “Mỗi N ngày · Tên việc · Nội dung”. Hướng dẫn cũ vẫn hiển thị nguyên văn. GET truy-xuat công khai trả notice thay cho hồ sơ khi lô đã bật bị khóa hoặc hết hạn.
 
 Lô thu hoạch dùng chung lots với GET /api/quan-tri/lo. Hạn dùng sau ngày thu hoạch. POST lo/{id}/ban-giao nhận handed_kg, máy chủ ghi giờ hiện tại khi bỏ qua handed_at. Không lập phiếu mua, giá vốn do Shop Owner nhập. Kg không đạt bằng kg giao trừ received_kg.

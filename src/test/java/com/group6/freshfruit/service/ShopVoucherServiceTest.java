@@ -45,8 +45,14 @@ class ShopVoucherServiceTest {
     }
 
     private static VoucherShop shop(String trangThai, LocalDateTime batDau, LocalDateTime ketThuc, int tong, int daDung) {
+        return shop(trangThai, batDau, ketThuc, tong, daDung, false);
+    }
+
+    private static VoucherShop shop(String trangThai, LocalDateTime batDau, LocalDateTime ketThuc, int tong, int daDung,
+            boolean voucherBoiThuong) {
         return new VoucherShop(7, "FRUIT10", "Giảm 10%", "percent", new BigDecimal("10"), new BigDecimal("30000"),
-                new BigDecimal("100000"), tong, daDung, 3, null, null, batDau, ketThuc, trangThai);
+                new BigDecimal("100000"), tong, daDung, 3, null, null, batDau, ketThuc, trangThai,
+                List.of(), voucherBoiThuong);
     }
 
     private static CreateVoucherRequest tao(String loai, String giaTri, Long nguoiNhan, String batDau, String ketThuc) {
@@ -56,7 +62,7 @@ class ShopVoucherServiceTest {
     private static CreateVoucherRequest tao(String loai, String giaTri, Long nguoiNhan, Integer gioiHan,
             String batDau, String ketThuc) {
         return new CreateVoucherRequest("FRUIT10", "Giảm 10%", loai, new BigDecimal(giaTri), null,
-                new BigDecimal("100000"), 5, gioiHan, batDau, ketThuc, nguoiNhan);
+                new BigDecimal("100000"), 5, gioiHan, batDau, ketThuc, nguoiNhan, null);
     }
 
     @Test
@@ -98,7 +104,7 @@ class ShopVoucherServiceTest {
         when(vouchers.insert(anyLong(), any(), any(), any(), any(), any(), any(), anyInt(), any(), any(), any(), any()))
                 .thenReturn(12L);
         var form = new CreateVoucherRequest("FRUIT10", "Giảm 10%", "percent", new BigDecimal("10"), null,
-                BigDecimal.ZERO, 5, 3, "2030-01-01", "2030-02-01", null);
+                BigDecimal.ZERO, 5, 3, "2030-01-01", "2030-02-01", null, null);
 
         assertEquals(12, service.create(form));
         verify(vouchers).setMaxUsesPerCustomer(1, 12, 3);
@@ -115,10 +121,36 @@ class ShopVoucherServiceTest {
     }
 
     @Test
+    void taoVoucherLuuHangDuocDungTheoThuTuCoDinh() {
+        when(vouchers.findIdByCode(1, "FRUIT10")).thenReturn(Optional.empty());
+        when(vouchers.insert(anyLong(), any(), any(), any(), any(), any(), any(), anyInt(), any(), any(), any(), any()))
+                .thenReturn(14L);
+        var form = new CreateVoucherRequest("FRUIT10", "Giảm 10%", "percent", new BigDecimal("10"), null,
+                BigDecimal.ZERO, 5, 1, "2030-01-01", "2030-02-01", null, List.of("gold", "silver"));
+
+        assertEquals(14, service.create(form));
+        verify(vouchers).setAllowedTiers(1, 14, List.of("silver", "gold"));
+    }
+
+    @Test
+    void taoVoucherTuChoiHangLapTruocKhiGhi() {
+        when(vouchers.findIdByCode(1, "FRUIT10")).thenReturn(Optional.empty());
+        var form = new CreateVoucherRequest("FRUIT10", "Giảm 10%", "percent", new BigDecimal("10"), null,
+                BigDecimal.ZERO, 5, 1, "2030-01-01", "2030-02-01", null, List.of("silver", "silver"));
+
+        var error = assertThrows(ApiException.class, () -> service.create(form));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.status());
+        assertEquals("hang_duoc_dung", error.field());
+        verify(vouchers, never()).insert(anyLong(), any(), any(), any(), any(), any(), any(), anyInt(), any(),
+                any(), any(), any());
+    }
+
+    @Test
     void gioiHanMoiKhachPhaiDuong() {
         when(vouchers.findIdByCode(1, "FRUIT10")).thenReturn(Optional.empty());
         var form = new CreateVoucherRequest("FRUIT10", "Giảm 10%", "percent", new BigDecimal("10"), null,
-                BigDecimal.ZERO, 5, 0, "2030-01-01", "2030-02-01", null);
+                BigDecimal.ZERO, 5, 0, "2030-01-01", "2030-02-01", null, null);
 
         var error = assertThrows(ApiException.class, () -> service.create(form));
         assertEquals(HttpStatus.BAD_REQUEST, error.status());
@@ -141,7 +173,7 @@ class ShopVoucherServiceTest {
         when(vouchers.motCuaShop(1, 7)).thenReturn(Optional.of(
                 shop("ended", NOW.minusDays(10), NOW.minusDays(1), 10, 2)));
         var error = assertThrows(ApiException.class,
-                () -> service.update(7, new UpdateVoucherRequest("Tên mới", null, null, null, null)));
+                () -> service.update(7, new UpdateVoucherRequest("Tên mới", null, null, null, null, null)));
         assertEquals(HttpStatus.CONFLICT, error.status());
         verify(vouchers, never()).update(anyLong(), anyLong(), any(), any(), any(), any(), any());
     }
@@ -151,9 +183,35 @@ class ShopVoucherServiceTest {
         when(vouchers.motCuaShop(1, 7)).thenReturn(Optional.of(
                 shop("active", NOW.minusDays(1), NOW.plusDays(1), 10, 4)));
         var error = assertThrows(ApiException.class,
-                () -> service.update(7, new UpdateVoucherRequest(null, 3, null, null, null)));
+                () -> service.update(7, new UpdateVoucherRequest(null, 3, null, null, null, null)));
         assertEquals(HttpStatus.BAD_REQUEST, error.status());
         assertEquals("so_luong", error.field());
+    }
+
+    @Test
+    void suaVoucherLuuHangMoiVaDanhSachRongXoaGioiHan() {
+        when(vouchers.motCuaShop(1, 7)).thenReturn(Optional.of(
+                shop("active", NOW.minusDays(1), NOW.plusDays(1), 10, 4)));
+        when(vouchers.update(1, 7, "Giảm 10%", null, null, null, null)).thenReturn(1);
+
+        service.update(7, new UpdateVoucherRequest(null, null, null, null, null, List.of("gold", "silver")));
+        verify(vouchers).setAllowedTiers(1, 7, List.of("silver", "gold"));
+
+        service.update(7, new UpdateVoucherRequest(null, null, null, null, null, List.of()));
+        verify(vouchers).setAllowedTiers(1, 7, List.of());
+    }
+
+    @Test
+    void suaVoucherBoiThuongTuChoiCauHinhHang() {
+        when(vouchers.motCuaShop(1, 7)).thenReturn(Optional.of(
+                shop("active", NOW.minusDays(1), NOW.plusDays(1), 10, 0, true)));
+
+        var error = assertThrows(ApiException.class, () -> service.update(7,
+                new UpdateVoucherRequest(null, null, null, null, null, List.of("silver"))));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.status());
+        assertEquals("hang_duoc_dung", error.field());
+        verify(vouchers, never()).update(anyLong(), anyLong(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -181,6 +239,7 @@ class ShopVoucherServiceTest {
         when(vouchers.insert(anyLong(), any(), any(), any(), any(), any(), any(), anyInt(), any(), any(), any(), any()))
                 .thenReturn(21L);
         assertEquals(21, service.capBoiThuong(form));
+        verify(vouchers).markCompensation(1, 21);
         verify(vouchers).luu(5, 21);
     }
 

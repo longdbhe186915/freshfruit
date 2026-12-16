@@ -126,7 +126,7 @@ class RevenueReportDbTest {
         Long category = categories.create("DM " + suffix, null);
         long plant = jdbc.sql("SELECT id FROM plant_types ORDER BY id LIMIT 1").query(Long.class).single();
         Long product = products.save(null, new ProductRequest("Táo " + suffix, "", category, plant, List.of()));
-        Long sku500 = variants.create(product, new BigDecimal("500"), "g", null, null);
+        Long sku500 = variants.create(product, new BigDecimal("0.5"), "kg", null, null);
         Long sku1kg = variants.create(product, BigDecimal.ONE, "kg", null, null);
         variants.setSelling(sku500, true);
         variants.setSelling(sku1kg, true);

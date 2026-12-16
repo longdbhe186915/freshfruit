@@ -24,6 +24,8 @@ public class DeliveryRepository {
                    DATE_FORMAT(s.assigned_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS phan_cong_luc,
                    DATE_FORMAT(s.handed_over_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS ban_giao_luc,
                    DATE_FORMAT(s.rescheduled_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS hen_lai_luc,
+                   (SELECT a.failure_reason_code FROM delivery_attempts a WHERE a.shipment_id = s.id
+                    ORDER BY a.attempt_no DESC LIMIT 1) AS ly_do_that_bai,
                    rr.yeu_cau_hoan_ly_do, rr.yeu_cau_hoan_boi, rr.yeu_cau_hoan_luc,
                    (SELECT COUNT(*) FROM delivery_attempts a WHERE a.shipment_id = s.id) AS so_lan_giao
             FROM shipments s JOIN orders o ON o.id = s.order_id JOIN v_order_totals t ON t.order_id = o.id
@@ -211,7 +213,8 @@ public class DeliveryRepository {
                   AND s.handed_over_at >= s.assigned_at
                   AND (SELECT MAX(a.attempt_no) FROM delivery_attempts a WHERE a.shipment_id=s.id)=?
                   AND EXISTS (SELECT 1 FROM delivery_attempts a WHERE a.shipment_id=s.id
-                              AND a.attempt_no=? AND a.result_code='failed' AND a.ended_at IS NOT NULL)
+                              AND a.attempt_no=? AND a.result_code='failed' AND a.ended_at IS NOT NULL
+                              AND a.failure_reason_code <> 'refused')
                   AND NOT EXISTS (SELECT 1 FROM delivery_attempts a WHERE a.shipment_id=s.id AND a.result_code IS NULL)
                 """).params(time, id, time, attempts, attempts).update();
     }

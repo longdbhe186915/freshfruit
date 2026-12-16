@@ -11,7 +11,7 @@ public class RefundRepository {
     // Cổng mô phỏng ghi dấu server trong payload; không biến signature NULL/0 thành chữ ký hợp lệ.
     private static final String ORDER="""
         SELECT o.id AS order_id,o.order_no AS ma_don,o.user_id,o.status_code,o.payment_status_code,o.payment_method_code,
-               t.total AS tong_tien,s.status_code AS van_don,
+               t.total AS tong_tien,o.ship_fee_snapshot AS phi_ship,s.status_code AS van_don,
                CASE WHEN o.payment_method_code='cod' THEN
                  (SELECT COALESCE(SUM(a.cod_collected),0) FROM delivery_attempts a JOIN shipments sh ON sh.id=a.shipment_id WHERE sh.order_id=o.id AND a.result_code='success')
                ELSE (SELECT COALESCE(SUM(p.amount),0) FROM payment_transactions p
@@ -26,7 +26,10 @@ public class RefundRepository {
     public List<Map<String,Object>> candidates(){return jdbc.sql(ORDER+" WHERE o.payment_status_code='paid' AND NOT EXISTS(SELECT 1 FROM order_refunds r WHERE r.order_id=o.id) ORDER BY o.id DESC").query().listOfRows();}
     public List<Map<String,Object>> complaints(long order){return jdbc.sql("""
         SELECT c.id,c.order_id,c.user_id,c.status_code,c.resolution_type_code,c.refund_amount,
-               c.compensated_at,c.description,
+               c.compensated_at,c.description,c.reason_code,
+               NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id=c.order_id
+                 AND NOT EXISTS (SELECT 1 FROM complaint_items ci WHERE ci.complaint_id=c.id
+                                 AND ci.order_item_id=oi.id AND ci.quantity=oi.quantity)) AS toan_bo_hang,
                (SELECT COALESCE(SUM(FLOOR(ci.quantity*oi.net_paid_snapshot*100/oi.quantity)/100),0)
                 FROM complaint_items ci JOIN order_items oi ON oi.id=ci.order_item_id WHERE ci.complaint_id=c.id AND oi.order_id=c.order_id AND ci.quantity<=oi.quantity) AS muc_hoan
         FROM complaints c WHERE c.order_id=? ORDER BY c.id

@@ -19,25 +19,34 @@
     <nav aria-label="Menu quản trị">
 <!-- Mỗi khu vực chỉ hiện menu của actor đó, chọn theo tiền tố khóa active: owner-, staff-, còn lại là admin. -->
         <th:block th:if="${#strings.startsWith(active, 'owner-')}">
-            <div class="nav-label">Shop Owner</div>
+            <div class="nav-label">Đơn hàng và hậu mãi</div>
             <a th:href="@{/shop-owner/tong-quan}" class="nav-item" th:classappend="${active == 'owner-tong-quan'} ? 'active' : ''">Tổng quan</a>
             <a th:href="@{/shop-owner/don-hang}" class="nav-item" th:classappend="${active == 'owner-don-hang'} ? 'active' : ''">Duyệt đơn</a>
             <a th:href="@{/shop-owner/giao-hang}" class="nav-item" th:classappend="${active == 'owner-giao-hang'} ? 'active' : ''">Giao hàng</a>
             <a th:href="@{/shop-owner/hoan-tien}" class="nav-item" th:classappend="${active == 'owner-hoan-tien'} ? 'active' : ''">Hoàn tiền</a>
             <a th:href="@{/shop-owner/khieu-nai}" class="nav-item" th:classappend="${active == 'owner-khieu-nai'} ? 'active' : ''">Khiếu nại</a>
+            <a th:href="@{/shop-owner/danh-gia}" class="nav-item" th:classappend="${active == 'owner-danh-gia'} ? 'active' : ''">Đánh giá</a>
+
+            <div class="nav-label">Ưu đãi và thành viên</div>
             <a th:href="@{/shop-owner/khuyen-mai}" class="nav-item" th:classappend="${active == 'owner-khuyen-mai'} ? 'active' : ''">Khuyến mãi</a>
             <a th:href="@{/shop-owner/voucher}" class="nav-item" th:classappend="${active == 'owner-voucher'} ? 'active' : ''">Voucher</a>
             <a th:href="@{/shop-owner/combo}" class="nav-item" th:classappend="${active == 'owner-combo'} ? 'active' : ''">Combo</a>
             <a th:href="@{/shop-owner/chien-dich}" class="nav-item" th:classappend="${active == 'owner-chien-dich'} ? 'active' : ''">Chiến dịch</a>
             <a th:href="@{/shop-owner/cau-hinh-diem}" class="nav-item" th:classappend="${active == 'owner-cau-hinh-diem'} ? 'active' : ''">Quy tắc điểm thưởng</a>
+
+            <div class="nav-label">Danh mục và sản phẩm</div>
             <a th:href="@{/shop-owner/danh-muc}" class="nav-item" th:classappend="${active == 'owner-danh-muc'} ? 'active' : ''">Danh mục</a>
             <a th:href="@{/shop-owner/san-pham}" class="nav-item" th:classappend="${active == 'owner-san-pham'} ? 'active' : ''">Sản phẩm</a>
             <a th:href="@{/shop-owner/bien-the}" class="nav-item" th:classappend="${active == 'owner-bien-the'} ? 'active' : ''">Biến thể và giá</a>
+
+            <div class="nav-label">Kho và nhập hàng</div>
             <a th:href="@{/shop-owner/nha-cung-cap}" class="nav-item" th:classappend="${active == 'owner-nha-cung-cap'} ? 'active' : ''">Nhà cung cấp</a>
             <a th:href="@{/shop-owner/nhap-hang}" class="nav-item" th:classappend="${active == 'owner-nhap-hang'} ? 'active' : ''">Nhập hàng</a>
             <a th:href="@{/shop-owner/lo}" class="nav-item" th:classappend="${active == 'owner-lo'} ? 'active' : ''">Lô hàng</a>
             <a th:href="@{/shop-owner/ton-kho}" class="nav-item" th:classappend="${active == 'owner-ton-kho'} ? 'active' : ''">Tồn kho</a>
             <a th:href="@{/shop-owner/phieu-kho}" class="nav-item" th:classappend="${active == 'owner-phieu-kho'} ? 'active' : ''">Lịch sử tồn kho</a>
+
+            <div class="nav-label">Báo cáo</div>
             <a th:href="@{/shop-owner/doanh-thu}" class="nav-item" th:classappend="${active == 'owner-doanh-thu'} ? 'active' : ''">Doanh thu</a>
             <a th:href="@{/shop-owner/bao-cao}" class="nav-item" th:classappend="${active == 'owner-bao-cao'} ? 'active' : ''">Báo cáo lợi nhuận</a>
         </th:block>

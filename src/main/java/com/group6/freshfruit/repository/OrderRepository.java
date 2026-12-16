@@ -79,7 +79,7 @@ public class OrderRepository {
 
     public List<Map<String, Object>> items(long orderId) {
         return jdbc.sql("""
-                SELECT oi.id, oi.combo_id, v.sku, COALESCE(p.name, c.name) AS ten, oi.quantity AS so_luong, oi.unit_price_snapshot AS don_gia,
+                SELECT oi.id, oi.combo_id, oi.variant_id, v.product_id, v.sku, COALESCE(p.name, c.name) AS ten, oi.quantity AS so_luong, oi.unit_price_snapshot AS don_gia,
                        oi.quantity * oi.unit_price_snapshot - oi.discount_snapshot AS thanh_tien
                 FROM order_items oi
                 LEFT JOIN product_variants v ON v.id = oi.variant_id

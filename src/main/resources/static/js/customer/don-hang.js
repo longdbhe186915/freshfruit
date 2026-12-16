@@ -38,7 +38,12 @@
     const CLAIM_OPEN = ['submitted', 'reviewing', 'awaiting_customer', 'compensating'];
     const canCancel = (o) => o.trang_thai === 'pending_payment' || o.trang_thai === 'pending_confirm';
     const canBuyAgain = (o) => MUA_LAI.includes(o.trang_thai);
-    const get = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error('Không tìm thấy đơn hàng.'))));
+    const get = async (url) => {
+        const r = await fetch(url);
+        if (r.ok) return r.json();
+        if (r.status === 404) throw new Error('Kh\u00f4ng t\u00ecm th\u1ea5y \u0111\u01a1n h\u00e0ng.');
+        throw new Error('Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c d\u1eef li\u1ec7u \u0111\u01a1n h\u00e0ng. Vui l\u00f2ng th\u1eed l\u1ea1i.');
+    };
     const idParam = () => new URLSearchParams(location.search).get('id');
     const PAY_METHOD = { cod: 'COD', online: 'VNPay' };
     const label = (s) => (STATUS[s] || {}).label || s;
@@ -100,10 +105,20 @@
         }
     });
 
+    const reviewActionHtml = (o, i) => {
+        if (i.combo_id != null) return '';
+        if (i.da_danh_gia) return '<div class="ord-item-review"><span class="badge badge-success">Đã đánh giá</span></div>';
+        if (o.trang_thai === 'completed' && i.co_the_danh_gia) {
+            return `<div class="ord-item-review"><button class="btn btn-outline btn-sm" type="button" data-review-item="${i.id}" data-review-product="${esc(i.ten)}">Đánh giá</button></div>`;
+        }
+        return '';
+    };
+
     // Bảng món của khách: dòng combo liệt kê món bên trong; dòng không có SKU thì không vẽ ô SKU trống.
     const itemsOf = (o) => `<div class="ord-items">${o.dong.map((i) => `<div class="ord-item-row">
             <div><strong>${esc(i.ten)}</strong>${i.sku ? `<span class="small muted"> · ${esc(i.sku)}</span>` : ''}
-            ${i.thanh_phan ? `<div class="small muted">${i.thanh_phan.map((t) => `${esc(t.ten)} × ${t.so_luong}`).join(', ')}</div>` : ''}</div>
+            ${i.thanh_phan ? `<div class="small muted">${i.thanh_phan.map((t) => `${esc(t.ten)} × ${t.so_luong}`).join(', ')}</div>` : ''}
+            ${reviewActionHtml(o, i)}</div>
             <span class="small muted">${money(i.don_gia)} × ${i.so_luong}</span>
             <strong>${money(i.thanh_tien)}</strong></div>`).join('')}</div>`;
 
@@ -376,6 +391,88 @@
                 }
                 closeModalFrom($('#cancelForm'));
                 draw();
+            });
+            let reviewItemId = null;
+            let reviewRating = 0;
+            let submittingReview = false;
+            const reviewForm = $('#reviewForm');
+            const reviewStars = $('#reviewStars');
+            const reviewContent = $('#reviewContent');
+            const reviewCount = $('#reviewCharCount');
+            const reviewErr = $('#reviewError');
+            const reviewSubmitBtn = $('#reviewSubmitBtn');
+            const syncReviewStars = (val) => {
+                reviewRating = val;
+                reviewStars?.querySelectorAll('[data-star]').forEach((btn) => {
+                    const active = Number(btn.dataset.star) === val;
+                    btn.classList.toggle('is-active', active);
+                    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                });
+            };
+            const updateReviewCount = () => {
+                if (reviewCount && reviewContent) {
+                    reviewCount.textContent = `${reviewContent.value.trim().length} / 500 ký tự`;
+                }
+            };
+            const showReviewErr = (msg) => {
+                if (!reviewErr) return;
+                reviewErr.textContent = msg || '';
+                reviewErr.hidden = !msg;
+            };
+            reviewStars?.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-star]');
+                if (!btn) return;
+                syncReviewStars(Number(btn.dataset.star));
+                showReviewErr('');
+            });
+            reviewContent?.addEventListener('input', () => {
+                updateReviewCount();
+                showReviewErr('');
+            });
+            root.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-review-item]');
+                if (!btn) return;
+                reviewItemId = Number(btn.dataset.reviewItem);
+                const label = $('#reviewProductLabel');
+                if (label) label.textContent = btn.dataset.reviewProduct || '';
+                if (reviewContent) reviewContent.value = '';
+                syncReviewStars(0);
+                updateReviewCount();
+                showReviewErr('');
+                openModal('reviewModal');
+            });
+            reviewForm?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if (submittingReview || !reviewItemId) return;
+                const trimmed = reviewContent ? reviewContent.value.trim() : '';
+                if (reviewRating < 1 || reviewRating > 5) {
+                    showReviewErr('Vui lòng chọn số sao từ 1 đến 5.');
+                    return;
+                }
+                if (trimmed.length > 500) {
+                    showReviewErr('Nội dung đánh giá tối đa 500 ký tự.');
+                    return;
+                }
+                submittingReview = true;
+                if (reviewSubmitBtn) {
+                    reviewSubmitBtn.disabled = true;
+                    reviewSubmitBtn.textContent = 'Đang gửi...';
+                }
+                showReviewErr('');
+                try {
+                    await postJson('/api/danh-gia', { dong_don_id: reviewItemId, so_sao: reviewRating, noi_dung: trimmed });
+                    toast('Đã gửi đánh giá');
+                    closeModalFrom(reviewForm);
+                    await draw();
+                } catch (err) {
+                    showReviewErr(err.message || 'Không thể gửi đánh giá.');
+                } finally {
+                    submittingReview = false;
+                    if (reviewSubmitBtn) {
+                        reviewSubmitBtn.disabled = false;
+                        reviewSubmitBtn.textContent = 'Gửi đánh giá';
+                    }
+                }
             });
             draw();
         }

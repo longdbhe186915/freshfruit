@@ -8,7 +8,7 @@
         return r.json();
     }
     function currentCandidate(){const value=$('#refundCandidate').value;return value===''?undefined:candidates[Number(value)];}
-    function pick(){const c=currentCandidate();$('#refundAmount').value=c?.muc_hoan||'';$('#refundAmount').max=c?.muc_hoan||'';$('#refundAmount').readOnly=!c?.khieu_nai_id;}
+    function pick(){const c=currentCandidate();$('#refundAmount').value=c?.muc_hoan||'';$('#refundAmount').max=c?.muc_hoan||'';$('#refundAmount').readOnly=!c?.khieu_nai_id;const info=$('#refundLimit');if(info)info.textContent=!c?'':Number(c.phi_ship_hoan)>0?`Ho\u00e0n to\u00e0n b\u1ed9: ti\u1ec1n h\u00e0ng ${money(c.tien_hang)} + ph\u00ed ship ${money(c.phi_ship_hoan)} = ${money(c.muc_hoan)}. N\u1ebfu ho\u00e0n m\u1ed9t ph\u1ea7n, t\u1ed1i \u0111a ${money(c.tien_hang)}, kh\u00f4ng g\u1ed3m ph\u00ed ship.`:c.khieu_nai_id?`Ho\u00e0n ti\u1ec1n h\u00e0ng t\u1ed1i \u0111a ${money(c.muc_hoan)}, kh\u00f4ng g\u1ed3m ph\u00ed ship.`:'\u0110\u01a1n kh\u00f4ng giao \u0111\u01b0\u1ee3c ho\u00e0n \u0111\u1ee7 ti\u1ec1n th\u1ef1c thu.';}
     function renderStats(){
         const stats=$('#refundStats');if(!stats)return;
         const approved=refunds.filter(r=>r.trang_thai==='approved').length;
@@ -43,8 +43,8 @@
     $('#refundCancel').addEventListener('click',()=>{$('#refundConfirmSection').hidden=true;selected=null;});
     $('#refundComplete').addEventListener('submit',async e=>{
         e.preventDefault();const button=e.submitter||$('#refundComplete button[type="submit"]');if(button.disabled||!selected)return;
-        const refund=selected;let proof=$('#refundProof').value.trim();const photo=$('#refundPhoto').files[0];
-        if(!photo&&!proof.startsWith('https://')){toast('Thêm link HTTPS hoặc ảnh bằng chứng.','error');return;}button.disabled=true;
+        const refund=selected;let proof;const photo=$('#refundPhoto').files[0];
+        if(!photo){toast('T\u1ea3i \u1ea3nh ch\u1ee9ng t\u1eeb chuy\u1ec3n kho\u1ea3n.','error');return;}button.disabled=true;
         try{
             if(photo){const body=new FormData();body.append('file',photo);const token=document.querySelector('meta[name="_csrf"]')?.content,header=document.querySelector('meta[name="_csrf_header"]')?.content;const r=await fetch('/api/quan-tri/hoan-tien/anh',{method:'POST',headers:token?{[header]:token}:{},body});if(r.redirected||!r.ok||!r.headers.get('Content-Type')?.includes('application/json'))throw new Error('Không tải được ảnh bằng chứng.');proof=(await r.json()).url;}
             await postJson(`/api/quan-tri/hoan-tien/${refund.id}/xac-nhan`,{ma_giao_dich:$('#refundTransfer').value.trim(),bang_chung:proof});toast('Đã xác nhận hoàn tiền.');$('#refundConfirmSection').hidden=true;selected=null;await load();

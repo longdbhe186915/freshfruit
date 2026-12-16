@@ -1,3 +1,9 @@
+/* Customer pages fill the viewport; the footer follows long content naturally. */
+body:has(> .site-footer) { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+body:has(> .site-footer) > main { flex: 1 0 auto; }
+body:has(> .site-footer) > main.container { width: 100%; }
+body:has(> .site-footer) > .site-header,
+body:has(> .site-footer) > .site-footer { flex-shrink: 0; }
 /* Giao diện khu khách: chi tiết sản phẩm, giỏ hàng, thanh toán, voucher, field-staff. Nạp sau main.css bởi layout/customer.html. */
 .btn-block { width: 100%; }
 .logo { display: inline-flex; align-items: center; gap: 8px; color: var(--color-primary); font-weight: 800; font-size: 20px; text-decoration: none; }
@@ -83,8 +89,9 @@
 .btn-danger-outline { background: var(--color-bg); color: var(--color-danger); border-color: var(--color-danger); }
 .btn-danger-outline:hover { background: var(--color-danger-light); }
 
-.delivery-page { padding: 28px 0 40px; }
-.delivery-stat-card { flex-direction: column; align-items: flex-start; gap: 4px; }
+.delivery-page { padding-top: 28px; padding-bottom: 40px; }
+.delivery-stat-card { flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.delivery-stat-card .value { overflow-wrap: anywhere; }
 .delivery-stat-card.is-highlight { background: var(--color-brand-soft); border-color: var(--color-brand-border); }
 .delivery-stat-card.is-highlight .value { color: var(--color-primary-dark); }
 
@@ -122,34 +129,35 @@
 .delivery-filters .chip.active .chip-count { background: var(--color-primary-dark); color: var(--color-on-brand); }
 
 .delivery-grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
-.delivery-card { display: flex; flex-direction: column; overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+.delivery-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; transition: border-color .15s, box-shadow .15s; }
 .delivery-card:hover { border-color: var(--color-brand-border); box-shadow: var(--shadow); }
 .delivery-card-active { border-color: var(--color-primary); box-shadow: var(--shadow); }
 .delivery-card-ready { border-color: var(--color-brand-border); }
 .delivery-card-head {
-    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px;
     padding: 16px 20px; background: var(--color-surface); border-bottom: 1px solid var(--color-border);
 }
-.delivery-code { font-size: 16px; font-weight: 700; color: var(--color-text); }
-.delivery-order-ref { font-size: 13px; color: var(--color-muted); margin-top: 2px; }
+.delivery-card-head > div { min-width: 0; }
+.delivery-code { font-size: 16px; font-weight: 700; color: var(--color-text); overflow-wrap: anywhere; }
+.delivery-order-ref { font-size: 13px; color: var(--color-muted); margin-top: 2px; overflow-wrap: anywhere; }
 .delivery-card-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; flex: 1; }
 .delivery-recipient { display: flex; flex-direction: column; gap: 6px; }
 .delivery-recipient-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.delivery-recipient-name { font-size: 15px; font-weight: 700; color: var(--color-text); }
+.delivery-recipient-name { font-size: 15px; font-weight: 700; color: var(--color-text); overflow-wrap: anywhere; }
 .delivery-phone {
     display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; border-radius: 999px;
     background: var(--color-primary-light); color: var(--color-primary-dark); border: 1px solid var(--color-brand-border);
-    font-size: 13px; font-weight: 700; text-decoration: none;
+    font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap;
 }
 .delivery-phone:hover { background: var(--color-primary); color: var(--color-on-brand); border-color: var(--color-primary); }
-.delivery-address { font-size: 14px; color: var(--color-muted); line-height: 1.45; }
+.delivery-address { font-size: 14px; color: var(--color-muted); line-height: 1.45; overflow-wrap: anywhere; }
 .delivery-meta {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
     padding: 12px; border-radius: var(--radius-sm); background: var(--color-bg-soft); border: 1px solid var(--color-border);
 }
 .delivery-meta-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .delivery-meta-label { font-size: 12px; color: var(--color-muted); }
-.delivery-meta-value { font-size: 14px; font-weight: 700; color: var(--color-text); }
+.delivery-meta-value { font-size: 14px; font-weight: 700; color: var(--color-text); overflow-wrap: anywhere; }
 .delivery-meta-value.is-cod { color: var(--color-primary-dark); }
 .delivery-meta-value.is-paid { color: var(--color-primary); }
 .delivery-card .notice { margin-bottom: 0; }
@@ -164,29 +172,61 @@
 .delivery-card-actions .btn { min-height: 40px; padding: 8px 16px; }
 .delivery-actions-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 .delivery-modal-footer { margin-top: 20px; padding: 16px 0 0; }
+.delivery-page .card-header { flex-wrap: wrap; gap: 8px; }
+.delivery-page .summary-row { flex-wrap: wrap; gap: 4px 12px; overflow-wrap: anywhere; }
+.delivery-page .summary-row > strong { text-align: right; }
+.delivery-page .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.delivery-page .ngoc-evidence { max-width: 100%; height: auto; }
 
 @media (max-width: 900px) {
     .delivery-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 768px) {
+    .delivery-page { padding-left: 16px; padding-right: 16px; }
     .delivery-page .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
     .delivery-stat-card { padding: 12px 14px; }
     .delivery-stat-card .value { font-size: 19px; }
 }
-@media (max-width: 340px) {
-    .delivery-page .stat-grid { grid-template-columns: 1fr; }
-}
 @media (max-width: 600px) {
-    .delivery-page { padding: 18px 0 28px; }
+    .delivery-page { padding-top: 18px; padding-bottom: 28px; }
+    .delivery-page .page-head { align-items: stretch; gap: 12px; }
+    .delivery-page .page-head h1 { font-size: 20px; }
+    .delivery-page #ngocActions { width: 100%; }
+    .delivery-page #ngocActions .btn { width: 100%; min-height: 44px; }
+    .delivery-toolbar { padding: 12px; gap: 10px; }
+    .delivery-toolbar .delivery-filters { width: 100%; gap: 6px; }
+    .delivery-filters .chip { min-height: 36px; padding: 5px 10px; font-size: 12.5px; }
+    .delivery-toolbar .search { flex: 1 0 100%; max-width: none; width: 100%; }
+    .delivery-toolbar .search .input { min-height: 42px; font-size: 16px; }
+    .delivery-toolbar .spacer { display: none; }
     .delivery-card-head, .delivery-card-body { padding: 14px 16px; }
     .delivery-card-actions { flex-direction: column-reverse; align-items: stretch; padding: 12px 16px; }
     .delivery-card-actions .btn { min-height: 44px; width: 100%; }
     .delivery-actions-main { margin-left: 0; width: 100%; display: grid; grid-template-columns: 1fr; gap: 8px; }
     .delivery-actions-main.has-two { grid-template-columns: 1fr 1fr; }
+    #ngocModal { padding: 12px; }
+    #ngocModal .modal { max-height: 92dvh; }
+    #ngocModal .modal-header, #ngocModal .modal-body { padding: 14px 16px; }
+    #ngocModal .input, #ngocModal .select { font-size: 16px; }
+    .delivery-modal-footer { flex-direction: column-reverse; align-items: stretch; }
+    .delivery-modal-footer .btn { width: 100%; min-height: 44px; }
+}
+@media (max-width: 480px) {
+    .delivery-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+    .delivery-tab { justify-content: center; padding: 8px 10px; font-size: 13.5px; }
+}
+@media (max-width: 440px) {
+    .site-header-staff .logo { gap: 6px; min-width: 0; }
+    .site-header-staff .logo .badge { font-size: 11px; padding: 2px 7px; }
 }
 @media (max-width: 400px) {
     .delivery-meta { grid-template-columns: 1fr; }
     .delivery-actions-main.has-two { grid-template-columns: 1fr; }
+    .delivery-page .summary-row { flex-direction: column; align-items: flex-start; }
+    .delivery-page .summary-row > strong { text-align: left; }
+}
+@media (max-width: 340px) {
+    .delivery-page .stat-grid { grid-template-columns: 1fr; }
 }
 
 /* Thẻ dùng ảnh phủ khung gọn; chi tiết giữ toàn bộ ảnh để xem sản phẩm. */

@@ -101,3 +101,26 @@ test('closed complaint hides customer changes and login expiry gives recoverable
     assert.match(expired.node('#ngocContent').innerHTML,/data-claim-retry/);
     assert.equal(expired.calls.length,0);
 });
+
+test('customer order link opens creation immediately and selects the requested order, not the first', async () => {
+    const p = await page({ search: '?don_id=8', candidate: { ...eligible, don_hang: [order, { ...order, don_id: 8, ma_don: 'DH8' }] } });
+    assert.equal(p.opened(), 1);
+    assert.equal(p.node('#claimOrder').value, '8');
+    assert.match(p.node('#claimItems').innerHTML, /Cam/);
+    assert.equal(p.calls.length, 0);
+});
+test('normal list and shop do not open creation automatically', async () => {
+    assert.equal((await page()).opened(), 0);
+    assert.equal((await page({ shop: true, search: '?don_id=7' })).opened(), 0);
+});
+test('ineligible order link does not open another order or submit data', async () => {
+    const p = await page({ search: '?don_id=999' });
+    assert.equal(p.opened(), 0);
+    assert.equal(p.messages.length, 1);
+    assert.equal(p.calls.length, 0);
+});
+test('list loading failure does not auto-open the create dialog', async () => {
+    const p = await page({ search: '?don_id=7', failure: () => 'API error' });
+    assert.equal(p.opened(), 0);
+    assert.equal(p.requests.length, 1);
+});

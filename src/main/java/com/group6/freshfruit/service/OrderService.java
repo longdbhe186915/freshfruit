@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.LongSupplier;
 import org.springframework.beans.factory.annotation.Value;
@@ -62,6 +63,7 @@ public class OrderService {
     private final Clock clock;
     private final NotificationService notifications;
     private final KhieuNaiService complaints;
+    private final ReviewService reviews;
     private final BigDecimal nguongLoKg;
     private final BigDecimal phuPhiLo;
     private final int hanThanhToanPhut;
@@ -69,7 +71,7 @@ public class OrderService {
     /** `hanThanhToanPhut`: số phút khách được trả online sau khi đặt (application.yml, freshfruit.thanh-toan.han-phut). */
     OrderService(OrderRepository orders, CartRepository cart, AddressRepository addresses, UserRepository people,
             VoucherService vouchers, RewardPointService points, ComboRepository combos, Clock clock,
-            NotificationService notifications, KhieuNaiService complaints,
+            NotificationService notifications, KhieuNaiService complaints, ReviewService reviews,
             @Value("${freshfruit.ship.nguong-lo-kg:10}") BigDecimal nguongLoKg,
             @Value("${freshfruit.ship.phu-phi-lo:20000}") BigDecimal phuPhiLo,
             @Value("${freshfruit.thanh-toan.han-phut:5}") int hanThanhToanPhut) {
@@ -83,6 +85,7 @@ public class OrderService {
         this.clock = clock;
         this.notifications = notifications;
         this.complaints = complaints;
+        this.reviews = reviews;
         this.nguongLoKg = nguongLoKg;
         this.phuPhiLo = phuPhiLo;
         this.hanThanhToanPhut = hanThanhToanPhut;
@@ -190,12 +193,17 @@ public class OrderService {
         return orders.list(userId, null).stream().map(row -> voiMon(voiHanIso(row), mon)).toList();
     }
 
+    @SuppressWarnings("unchecked")
     public Map<String, Object> detailForCustomer(long id, String email) {
         long userId = chuDon(id, email);
         huyDonQuaHanCua(userId);
         var order = detail(id);
         var complaintInfo = complaints.thongTinChoDon(id, userId);
         if (complaintInfo != null && !complaintInfo.isEmpty()) order.put("khieu_nai", complaintInfo);
+        var items = (List<Map<String, Object>>) order.get("dong");
+        if (items != null) {
+            reviews.ganTrangThaiChoDonHang(id, Objects.toString(order.get("trang_thai"), ""), items);
+        }
         return order;
     }
 

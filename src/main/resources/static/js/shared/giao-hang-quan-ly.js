@@ -83,7 +83,7 @@
                 <td class="nowrap">${esc(fmtTime(s.ngay_dat) || '—')}${s.hen_lai_luc ? `<div class="small">Hẹn lại: ${esc(fmtTime(s.hen_lai_luc))}</div>` : ''}</td><td class="nowrap">${s.phuong_thuc === 'cod' ? `COD ${money(s.tong_tien)}` : 'Đã trả online'}</td>
                 <td>${badge(s.trang_thai)}${s.ban_giao_luc ? `<div class="small muted">Bàn giao: ${esc(fmtTime(s.ban_giao_luc))}</div>` : ''}${s.yeu_cau_hoan_luc ? `<div class="small muted">Yêu cầu hoàn: ${esc(fmtTime(s.yeu_cau_hoan_luc))}</div>` : ''}${s.so_lan_giao ? `<div class="small muted">${s.so_lan_giao} lần giao</div>` : ''}</td><td>${esc(s.nhan_vien || '—')}</td>
                 <td><div class="ngoc-actions">${s.cho_xuat ? `<button class="btn btn-primary btn-sm" type="button" data-export-order="${s.don_id}">Kiểm hàng và xuất kho</button>` : `<a class="btn btn-outline btn-sm" href="?id=${encodeURIComponent(s.id)}">Xem chi tiết</a>`}${['created', 'assigned'].includes(s.trang_thai) ? `<select class="select" data-assign="${s.id}" aria-label="Chọn nhân viên giao"><option value="">Chọn nhân viên...</option>
-                    ${staff.map((u) => `<option value="${u.id}" ${u.id === s.nhan_vien_id ? 'selected' : ''}>${esc(u.ten)}</option>`).join('')}</select>` : ''}${canHandOver(s) ? `<button class="btn btn-primary btn-sm" type="button" data-handover="${s.id}">Xác nhận bàn giao</button>` : ''}${s.trang_thai === 'failed' ? `<button class="btn btn-primary btn-sm" type="button" data-reschedule="${s.id}">Hẹn giao lại</button><button class="btn btn-danger btn-sm" type="button" data-return-request="${s.id}">Yêu cầu hoàn kho</button>` : ''}${s.trang_thai === 'returning' ? `<button class="btn btn-primary btn-sm" type="button" data-receive-return="${s.id}">Kho nhận hàng hoàn</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div></div>`
+                    ${staff.map((u) => `<option value="${u.id}" ${u.id === s.nhan_vien_id ? 'selected' : ''}>${esc(u.ten)}</option>`).join('')}</select>` : ''}${canHandOver(s) ? `<button class="btn btn-primary btn-sm" type="button" data-handover="${s.id}">Xác nhận bàn giao</button>` : ''}${s.trang_thai === 'failed' ? `${s.ly_do_that_bai !== 'refused' ? `<button class="btn btn-primary btn-sm" type="button" data-reschedule="${s.id}">Hẹn giao lại</button>` : ''}<button class="btn btn-danger btn-sm" type="button" data-return-request="${s.id}">Yêu cầu hoàn kho</button>` : ''}${s.trang_thai === 'returning' ? `<button class="btn btn-primary btn-sm" type="button" data-receive-return="${s.id}">Kho nhận hàng hoàn</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div></div>`
             : `<div class="card empty-state">${q ? 'Không có đơn khớp từ khóa tìm kiếm.' : 'Chưa có đơn trong nhóm này.'}</div>`;
     }
 
@@ -316,7 +316,7 @@
         const scheduleBtn = e.target.closest('[data-reschedule]');
         if (scheduleBtn && !scheduleBtn.disabled) {
             const shipment = rows.find(item => String(item.id) === String(scheduleBtn.dataset.reschedule));
-            if (shipment) schedule(shipment);
+            if (shipment && shipment.ly_do_that_bai !== 'refused') schedule(shipment);
             return;
         }
         const returnBtn = e.target.closest('[data-return-request]');

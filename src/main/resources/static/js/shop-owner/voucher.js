@@ -67,6 +67,24 @@
     });
 
     /* ---------------- Tạo / sửa ---------------- */
+    // Dòng "= 500.000 đ" dưới ô tiền cho dễ đọc; ô Giá trị giảm chỉ hiện khi loại giảm là số tiền.
+    function hienTien(f) {
+        const laTien = $('[name="loai"]', f)?.value === 'fixed';
+        ['gia_tri', 'tran_giam', 'don_toi_thieu'].forEach((ten) => {
+            const o = $(`[name="${ten}"]`, f);
+            if (!o) return;
+            let dong = $('[data-tien]', o.parentElement);
+            if (!dong) { dong = document.createElement('small'); dong.dataset.tien = ''; o.after(dong); }
+            dong.hidden = !(Number(o.value) > 0 && (ten !== 'gia_tri' || laTien));
+            dong.textContent = dong.hidden ? '' : `= ${money(Number(o.value))}`;
+        });
+    }
+    const theoDoiTien = (f) => {
+        hienTien(f);
+        f.addEventListener('input', () => hienTien(f));
+        f.addEventListener('change', () => hienTien(f));
+    };
+
     function form(v) {
         const tao = !v;
         const hangDuocDung = v?.voucher_boi_thuong
@@ -77,7 +95,7 @@
                 ).join('')}</div>
                 <small>Không chọn hoặc chọn đủ các hạng nghĩa là mọi khách hàng đều được dùng.</small>
               </fieldset>`;
-        BO.form(tao ? 'Tạo voucher' : `Sửa voucher ${v.ma}`,
+        const f = BO.form(tao ? 'Tạo voucher' : `Sửa voucher ${v.ma}`,
             `<div class="form-grid">
              ${tao ? BO.input('ma', 'Mã voucher', { value: '', attrs: 'required maxlength="50" class="input uppercase"' })
                    : BO.field('ma', 'Mã voucher', `<input class="input" id="f-ma" name="ma" value="${esc(v.ma)}" readonly>`)}
@@ -129,6 +147,7 @@
                 toast(tao ? 'Đã tạo voucher.' : 'Đã lưu thay đổi.');
                 table.reload();
             }, { ok: tao ? 'Tạo voucher' : 'Lưu thay đổi' });
+        theoDoiTien(f);
     }
 
     /* ---------------- Thống kê ---------------- */
@@ -171,6 +190,7 @@
              <button class="btn btn-primary" type="button" data-ok>Cấp voucher</button></div>`);
 
         const form = $('form', m), select = $('#f-nguoi_nhan_id', m), ok = $('[data-ok]', m);
+        theoDoiTien(form);
         try {
             const guests = await BO.get('/api/quan-tri/voucher/khach');
             select.innerHTML = BO.options(guests.map((g) => [g.id, `${g.full_name} · ${g.phone || g.email}`]), '', 'Chọn khách');

@@ -20,7 +20,7 @@ function createContext(voucher = null) {
             date: () => '',
             field: (name, label, html) => html,
             filter: () => '',
-            form: (title, body, submit) => { form = { title, body, submit }; },
+            form: (title, body, submit) => { form = { title, body, submit }; return { addEventListener() {} }; },
             get: async () => {},
             input: (name) => name,
             list: (host, options) => {
@@ -37,6 +37,7 @@ function createContext(voucher = null) {
             modal() {}
         },
         BO_MOCK: config,
+        $: () => null,
         esc: (value) => String(value ?? ''),
         money: (value) => String(value),
         toast() {},
@@ -48,7 +49,8 @@ function createContext(voucher = null) {
         get form() { return form; },
         get handlers() { return handlers; },
         get sent() { return sent; },
-        get actions() { return context.BO.actions; }
+        get actions() { return context.BO.actions; },
+        context
     };
 }
 
@@ -139,4 +141,27 @@ test('Bảng voucher hiển thị rõ phạm vi hạng và voucher bồi thườ
         trang_thai: 'active'
     });
     assert.match(compensationRow, /Bồi thường/);
+});
+
+test('Ô tiền hiện dòng "= x đ"; ô Giá trị giảm chỉ hiện khi giảm số tiền', () => {
+    const app = createContext();
+    const o = (value) => { const parent = {}; return { value, parentElement: parent, after: (el) => { parent.tien = el; } }; };
+    const inputs = { loai: { value: 'percent' }, gia_tri: o('20'), tran_giam: o('50000'), don_toi_thieu: o('') };
+    const listeners = [];
+    app.context.$ = (sel, root) => sel === '[data-tien]' ? root.tien ?? null : inputs[/name="(\w+)"/.exec(sel)[1]];
+    app.context.document = { createElement: () => ({ dataset: {} }) };
+    app.context.money = (n) => `${n.toLocaleString('vi-VN')} đ`;
+    app.context.BO.form = () => ({ addEventListener: (_, fn) => listeners.push(fn) });
+    app.actions.onclick({ target: { closest: (selector) => selector === '[data-new-voucher]' } });
+
+    const dong = (ten) => inputs[ten].parentElement.tien;
+    assert.equal(dong('tran_giam').textContent, '= 50.000 đ');
+    assert.equal(dong('don_toi_thieu').hidden, true);
+    assert.equal(dong('gia_tri').hidden, true, '20 là phần trăm, không hiện thành tiền');
+
+    inputs.loai.value = 'fixed';
+    inputs.don_toi_thieu.value = '500000';
+    listeners.forEach((fn) => fn());
+    assert.equal(dong('gia_tri').textContent, '= 20 đ');
+    assert.equal(dong('don_toi_thieu').textContent, '= 500.000 đ');
 });

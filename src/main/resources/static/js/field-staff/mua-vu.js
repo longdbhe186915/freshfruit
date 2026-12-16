@@ -15,7 +15,7 @@ if (id) {
             BO.app.insertAdjacentHTML('afterbegin', '<p class="small">Chưa đến ngày thu dự kiến. Kiểm tra giai đoạn thực tế trước khi đề xuất.</p>');
         }
     });
-    const quick = [['Ghi nhật ký', CT.diary(id), 'nhat-ky', CT.diaryMap], ['Báo sự cố', CT.INCIDENT, 'su-co', CT.incidentMap], ['Đề xuất thu hoạch', CT.PROPOSAL, 'de-xuat-thu-hoach']];
+    const quick = [['Ghi nhật ký', CT.diary(id), 'nhat-ky'], ['Báo sự cố', CT.INCIDENT, 'su-co', CT.incidentMap], ['Đề xuất thu hoạch', CT.PROPOSAL, 'de-xuat-thu-hoach']];
     BO.actions.innerHTML = quick.map((q, i) => `<button class="btn btn-outline" type="button" data-q="${i}">${q[0]}</button>`).join(' ');
     BO.actions.onclick = (e) => {
         const q = quick[e.target.closest('[data-q]')?.dataset.q];

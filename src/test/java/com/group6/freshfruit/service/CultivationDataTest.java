@@ -84,15 +84,22 @@ class CultivationDataTest {
         assertEquals(generated, jdbc.sql("SELECT code FROM greenhouses WHERE id=?").param(house).query(String.class).single());
         var request = new QuyTrinh(type, key, "", List.of(new GiaiDoan("Ra quả", 5, "", "", "", "")));
         long procedure = farm.createProcedure(request);
-        var source = new com.group6.freshfruit.dto.FarmRequest.NguonGiong("Vườn A", "Đà Lạt", "G-23", null);
         long variety = farm.createVariety(new GiongCay(type, key, new BigDecimal("1.25"), procedure, "Mô tả", 5, null));
         LocalDate day = LocalDate.now(TimeUtil.VN);
-        long cycle = seasons.create(new CropSeasonRequest(house, variety, procedure, day.minusDays(5), day, source));
+        long cycle = seasons.create(new CropSeasonRequest(house, variety, procedure, day.minusDays(5), day));
         farm.updateVariety(variety, new GiongCay(type, key, new BigDecimal("1.25"), procedure, "Mô tả", 5, "Tưới"));
-        assertEquals(source, seasons.detail(cycle).get("seed_source"));
+        assertFalse(seasons.detail(cycle).containsKey("seed_source"));
         assertEquals(12, ((Number) seasons.detail(cycle).get("planned_plants")).intValue());
         long other = farm.createGreenhouse(new NhaKinh(null, key + "B", BigDecimal.TEN, ""));
-        long failed = seasons.create(new CropSeasonRequest(other, variety, procedure, day.minusDays(5), day, source));
+        var blank = new FarmLogRequest(null, null, null, null, null, null, null, null, null, null, null);
+        long future = seasons.create(new CropSeasonRequest(other, variety, procedure, day.plusDays(1), day.plusDays(6)));
+        records.close(future, blank, owner);
+        assertEquals("cancelled", seasons.detail(future).get("status_code"));
+        future = seasons.create(new CropSeasonRequest(other, variety, procedure, day.plusDays(1), day.plusDays(6)));
+        seasons.approve(future, owner);
+        records.close(future, blank, owner);
+        assertEquals("cancelled", seasons.detail(future).get("status_code"));
+        long failed = seasons.create(new CropSeasonRequest(other, variety, procedure, day.minusDays(5), day));
         seasons.approveMany(List.of(failed, cycle), owner);
         long stage = jdbc.sql("SELECT id FROM procedure_stages WHERE procedure_id = ?").param(procedure).query(Long.class).single();
         records.diary(cycle, new FarmLogRequest(stage, List.of("Tưới nước"), null, null, null, null, null, null,
@@ -104,6 +111,7 @@ class CultivationDataTest {
         assertEquals("1", records.incident(incident).get("overdue").toString());
         records.resolve(incident, entry, owner);
         assertEquals("resolved", records.incident(incident).get("incident_status_code"));
+        assertThrows(ApiException.class, () -> records.close(failed, blank, owner));
         records.close(failed, entry, owner);
         assertEquals("cancelled", seasons.detail(failed).get("status_code"));
         assertEquals(0, jdbc.sql("SELECT occupies_greenhouse FROM crop_cycles WHERE id=?").param(failed).query(Integer.class).single());
@@ -117,6 +125,13 @@ class CultivationDataTest {
         assertThrows(ApiException.class, () -> records.diary(cycle, backdated, field));
         long proposal = harvest.propose(cycle, new DeXuat("Đã chín"), field);
         harvest.decide(proposal, new QuyetDinh("approved", null), owner);
+        assertThrows(ApiException.class, () -> records.diary(cycle, new FarmLogRequest(null, null, null, null, null, null,
+                null, null, " ", List.of(), null, "Nuôi trái"), field));
+        for (String note : List.of("Tưới sáng", "Tỉa lá chiều")) {
+            records.diary(cycle, new FarmLogRequest(null, null, null, null, null, null, null, null,
+                    note, List.of("/uploads/new.jpg"), day.minusDays(1) + "T15:00", "Nuôi trái"), field);
+        }
+        assertTrue(seasons.detail(cycle).toString().contains("Nuôi trái"));
         long product = ((Number) harvest.productsOf(cycle).getFirst().get("id")).longValue();
         long afterApproval = records.report(cycle, entry, field);
         assertThrows(ApiException.class, () -> harvest.harvest(cycle,
@@ -145,17 +160,23 @@ class CultivationDataTest {
         assertEquals(day.plusDays(5).toString(), stock.get("han_dung"));
         assertEquals(0, accepted.compareTo((BigDecimal) stock.get("kg_dat")));
         assertNull(stock.get("gia_nhap_kg"));
-        harvest.selectPhotos(lot, List.of("/uploads/garden.jpg", "/uploads/fruit.jpg"));
         String previewCode = harvest.lot(lot).get("qr_code").toString();
         assertTrue(trace.find(previewCode).isEmpty());
         assertTrue(trace.preview(previewCode).isPresent());
+        var variant = (java.util.Map<?, ?>) ((List<?>) stock.get("sku")).getFirst();
+        long skuId = ((Number) variant.get("id")).longValue();
+        assertEquals("", warehouse.label(lot, skuId).get("qr_code"));
+        assertThrows(ApiException.class, () -> warehouse.label(lot, -1));
         harvest.publicTrace(lot, true);
+        assertEquals(previewCode, warehouse.label(lot, skuId).get("qr_code"));
         String code = harvest.lot(lot).get("qr_code").toString();
         var proof = trace.find(code).orElseThrow().toString();
-        assertEquals(source, trace.find(code).orElseThrow().get("seed_source"));
-        assertTrue(proof.contains("garden.jpg") && proof.contains("fruit.jpg"));
+        assertFalse(trace.find(code).orElseThrow().containsKey("seed_source"));
+        assertTrue(proof.contains("Nuôi trái") && proof.contains("Tưới sáng") && proof.contains("Tỉa lá chiều"));
+        assertTrue(proof.contains("new.jpg") && proof.contains("fruit.jpg"));
         assertFalse(proof.contains("private.jpg") || proof.contains("Riêng tư"));
         harvest.publicTrace(lot, false);
+        assertEquals("", warehouse.label(lot, skuId).get("qr_code"));
         assertTrue(trace.find(code).isEmpty());
     }
 

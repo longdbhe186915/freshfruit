@@ -28,7 +28,7 @@
     }
 
     function edit(s) {
-        BO.form(s ? 'Sửa nhà cung cấp' : 'Thêm nhà cung cấp',
+        const f = BO.form(s ? 'Sửa nhà cung cấp' : 'Thêm nhà cung cấp',
             `<div class="form-grid">${BO.input('ten', 'Tên', { value: s?.ten, attrs: 'required maxlength="150"' })}
              ${BO.input('sdt', 'Số điện thoại', { type: 'tel', value: s?.sdt, attrs: 'required maxlength="11" pattern="0[0-9]{9,10}" title="Bắt đầu bằng 0, có 10 hoặc 11 chữ số"' })}
              ${BO.input('dia_chi', 'Địa chỉ', { value: s?.dia_chi, attrs: 'required maxlength="255"', cls: 'full' })}
@@ -44,6 +44,8 @@
                 toast('Đã lưu nhà cung cấp.');
                 table.reload();
             });
+        BO.liveCheck(f, ['sdt'], (x) => x.sdt.trim() && table.all().some((o) => o.id !== s?.id && o.sdt === x.sdt.trim())
+            ? { field: 'sdt', message: 'Số điện thoại đã thuộc nhà cung cấp khác.' } : null);
     }
 
     function history(s) {

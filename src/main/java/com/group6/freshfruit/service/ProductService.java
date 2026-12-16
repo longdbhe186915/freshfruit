@@ -229,9 +229,8 @@ public class ProductService {
     /** id = null là thêm mới (trạng thái nháp, chưa bán). */
     public Long save(Long id, ProductRequest form) {
         String name = form.ten().trim();
-        boolean duplicated = products.findByName(name).stream()
-                .anyMatch(p -> p.getCategory().getId().equals(form.danh_muc_id()) && !p.getId().equals(id));
-        if (duplicated) throw ApiException.conflict("ten", "Danh mục này đã có sản phẩm cùng tên.");
+        boolean duplicated = products.findByName(name).stream().anyMatch(p -> !p.getId().equals(id));
+        if (duplicated) throw ApiException.conflict("ten", "Đã có sản phẩm cùng tên.");
 
         Product product;
         if (id == null) {

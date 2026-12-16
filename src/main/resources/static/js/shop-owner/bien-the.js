@@ -26,7 +26,7 @@
     function edit(v) {
         // Biến thể đã phát sinh đơn không đổi được số lượng và đơn vị, chỉ đổi giá.
         const priceOnly = v?.co_phat_sinh;
-        BO.form(v ? `Sửa biến thể ${v.sku}` : 'Thêm biến thể',
+        const f = BO.form(v ? `Sửa biến thể ${v.sku}` : 'Thêm biến thể',
             `<div class="form-grid">
              ${v ? '' : BO.select('san_pham_id', 'Sản phẩm', products.map((p) => [p.id, p.ten]), '', { attrs: 'required', cls: 'full' })}
              ${priceOnly ? '' : BO.input('so_luong', 'Tên biến thể', { type: 'number', value: v?.so_luong, attrs: 'required min="0.001" step="any"' })}
@@ -59,6 +59,12 @@
                 toast('Đã lưu biến thể.');
                 variants.reload();
             });
+        if (!priceOnly) BO.liveCheck(f, ['san_pham_id', 'so_luong', 'don_vi'], (x) => {
+            const productId = v ? v.san_pham_id : Number(x.san_pham_id);
+            const qty = Number(x.so_luong), unit = x.don_vi ?? v.don_vi;
+            return productId && qty > 0 && variants.all().some((o) => o.id !== v?.id && o.san_pham_id === productId && o.so_luong === qty && o.don_vi === unit)
+                ? { field: 'so_luong', message: 'Sản phẩm đã có biến thể trùng số lượng và đơn vị.' } : null;
+        });
     }
 
     // Sửa riêng giá vốn tối đa từ bảng: đơn có lô vượt mức này thì lúc duyệt chủ shop được nhắc. Để trống là bỏ.

@@ -228,6 +228,7 @@
 .sidebar .brand > .ui-icon { width: 30px; height: 34px; flex-basis: 30px; color: var(--admin-green); }
 .sidebar .nav-item > .ui-icon { color: var(--color-muted); }
 .sidebar a.nav-item { gap: 12px; min-height: 44px; }
+.sidebar a.nav-item .badge { margin-left: auto; }
 .sidebar a.nav-item.active {
     background: var(--admin-green); color: var(--color-on-brand);
     border-inline-start-color: transparent; box-shadow: var(--shadow-sm);
@@ -331,3 +332,286 @@
 .delivery-admin-page .data-table td:nth-child(5) { min-width: 190px; }
 .delivery-admin-page .data-table td:nth-child(5) .small { white-space: nowrap; }
 @media (max-width: 600px) { .admin-header .page-title { display: none; } }
+
+/* ---------- Hoàn tiền (/shop-owner/hoan-tien) ---------- */
+.refund-admin-page { --color-primary: var(--admin-green); --color-primary-dark: var(--admin-green-hover); }
+.refund-admin-page .page-head { margin-bottom: 18px; gap: 16px; }
+.refund-admin-page .page-head h1 { font-size: 27px; font-weight: 750; margin-bottom: 4px; }
+.refund-admin-page .refund-notice {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--color-primary-light); border-color: var(--color-brand-border);
+    color: var(--color-primary-dark); border-radius: var(--radius); margin-bottom: 20px;
+}
+.refund-admin-page .refund-notice .ui-icon { color: var(--admin-green); flex-shrink: 0; }
+.refund-card, .refund-history-card { border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); overflow: hidden; }
+.refund-card .card-header, .refund-history-card .card-header { padding: 16px 20px; background: var(--color-bg); }
+.refund-card .card-body { padding: 20px; }
+.refund-money-input { position: relative; }
+.refund-money-input .input { padding-right: 34px; }
+.refund-money-input > span {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--color-muted); font-size: 14px; font-weight: 600; pointer-events: none;
+}
+.refund-admin-page #refundLimit:empty { display: none; }
+.refund-admin-page .stat-grid { gap: 16px; margin-bottom: 20px; }
+.refund-stat {
+    justify-content: space-between; align-items: flex-start; padding: 18px 20px;
+    border-radius: var(--radius-lg); min-width: 0;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.refund-stat:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: var(--color-brand-border); }
+.refund-stat-body { min-width: 0; }
+.refund-stat .value { font-size: 28px; font-weight: 750; line-height: 1.15; margin-bottom: 6px; color: var(--color-text); }
+.refund-stat .label { font-size: 14px; font-weight: 600; color: var(--color-text); }
+.refund-stat-sub { margin-top: 6px; font-size: 12px; color: var(--color-muted); }
+.refund-stat-chip {
+    width: 42px; height: 42px; border-radius: var(--radius); flex: 0 0 42px;
+    display: grid; place-items: center; background: var(--color-bg-soft); color: var(--color-muted);
+}
+.refund-stat-chip .ui-icon { width: 22px; height: 22px; flex-basis: 22px; }
+.refund-stat.is-blue .refund-stat-chip { background: var(--admin-blue-soft); color: var(--admin-blue); }
+.refund-stat.is-amber .refund-stat-chip { background: var(--admin-amber-soft); color: var(--admin-amber); }
+.refund-stat.is-green .refund-stat-chip { background: var(--color-primary-light); color: var(--admin-green); }
+.refund-history-card .data-table th {
+    font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase;
+    padding: 14px 18px; background: var(--color-surface); white-space: nowrap;
+}
+.refund-history-card .data-table td { padding: 16px 18px; vertical-align: middle; }
+.refund-amount-col { white-space: nowrap; }
+.refund-reason { max-width: 440px; overflow-wrap: anywhere; }
+.refund-time { margin-top: 4px; white-space: nowrap; }
+.refund-action-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.refund-proof-link .ui-icon { width: 15px; height: 15px; flex-basis: 15px; }
+.refund-ref { font-size: 12px; }
+@media (min-width: 901px) and (max-width: 1200px) {
+    .refund-admin-page .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+    .refund-admin-page .form-grid { grid-template-columns: 1fr; }
+    .refund-admin-page .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .refund-stat { padding: 14px; }
+    .refund-stat-chip { width: 34px; height: 34px; flex-basis: 34px; }
+}
+@media (max-width: 400px) {
+    .refund-admin-page .stat-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .refund-stat { transition: none; }
+    .refund-stat:hover { transform: none; }
+}
+
+/* ---------- Đánh giá sản phẩm (/shop-owner/danh-gia) ---------- */
+.review-admin-page { --color-primary: var(--admin-green); --color-primary-dark: var(--admin-green-hover); }
+.review-admin-page .page-head { margin-bottom: 18px; gap: 16px; }
+.review-admin-page .page-head h1 { font-size: 27px; font-weight: 750; margin-bottom: 4px; }
+.review-tabs {
+    display: flex; gap: 8px; overflow-x: auto; border-bottom: 1px solid var(--color-border);
+    margin-bottom: 20px; scrollbar-width: thin;
+}
+.review-tabs button {
+    flex: 0 0 auto; padding: 12px 15px; border: 0; border-bottom: 3px solid transparent;
+    background: transparent; font: inherit; font-size: 14px; font-weight: 550; color: var(--color-muted);
+    cursor: pointer; white-space: nowrap;
+}
+.review-tabs button.active { color: var(--admin-green-hover); border-bottom-color: var(--admin-green); font-weight: 700; }
+.review-tabs button:hover { background: var(--color-primary-light); }
+.review-panel { border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); overflow: hidden; }
+.review-panel .toolbar { padding: 16px 20px; margin-bottom: 0; border-bottom: 1px solid var(--color-border); background: var(--color-bg); }
+.review-panel .data-table th {
+    font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase;
+    padding: 14px 18px; background: var(--color-surface); white-space: nowrap;
+}
+.review-panel .data-table td { padding: 16px 18px; vertical-align: middle; }
+.review-panel .data-table tbody tr:hover { background: var(--color-surface); }
+.review-order-code {
+    display: inline-block; padding: 3px 8px; border-radius: 6px;
+    background: var(--color-bg-soft); border: 1px solid var(--color-border);
+    font-size: 12.5px; font-weight: 600; white-space: nowrap;
+}
+.review-customer-cell { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.review-rating-pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px;
+    background: var(--admin-amber-soft); color: var(--admin-amber); white-space: nowrap; font-size: 13px;
+}
+.review-rating-pill .ui-icon { width: 14px; height: 14px; flex-basis: 14px; fill: var(--color-accent); stroke: var(--admin-amber); }
+.review-time-col { white-space: nowrap; }
+.review-mod-note { margin-top: 6px; max-width: 240px; overflow-wrap: anywhere; }
+@media (max-width: 768px) {
+    .review-admin-page .page-head h1 { font-size: 23px; }
+    .review-panel .toolbar { padding: 14px; }
+}
+
+/* ---------- Tồn kho (/shop-owner/ton-kho và /staff/ton-kho) ---------- */
+.stock-admin-page { --color-primary: var(--admin-green); --color-primary-dark: var(--admin-green-hover); }
+.stock-admin-page .page-head { margin-bottom: 18px; gap: 16px; }
+.stock-admin-page .page-head h1 { font-size: 27px; font-weight: 750; margin-bottom: 4px; }
+.stock-admin-page .stat-grid { gap: 16px; margin-bottom: 20px; }
+.stock-admin-page .stat-grid:empty { display: none; }
+.stock-stat {
+    justify-content: space-between; align-items: flex-start; padding: 18px 20px;
+    border-radius: var(--radius-lg); min-width: 0;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.stock-stat:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: var(--color-brand-border); }
+.stock-stat-body { min-width: 0; }
+.stock-stat .value { font-size: 26px; font-weight: 750; line-height: 1.15; margin-bottom: 6px; color: var(--color-text); }
+.stock-stat .label { font-size: 14px; font-weight: 600; color: var(--color-text); }
+.stock-stat-sub { margin-top: 6px; font-size: 12px; color: var(--color-muted); }
+.stock-stat-chip {
+    width: 42px; height: 42px; border-radius: var(--radius); flex: 0 0 42px;
+    display: grid; place-items: center; background: var(--color-bg-soft); color: var(--color-muted);
+}
+.stock-stat-chip .ui-icon { width: 22px; height: 22px; flex-basis: 22px; }
+.stock-stat.is-blue .stock-stat-chip { background: var(--admin-blue-soft); color: var(--admin-blue); }
+.stock-stat.is-green .stock-stat-chip { background: var(--color-primary-light); color: var(--admin-green); }
+.stock-stat.is-amber .stock-stat-chip { background: var(--admin-amber-soft); color: var(--admin-amber); }
+.stock-stat.is-danger .stock-stat-chip { background: var(--color-danger-light); color: var(--admin-red); }
+.stock-toolbar-card { border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+.stock-toolbar-card .toolbar { padding: 16px 20px; margin-bottom: 0; }
+.stock-tabs {
+    display: flex; gap: 8px; overflow-x: auto; border-bottom: 1px solid var(--color-border);
+    margin-bottom: 20px; scrollbar-width: thin;
+}
+.stock-tabs:empty { display: none; }
+.stock-tabs button {
+    flex: 0 0 auto; padding: 12px 15px; border: 0; border-bottom: 3px solid transparent;
+    background: transparent; font: inherit; font-size: 14px; font-weight: 550; color: var(--color-muted);
+    cursor: pointer; white-space: nowrap;
+}
+.stock-tabs button.active { color: var(--admin-green-hover); border-bottom-color: var(--admin-green); font-weight: 700; }
+.stock-tabs button:hover { background: var(--color-primary-light); }
+.stock-panel { border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); overflow: hidden; }
+.stock-panel .toolbar { padding: 16px 20px; margin-bottom: 0; border-bottom: 1px solid var(--color-border); background: var(--color-bg); }
+.stock-search { position: relative; flex: 1 1 240px; max-width: 340px; }
+.stock-search > .ui-icon {
+    position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--color-muted); width: 17px; height: 17px; flex-basis: 17px;
+}
+.stock-search .search { width: 100%; max-width: none; }
+.stock-search .input { padding-left: 38px; }
+.stock-main-table th {
+    font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase;
+    padding: 14px 16px; background: var(--color-surface); white-space: nowrap;
+}
+.stock-sort-btn {
+    border: 0; background: none; padding: 0; margin: 0; font: inherit; font-weight: inherit;
+    letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px;
+}
+.stock-sort-btn:hover, .stock-sort-btn.is-active { color: var(--admin-green-hover); }
+.stock-main-table td { padding: 14px 16px; vertical-align: middle; }
+.stock-main-row { cursor: pointer; }
+.stock-main-row:hover { background: var(--color-surface); }
+.stock-main-row.is-open { background: var(--color-surface); }
+.stock-product-cell { display: flex; align-items: center; gap: 12px; min-width: 210px; }
+.stock-row-actions { justify-content: flex-end; }
+.stock-expand-btn { padding: 6px 8px; color: var(--color-muted); }
+.stock-expand-btn .ui-icon { width: 17px; height: 17px; flex-basis: 17px; transition: transform .18s ease; }
+.stock-main-row.is-open .stock-expand-btn .ui-icon { transform: rotate(180deg); color: var(--admin-green); }
+.stock-exp-warn { color: var(--admin-amber); font-weight: 600; }
+.stock-subrow > td { padding: 0; background: var(--color-bg-soft); border-bottom: 1px solid var(--color-border); }
+.stock-subrow-box { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.stock-lot-table-wrap { border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg); }
+.stock-lot-table th {
+    font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase;
+    padding: 10px 14px; background: var(--color-surface); white-space: nowrap;
+}
+.stock-lot-table td { padding: 10px 14px; }
+.stock-thumb {
+    position: relative; width: 42px; height: 42px; flex: 0 0 42px;
+    border-radius: var(--radius-sm); overflow: hidden; display: grid; place-items: center;
+    background: var(--color-brand-soft); color: var(--admin-green); font-weight: 700;
+    border: 1px solid var(--color-border);
+}
+.stock-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.stock-product-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stock-product-title strong { font-size: 14.5px; }
+.stock-meta-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.stock-meta-box { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.stock-variants { display: flex; flex-wrap: wrap; gap: 6px; }
+.stock-variant-chip {
+    display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px;
+    background: var(--color-bg); border: 1px solid var(--color-border); font-size: 12.5px; font-weight: 600;
+}
+.stock-variant-chip.is-stopped { opacity: .65; border-style: dashed; }
+.stock-lot-link { font-weight: 700; color: var(--admin-green-hover); text-decoration: none; }
+.stock-lot-link:hover { text-decoration: underline; }
+@media (min-width: 901px) and (max-width: 1200px) {
+    .stock-admin-page .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+    .stock-admin-page .page-head h1 { font-size: 23px; }
+    .stock-admin-page .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .stock-panel .toolbar { padding: 14px; }
+    .stock-search { max-width: none; flex-basis: 100%; }
+    .stock-meta-grid { grid-template-columns: 1fr; }
+    .stock-subrow-box { padding: 12px; }
+}
+@media (max-width: 400px) {
+    .stock-admin-page .stat-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .stock-stat, .stock-expand-btn .ui-icon { transition: none; }
+    .stock-stat:hover { transform: none; }
+}
+
+/* ---------- Tổng quan cửa hàng (/shop-owner/tong-quan) ---------- */
+.dash-admin-page { --color-primary: var(--admin-green); --color-primary-dark: var(--admin-green-hover); }
+.dash-admin-page .page-head { margin-bottom: 18px; gap: 16px; }
+.dash-admin-page .page-head h1 { font-size: 27px; font-weight: 750; margin-bottom: 4px; }
+.dash-admin-page .stat-grid { gap: 16px; margin-bottom: 24px; }
+.dash-stat {
+    justify-content: space-between; align-items: flex-start; padding: 18px 20px;
+    border-radius: var(--radius-lg); min-width: 0;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.dash-stat:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: var(--color-brand-border); }
+.dash-stat-body { min-width: 0; }
+.dash-stat .value { font-size: 26px; font-weight: 750; line-height: 1.15; margin-bottom: 6px; color: var(--color-text); }
+.dash-stat .label { font-size: 14px; font-weight: 600; color: var(--color-text); }
+.dash-stat-sub { margin-top: 6px; font-size: 12px; color: var(--color-muted); }
+.dash-stat-chip {
+    width: 42px; height: 42px; border-radius: var(--radius); flex: 0 0 42px;
+    display: grid; place-items: center; background: var(--color-bg-soft); color: var(--color-muted);
+}
+.dash-stat-chip .ui-icon { width: 22px; height: 22px; flex-basis: 22px; }
+.dash-stat.is-green .dash-stat-chip { background: var(--color-primary-light); color: var(--admin-green); }
+.dash-stat.is-blue .dash-stat-chip { background: var(--admin-blue-soft); color: var(--admin-blue); }
+.dash-stat.is-amber .dash-stat-chip { background: var(--admin-amber-soft); color: var(--admin-amber); }
+.dash-stat.is-danger .dash-stat-chip { background: var(--color-danger-light); color: var(--admin-red); }
+.dash-card { border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); overflow: hidden; }
+.dash-card .card-header { padding: 16px 20px; background: var(--color-bg); }
+.dash-card .bar-chart { height: 240px; padding-top: 22px; }
+.dash-bar-val { font-size: 11.5px; font-weight: 600; color: var(--color-muted); white-space: nowrap; }
+.dash-card .bar .fill.is-zero { background: var(--color-border); }
+.dash-empty-chart, .dash-mini-empty { width: 100%; padding: 36px 12px; }
+.dash-mini-item { padding: 12px 0; }
+.dash-rank {
+    width: 28px; height: 28px; border-radius: 50%; flex: 0 0 28px;
+    display: grid; place-items: center; font-size: 12.5px; font-weight: 700;
+    background: var(--color-primary-light); color: var(--admin-green-hover);
+}
+.dash-mini-val { white-space: nowrap; color: var(--admin-green-hover); }
+.dash-orders-table th {
+    font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase;
+    padding: 13px 18px; background: var(--color-surface); white-space: nowrap;
+}
+.dash-orders-table td { padding: 14px 18px; }
+.dash-order-link { font-weight: 700; color: var(--admin-green-hover); text-decoration: none; }
+.dash-order-link:hover { text-decoration: underline; }
+@media (min-width: 901px) and (max-width: 1200px) {
+    .dash-admin-page .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+    .dash-admin-page .page-head h1 { font-size: 23px; }
+    .dash-admin-page .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .dash-stat { padding: 14px; }
+    .dash-stat-chip { width: 34px; height: 34px; flex-basis: 34px; }
+}
+@media (max-width: 400px) {
+    .dash-admin-page .stat-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .dash-stat { transition: none; }
+    .dash-stat:hover { transform: none; }
+}

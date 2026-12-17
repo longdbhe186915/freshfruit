@@ -153,6 +153,9 @@ test('export requires confirmation, blocks duplicate submissions and moves the n
     assert.doesNotMatch(ui.html(),/data-export-order="42"|data-handover="77"/);
     assert.ok(ui.modals.some(m=>m.action==='close'));
     assert.match(ui.node('#ngocStages').innerHTML,/class="active"[^>]*data-delivery-stage="ban_giao"/);
+    await ui.node('#ngocExportForm').on_submit({preventDefault(){}});
+    assert.equal(posts.length,1);
+    assert.equal(ui.node('#exportSubmit').disabled,true);
 });
 
 test('legacy order deep link opens pick list, and changed order or missing stock does not create a shipment', async () => {
@@ -528,3 +531,23 @@ test('driver refusal notice directs warehouse return without suggesting redelive
     assert.match(ui.html(), /Kh\u00e1ch t\u1eeb ch\u1ed1i nh\u1eadn/);
     assert.doesNotMatch(ui.html(), /h\u1eb9n l\u1ecbch giao l\u1ea1i/);
 });
+
+for (const problem of [Object.assign(new Error('Already exported'), {status:409}), new Error('Network response lost')]) {
+    test('export reconciles committed shipment after ' + problem.message + ' and never submits again', async () => {
+        let exported=false,posts=0;
+        const ui=await runStaff({
+            queue:()=>exported?[]:[{don_id:42,ma_don:'DH42',phuong_thuc:'cod'}],
+            shipments:()=>exported?[{id:77,don_id:42,ma_don:'DH42',ma_van_don:'VD77',trang_thai:'created'}]:[],
+            slip:{ma_don:'DH42',dong:[{sku:'FF1',ma_lo:'L1',so_luong:1}]},
+            postImpl:async()=>{posts++;exported=true;throw problem;}
+        });
+        await ui.docListeners.click[0]({target:{closest:s=>s==='[data-export-order]'?{dataset:{exportOrder:'42'}}:null}});
+        await ui.node('#ngocExportForm').on_submit({preventDefault(){}});
+        assert.equal(posts,1);assert.equal(ui.node('#exportSubmit').disabled,true);
+        assert.ok(ui.modals.some(m=>m.action==='close'));
+        assert.equal(ui.node('#exportError').hidden,true);
+        assert.match(ui.html(),/data-assign="77"/);
+        await ui.node('#ngocExportForm').on_submit({preventDefault(){}});
+        assert.equal(posts,1);
+    });
+}

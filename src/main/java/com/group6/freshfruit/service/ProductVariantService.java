@@ -61,11 +61,14 @@ public class ProductVariantService {
 
     @Transactional(readOnly = true)
     public List<ProductVariantDto> list(Long productId, boolean owner, String email) {
-        // shortcut: tính "còn bán được" từng biến thể bằng một truy vấn riêng, đủ cho vài trăm biến thể; gộp thành một truy vấn khi nhiều hơn.
         long shop = requireShop(email);
         var rows = variants.forShop(shop, productId);
         if (rows.isEmpty()) return List.of();
         var ids = rows.stream().map(ProductVariant::getId).toList();
+        var available = cart.availableByVariantIds(ids);
+        var usage = variants.usageCounts(ids).stream().collect(Collectors.toMap(
+                ProductVariantRepository.UsageRow::getVariantId,
+                ProductVariantRepository.UsageRow::getUsageCount));
         var priceRows = prices.currentPrices(ids).stream()
                 .collect(Collectors.toMap(VariantPriceRepository.CurrentPriceRow::getVariantId, row -> row));
         var ceilingOf = ceilings.byVariant(shop);
@@ -79,8 +82,8 @@ public class ProductVariantService {
             var price = priceRows.get(v.getId());
             var expiry = StorefrontStock.variant(lots.getOrDefault(v.getId(), List.of())).expiry();
             return new ProductVariantDto(v.getId(), v.getSku(), v.getQuantity(), v.getUnit().getCode(),
-                    price == null ? null : price.getPrice(), v.isOnSale(), BigDecimal.valueOf(cart.available(v.getId())),
-                    variants.usageCount(v.getId()) > 0, v.getProduct().getId(), v.getProduct().getName(), ceilingOf.get(v.getId()),
+                    price == null ? null : price.getPrice(), v.isOnSale(), BigDecimal.valueOf(available.getOrDefault(v.getId(), 0L)),
+                    usage.getOrDefault(v.getId(), 0L) > 0, v.getProduct().getId(), v.getProduct().getName(), ceilingOf.get(v.getId()),
                     !owner || price == null ? null : pricing.schedule(price.getPromotion()), expiry,
                     expiry != null && !expiry.isAfter(threshold));
         }).toList();

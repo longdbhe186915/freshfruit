@@ -5,18 +5,47 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /** Đọc/ghi biến thể. */
 public interface ProductVariantRepository extends JpaRepository<ProductVariant, Long> {
 
+    @Override
+    @EntityGraph(attributePaths = {"product", "unit"})
+    List<ProductVariant> findAll(Sort sort);
+
+    @EntityGraph(attributePaths = {"product", "unit"})
+    List<ProductVariant> findByProduct_IdOrderById(Long productId);
+
+    interface SellingCountRow {
+        Long getProductId();
+        Long getSellingCount();
+    }
+
+    @Query("SELECT v.product.id AS productId, COUNT(v) AS sellingCount FROM ProductVariant v "
+            + "WHERE v.product.id IN :ids AND v.statusCode='on_sale' GROUP BY v.product.id")
+    List<SellingCountRow> sellingCounts(@Param("ids") List<Long> productIds);
+
+    interface UsageRow {
+        Long getVariantId();
+        Long getUsageCount();
+    }
+
+    @Query(value = """
+            SELECT v.id AS variantId,
+                   (SELECT COUNT(*) FROM stock_document_lines s WHERE s.variant_id=v.id)
+                 + (SELECT COUNT(*) FROM order_items i WHERE i.variant_id=v.id) AS usageCount
+            FROM product_variants v WHERE v.id IN (:ids)
+            """, nativeQuery = true)
+    List<UsageRow> usageCounts(@Param("ids") List<Long> variantIds);
+
     @Query(value = "SELECT COALESCE(fn_setting_int(:shop, 'expiry_warning_days'), 2)", nativeQuery = true)
     int expiryWarningDays(@Param("shop") long shop);
 
-    List<ProductVariant> findByProduct_IdOrderById(Long productId);
-
-    @Query("SELECT v FROM ProductVariant v JOIN FETCH v.product p WHERE p.shopId = :shop "
+    @Query("SELECT v FROM ProductVariant v JOIN FETCH v.product p JOIN FETCH v.unit WHERE p.shopId = :shop "
             + "AND (:productId IS NULL OR p.id = :productId) ORDER BY v.id")
     List<ProductVariant> forShop(@Param("shop") long shop, @Param("productId") Long productId);
 

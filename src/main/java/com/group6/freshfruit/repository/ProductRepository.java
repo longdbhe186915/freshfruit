@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 /** Đọc/ghi sản phẩm. */
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
+    @Query("SELECT DISTINCT p FROM Product p JOIN FETCH p.category LEFT JOIN FETCH p.seasons ORDER BY p.id DESC")
     List<Product> findAllByOrderByIdDesc();
 
     /** Cửa hàng chỉ lấy sản phẩm đang bán thuộc danh mục đang hiển thị. */

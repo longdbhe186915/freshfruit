@@ -15,6 +15,10 @@ Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đ
 - THE SYSTEM SHALL chỉ cảnh báo khi số lượng trong giỏ vượt tồn khả dụng; giỏ không giữ hàng. Tồn được kiểm lại và giữ lúc đặt đơn.
 - WHEN khách gõ số lượng hoặc bấm +/- THE SYSTEM SHALL nhận số nguyên 1–99; số khác thì báo và trả về số cũ.
 - WHEN khách bấm xóa một dòng THE SYSTEM SHALL hỏi xác nhận trước khi xóa.
+- WHEN mở giỏ mà một dòng SKU có biến thể khác cùng sản phẩm nặng hơn, đơn giá không cao hơn (vd đang khuyến mãi gói 12 kg 200.000 đ, gói 10 kg 210.000 đ), đủ tồn và tổng tiền sau đổi (tính cả phụ phí lô, mục 2.8) không cao hơn THE SYSTEM SHALL hỏi "Có sản phẩm cùng loại gói 12 kg đang giảm còn 200.000 đ. Quý khách có muốn mua thêm hay đổi sang gói 12 kg không?" (không khuyến mãi thì "chỉ 200.000 đ"), chọn gói nặng nhất, với 3 lựa chọn Mua thêm, Đổi, Từ chối (thêm 17/12, Long theo góp ý leader).
+- WHEN khách bấm "Mua thêm" THE SYSTEM SHALL thêm 1 gói mới vào giỏ như thêm hàng thường, giữ nguyên dòng cũ.
+- WHEN khách bấm "Đổi" THE SYSTEM SHALL xét lại điều kiện trên rồi bỏ dòng cũ, cộng cùng số gói vào dòng gói mới theo giá hiện hành; IF không còn lợi (hết khuyến mãi, hết tồn) THEN THE SYSTEM SHALL trả 409 và trang giỏ tải lại. WHEN khách bấm "Từ chối" THE SYSTEM SHALL giữ nguyên giỏ và ẩn câu hỏi của dòng đó tới hết phiên.
+- Mỗi biến thể là một dòng giỏ riêng (gói 10 kg và gói 12 kg là hai dòng); thêm lại biến thể đã có thì cộng số lượng vào dòng đó.
 
 ### 2.2 Giỏ khách và gộp giỏ
 - WHEN khách chưa đăng nhập thêm hàng THE SYSTEM SHALL tạo giỏ theo `carts.guest_token` (cookie `ff_guest`, hạn 7 ngày, `HttpOnly`).

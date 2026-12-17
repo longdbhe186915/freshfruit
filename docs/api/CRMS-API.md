@@ -182,9 +182,9 @@ Bộ chọn địa chỉ trong hồ sơ và thanh toán
 
 | Method và đường dẫn                              | Làm gì                                                                        |
 |--------------------------------------------------|-------------------------------------------------------------------------------|
-| GET `/api/gio-hang`                              | Xem giỏ, báo đổi giá / ngừng bán. Khách chưa đăng nhập dùng giỏ theo cookie `ff_guest`; trả thêm `can_hoi_gop`, `so_dong_gio_tam` khi cần hỏi gộp |
+| GET `/api/gio-hang`                              | Xem giỏ, báo đổi giá / ngừng bán. Khách chưa đăng nhập dùng giỏ theo cookie `ff_guest`; trả thêm `can_hoi_gop`, `so_dong_gio_tam` khi cần hỏi gộp. Dòng SKU có gói cùng sản phẩm lợi hơn kèm `goi_y_doi` {`sku_id`, `so_luong_quy_cach`, `don_vi`, `gia`, `gia_goc` (null nếu không khuyến mãi), `tiet_kiem`, `them_kg`}; trang giỏ hỏi Mua thêm (POST `/dong` 1 gói), Đổi hoặc Từ chối |
 | POST `/api/gio-hang/dong`                        | Thêm SKU hoặc combo                                                           |
-| PATCH `/api/gio-hang/dong/{id}`                  | Sửa số lượng `{so_luong}` (1–99, không quá tồn); trang giỏ cho gõ số hoặc bấm +/- |
+| PATCH `/api/gio-hang/dong/{id}`                  | Sửa số lượng `{so_luong}` (1–99, không quá tồn); trang giỏ cho gõ số hoặc bấm +/-. Gửi `sku_id` khác SKU của dòng là đổi gói theo `goi_y_doi` (giữ số gói); 409 nếu gói đó không còn lợi |
 | DELETE `/api/gio-hang/dong/{id}`                 | Xóa dòng                                                                      |
 | DELETE `/api/gio-hang`                           | Xóa toàn bộ giỏ                                                               |
 | POST `/api/gio-hang/chap-nhan-gia-moi` | Chấp nhận giá mới                                                             |

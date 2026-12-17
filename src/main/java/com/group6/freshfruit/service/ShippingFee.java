@@ -2,6 +2,7 @@ package com.group6.freshfruit.service;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Phí giao hàng lẻ/lô (SPEC feat-dat-hang 2.8). Thuần, không đọc DB.
@@ -34,6 +35,12 @@ final class ShippingFee {
     /** Tổng khối lượng (kg) của giỏ; g đã quy về kg qua `heSoKg`. */
     static BigDecimal tongKg(List<DongKg> dong) {
         return dong.stream().map(DongKg::kg).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Tổng kg từ các hàng SQL khoiLuongGio (so_luong_gio, so_luong_moi_phan, quy_cach, he_so_kg). */
+    static BigDecimal tongKgTuHang(List<Map<String, Object>> hang) {
+        return tongKg(hang.stream().map(r -> new DongKg(((Number) r.get("so_luong_gio")).intValue(),
+                ((Number) r.get("so_luong_moi_phan")).intValue(), (BigDecimal) r.get("quy_cach"), (BigDecimal) r.get("he_so_kg"))).toList());
     }
 
     static KetQua tinh(BigDecimal tongKg, BigDecimal nguongLoKg, BigDecimal phuPhiLo) {

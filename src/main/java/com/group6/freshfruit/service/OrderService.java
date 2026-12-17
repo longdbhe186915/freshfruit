@@ -552,10 +552,7 @@ public class OrderService {
 
     /** Phí ship theo giỏ hiện tại (SPEC 2.8): 15.000 đ cố định, đơn lô cộng phụ phí lô. Không có miễn phí giao hàng. */
     private ShippingFee.KetQua phiShip(long userId) {
-        var kg = ShippingFee.tongKg(orders.khoiLuongGio(userId).stream().map(r -> new ShippingFee.DongKg(
-                ((Number) r.get("so_luong_gio")).intValue(), ((Number) r.get("so_luong_moi_phan")).intValue(),
-                (BigDecimal) r.get("quy_cach"), (BigDecimal) r.get("he_so_kg"))).toList());
-        return ShippingFee.tinh(kg, nguongLoKg, phuPhiLo);
+        return ShippingFee.tinh(ShippingFee.tongKgTuHang(orders.khoiLuongGio(userId)), nguongLoKg, phuPhiLo);
     }
 
     private LocalDateTime bayGioVn() {

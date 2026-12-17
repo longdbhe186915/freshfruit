@@ -791,6 +791,9 @@ body:has(main.ord-page) { background: var(--color-bg-soft); }
 .ord-page .cart-line .qty-input { grid-column: 3; }
 .ord-page .cart-total { grid-column: 4; }
 .ord-page .cart-remove { grid-column: 5; justify-self: end; }
+/* Gợi ý đổi sang gói nặng hơn mà không đắt hơn: một hàng dưới tên, dài tới hết dòng. */
+.ord-page .cart-swap { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--color-primary-light); color: var(--color-primary-dark); font-size: 14px; }
+.ord-page .cart-swap span { flex: 1 1 240px; }
 .ord-page .cart-remove { border: 0; background: none; padding: 6px 0; color: var(--color-muted); font: inherit; font-size: 13px; cursor: pointer; }
 .ord-page .cart-remove:hover { color: var(--color-danger); }
 .ord-page .qty-input-sm button { width: 30px; height: 32px; }
@@ -865,6 +868,7 @@ body:has(main.ord-page) { background: var(--color-bg-soft); }
     .ord-page .cart-line .qty-input { grid-area: qty; justify-self: start; }
     .ord-page .cart-total { grid-area: total; }
     .ord-page .cart-remove { grid-area: remove; justify-self: end; }
+    .ord-page .cart-swap { grid-column: 1 / -1; }
     .ord-page .ord-choices-2, .ord-page .ord-form-grid { grid-template-columns: 1fr; }
     .ord-page .ord-search { width: 100%; }
     .ord-page .ord-item-row { grid-template-columns: minmax(0, 1fr) auto; }

@@ -54,6 +54,11 @@ public class VoucherRepository {
     private static final String GIOI_HAN_MOI_KHACH = "voucher_max_uses_per_customer_";
     private static final String HANG_DUOC_DUNG = "voucher_allowed_tiers_";
     private static final String BOI_THUONG = "voucher_compensation_";
+    /**
+     * Đơn `o` được tính là đã dùng voucher, cùng luật với view v_voucher_usage. Mọi chỗ đếm lượt phải dùng hằng này.
+     * Có khoảng trắng hai đầu vì text block tự xóa khoảng trắng cuối dòng ("AND " thành "AND").
+     */
+    private static final String TINH_LUOT = " fn_meta_flag(o.status_lk, o.status_code, 'counts_voucher_usage') = 1 ";
     public static final List<String> HANG_THANH_VIEN = List.of("member", "silver", "gold", "diamond");
 
     private static final String COT = """
@@ -62,7 +67,8 @@ public class VoucherRepository {
             v.total_quantity,
             (SELECT MIN(cv.user_id) FROM customer_vouchers cv WHERE cv.voucher_id = v.id) AS nguoi_nhan_id,
             v.starts_at, v.ends_at, v.status_code,
-            (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND fn_meta_flag(o.status_lk, o.status_code, 'counts_voucher_usage') = 1) AS da_dung,
+            (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND """ + TINH_LUOT + """
+                              ) AS da_dung,
             (SELECT COUNT(*) FROM customer_vouchers cv WHERE cv.voucher_id = v.id) AS da_luu,
             COALESCE((SELECT s.value_text FROM app_settings s
                       WHERE s.shop_id = v.shop_id AND s.setting_key = CONCAT('voucher_allowed_tiers_', v.id)), '')
@@ -89,7 +95,8 @@ public class VoucherRepository {
         return jdbc.sql("""
                         SELECT v.id, v.code, v.name, v.discount_type_code, v.discount_value, v.max_discount,
                                v.min_order_value, v.starts_at, v.ends_at, v.total_quantity, v.status_code,
-                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND fn_meta_flag(o.status_lk, o.status_code, 'counts_voucher_usage') = 1) AS da_dung,
+                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND """ + TINH_LUOT + """
+                              ) AS da_dung,
                                EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id
                                        AND cv.user_id <=> ?) AS da_luu,
                                COALESCE((SELECT s.value_text FROM app_settings s
@@ -120,8 +127,10 @@ public class VoucherRepository {
                                v.min_order_value, v.starts_at, v.ends_at, v.total_quantity, v.status_code,
                                (SELECT COUNT(*) FROM customer_vouchers cvdem WHERE cvdem.voucher_id = v.id) = 1 AS voucher_rieng,
                                (cv.user_id IS NOT NULL) AS da_luu,
-                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND fn_meta_flag(o.status_lk, o.status_code, 'counts_voucher_usage') = 1 AND o.user_id = ?) AS da_dung_cua_toi,
-                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND fn_meta_flag(o.status_lk, o.status_code, 'counts_voucher_usage') = 1) AS da_dung,
+                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND """ + TINH_LUOT + """
+                               AND o.user_id = ?) AS da_dung_cua_toi,
+                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND """ + TINH_LUOT + """
+                              ) AS da_dung,
                                COALESCE((SELECT s.value_text FROM app_settings s
                                          WHERE s.shop_id = v.shop_id AND s.setting_key = CONCAT(?, v.id)), '')
                                    AS hang_duoc_dung_raw,
@@ -160,8 +169,10 @@ public class VoucherRepository {
                                      THEN (SELECT MIN(cv.user_id) FROM customer_vouchers cv WHERE cv.voucher_id = v.id)
                                      ELSE NULL END) AS nguoi_nhan_id,
                                v.total_quantity,
-                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND fn_meta_flag(o.status_lk, o.status_code, 'counts_voucher_usage') = 1) AS da_dung,
-                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND fn_meta_flag(o.status_lk, o.status_code, 'counts_voucher_usage') = 1 AND o.user_id = ?) AS da_dung_cua_khach,
+                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND """ + TINH_LUOT + """
+                              ) AS da_dung,
+                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND """ + TINH_LUOT + """
+                               AND o.user_id = ?) AS da_dung_cua_khach,
                                COALESCE((SELECT CAST(s.value_text AS UNSIGNED) FROM app_settings s
                                          WHERE s.shop_id = v.shop_id
                                            AND s.setting_key = CONCAT(?, v.id)), 1) AS so_lan_toi_da_moi_khach,
@@ -351,8 +362,10 @@ public class VoucherRepository {
         return jdbc.sql("""
                         SELECT v.id, v.code, v.total_quantity,
                                (SELECT COUNT(*) FROM customer_vouchers cv WHERE cv.voucher_id = v.id) AS da_luu,
-                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND fn_meta_flag(o.status_lk, o.status_code, 'counts_voucher_usage') = 1) AS da_dung,
-                               COALESCE((SELECT SUM(o.voucher_discount) FROM orders o WHERE o.voucher_id = v.id AND fn_meta_flag(o.status_lk, o.status_code, 'counts_voucher_usage') = 1), 0)
+                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND """ + TINH_LUOT + """
+                              ) AS da_dung,
+                               COALESCE((SELECT SUM(o.voucher_discount) FROM orders o WHERE o.voucher_id = v.id AND """ + TINH_LUOT + """
+                              ), 0)
                                    AS tong_giam
                         FROM vouchers v WHERE v.shop_id = ? AND v.id = ?""")
                 .params(shopId, id)

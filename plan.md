@@ -1,5 +1,11 @@
 # plan.md — Việc đang làm
 
+## Sửa voucher phía khách: trạng thái theo giờ và lượt mỗi khách (17/12/2026, Khánh)
+- [x] `VoucherRepository.congKhai`, `khoCuaKhach` trả `status_code` tính theo giờ (cùng thứ tự với `ShopVoucherDto.tu`): voucher đặt lịch đã tới giờ hiện là `active`, voucher quá hạn hiện là `ended`.
+- [x] Hai truy vấn trên trả thêm `con_luot_cua_toi` (khách chưa dùng hết `so_lan_toi_da_moi_khach`).
+- [x] `kho-voucher.js`, `thanh-toan.js`: chỉ coi là dùng được khi `con_luot_cua_toi`; kho ghi rõ "Bạn đã dùng hết lượt".
+- [x] Mở rộng `VoucherRepositoryDbTest` (5 test, 3 test mới fail trên code cũ); test voucher Java 46/46, JS 114/114. Ghi `docs/api/CRMS-API.md`.
+
 ## Dọn sau review voucher (17/12/2026, Khánh)
 - [x] Gom điều kiện `counts_voucher_usage` (9 chỗ) thành hằng `VoucherRepository.TINH_LUOT`. Không đổi kết quả SQL.
 - [x] Sửa dòng giải thích trong modal thống kê (`static/js/shop-owner/voucher.js`): không tính đơn hủy, bị từ chối, giao thất bại.

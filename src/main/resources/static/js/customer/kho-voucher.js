@@ -5,7 +5,8 @@
  * Thẻ voucher vẽ tại chỗ; mọi số liệu (còn lượt, hạn dùng) lấy từ server, không tự tính.
  */
 (() => {
-    const cam = (v) => v.status_code === 'active' && v.da_dung < v.total_quantity;
+    // status_code do server tính theo giờ; con_luot_cua_toi = khách chưa dùng hết số lần cho phép mỗi khách.
+    const cam = (v) => v.status_code === 'active' && v.da_dung < v.total_quantity && Boolean(v.con_luot_cua_toi);
 
     function card(v) {
         const loaiGiam = v.discount_type_code === 'percent'
@@ -17,7 +18,7 @@
             <div class="voucher-code">${esc(v.code)}</div>
             <h3>${esc(v.name)}</h3>
             <p class="voucher-value">${loaiGiam}</p>
-            <p class="small muted">Đơn tối thiểu ${money(v.min_order_value)} · còn ${num(conLai)} lượt</p>
+            <p class="small muted">Đơn tối thiểu ${money(v.min_order_value)} · còn ${num(conLai)} lượt${v.con_luot_cua_toi ? '' : ' · bạn đã dùng hết lượt'}</p>
             <p class="small muted">HSD ${fmtDate(String(v.ends_at).slice(0, 10))}${v.voucher_rieng ? ' · voucher riêng' : ''}</p>
             <a class="btn btn-outline btn-sm" href="/thanh-toan">Dùng khi thanh toán</a>
         </article>`;

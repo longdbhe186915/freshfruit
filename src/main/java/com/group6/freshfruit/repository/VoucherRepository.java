@@ -59,6 +59,22 @@ public class VoucherRepository {
      * Có khoảng trắng hai đầu vì text block tự xóa khoảng trắng cuối dòng ("AND " thành "AND").
      */
     private static final String TINH_LUOT = " fn_meta_flag(o.status_lk, o.status_code, 'counts_voucher_usage') = 1 ";
+    /**
+     * Trạng thái khách thấy, tính theo giờ vì không có job đổi `status_code` (cùng thứ tự với ShopVoucherDto.tu):
+     * voucher đặt lịch đã tới giờ là `active`, voucher quá hạn là `ended`.
+     */
+    private static final String TRANG_THAI_HIEN = """
+            CASE WHEN v.status_code = 'ended' OR v.ends_at <= UTC_TIMESTAMP(3) THEN 'ended'
+                 WHEN v.starts_at > UTC_TIMESTAMP(3) THEN 'scheduled'
+                 WHEN v.status_code = 'paused' THEN 'paused'
+                 ELSE 'active' END AS status_code,
+            """;
+    /** Khách (tham số `?`, NULL = chưa đăng nhập) chưa dùng hết số lần cho phép mỗi khách; mặc định 1 lần. */
+    private static final String CON_LUOT_CUA_TOI =
+            "((SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND" + TINH_LUOT + "AND o.user_id <=> ?)"
+            + " < COALESCE((SELECT CAST(s.value_text AS UNSIGNED) FROM app_settings s"
+            + " WHERE s.shop_id = v.shop_id AND s.setting_key = CONCAT('" + GIOI_HAN_MOI_KHACH + "', v.id)), 1))"
+            + " AS con_luot_cua_toi,\n";
     public static final List<String> HANG_THANH_VIEN = List.of("member", "silver", "gold", "diamond");
 
     private static final String COT = """
@@ -94,7 +110,8 @@ public class VoucherRepository {
     public List<Map<String, Object>> congKhai(Long userId) {
         return jdbc.sql("""
                         SELECT v.id, v.code, v.name, v.discount_type_code, v.discount_value, v.max_discount,
-                               v.min_order_value, v.starts_at, v.ends_at, v.total_quantity, v.status_code,
+                               v.min_order_value, v.starts_at, v.ends_at, v.total_quantity,
+                        """ + TRANG_THAI_HIEN + CON_LUOT_CUA_TOI + """
                                (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND """ + TINH_LUOT + """
                               ) AS da_dung,
                                EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id
@@ -115,8 +132,9 @@ public class VoucherRepository {
                           AND v.starts_at <= UTC_TIMESTAMP(3) AND v.ends_at > UTC_TIMESTAMP(3)
                         ORDER BY v.ends_at, v.id DESC""")
                 .param(1, userId, java.sql.Types.BIGINT)
-                .param(2, HANG_DUOC_DUNG)
-                .param(3, BOI_THUONG)
+                .param(2, userId, java.sql.Types.BIGINT)
+                .param(3, HANG_DUOC_DUNG)
+                .param(4, BOI_THUONG)
                 .query().listOfRows().stream().map(VoucherRepository::withTierPolicy).toList();
     }
 
@@ -124,7 +142,8 @@ public class VoucherRepository {
     public List<Map<String, Object>> khoCuaKhach(long userId) {
         return jdbc.sql("""
                         SELECT v.id, v.code, v.name, v.discount_type_code, v.discount_value, v.max_discount,
-                               v.min_order_value, v.starts_at, v.ends_at, v.total_quantity, v.status_code,
+                               v.min_order_value, v.starts_at, v.ends_at, v.total_quantity,
+                        """ + TRANG_THAI_HIEN + CON_LUOT_CUA_TOI + """
                                (SELECT COUNT(*) FROM customer_vouchers cvdem WHERE cvdem.voucher_id = v.id) = 1 AS voucher_rieng,
                                (cv.user_id IS NOT NULL) AS da_luu,
                                (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND """ + TINH_LUOT + """
@@ -143,7 +162,7 @@ public class VoucherRepository {
                         LEFT JOIN customer_vouchers cv ON cv.voucher_id = v.id AND cv.user_id = ?
                         WHERE cv.user_id IS NOT NULL OR EXISTS (SELECT 1 FROM customer_vouchers cvrieng WHERE cvrieng.voucher_id = v.id AND cvrieng.user_id = ?)
                         ORDER BY v.ends_at, v.id DESC""")
-                .params(userId, HANG_DUOC_DUNG, BOI_THUONG, userId, userId)
+                .params(userId, userId, HANG_DUOC_DUNG, BOI_THUONG, userId, userId)
                 .query().listOfRows().stream().map(VoucherRepository::withTierPolicy).toList();
     }
 

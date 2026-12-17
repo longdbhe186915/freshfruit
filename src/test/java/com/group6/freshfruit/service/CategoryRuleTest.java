@@ -146,4 +146,49 @@ class CategoryRuleTest {
         var bySeason = service.featuredProducts(List.of(p1, p2, p3), "winter", null, "summer", 8);
         assertEquals(List.of(2L), bySeason.stream().map(com.group6.freshfruit.dto.ShopProductDto::id).toList());
     }
+
+    @Test
+    void deleteProductOnlyWhenNoVariants() {
+        var products = mock(ProductRepository.class);
+        var variants = mock(ProductVariantRepository.class);
+        var product = new Product();
+        when(products.findById(1L)).thenReturn(Optional.of(product));
+        var service = new ProductService(products, null, null, null, variants, null, pricing);
+
+        when(variants.countByProduct_Id(1L)).thenReturn(1L);
+        assertThrows(ApiException.class, () -> service.delete(1L));
+        org.mockito.Mockito.verify(products, org.mockito.Mockito.never()).delete(product);
+
+        when(variants.countByProduct_Id(1L)).thenReturn(0L);
+        service.delete(1L);
+        verify(products).delete(product);
+    }
+
+    @Test
+    void deleteProductBlockedWhenDbStillReferencesIt() {
+        var products = mock(ProductRepository.class);
+        var variants = mock(ProductVariantRepository.class);
+        when(products.findById(1L)).thenReturn(Optional.of(new Product()));
+        org.mockito.Mockito.doThrow(new org.springframework.dao.DataIntegrityViolationException("fk")).when(products).flush();
+        var service = new ProductService(products, null, null, null, variants, null, pricing);
+
+        assertThrows(ApiException.class, () -> service.delete(1L));
+    }
+
+    @Test
+    void deleteCategoryOnlyWhenNoProducts() {
+        var categories = mock(com.group6.freshfruit.repository.CategoryRepository.class);
+        var products = mock(ProductRepository.class);
+        var category = new Category();
+        when(categories.findById(1L)).thenReturn(Optional.of(category));
+        var service = new CategoryService(categories, products);
+
+        when(products.countByCategory_Id(1L)).thenReturn(2L);
+        assertThrows(ApiException.class, () -> service.delete(1L));
+        org.mockito.Mockito.verify(categories, org.mockito.Mockito.never()).delete(category);
+
+        when(products.countByCategory_Id(1L)).thenReturn(0L);
+        service.delete(1L);
+        verify(categories).delete(category);
+    }
 }

@@ -13,6 +13,7 @@ Gồm **55 bảng, 18 view, 7 function, 1 procedure và 23 trigger**. Giữ ki�
 5. Với code từ PR #43 trở đi, kiểm tra thêm cột `lots.sales_paused`. Bản SQL snapshot này được xuất trước thay đổi đó nên chưa có cột. Cần áp dụng `tools/db/20261216-lot-sales-paused.sql` một lần trên DB mới, hoặc dùng `tools/db/UpdateLotSalesPaused.java` để kiểm tra trước khi thêm cột. Cột `TINYINT(1) NOT NULL DEFAULT 0` phục vụ tạm dừng bán lô; thiếu cột sẽ làm lỗi truy vấn lô và chọn hàng khi đặt đơn. Việc gộp code không tự chạy migration trên Railway.
 
 6. Với tính năng **Đánh giá sản phẩm**, áp dụng thêm `tools/db/20261216-reviews-order-product.sql` (hoặc chạy `tools/db/UpdateReviewsSchema.java --apply`) để bổ sung cột `reviews.order_id`, `reviews.product_id`, `reviews.moderated_at`, ràng buộc duy nhất `uq_reviews_order_product (order_id, product_id)` và index truy vấn. Chưa tự chạy migration này lên Railway nếu chưa có xác nhận.
+7. Với tính năng **gắn sản phẩm với nhà cung cấp**, áp dụng thêm `tools/db/20261217-product-supplier.sql` (hoặc chạy `tools/db/UpdateProductSupplier.java --apply`) để thêm cột `products.supplier_id` (NULL, khóa ngoại `suppliers.id`). Thiếu cột này thì `GET /api/quan-tri/nha-cung-cap/san-pham` và `POST /api/quan-tri/phieu-mua` lỗi. Chạy lại an toàn.
 
 Railway dùng chung đã được bổ sung cột `lots.sales_paused` ngày 16/12/2026 sau khi người dùng xác nhận; đã kiểm tra `/api/trang-chu` và `/api/san-pham` trả HTTP 200. DB riêng tạo từ snapshot vẫn cần thực hiện bước 5 nếu chưa có cột.
 

@@ -73,11 +73,13 @@ Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết m�
 | PUT `/api/quan-tri/danh-muc/{id}`                        | Sửa danh mục                                      |
 | PATCH `/api/quan-tri/danh-muc/{id}/trang-thai`           | Ẩn / hiện danh mục                                |
 | PUT `/api/quan-tri/danh-muc/thu-tu`                      | Đổi thứ tự hiển thị                               |
+| DELETE `/api/quan-tri/danh-muc/{id}`                     | Xóa danh mục chưa có sản phẩm; còn sản phẩm thì 409 |
 | GET `/api/mua` ★                                         | Danh sách mùa xuân/hạ/thu/đông                    |
 | GET `/api/quan-tri/san-pham` ★                           | Danh sách quản lý: phân trang, tìm, lọc           |
 | GET `/api/quan-tri/san-pham/{id}`                        | Chi tiết để sửa                                   |
 | POST `/api/quan-tri/san-pham`                            | Thêm sản phẩm (check trùng tên trong danh mục)    |
 | PUT `/api/quan-tri/san-pham/{id}`                        | Sửa sản phẩm                                      |
+| DELETE `/api/quan-tri/san-pham/{id}`                     | Xóa sản phẩm chưa có biến thể nào; có biến thể hoặc đã gắn lô, phiếu mua, khuyến mãi thì 409 |
 | PATCH `/api/quan-tri/san-pham/{id}/trang-thai`           | Bật / tắt bán (trả lý do nếu bị chặn)             |
 | POST `/api/quan-tri/san-pham/{id}/anh`                   | Gắn ảnh vào sản phẩm                              |
 | DELETE `/api/quan-tri/san-pham/{id}/anh/{anhId}`         | Xóa ảnh                                           |
@@ -105,9 +107,11 @@ Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết m�
 | PUT `/api/quan-tri/nha-cung-cap/{id}`              | Sửa                                                                                          |
 | PATCH `/api/quan-tri/nha-cung-cap/{id}/trang-thai` | Ngừng nhà cung cấp                                                                           |
 | GET `/api/quan-tri/nha-cung-cap/{id}/phieu-mua`    | Phiếu mua của nhà cung cấp: `{id, ma, ngay, so_dong, tong_kg, tong_tien, chua_kiem, hop_dong_url, han_giao}`, mới nhất trước |
+| GET `/api/quan-tri/nha-cung-cap/san-pham`            | Chủ shop và nhân viên kho: mọi sản phẩm `{id, ten, ncc_id, ten_ncc, da_nhap}`; `ncc_id` null nếu chưa gắn; `da_nhap` = đã có dòng phiếu mua (khi đó không đổi nhà cung cấp được) |
+| PUT `/api/quan-tri/nha-cung-cap/{id}/san-pham`       | Chỉ chủ shop. `{san_pham_ids:[...]}` thay toàn bộ tập sản phẩm của nhà cung cấp; sản phẩm đang thuộc nhà cung cấp khác thì chuyển sang. 404 nếu nhà cung cấp hoặc sản phẩm không tồn tại; 409 nếu sản phẩm đã nhập hàng từ nhà cung cấp hiện tại (không bỏ, không chuyển), hoặc gắn thêm cho nhà cung cấp đã ngừng |
 | GET `/api/quan-tri/phieu-mua`                      | Danh sách (chủ shop và nhân viên kho): `{id, ma, ncc_id, ten_ncc, ngay, tong_tien, chua_kiem, hop_dong_url}`; `chua_kiem` = số dòng chưa kiểm, 0 là phiếu đã kiểm xong |
 | GET `/api/quan-tri/phieu-mua/{id}`                 | Chi tiết phiếu mua, thêm `hop_dong_url`, `han_giao` = hạn giao hàng (null nếu chưa ghi)                  |
-| POST `/api/quan-tri/phieu-mua`                     | Chỉ chủ shop. `ncc_id`, `dong[]` (mỗi dòng: `san_pham_id`, `khoi_luong_kg`, `don_gia`, `han_dung`; `ngay_thu_hoach` bỏ trống thì lấy ngày lập phiếu, `han_dung` phải sau ngày đó), tuỳ chọn `hop_dong_url` (link https, tối đa 500 ký tự), `han_giao` (ngày giao, từ hôm nay trở đi và trước `han_dung`). Chưa sinh lô; lô sinh khi nhân viên kiểm dòng |
+| POST `/api/quan-tri/phieu-mua`                     | Chỉ chủ shop. `ncc_id`, `dong[]` (mỗi dòng: `san_pham_id`, `khoi_luong_kg`, `don_gia`, `han_dung`; `ngay_thu_hoach` bỏ trống thì lấy ngày lập phiếu, `han_dung` phải sau ngày đó), tuỳ chọn `hop_dong_url` (link https, tối đa 500 ký tự), `han_giao` (ngày giao, từ hôm nay trở đi và trước `han_dung`). Mỗi `san_pham_id` phải đã gắn với `ncc_id` (400 ở `dong[i].san_pham_id` nếu chưa gắn hoặc gắn nhà cung cấp khác). Chưa sinh lô; lô sinh khi nhân viên kiểm dòng |
 | PUT `/api/quan-tri/phieu-mua/{id}/chung-tu`        | Chỉ chủ shop. `{url}` -> `{hop_dong_url}`; một link https (hợp đồng mua bán của đợt giao), chuỗi rỗng là xoá. Lưu ở `purchase_receipts.document_url`; không còn ghi vào `note` |
 | PATCH `/api/quan-tri/phieu-mua/dong/{id}`          | Chỉ nhân viên kho: `kg_dat`, `kg_khong_dat`, `ly_do`, `han_dung` (hạn sử dụng thật đọc trên hàng, bỏ trống thì lấy hạn sử dụng trên phiếu); kiểm một lần, có kg đạt thì sinh lô với hạn dùng thật. 400 nếu hạn thật không sau ngày nhập, đã quá hạn, hoặc sớm hơn hạn trên phiếu mà thiếu `ly_do`    |
 | GET `/api/quan-tri/lo` ★                           | Danh sách lô, lọc nguon (THU_HOACH/MUA_NGOAI), trạng thái, sắp hết hạn, mã, sản phẩm, mùa vụ |

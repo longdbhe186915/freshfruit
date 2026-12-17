@@ -1,0 +1,159 @@
+package com.group6.freshfruit.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.group6.freshfruit.config.ApiException;
+import com.group6.freshfruit.dto.PurchaseReceiptLineRequest;
+import com.group6.freshfruit.dto.PurchaseReceiptRequest;
+import com.group6.freshfruit.dto.SupplierProductsRequest;
+import com.group6.freshfruit.entity.Supplier;
+import com.group6.freshfruit.repository.InventoryRepository;
+import com.group6.freshfruit.repository.ProductRepository;
+import com.group6.freshfruit.repository.PurchaseReceiptRepository;
+import com.group6.freshfruit.repository.SupplierProductRepository;
+import com.group6.freshfruit.repository.SupplierRepository;
+import com.group6.freshfruit.repository.UserRepository;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** Quy tắc gắn sản phẩm với nhà cung cấp và kiểm sản phẩm khi lập phiếu mua (không cần DB). */
+class SupplierProductRuleTest {
+
+    private SupplierRepository suppliers;
+    private SupplierProductRepository links;
+    private SupplierService service;
+    private Supplier supplier;
+
+    @BeforeEach
+    void setUp() {
+        suppliers = mock(SupplierRepository.class);
+        links = mock(SupplierProductRepository.class);
+        service = new SupplierService(suppliers, mock(ProductRepository.class), mock(PurchaseReceiptRepository.class), links);
+        supplier = new Supplier();
+        supplier.setActive(true);
+        when(suppliers.findById(1L)).thenReturn(Optional.of(supplier));
+    }
+
+    private static Map<String, Object> row(long id, Long owner, int used) {
+        return Map.of("id", id, "ten", "SP" + id, "ncc_id", java.math.BigInteger.valueOf(owner == null ? 0L : owner), "da_nhap", used);
+    }
+
+    /** Map.of không nhận null nên dùng hàm này cho dòng chưa gắn. */
+    private static Map<String, Object> unassigned(long id, int used) {
+        var m = new java.util.HashMap<String, Object>(row(id, null, used));
+        m.put("ncc_id", null);
+        return m;
+    }
+
+    @Test
+    void assignsUnassignedProduct() {
+        when(links.listAll()).thenReturn(List.of());
+        when(links.lockProducts(any())).thenReturn(List.of(unassigned(5, 0)));
+
+        service.setProducts(1L, new SupplierProductsRequest(List.of(5L)));
+
+        verify(links).assign(1L, List.of(5L));
+        verify(links, never()).unassign(any());
+    }
+
+    @Test
+    void movesUnusedProductFromAnotherSupplier() {
+        when(links.listAll()).thenReturn(List.of());
+        when(links.lockProducts(any())).thenReturn(List.of(row(5, 2L, 0)));
+
+        service.setProducts(1L, new SupplierProductsRequest(List.of(5L)));
+
+        verify(links).assign(1L, List.of(5L));
+    }
+
+    @Test
+    void refusesToMoveProductAlreadyImportedFromAnotherSupplier() {
+        when(links.listAll()).thenReturn(List.of());
+        when(links.lockProducts(any())).thenReturn(List.of(row(5, 2L, 1)));
+
+        var e = assertThrows(ApiException.class, () -> service.setProducts(1L, new SupplierProductsRequest(List.of(5L))));
+
+        assertEquals(409, e.status().value());
+        verify(links, never()).assign(any(Long.class), any());
+    }
+
+    @Test
+    void refusesToRemoveProductAlreadyImported() {
+        when(links.listAll()).thenReturn(List.of(row(5, 1L, 1)));
+        when(links.lockProducts(any())).thenReturn(List.of(row(5, 1L, 1)));
+
+        var e = assertThrows(ApiException.class, () -> service.setProducts(1L, new SupplierProductsRequest(List.of())));
+
+        assertEquals(409, e.status().value());
+        verify(links, never()).unassign(any());
+    }
+
+    @Test
+    void removesProductNeverImported() {
+        when(links.listAll()).thenReturn(List.of(row(5, 1L, 0)));
+        when(links.lockProducts(any())).thenReturn(List.of(row(5, 1L, 0)));
+
+        service.setProducts(1L, new SupplierProductsRequest(List.of()));
+
+        verify(links).unassign(List.of(5L));
+    }
+
+    @Test
+    void legacyProductWithReceiptsButNoSupplierCanBeAssigned() {
+        when(links.listAll()).thenReturn(List.of());
+        when(links.lockProducts(any())).thenReturn(List.of(unassigned(5, 1)));
+
+        service.setProducts(1L, new SupplierProductsRequest(List.of(5L)));
+
+        verify(links).assign(1L, List.of(5L));
+    }
+
+    @Test
+    void unknownProductIs404() {
+        when(links.listAll()).thenReturn(List.of());
+        when(links.lockProducts(any())).thenReturn(List.of());
+
+        var e = assertThrows(ApiException.class, () -> service.setProducts(1L, new SupplierProductsRequest(List.of(99L))));
+
+        assertEquals(404, e.status().value());
+    }
+
+    @Test
+    void inactiveSupplierCannotGetNewProducts() {
+        supplier.setActive(false);
+        when(links.listAll()).thenReturn(List.of());
+        when(links.lockProducts(any())).thenReturn(List.of(unassigned(5, 0)));
+
+        var e = assertThrows(ApiException.class, () -> service.setProducts(1L, new SupplierProductsRequest(List.of(5L))));
+
+        assertEquals(409, e.status().value());
+    }
+
+    @Test
+    void receiptLineMustUseProductOfChosenSupplier() {
+        var receipts = mock(PurchaseReceiptRepository.class);
+        when(receipts.supplierActive(1L)).thenReturn(true);
+        when(receipts.productExists(7L)).thenReturn(true);
+        when(links.belongs(7L, 1L)).thenReturn(false);
+        var receiptService = new PurchaseReceiptService(receipts, mock(InventoryRepository.class), mock(UserRepository.class),
+                mock(NotificationService.class), links);
+        var line = new PurchaseReceiptLineRequest(7L, BigDecimal.ONE, BigDecimal.TEN, null, LocalDate.now().plusDays(10));
+
+        var e = assertThrows(ApiException.class, () -> receiptService.create(new PurchaseReceiptRequest(1L, List.of(line)), "a@b.c"));
+
+        assertEquals(400, e.status().value());
+        assertEquals("dong[0].san_pham_id", e.field());
+        verify(receipts, never()).insertReceipt(any(Long.class), any(Long.class), any(), any(), any(Long.class), any(), any());
+    }
+}

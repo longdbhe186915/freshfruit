@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.group6.freshfruit.dto.AddSupplierRequest;
+import com.group6.freshfruit.dto.SupplierProductsRequest;
 import com.group6.freshfruit.dto.AddressRequest;
 import com.group6.freshfruit.dto.CartItemRequest;
 import com.group6.freshfruit.dto.LineCheckRequest;
@@ -60,6 +61,7 @@ class OrderCostWarningDbTest {
         em.flush();
 
         // Lô nhập trước nhưng hạn xa (10 kg, +20 ngày); lô nhập sau hạn gần (4 kg, +5 ngày).
+        suppliers.setProducts(supplier, new SupplierProductsRequest(List.of(product)));
         Long receipt = receipts.create(new PurchaseReceiptRequest(supplier, List.of(
                 new PurchaseReceiptLineRequest(product, new BigDecimal("10"), new BigDecimal("14000"), today.minusDays(1), today.plusDays(20)),
                 new PurchaseReceiptLineRequest(product, new BigDecimal("4"), new BigDecimal("10000"), today, today.plusDays(5)))), staff);

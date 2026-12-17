@@ -2,6 +2,7 @@ package com.group6.freshfruit.controller;
 
 import com.group6.freshfruit.dto.UpdateSupplierRequest;
 import com.group6.freshfruit.dto.AddSupplierRequest;
+import com.group6.freshfruit.dto.SupplierProductsRequest;
 import com.group6.freshfruit.service.SupplierService;
 import jakarta.validation.Valid;
 import java.util.Map;
@@ -26,6 +27,19 @@ class SupplierController {
     @GetMapping("/quan-tri/nha-cung-cap/{id}/phieu-mua")
     Object receipts(@PathVariable Long id) {
         return service.receiptsOf(id);
+    }
+
+    /** Mọi sản phẩm kèm nhà cung cấp hiện tại; chủ shop và nhân viên kho đều xem được. */
+    @GetMapping("/quan-tri/nha-cung-cap/san-pham")
+    Object productAssignments() {
+        return service.productAssignments();
+    }
+
+    /** Chủ shop gắn/bỏ sản phẩm: gửi toàn bộ danh sách sản phẩm của nhà cung cấp. */
+    @PutMapping("/quan-tri/nha-cung-cap/{id}/san-pham")
+    Object setProducts(@PathVariable Long id, @Valid @RequestBody SupplierProductsRequest form) {
+        service.setProducts(id, form);
+        return Map.of("ok", true);
     }
 
     @PostMapping("/quan-tri/nha-cung-cap")

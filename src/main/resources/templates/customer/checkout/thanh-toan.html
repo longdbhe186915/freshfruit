@@ -3,6 +3,8 @@
   LUỒNG: GET /thanh-toan
     -> controller trả view (chỉ render khung trang)
     -> JS: customer/thanh-toan.js gọi /api/gio-hang, /api/ho-so/dia-chi, /api/dat-hang/tinh-tam, /api/don-hang
+  GET /thanh-toan?don={id}: khách đang trả VNPay bấm "Đổi phương thức"; cùng trang, ẩn địa chỉ và ưu đãi,
+    chỉ chọn lại cách trả cho đơn đã đặt, có hạn 5 phút của đơn (xem thanh-toan.js).
   Khách không chọn ngày hay giờ giao: cửa hàng sắp xếp giao sau khi duyệt đơn.
   Kiểu dáng: khối "Trang đơn hàng của khách" (.ord-page) trong main.css.
   Dữ liệu: thật, đọc và ghi qua API vào DB.
@@ -22,7 +24,7 @@
 
     <form class="ord-layout" id="checkoutForm" novalidate>
         <div class="ord-stack">
-            <section class="ord-card">
+            <section class="ord-card" id="ckAddrCard">
                 <div class="ord-card-head">
                     <h2><span class="ord-step">1</span>Địa chỉ giao hàng</h2>
                     <button class="btn btn-outline btn-sm" type="button" id="addAddress">Thêm địa chỉ</button>
@@ -33,7 +35,7 @@
                 </div>
             </section>
 
-            <section class="ord-card">
+            <section class="ord-card" id="ckPromoCard">
                 <div class="ord-card-head"><h2><span class="ord-step">2</span>Ưu đãi</h2></div>
                 <div class="ord-card-body ord-form-grid">
                     <div class="field">
@@ -51,7 +53,7 @@
             </section>
 
             <section class="ord-card">
-                <div class="ord-card-head"><h2><span class="ord-step">3</span>Phương thức thanh toán</h2></div>
+                <div class="ord-card-head"><h2><span class="ord-step" id="ckPayStep">3</span>Phương thức thanh toán</h2></div>
                 <div class="ord-card-body">
                     <div class="ord-choices ord-choices-2">
                         <label class="ord-choice">
@@ -63,12 +65,13 @@
                             <span><strong>VNPay</strong><small>Thẻ ATM hoặc QR ngân hàng. Trả ngay sau khi đặt, quá hạn đơn tự hủy.</small></span>
                         </label>
                     </div>
+                    <p class="ord-hint" id="ckCodHint" hidden></p>
                 </div>
             </section>
         </div>
 
         <aside class="ord-card ord-summary">
-            <div class="ord-card-head"><h2>Đơn hàng</h2><a th:href="@{/gio-hang}" class="ord-link small">Sửa giỏ</a></div>
+            <div class="ord-card-head"><h2>Đơn hàng</h2><a th:href="@{/gio-hang}" class="ord-link small" id="ckEditCart">Sửa giỏ</a></div>
             <div class="ord-card-body">
                 <div class="ord-lines" id="ckItems"></div>
                 <div class="ord-rows">

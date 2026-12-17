@@ -166,7 +166,7 @@
                 <div class="card stat-card"><div><div class="value">${BO.num(s.con_lai)}</div><div class="label">Lượt còn lại</div></div></div>
                 <div class="card stat-card"><div><div class="value">${money(s.tong_giam)}</div><div class="label">Tổng giá trị đã giảm</div></div></div>
             </div>
-            <p class="small muted mt-16">Đã dùng đếm từ đơn hàng ghi mã này; tổng giảm là tổng tiền giảm thực tế trên các đơn đó.</p>
+            <p class="small muted mt-16">Đã dùng đếm từ đơn còn hiệu lực có ghi mã này (không tính đơn đã hủy, bị từ chối, giao thất bại); tổng giảm tính trên các đơn đó.</p>
             <div class="modal-footer"><button class="btn btn-outline" type="button" data-modal-close>Đóng</button></div>`);
     }
 

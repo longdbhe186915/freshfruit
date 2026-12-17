@@ -22,8 +22,8 @@
             if (location.pathname.startsWith('/shop-owner/')) return `/shop-owner/khieu-nai?id=${encodeURIComponent(payload.complaint_id)}`;
             if (!location.pathname.startsWith('/admin/') && !location.pathname.startsWith('/staff/') && !location.pathname.startsWith('/field-staff/')) return `/khieu-nai?id=${encodeURIComponent(payload.complaint_id)}`;
         }
-        const orderId = payload?.order_id;
-        if (!orderId) return null;
+        if (!payload?.order_id) return null;
+        const orderId = encodeURIComponent(payload.order_id);
         const p = location.pathname;
         if (p.startsWith('/shop-owner/')) return `/shop-owner/don-hang?id=${orderId}`;
         if (p.startsWith('/staff/')) return '/staff/xuat-kho';
@@ -40,9 +40,35 @@
         const data = await res.json();
         const count = Number(data?.so_chua_doc || 0);
         $$('[data-noti-count]').forEach((el) => {
-            el.textContent = count;
+            el.textContent = count > 99 && el.closest('.header-notifications') ? '99+' : count;
             el.hidden = !count;
         });
+    }
+
+    function noticeMeta(n) {
+        const [label, kind] = LOAI[n.loai] || [n.loai || 'Thông báo', ''];
+        return `<span class="badge ${kind ? 'badge-' + kind : ''}">${esc(label)}</span>
+            <time class="small muted" datetime="${esc(n.ngay_tao)}">${esc(fmtWhen(n.ngay_tao))}</time>`;
+    }
+
+    function relatedLabel(link) {
+        return link.startsWith('/khieu-nai') ? 'Xem khiếu nại' : 'Xem đơn hàng';
+    }
+
+    function customerNotice(n, link) {
+        return `<article class="notice-row ${n.da_doc ? '' : 'unread'}">
+            <a class="notice-preview" href="/thong-bao/chi-tiet?id=${encodeURIComponent(n.id)}">
+                <span class="notice-meta">${noticeMeta(n)}
+                    ${n.da_doc ? '' : '<span class="notice-unread">Chưa đọc</span>'}
+                </span>
+                <strong>${esc(n.tieu_de)}</strong>
+                <span class="notice-summary muted">${esc(n.noi_dung)}</span>
+            </a>
+            ${link || !n.da_doc ? `<div class="notice-actions">
+                ${link ? `<a href="${esc(link)}">${relatedLabel(link)}</a>` : ''}
+                ${n.da_doc ? '' : `<button type="button" data-mark-read="${esc(n.id)}">Đánh dấu đã đọc</button>`}
+            </div>` : ''}
+        </article>`;
     }
 
     async function loadList(listEl, readAllBtn) {
@@ -58,9 +84,10 @@
             }
             const isCustomer = !/^\/(admin|shop-owner|staff|field-staff)\//.test(location.pathname);
             listEl.innerHTML = items.map((n) => {
-                const [label, kind] = LOAI[n.loai] || [n.loai || 'Thông báo', ''];
                 const payload = parsePayload(n.du_lieu);
                 const link = targetLink(payload);
+                if (isCustomer) return customerNotice(n, link);
+                const [label, kind] = LOAI[n.loai] || [n.loai || 'Thông báo', ''];
                 return `
                 <article class="card notification-item ${n.da_doc ? '' : 'unread'}">
                     <div class="grow">
@@ -72,7 +99,6 @@
                         <h3 class="m-0">${esc(n.tieu_de)}</h3>
                         <p class="mt-8 mb-0 muted">${esc(n.noi_dung)}</p>
                         <div class="row mt-12">
-                            ${isCustomer ? `<a class="btn btn-outline btn-sm" href="/thong-bao/chi-tiet?id=${n.id}">Chi tiết</a>` : ''}
                             ${link ? `<a class="btn btn-outline btn-sm" href="${link}">Xem chi tiết đơn</a>` : ''}
                             ${n.da_doc ? '' : `<button class="btn btn-outline btn-sm" type="button" data-mark-read="${n.id}">Đánh dấu đã đọc</button>`}
                         </div>
@@ -134,32 +160,26 @@
             if (!res.ok) throw new Error('Không có thông báo này.');
             const n = await res.json();
             if (!n.da_doc) {
-                await postJson(`/api/thong-bao/${n.id}/da-doc`, undefined, 'PATCH').catch(() => {});
-                refreshUnreadCount();
+                await postJson(`/api/thong-bao/${n.id}/da-doc`, undefined, 'PATCH')
+                    .catch(() => toast('Chưa thể đánh dấu đã đọc.', 'error'));
             }
-            const [label, kind] = LOAI[n.loai] || [n.loai || 'Thông báo', ''];
             const link = targetLink(parsePayload(n.du_lieu));
             root.innerHTML = `
-            <article class="card">
-                <div class="card-body">
-                    <div class="row mb-8">
-                        <span class="badge ${kind ? 'badge-' + kind : ''}">${esc(label)}</span>
-                        <span class="small muted">${esc(fmtWhen(n.ngay_tao))}</span>
-                    </div>
-                    <h1 class="mt-8">${esc(n.tieu_de)}</h1>
-                    <p class="mt-16">${esc(n.noi_dung)}</p>
-                    ${link ? `<p class="mt-24"><a class="btn btn-primary" href="${link}">Xem đơn hàng liên quan</a></p>` : ''}
-                </div>
+            <article class="card card-body">
+                <div class="notice-meta">${noticeMeta(n)}</div>
+                <h1>${esc(n.tieu_de)}</h1>
+                <p>${esc(n.noi_dung)}</p>
+                ${link ? `<a class="btn btn-primary btn-sm" href="${esc(link)}">${relatedLabel(link)}</a>` : ''}
             </article>`;
         } catch (err) {
             root.innerHTML = `<p class="card empty-state" role="alert">${esc(err.message)}</p>`;
         }
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
-        refreshUnreadCount();
+    document.addEventListener('DOMContentLoaded', async () => {
         const page = document.body.dataset.page;
         if (page === 'notifications') initNotifications();
-        if (page === 'notification-detail') initNotificationDetail();
+        if (page === 'notification-detail') await initNotificationDetail();
+        refreshUnreadCount();
     });
 })();

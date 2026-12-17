@@ -45,7 +45,7 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
     @Query(value = "SELECT COALESCE(fn_setting_int(:shop, 'expiry_warning_days'), 2)", nativeQuery = true)
     int expiryWarningDays(@Param("shop") long shop);
 
-    @Query("SELECT v FROM ProductVariant v JOIN FETCH v.product p JOIN FETCH v.unit WHERE p.shopId = :shop "
+    @Query("SELECT v FROM ProductVariant v JOIN FETCH v.product p JOIN FETCH p.category JOIN FETCH v.unit WHERE p.shopId = :shop "
             + "AND (:productId IS NULL OR p.id = :productId) ORDER BY v.id")
     List<ProductVariant> forShop(@Param("shop") long shop, @Param("productId") Long productId);
 

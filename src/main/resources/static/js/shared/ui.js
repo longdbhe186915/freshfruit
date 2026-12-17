@@ -23,6 +23,25 @@ const num = (n) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 }).
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const boDau = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 const khopTuKhoa = (text, q) => !q || !String(q).trim() || boDau(text).includes(boDau(q).trim());
+// shortcut: dữ liệu mẫu dùng chung plant_type_id, chuyển sang mã loại quả khi danh mục có mã riêng.
+const compoundFruits = new Set([
+    'dau tam', 'dau da', 'dua hau', 'dua luoi', 'dua le', 'dua gang', 'dua chuot',
+    'chanh day', 'chanh leo', 'hong xiem', 'tao tau', 'tao meo', 'thanh long',
+    'sau rieng', 'mang cut', 'vu sua', 'chom chom', 'so ri', 'bon bon', 'xuan dao',
+    'ma cau', 'viet quat', 'phuc bon'
+]);
+
+function fruitLabel(name) {
+    const words = String(name ?? '').normalize('NFC').trim().replace(/^(quả|trái)\s+/i, '').match(/[\p{L}\d]+/gu) || [];
+    const pair = words.slice(0, 2).join(' ');
+    return compoundFruits.has(boDau(pair)) ? pair : words[0] || '';
+}
+
+function fruitGroup(name) {
+    const label = fruitLabel(name).toLowerCase();
+    return ['dừa', 'dứa', 'dưa'].includes(label) ? label : boDau(label);
+}
+
 const fmtDate = (d) => new Date(d).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 const todayISO = () => new Date().toISOString().slice(0, 10);
 

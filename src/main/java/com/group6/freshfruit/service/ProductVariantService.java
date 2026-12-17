@@ -124,7 +124,7 @@ public class ProductVariantService {
     }
 
     public void setPromotion(long id, PromotionRequest form, String email) {
-        long shop = requireShop(email);
+        long shop = lockShop(email);
         var row = lockVariant(shop, id);
         var previous = pricing.schedule(row.getPromotion());
         if (!Objects.equals(previous == null ? null : previous.phien_ban(), form.phien_ban())) throw changed();
@@ -136,6 +136,12 @@ public class ProductVariantService {
         Long previousId = previous == null || replaceEnded ? null : previous.chien_dich_id();
         var sale = form.schedule(previousId);
         sale.validate(row.getPrice(), now);
+        for (var other : prices.schedules(shop)) {
+            if (other.getProductId().equals(row.getProductId())
+                    && !other.getSettingKey().equals("promotion_variant_" + id)
+                    && pricing.schedule(other.getPromotion()).overlaps(sale.bat_dau(), sale.ket_thuc()))
+                throw ApiException.conflict(null, "Sản phẩm đã có khuyến mãi trong khoảng này.");
+        }
         var lots = variants.sellableLots(List.of(id), LocalDate.ofInstant(now, TimeUtil.VN));
         if (StorefrontStock.variant(lots).quantity() < 1)
             throw ApiException.conflict(null, "Quy cách này không còn hàng đủ bán. Vui lòng tải lại danh sách.");
@@ -144,7 +150,7 @@ public class ProductVariantService {
     }
 
     public void removePromotion(long id, String version, String email) {
-        long shop = requireShop(email);
+        long shop = lockShop(email);
         var sale = requirePromotion(shop, id, version);
         if (!pricing.now().isBefore(sale.start()))
             throw ApiException.conflict(null, "Không thể xóa lịch đã bắt đầu. Tải lại để kết thúc sớm nếu còn hiệu lực.");
@@ -152,9 +158,13 @@ public class ProductVariantService {
     }
 
     public void endPromotion(long id, String version, String email) {
-        long shop = requireShop(email);
+        long shop = lockShop(email);
         var sale = requirePromotion(shop, id, version);
         savePromotion(shop, id, sale.endEarly(pricing.now()));
+    }
+
+    private long lockShop(String email) {
+        return prices.lockShop(email).orElseThrow(() -> ApiException.notFound("Không xác định được cửa hàng."));
     }
 
     private long requireShop(String email) {

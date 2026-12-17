@@ -1,5 +1,15 @@
 # plan.md — Việc đang làm
 
+## Thông báo khách hàng và chọn nhanh khuyến mãi trên Hieu (17/12/2026, Hiếu)
+- [x] Đưa chuông và số chưa đọc sang trái Tài khoản. Thu gọn danh sách và chi tiết trên giao diện khách, giữ thao tác đọc và các liên kết liên quan.
+- [x] Thêm chọn tất cả biến thể đủ điều kiện hoặc chỉ các biến thể đang hiện. Giữ giảm riêng và lọc lại khi đổi giờ.
+- [x] Rà soát trên Hieu. Maven verify ngoài nhóm db qua 444 test, Node qua 137 test ở hai múi giờ. Thử Chrome với dữ liệu giả từ 320 đến 1366 px, gồm thông báo dài, đánh dấu đọc và chọn biến thể hàng loạt.
+
+## Khuyến mãi chung theo sự kiện trên Hieu (17/12/2026, Hiếu)
+- [x] Đồng bộ đặc tả và API. Dùng app_settings cho từng cặp sự kiện và biến thể, giữ nguyên lịch cũ và schema.
+- [x] Tạo và sửa theo nhóm trong một giao dịch, kiểm tra trùng lịch theo sản phẩm, dùng cùng giá với cửa hàng và giỏ. Cập nhật form chọn quả và màn danh sách sự kiện. Kiểm thử quyền, giá, tồn và thời gian.
+- [x] Rà soát thay đổi trên Hieu. Maven verify theo CI qua 444 test ngoài nhóm db. Chạy riêng 2 test MySQL chỉ đọc của PromotionScopeDbTest. Node qua 133 test ở hai múi giờ. Chrome dùng dữ liệu giả kiểm tra tạo, sửa giờ và bố cục từ 320 px. Chưa ghi thử vào MySQL thật.
+
 ## Gộp PR #50 từ origin/develop vào Hieu (17/12/2026, Hiếu)
 - [x] Gộp `89f9998` vào `3d02457`. Giữ lịch sử plan của hai bên, đặt mục Sắp diễn ra sau Sản phẩm khuyến mãi trên trang chủ mới. Giữ nguyên controller của Hiếu và nhận các route đánh giá từ develop.
 - [x] Giữ 8 file giao diện và test giỏ hàng, thanh toán, voucher từ Hieu vì PR #50 đưa chúng về bản `35f006d`. Chạy lại test cũ phát hiện và xác nhận đã khắc phục 4 lỗi về vượt tồn, trần COD, đổi phương thức và giới hạn điểm.

@@ -25,11 +25,25 @@ public class PromotionPricing {
     public String encode(Promotion schedule) { return json.writeValueAsString(schedule); }
 
     public Promotion schedule(String value) {
-        return value == null ? null : json.readValue(value, Promotion.class);
+        return schedule(value, now());
+    }
+
+    // Một SKU có thể có nhiều lịch nối tiếp. Ưu tiên lịch đang chạy rồi lịch gần nhất.
+    private Promotion schedule(String value, Instant at) {
+        if (value == null) return null;
+        if (!value.startsWith("[")) return json.readValue(value, Promotion.class);
+        Promotion next = null, last = null;
+        for (var sale : json.readValue(value, Promotion[].class)) {
+            if (sale.active(at)) return sale;
+            if (at.isBefore(sale.start())) {
+                if (next == null || sale.start().isBefore(next.start())) next = sale;
+            } else if (last == null || sale.end().isAfter(last.end())) last = sale;
+        }
+        return next == null ? last : next;
     }
 
     public Price quote(BigDecimal base, String value, Instant now) {
-        var promo = schedule(value);
+        var promo = schedule(value, now);
         if (base == null || base.signum() <= 0 || promo == null || !now.isBefore(promo.end()))
             return new Price(base, null, null, null);
         if (!promo.active(now)) return new Price(base, null, null, promo);

@@ -6,7 +6,7 @@
     <aside th:replace="~{layout/admin :: sidebar(${active})}"></aside>
     <div class="admin-main">
         <header th:replace="~{layout/admin :: header(${title})}"></header>
-        <main class="admin-content">
+        <main class="admin-content delivery-admin-page">
             <div class="page-head">
                 <div>
                     <h1 th:text="${title}">Quản lý giao hàng</h1>
@@ -16,8 +16,10 @@
             </div>
             <div id="ngocStats" class="stat-grid"></div>
             <div id="ngocStages" class="tabs" aria-label="Nhóm xử lý giao hàng"></div>
-            <div id="ngocToolbar" class="toolbar"></div>
-            <div id="ngocContent" aria-live="polite"></div>
+            <section class="card delivery-panel">
+                <div id="ngocToolbar" class="toolbar"></div>
+                <div id="ngocContent" aria-live="polite"></div>
+            </section>
         </main>
     </div>
 </div>

@@ -56,7 +56,9 @@
         } else if (s.trang_thai === 'assigned') {
             blocks.push('<div class="delivery-hint">Chờ kho bàn giao hàng trước khi bắt đầu giao.</div>');
         } else if (s.trang_thai === 'failed') {
-            blocks.push('<div class="delivery-hint">Chờ kho hẹn lịch giao lại hoặc yêu cầu hoàn kho.</div>');
+            blocks.push(s.ly_do_that_bai === 'refused'
+                ? '<div class="delivery-hint">Kh\u00e1ch t\u1eeb ch\u1ed1i nh\u1eadn. Ch\u1edd kho y\u00eau c\u1ea7u ho\u00e0n kho.</div>'
+                : '<div class="delivery-hint">Ch\u1edd kho h\u1eb9n l\u1ecbch giao l\u1ea1i ho\u1eb7c y\u00eau c\u1ea7u ho\u00e0n kho.</div>');
         } else if (s.trang_thai === 'rescheduled' && !isReadyAppointment(s)) {
             blocks.push('<div class="delivery-hint">Chưa đến giờ hẹn giao lại. Nút bắt đầu sẽ tự mở khi tới giờ.</div>');
         }

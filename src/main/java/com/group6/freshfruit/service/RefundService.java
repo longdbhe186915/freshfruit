@@ -23,6 +23,19 @@ public class RefundService {
     }
     private boolean undelivered(Map<String,Object> o){return List.of("cancelled","rejected").contains(o.get("status_code")) || "returned".equals(o.get("van_don"));}
     private boolean openComplaint(Map<String,Object> c){return c.get("compensated_at")==null && List.of("submitted","reviewing","awaiting_customer","compensating").contains(c.get("status_code")) && (c.get("resolution_type_code")==null || "refund".equals(c.get("resolution_type_code")));}
+    private BigDecimal goodsCap(Map<String,Object> c,BigDecimal total){return money(c.get("muc_hoan")).min(total);}
+    private BigDecimal complaintCap(Map<String,Object> c,Map<String,Object> o,BigDecimal total){
+        var goods=goodsCap(c,total);
+        boolean all=Boolean.TRUE.equals(c.get("toan_bo_hang")) || (c.get("toan_bo_hang") instanceof Number n && n.intValue()==1);
+        boolean shopFault=Set.of("damaged","spoiled","wrong_item","missing").contains(Objects.toString(c.get("reason_code"),""));
+        return all && shopFault ? goods.add(money(o.getOrDefault("phi_ship",BigDecimal.ZERO))).min(total) : goods;
+    }
+    private void checkComplaintAmount(BigDecimal amount,Map<String,Object> c,Map<String,Object> o,BigDecimal total){
+        var goods=goodsCap(c,total);var cap=complaintCap(c,o,total);
+        if(amount==null || amount.signum()<=0 || amount.scale()>2 || amount.compareTo(cap)>0
+                || (amount.compareTo(goods)>0 && amount.compareTo(total)!=0))
+            throw ApiException.invalid("so_tien","Số hoàn không vượt tiền hàng; chỉ hoàn phí ship khi hoàn toàn bộ đơn đủ điều kiện.");
+    }
     @Transactional(readOnly=true) public List<Map<String,Object>> list(){return repo.list();}
     @Transactional(readOnly=true) public List<Map<String,Object>> eligible(){
         var result=new ArrayList<Map<String,Object>>();
@@ -31,8 +44,12 @@ public class RefundService {
             long order=id(o.get("order_id"));
             if(undelivered(o) && !repo.compensated(order,null))result.add(candidate(o,null,money(o.get("tong_tien")),"Hoàn toàn bộ đơn không giao được"));
             else if(List.of("delivered","completed").contains(o.get("status_code")))for(var c:repo.complaints(order)){
-                if(openComplaint(c) && !repo.compensated(order,id(c.get("id"))) && id(c.get("user_id"))==id(o.get("user_id")) && money(c.get("muc_hoan")).signum()>0)
-                    result.add(candidate(o,id(c.get("id")),money(c.get("muc_hoan")).min(money(o.get("tong_tien"))),"Khiếu nại #"+c.get("id")));
+                var total=money(o.get("tong_tien"));var cap=complaintCap(c,o,total);
+                if(openComplaint(c) && !repo.compensated(order,id(c.get("id"))) && id(c.get("user_id"))==id(o.get("user_id")) && cap.signum()>0){
+                    var option=candidate(o,id(c.get("id")),cap,"Khiếu nại #"+c.get("id"));
+                    option.put("tien_hang",goodsCap(c,total));option.put("phi_ship_hoan",cap.subtract(goodsCap(c,total)));
+                    result.add(option);
+                }
             }
         }return result;
     }
@@ -48,9 +65,8 @@ public class RefundService {
             repo.lockComplaint(form.khieu_nai_id()).orElseThrow(()->ApiException.notFound("Không có khiếu nại."));
             var c=repo.complaints(form.don_id()).stream().filter(x->id(x.get("id"))==form.khieu_nai_id()).findFirst().orElseThrow(()->ApiException.notFound("Khiếu nại không thuộc đơn."));
             if(!List.of("delivered","completed").contains(o.get("status_code")) || !openComplaint(c) || id(c.get("user_id"))!=id(o.get("user_id")))throw ApiException.conflict(null,"Khiếu nại không đủ điều kiện hoàn tiền.");
-            amount=form.so_tien();var cap=money(c.get("muc_hoan")).min(total);
-            if(amount==null || amount.signum()<=0 || amount.scale()>2 || amount.compareTo(cap)>0)throw ApiException.invalid("so_tien","Số hoàn vượt tiền thực trả của phần hàng khiếu nại.");
-            if(repo.approveComplaint(form.khieu_nai_id(),amount,form.ly_do().trim())!=1)throw ApiException.conflict(null,"Khiếu nại đã thay đổi.");
+            amount=form.so_tien();checkComplaintAmount(amount,c,o,total);
+            if(repo.approveComplaint(form.khieu_nai_id(),amount.min(goodsCap(c,total)),form.ly_do().trim())!=1)throw ApiException.conflict(null,"Khiếu nại đã thay đổi.");
         }
         long result=repo.insert(form.don_id(),form.khieu_nai_id(),amount,form.ly_do().trim(),actor(email));
         if(form.khieu_nai_id()!=null)repo.complaintEvent(form.khieu_nai_id(),actor(email),"response","Shop duyệt hoàn "+amount.toPlainString()+" đ, đang chờ chuyển khoản.");
@@ -68,7 +84,12 @@ public class RefundService {
         Long complaint=refund.get("complaint_id")==null?null:id(refund.get("complaint_id"));
         if(!"approved".equals(refund.get("status_code")) || amount.compareTo(total)>0 || repo.compensated(order,complaint))throw ApiException.conflict(null,"Phiếu đã hoàn hoặc đơn có bồi thường khác.");
         long actor=actor(email);
-        if(complaint!=null && repo.resolveComplaint(complaint,amount,form.bang_chung(),actor)!=1)throw ApiException.conflict(null,"Khiếu nại đã thay đổi, chưa thể xác nhận hoàn.");
+        BigDecimal goodsAmount=amount;
+        if(complaint!=null){
+            var c=repo.complaints(order).stream().filter(x->id(x.get("id"))==complaint).findFirst().orElseThrow(()->ApiException.notFound("Không có khiếu nại."));
+            checkComplaintAmount(amount,c,o,total);goodsAmount=amount.min(goodsCap(c,total));
+        }
+        if(complaint!=null && repo.resolveComplaint(complaint,goodsAmount,form.bang_chung(),actor)!=1)throw ApiException.conflict(null,"Khiếu nại đã thay đổi, chưa thể xác nhận hoàn.");
         if(repo.complete(id,form.ma_giao_dich().trim(),form.bang_chung(),actor)!=1)throw ApiException.conflict(null,"Phiếu đã được xử lý.");
         if(amount.compareTo(total)==0 && repo.markRefunded(order)!=1)throw ApiException.conflict(null,"Trạng thái thanh toán đã đổi.");
         if(complaint!=null)repo.complaintEvent(complaint,actor,"compensation","Shop xác nhận đã chuyển khoản "+amount.toPlainString()+" đ. Mã giao dịch: "+form.ma_giao_dich().trim());

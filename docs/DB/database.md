@@ -887,20 +887,23 @@ Dong thoi gian xu ly khieu nai, khong sua
 - CHECK: `((photos is null) or (json_type(photos) = 'ARRAY'))`
 
 ### reviews
-Đối tượng legacy trong schema dùng chung. Tính năng đánh giá đã gỡ khỏi ứng dụng ngày 16/12/2026; không còn route, giao diện hay importer sử dụng bảng này. Giữ mô tả dưới đây để phản ánh đúng schema hiện có, không thực hiện xóa bảng/dữ liệu.
+Tái sử dụng bảng `reviews` cho tính năng đánh giá sản phẩm (khách gửi cho dòng mua lẻ trong đơn `completed`, Shop Owner ẩn/hiện lại). Trước khi chạy tính năng trên DB tạo từ snapshot cũ cần chạy migration `tools/db/20261216-reviews-order-product.sql` (hoặc `tools/db/UpdateReviewsSchema.java --apply`) để thêm `order_id`, `product_id`, `moderated_at`, `uq_reviews_order_product` và các index.
 
 - `id bigint unsigned`
 - `order_item_id bigint unsigned?` → order_items.id — NULL = dong tra loi (phan hoi)
+- `order_id bigint unsigned?` → orders.id *(thêm bởi migration 20261216-reviews-order-product.sql)*
+- `product_id bigint unsigned?` → products.id *(thêm bởi migration 20261216-reviews-order-product.sql)*
 - `parent_review_id bigint unsigned?` → reviews.id — NULL = danh gia goc
 - `author_id bigint unsigned` → users.id
-- `rating tinyint?` — NULL = dong tra loi
-- `content varchar(2000)`
-- `photos json?` — NULL = khong co anh; mang URL
+- `rating tinyint?` — 1..5 cho danh gia goc
+- `content varchar(2000)` — ứng dụng giới hạn tối đa 500 ký tự sau khi `trim()`
+- `photos json?` — không sử dụng ở phiên bản hiện tại (NULL)
 - `is_hidden tinyint(1)` =0
-- `deleted_at datetime(3)?` — Khach xoa mem danh gia
+- `deleted_at datetime(3)?` — Khach xoa mem danh gia (cột sẵn có)
 - `moderated_by bigint unsigned?` → users.id — NULL = chua kiem duyet
-- `moderation_reason varchar(500)?` — NULL = khong an (bat buoc khi an)
-- Duy nhất: (order_item_id), (parent_review_id)
+- `moderation_reason varchar(500)?` — Bắt buộc khi `is_hidden = 1`
+- `moderated_at datetime(3)?` — Thời điểm kiểm duyệt *(thêm bởi migration 20261216-reviews-order-product.sql)*
+- Duy nhất: `(order_item_id)`, `(parent_review_id)`, `(order_id, product_id)` (`uq_reviews_order_product` — 1 đánh giá cho mỗi sản phẩm trong 1 đơn)
 - CHECK: `((is_hidden = 0) or ((moderation_reason is not null) and (moderated_by is not null)))`
 - CHECK: `((photos is null) or (json_type(photos) = 'ARRAY'))`
 - CHECK: `(((parent_review_id is null) and (order_item_id is not null) and (rating is not null) and (rating between 1 and 5)) or ((parent_review_id is not null) and (order_item_id is null) and (rating is null)))`

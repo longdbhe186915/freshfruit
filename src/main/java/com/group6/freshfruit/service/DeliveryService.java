@@ -149,6 +149,9 @@ public class DeliveryService {
             throw ApiException.invalid(null, "Nhập lý do tối đa 500 ký tự và số lần giao đang hiển thị.");
         }
         var shipment = find(shipmentId);
+        if ("refused".equals(shipment.get("ly_do_that_bai"))) {
+            throw ApiException.conflict(null, "Kh\u00e1ch \u0111\u00e3 t\u1eeb ch\u1ed1i nh\u1eadn h\u00e0ng, kh\u00f4ng th\u1ec3 h\u1eb9n giao l\u1ea1i. Vui l\u00f2ng y\u00eau c\u1ea7u ho\u00e0n kho.");
+        }
         var appointment = form.hen_lai_luc().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
         if (shipping.reschedule(shipmentId, form.lan_giao(), appointment) == 0) {
             throw ApiException.conflict(null, "Vận đơn/lần giao đã thay đổi, chưa bàn giao hoặc lịch hẹn đã qua. Hãy tải lại.");

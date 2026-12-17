@@ -48,7 +48,7 @@ class OverdueCancelTest {
         service = new OrderService(orders, mock(CartRepository.class), mock(AddressRepository.class), people,
                 mock(VoucherService.class), points, mock(ComboRepository.class), CLOCK,
                 notifications = mock(NotificationService.class), mock(KhieuNaiService.class),
-                BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
+                mock(ReviewService.class), BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
     }
 
     @Test

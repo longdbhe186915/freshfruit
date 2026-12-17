@@ -413,7 +413,7 @@ Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng 
 | POST `/api/gio-hang/dong` | khách | `{sku_id, so_luong}` cộng dồn; lỗi 409 nếu ngừng bán hoặc vượt tồn |
 | PATCH/DELETE `/api/gio-hang/dong/{id}`, DELETE `/api/gio-hang`, POST `/api/gio-hang/chap-nhan-gia-moi` | khách | Đổi số lượng `{so_luong}`, xóa, xóa hết, nhận giá mới |
 | POST `/api/don-hang` | khách | `{dia_chi_id, ngay_giao, phuong_thuc: cod|online, khoa_chong_trung, voucher_id?, diem_su_dung?}` -> `{id}`. Giữ tồn theo lô hạn gần nhất; không còn `khung_gio_id` |
-| GET `/api/don-hang`, `/{id}` | khách | Danh sách; chi tiết kèm `dong[]`, `lich_su[]` và `khieu_nai` (`so_gio`, `giao_thanh_cong_luc`, `han_khieu_nai`, `hien_tai_luc`, `trong_thoi_han`, `du_dieu_kien`, `trang_thai_thoi_han`, `ly_do`, `da_gui[]`) |
+| GET `/api/don-hang`, `/{id}` | khách | Danh sách; chi tiết kèm `dong[]` (`id`, `combo_id`, `variant_id`, `product_id`, `sku`, `ten`, `so_luong`, `don_gia`, `thanh_tien`, `co_the_danh_gia`, `da_danh_gia`), `lich_su[]` và `khieu_nai` (`so_gio`, `giao_thanh_cong_luc`, `han_khieu_nai`, `hien_tai_luc`, `trong_thoi_han`, `du_dieu_kien`, `trang_thai_thoi_han`, `ly_do`, `da_gui[]`) |
 | POST `/api/don-hang/{id}/huy` `{ly_do}`, `/xac-nhan-da-nhan` | khách | Hủy khi chưa duyệt (nhả hàng); xác nhận khi đã giao |
 | GET `/api/quan-tri/don-hang?trangThai=`, `/{id}` | shop, kho | Danh sách, chi tiết |
 | POST `/api/quan-tri/don-hang/{id}/duyet`, `/tu-choi` `{ly_do}` | chủ shop | Từ chối nhả hàng đang giữ |
@@ -442,3 +442,19 @@ Kiểm tra đầu vào và quyền:
 - `canh_bao.gia_von_da_doi_soat` liệt kê `{ma_phieu, ma_lo, sku, gia_von_goc, gia_von_doi_soat}` cho lỗi g/kg đã xác minh bằng phiếu packing gốc cùng shop/lô/SKU trước đó. Tổng, chi tiết và giá trị đang giao dùng cùng giá đã đối soát; dữ liệu DB gốc không thay đổi. Sai lệch không có bằng chứng vẫn nằm trong cảnh báo thiếu/nghi sai giá vốn.
 - Chỉ tài khoản có vai trò `SHOP_OWNER` đọc được (vai trò khác nhận `403`, chưa đăng nhập chuyển hướng `302`). Số liệu tự khóa theo `shop_id` của tài khoản đang đăng nhập.
 - `tu`/`den` sai định dạng `YYYY-MM-DD`, `tu > den`, hoặc khoảng vượt quá `366` ngày trả `400`.
+
+## Đánh giá sản phẩm (`/san-pham/{id}`, `/don-hang-cua-toi/{id}`, `/shop-owner/danh-gia`)
+
+| Endpoint | Ai dùng | Nội dung |
+|---|---|---|
+| GET `/api/san-pham/{id}/danh-gia?trang=1` | công khai | Điểm trung bình 1 chữ số thập phân (`diem_trung_binh`, `null` khi chưa có đánh giá), `tong_danh_gia`, `danh_gia[]` (`id`, `nguoi_danh_gia`, `so_sao`, `noi_dung`, `tao_luc` ISO UTC; không lộ email/SĐT) và `meta` (`trang`, `kich_thuoc: 10`, `tong`, `tong_trang`), xếp `created_at DESC, id DESC`, chỉ lấy `is_hidden = 0` và `deleted_at IS NULL`. |
+| POST `/api/danh-gia` | khách (`CUSTOMER`, CSRF) | `{dong_don_id, so_sao, noi_dung?}` -> `201 {id, dong_don_id, product_id, so_sao, noi_dung, tao_luc}`. Chỉ chủ đơn có đơn `completed` với dòng mua lẻ (`variant_id IS NOT NULL`, không hỗ trợ combo); `so_sao` nguyên `1..5`; `noi_dung` sau `trim()` tối đa 500 ký tự. Mỗi `(order_id, product_id)` chỉ đánh giá 1 lần (kể cả khi đã bị Shop ẩn hoặc mua nhiều biến thể cùng sản phẩm trong một đơn). |
+| GET `/api/quan-tri/danh-gia?trang=1&trangThai=` | chỉ `SHOP_OWNER` | Danh sách phân trang phía server (`trangThai`: `''`, `hien`, `an`), kèm `san_pham_id`, `ten_san_pham`, `order_id`, `ma_don`, `khach_hang`, `so_sao`, `noi_dung`, `tao_luc`, `bi_an`, `ly_do_an`, `nguoi_kiem_duyet`, `kiem_duyet_luc` và `meta`. |
+| POST `/api/quan-tri/danh-gia/{id}/an` | chỉ `SHOP_OWNER` (CSRF) | `{ly_do}` (`trim()` 1..500 ký tự) -> cập nhật `is_hidden = 1`, `moderated_by`, `moderated_at`, `moderation_reason`. |
+| POST `/api/quan-tri/danh-gia/{id}/hien` | chỉ `SHOP_OWNER` (CSRF) | `{}` -> khôi phục `is_hidden = 0`, lưu người thao tác và thời điểm hiện lại, cập nhật lại điểm trung bình công khai. |
+
+Migration bắt buộc trước khi chạy chức năng đánh giá trên DB mới từ snapshot cũ: `tools/db/20261216-reviews-order-product.sql` (hoặc `tools/db/UpdateReviewsSchema.java --apply`).
+
+Delivery reschedule rule (16/12/2026): latest attempt failure_reason_code=refused blocks POST /api/quan-tri/van-don/{id}/giao-lai with 409. Shipment responses include ly_do_that_bai from the latest attempt. Return-to-stock remains available.
+
+Refund shipping (16/12/2026): complete order coverage and reason damaged/spoiled/wrong_item/missing allow the entire paid order total including ship. Otherwise complaint cap excludes ship. Amounts above goods cap must equal full order total. Eligible candidates expose tien_hang and phi_ship_hoan. complaints.refund_amount stores goods component; order_refunds.amount stores total transfer. Existing one-refund/order and compensated guards still apply.

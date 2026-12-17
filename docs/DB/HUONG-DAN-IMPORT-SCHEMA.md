@@ -12,6 +12,10 @@ Gồm **55 bảng, 18 view, 7 function, 1 procedure và 23 trigger**. Giữ ki�
 4. Kiểm tra kết quả có 55 bảng, 18 view, 8 routine và 23 trigger. Khi kiểm tra bằng `SHOW FULL TABLES`, tổng bảng và view là 73.
 5. Với code từ PR #43 trở đi, kiểm tra thêm cột `lots.sales_paused`. Bản SQL snapshot này được xuất trước thay đổi đó nên chưa có cột. Cần áp dụng `tools/db/20261216-lot-sales-paused.sql` một lần trên DB mới, hoặc dùng `tools/db/UpdateLotSalesPaused.java` để kiểm tra trước khi thêm cột. Cột `TINYINT(1) NOT NULL DEFAULT 0` phục vụ tạm dừng bán lô; thiếu cột sẽ làm lỗi truy vấn lô và chọn hàng khi đặt đơn. Việc gộp code không tự chạy migration trên Railway.
 
+6. Với tính năng **Đánh giá sản phẩm**, áp dụng thêm `tools/db/20261216-reviews-order-product.sql` (hoặc chạy `tools/db/UpdateReviewsSchema.java --apply`) để bổ sung cột `reviews.order_id`, `reviews.product_id`, `reviews.moderated_at`, ràng buộc duy nhất `uq_reviews_order_product (order_id, product_id)` và index truy vấn. Chưa tự chạy migration này lên Railway nếu chưa có xác nhận.
+
+Railway dùng chung đã được bổ sung cột `lots.sales_paused` ngày 16/12/2026 sau khi người dùng xác nhận; đã kiểm tra `/api/trang-chu` và `/api/san-pham` trả HTTP 200. DB riêng tạo từ snapshot vẫn cần thực hiện bước 5 nếu chưa có cột.
+
 File không ép `CREATE DATABASE`/`USE`, không có lệnh xóa bảng và không được thiết kế để chạy đè lên DB đang có đối tượng. Nếu import lỗi giữa chừng, DDL có thể đã được áp dụng một phần; nên sửa nguyên nhân rồi thử lại trên một DB trống khác. MySQL không rollback toàn bộ script DDL.
 
 Tài khoản import cần quyền tạo bảng/khóa ngoại, view, function/procedure và trigger. Nếu hosting báo thiếu quyền `TRIGGER`, `CREATE ROUTINE` hoặc lỗi binary logging khi tạo function, cần quản trị viên DB cấp quyền/cấu hình phù hợp; bỏ trigger sẽ làm mất kiểm tra kho và lịch sử đơn hàng.
@@ -28,3 +32,5 @@ Tài khoản import cần quyền tạo bảng/khóa ngoại, view, function/pro
 Đã lấy DDL bằng `SHOW CREATE` trực tiếp từ DB nguồn; kiểm đủ 104 đối tượng, thứ tự phụ thuộc giữa các view, delimiter của routine/trigger, cột mới và loại bỏ tên schema/DEFINER của nguồn. File UTF-8 không BOM. Không thay đổi dữ liệu hoặc cấu trúc Railway.
 
 **Chưa chạy thử import trên một MySQL trống độc lập.** Bản xuất này cũng không phải bản sao lưu dữ liệu nghiệp vụ.
+
+Railway shared DB: reviews migration was applied on 16/12/2026 after user authorization; all three columns and unique/index constraints verified. New private DBs imported from snapshot must still apply step 6.

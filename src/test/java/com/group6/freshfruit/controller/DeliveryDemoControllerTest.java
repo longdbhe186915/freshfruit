@@ -59,14 +59,12 @@ class DeliveryDemoControllerTest {
     }
 
     @Test
-    void removedProductReviewsAreUnavailableWhileComplaintsStillRender() throws Exception {
+    void removedCustomerReviewsRouteRemainsUnavailableWhileShopMenuLinksReviews() throws Exception {
         mvc.perform(get("/danh-gia").with(user("customer@test").roles("CUSTOMER")))
-                .andExpect(status().isNotFound());
-        mvc.perform(get("/shop-owner/danh-gia").with(user("owner@test").roles("SHOP_OWNER")))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/shop-owner/khieu-nai").with(user("owner@test").roles("SHOP_OWNER")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(not(containsString("/danh-gia"))))
+                .andExpect(content().string(containsString("href=\"/shop-owner/danh-gia\"")))
                 .andExpect(content().string(containsString("/js/shared/khieu-nai.js")));
         mvc.perform(get("/khieu-nai").with(user("customer@test").roles("CUSTOMER")))
                 .andExpect(status().isOk())

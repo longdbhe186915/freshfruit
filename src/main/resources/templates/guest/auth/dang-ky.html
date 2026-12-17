@@ -2,27 +2,87 @@
 <!--/*
   LUỒNG: GET /dang-ky, POST /dang-ky
   -> AuthController -> auth/AuthService -> auth/UserRepository (users, user_roles)
-  Lỗi nhập liệu hiện dưới từng ô; thành công chuyển về /dang-nhap?registered.
+  Lỗi nhập liệu hiện dưới từng ô; thành công chuyển tới xác nhận OTP / đăng nhập.
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Đăng ký tài khoản')}"></head>
-<body>
-<main class="container auth-page">
-    <a class="logo" th:href="@{/}">FreshFruit</a>
-    <section class="card auth-panel">
-        <div class="card-body">
-            <div class="page-head"><div><h1>Tạo tài khoản</h1><p>Đăng ký để lưu địa chỉ và theo dõi đơn hàng.</p></div></div>
-            <form class="form-grid" th:action="@{/dang-ky}" th:object="${form}" method="post" novalidate>
-                <p class="full text-danger" th:each="e : ${#fields.globalErrors()}" th:text="${e}"></p>
-                <div class="field full"><label for="fullName">Họ và tên</label><input class="input" th:field="*{fullName}" type="text" autocomplete="name" maxlength="150"><small class="text-danger" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></small></div>
-                <div class="field"><label for="phone">Số điện thoại</label><input class="input" th:field="*{phone}" type="tel" autocomplete="tel" maxlength="10"><small class="text-danger" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></small></div>
-                <div class="field"><label for="email">Email</label><input class="input" th:field="*{email}" type="email" autocomplete="email"><small class="text-danger" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></small></div>
-                <div class="field"><label for="password">Mật khẩu</label><input class="input" th:field="*{password}" type="password" autocomplete="new-password" maxlength="72"><small class="text-danger" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></small></div>
-                <div class="field"><label for="confirmPassword">Nhập lại mật khẩu</label><input class="input" th:field="*{confirmPassword}" type="password" autocomplete="new-password" maxlength="72"><small class="text-danger" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></small></div>
-                <div class="full"><button class="btn btn-primary btn-block" type="submit">Tạo tài khoản</button></div>
-            </form>
-            <p class="muted mt-24">Đã có tài khoản? <a th:href="@{/dang-nhap}">Đăng nhập</a></p>
-            <p class="muted"><a th:href="@{/}">Quay lại trang chủ</a></p>
+<body class="auth-split" data-page="auth-register">
+<main class="container auth-page auth-login-page">
+    <section class="auth-split-shell" aria-labelledby="registerTitle">
+        <aside class="auth-split-media">
+            <img class="auth-media-photo" th:src="@{/images/hero-fruit-basket.webp}"
+                 width="1536" height="1024" decoding="async"
+                 alt="Giỏ trái cây tươi FreshFruit">
+            <div class="auth-media-scrim"></div>
+            <div class="auth-media-content">
+                <span class="auth-media-pill">100% Trái cây tươi · Giao nhanh Hà Nội</span>
+                <div class="auth-media-bottom">
+                    <h2>Gia nhập gia đình FreshFruit</h2>
+                    <p>Tạo tài khoản để lưu địa chỉ nhận hàng, tích lũy điểm thưởng và nhận mã giảm giá dành riêng cho thành viên.</p>
+                    <div class="auth-media-badge">Kiểm định theo lô · Nguồn gốc minh bạch</div>
+                </div>
+            </div>
+        </aside>
+
+        <div class="auth-split-form">
+            <div class="auth-form-top">
+                <a class="auth-back-link" th:href="@{/}">Quay lại cửa hàng</a>
+                <span class="small muted">Đăng ký thành viên</span>
+            </div>
+
+            <div class="auth-form-inner">
+                <div class="auth-form-head auth-anim-1">
+                    <a class="logo auth-brand" th:href="@{/}">FreshFruit</a>
+                    <h1 id="registerTitle">Tạo tài khoản mới</h1>
+                    <p class="muted small">Đăng ký nhanh để lưu địa chỉ, theo dõi đơn hàng và tích điểm.</p>
+                </div>
+
+                <form class="form-grid auth-form" th:action="@{/dang-ky}" th:object="${form}" method="post" novalidate>
+                    <p class="full text-danger m-0" th:each="e : ${#fields.globalErrors()}" th:text="${e}"></p>
+                    <div class="field full auth-anim-1">
+                        <label for="fullName">Họ và tên</label>
+                        <input class="input auth-input" th:field="*{fullName}" type="text" autocomplete="name" maxlength="150" placeholder="VD: Nguyễn Văn A">
+                        <small class="text-danger" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></small>
+                    </div>
+                    <div class="field auth-anim-2">
+                        <label for="phone">Số điện thoại</label>
+                        <input class="input auth-input" th:field="*{phone}" type="tel" autocomplete="tel" maxlength="10" placeholder="09xxxxxxxx">
+                        <small class="text-danger" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></small>
+                    </div>
+                    <div class="field auth-anim-2">
+                        <label for="email">Email</label>
+                        <input class="input auth-input" th:field="*{email}" type="email" autocomplete="email" placeholder="email@example.com">
+                        <small class="text-danger" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></small>
+                    </div>
+                    <div class="field password-field auth-anim-3">
+                        <label for="password">Mật khẩu</label>
+                        <div class="password-input">
+                            <input class="input auth-input" th:field="*{password}" type="password" autocomplete="new-password" maxlength="72" placeholder="Ít nhất 8 ký tự">
+                            <button class="btn btn-ghost btn-sm password-toggle" type="button" data-toggle-password="password" aria-label="Hiện mật khẩu">Hiện</button>
+                        </div>
+                        <small class="text-danger" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></small>
+                    </div>
+                    <div class="field password-field auth-anim-3">
+                        <label for="confirmPassword">Nhập lại mật khẩu</label>
+                        <div class="password-input">
+                            <input class="input auth-input" th:field="*{confirmPassword}" type="password" autocomplete="new-password" maxlength="72" placeholder="Nhập lại mật khẩu">
+                            <button class="btn btn-ghost btn-sm password-toggle" type="button" data-toggle-password="confirmPassword" aria-label="Hiện mật khẩu">Hiện</button>
+                        </div>
+                        <small class="text-danger" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></small>
+                    </div>
+                    <div class="full auth-anim-4">
+                        <button class="btn btn-primary btn-block auth-submit-btn" type="submit">Tạo tài khoản</button>
+                    </div>
+                </form>
+
+                <div class="auth-form-foot auth-anim-4">
+                    <p class="muted small m-0">Đã có tài khoản? <a class="auth-signup-link" th:href="@{/dang-nhap}">Đăng nhập ngay</a></p>
+                </div>
+            </div>
+
+            <div class="auth-security-note">
+                <span class="small muted">Xác thực tài khoản qua mã OTP · Bảo vệ bằng CSRF</span>
+            </div>
         </div>
     </section>
 </main>

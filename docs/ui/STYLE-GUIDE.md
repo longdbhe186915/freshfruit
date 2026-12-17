@@ -21,7 +21,7 @@ Trang mẫu nên copy: khách → `customer/cart/gio-hang.html`; quản trị c�
 
 1. Chỉ dùng class có sẵn trong `main.css` và file CSS của khu mình. Thiếu component: dùng chung nhiều khu thì thêm vào `main.css`, chỉ một khu dùng thì thêm vào `customer.css` hoặc `admin.css` (đúng mục, dùng biến `var(--...)`).
 2. Không viết mã màu, bóng, bo góc trực tiếp. Dùng biến ở mục 2.
-3. **Không dùng icon.** Không emoji, không ký hiệu trang trí (☰ ✕ ⌕ → ✅...), không thư viện icon, không ảnh SVG làm icon. Mọi nút, menu, tiêu đề chỉ có chữ. Ngoại lệ duy nhất: dấu `−` / `+` của ô tăng giảm số lượng.
+3. Local outline SVG icons are allowed in admin/sidebar and delivery UI by user request (17/12/2026). Use shared/icons.html and images/ui/admin-icons.svg, currentColor, aria-hidden=true when accompanied by text. No emoji, icon font or external CDN. Keep functional controls labelled.
 4. Không thêm Bootstrap, Tailwind. Font chỉ dùng Inter có sẵn trong dự án (mục 2), không thêm font khác, không nạp từ CDN.
 5. Mọi trang dùng fragment của `layout/`, không copy header, sidebar, footer.
 6. HTML, CSS, JS để riêng file. HTML không chứa `<style>`, `style="..."`, `onclick="..."` (và các thuộc tính `on...` khác) hay code trong thẻ `<script>`.

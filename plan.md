@@ -1,5 +1,8 @@
 # plan.md — Việc đang làm
 
+## Sửa voucher công khai không hiện trong checkout (17/12/2026)
+- [x] Bổ sung `status_code` vào response voucher công khai để checkout nhận diện voucher active; `SalesListRepositoryTest` 2/2 qua và API live trả `CVX12332` active, đủ điều kiện checkout với giỏ 28.000đ.
+
 ## Gộp develop mới sau a93e262 (16/12/2026)
 - [x] Fetch các nhánh; develop có 12 commit mới tới aac487f (PR #43), main không có commit mới. Tạo nhánh dự phòng backup/ngoc-before-develop-20261216-a93e262 và bắt đầu merge vào future/ngoc.
 - [x] Giải quyết hai file xung đột: giữ cả lịch sử plan và bổ sung đồng thời dependency điểm thưởng mới/khung khiếu nại vào MyOrdersTest; giữ màn xuất kho–giao hàng và hạn khiếu nại hiện tại.
@@ -708,3 +711,13 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 
 - [x] 16/12 — Dùng chung QR truy xuất cho tem SKU kho và Farm Owner. 8 kiểm thử kho và canh tác đạt. Đã kiểm tra SVG, chưa in thực tế.
 - [x] 16/12 — Hủy trước ngày không cần lý do, bỏ nguồn giống, ghi tay giai đoạn và mô tả công khai theo từng lần, bỏ duyệt ảnh và giữ riêng tư dữ liệu cũ. Đạt 23 kiểm thử Java liên quan và 78 kiểm thử JS.
+
+## Chỉnh ưu đãi ở trang thanh toán (17/12/2026)
+- [x] Bỏ dấu tích dùng điểm; cho nhập số điểm trực tiếp, giới hạn theo số dư và trần server trả về.
+- [x] Chỉ giữ voucher khả dụng trong dropdown và dùng một lựa chọn "Không dùng voucher" khi không có voucher khả dụng.
+- [x] Cập nhật test JS checkout và chạy kiểm tra nhỏ cho file liên quan.
+
+## Voucher công khai tự hiện trong kho khách (17/12/2026)
+- [x] Gộp voucher công khai phù hợp hạng vào `/api/ho-so/voucher`; giữ voucher riêng/bồi thường và bỏ trùng.
+- [x] Bỏ bước Lưu voucher khỏi trang kho voucher, hiển thị voucher công khai trực tiếp.
+- [x] Cập nhật spec/API và test service cho luồng không cần lưu.

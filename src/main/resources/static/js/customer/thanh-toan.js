@@ -23,7 +23,7 @@
 
     const zoneOf = (addr) => options.vung.find((z) => z.id === addr?.vung_id);
     const selectedVoucher = () => Number($('#ckVoucher').value) || null;
-    const selectedPoints = () => ($('#ckUsePoints').checked ? Math.max(0, Number($('#ckPoints').value) || 0) : 0);
+    const selectedPoints = () => Math.max(0, Number($('#ckPoints').value) || 0);
 
     async function load() {
         const json = (r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))));
@@ -85,7 +85,7 @@
                 : `giảm ${money(v.discount_value)}`;
             return `<option value="${v.id}">${esc(v.code)} — ${esc(v.name)} · ${giam}</option>`;
         }).join('');
-        if (!usable.length) $('#ckVoucher').innerHTML = '<option value="">Chưa có voucher dùng được cho đơn này</option>';
+        if (!usable.length) $('#ckVoucher').innerHTML = '<option value="">Không dùng voucher</option>';
     }
 
     function drawPoints() {
@@ -93,11 +93,10 @@
         $('#ckPointHint').textContent = soDu > 0
             ? `Bạn có ${num(soDu)} điểm · 1 điểm = ${money(vndMoiDiem)} · tối đa ${tranPhanTram}% giá trị hàng.`
             : 'Bạn chưa có điểm. Hoàn tất đơn hàng để tích điểm.';
-        $('#ckUsePoints').disabled = !soDu;
         const input = $('#ckPoints');
         input.max = soDu;
-        input.disabled = !soDu || !$('#ckUsePoints').checked;
-        if ($('#ckUsePoints').checked && Number(input.value) > soDu) input.value = soDu;
+        input.disabled = !soDu;
+        if (Number(input.value) > soDu) input.value = soDu;
     }
 
     // Vùng giao của địa chỉ đã ngừng: một thông báo, tắt Đặt hàng. Chọn địa chỉ khác thì drawSummary() bật lại.
@@ -144,7 +143,11 @@
         $('#ckTotal').textContent = money(q.tongTien);
         $('#ckPointNote').textContent = q.diemToiDa > 0
             ? `Đơn này dùng tối đa ${num(q.diemToiDa)} điểm.` : 'Đơn này chưa đủ điều kiện dùng điểm.';
-        if ($('#ckUsePoints').checked) $('#ckPoints').max = Math.min(q.diemKhaDung, q.diemToiDa);
+        const input = $('#ckPoints');
+        const max = Math.min(q.diemKhaDung, q.diemToiDa);
+        input.max = max;
+        input.disabled = max <= 0;
+        if (Number(input.value) > max) input.value = max;
     }
 
     async function refreshQuote() {
@@ -163,7 +166,7 @@
             // Voucher/điểm không hợp lệ: bỏ chọn để khách chọn lại, không chặn việc xem đơn.
             toast(err.message, 'error');
             if (err.data?.field === 'voucher_id') $('#ckVoucher').value = '';
-            if (err.data?.field === 'diem_su_dung') { $('#ckUsePoints').checked = false; $('#ckPoints').value = 0; }
+            if (err.data?.field === 'diem_su_dung') $('#ckPoints').value = 0;
             drawPoints();
         }
     }
@@ -171,12 +174,14 @@
     document.addEventListener('change', (e) => {
         if (e.target.name === 'addr') { selectedAddress = Number(e.target.value); drawSummary(); }
         if (e.target.id === 'ckVoucher') refreshQuote();
-        if (e.target.id === 'ckUsePoints') {
-            $('#ckPoints').disabled = !e.target.checked;
-            $('#ckPoints').value = e.target.checked ? Math.min(Number($('#ckPoints').max) || 0, pointSummary.soDu) : 0;
-            refreshQuote();
-        }
         if (e.target.id === 'ckPoints') refreshQuote();
+    });
+
+    $('#ckPoints').addEventListener('input', () => {
+        const input = $('#ckPoints');
+        const value = Number(input.value) || 0;
+        input.value = Math.max(0, Math.min(value, Number(input.max) || 0));
+        refreshQuote();
     });
 
     initAddressForm(async (id) => {

@@ -184,6 +184,25 @@ class VoucherServiceTest {
     }
 
     @Test
+    void khoHienVoucherCongKhaiChuaLuuVaKhongLapVoucherDaLuu() {
+        when(points.hangThanhVien(1)).thenReturn("silver");
+        when(vouchers.congKhai(1L)).thenReturn(List.<Map<String, Object>>of(
+                Map.of("id", 1L, "hang_duoc_dung", List.of("silver"), "voucher_boi_thuong", false),
+                Map.<String, Object>of("id", 2L, "hang_duoc_dung", List.of("silver"), "voucher_boi_thuong", false,
+                        "da_luu", 0)));
+        when(vouchers.khoCuaKhach(1)).thenReturn(List.<Map<String, Object>>of(
+                Map.<String, Object>of("id", 2L, "hang_duoc_dung", List.of("silver"), "voucher_boi_thuong", false,
+                        "da_luu", 1, "voucher_rieng", 0),
+                Map.of("id", 3L, "hang_duoc_dung", List.of("gold"), "voucher_boi_thuong", true)));
+
+        var result = service.kho(1);
+
+        assertEquals(List.of(1L, 2L, 3L), result.stream().map(v -> v.get("id")).toList());
+        assertEquals(1, ((Number) result.get(1).get("da_luu")).intValue());
+        assertEquals(0, ((Number) result.get(1).get("voucher_rieng")).intValue());
+    }
+
+    @Test
     void checkoutTuChoiVoucherSaiHang() {
         when(points.hangThanhVien(1)).thenReturn("member");
         when(vouchers.apDungDuoc(5, 1)).thenReturn(Optional.of(

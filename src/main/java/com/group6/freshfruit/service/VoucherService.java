@@ -6,6 +6,7 @@ import com.group6.freshfruit.repository.VoucherRepository;
 import com.group6.freshfruit.repository.VoucherRepository.VoucherApDung;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -58,13 +59,18 @@ public class VoucherService {
                 .toList();
     }
 
-    /** Inventory voucher cá nhân: đã lưu + voucher riêng được cấp. */
+    /** Voucher công khai phù hợp hạng + voucher riêng/bồi thường của khách. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> kho(long userId) {
         String tier = points.hangThanhVien(userId);
-        return vouchers.khoCuaKhach(userId).stream()
+        var result = new LinkedHashMap<Long, Map<String, Object>>();
+        vouchers.congKhai(userId).stream()
+                .filter(v -> !laBoiThuong(v) && apDungChoHang(v, tier))
+                .forEach(v -> result.put(((Number) v.get("id")).longValue(), v));
+        vouchers.khoCuaKhach(userId).stream()
                 .filter(v -> laBoiThuong(v) || apDungChoHang(v, tier))
-                .toList();
+                .forEach(v -> result.put(((Number) v.get("id")).longValue(), v));
+        return List.copyOf(result.values());
     }
 
     /**

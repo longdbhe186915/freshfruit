@@ -85,7 +85,7 @@ public class VoucherRepository {
     public List<Map<String, Object>> congKhai(Long userId) {
         return jdbc.sql("""
                         SELECT v.id, v.code, v.name, v.discount_type_code, v.discount_value, v.max_discount,
-                               v.min_order_value, v.starts_at, v.ends_at, v.total_quantity,
+                               v.min_order_value, v.starts_at, v.ends_at, v.total_quantity, v.status_code,
                                (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id) AS da_dung,
                                EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id
                                        AND cv.user_id <=> ?) AS da_luu,

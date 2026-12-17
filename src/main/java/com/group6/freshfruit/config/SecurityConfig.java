@@ -64,6 +64,7 @@ public class SecurityConfig {
                 .requestMatchers("/khieu-nai", "/api/khieu-nai", "/api/khieu-nai/**").hasRole("CUSTOMER")
                 .requestMatchers("/api/danh-gia", "/api/danh-gia/**").hasRole("CUSTOMER")
                 .requestMatchers("/api/quan-tri/danh-gia", "/api/quan-tri/danh-gia/**").hasRole("SHOP_OWNER")
+                .requestMatchers("/api/quan-tri/khuyen-mai", "/api/quan-tri/khuyen-mai/**").hasRole("SHOP_OWNER")
                 .requestMatchers("/api/quan-tri/khieu-nai", "/api/quan-tri/khieu-nai/**").hasRole("SHOP_OWNER")
                 // Số dư thành viên chỉ Shop Owner; không để Staff đọc qua luật GET quản trị chung.
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/diem/**").hasRole("SHOP_OWNER")

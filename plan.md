@@ -1,5 +1,25 @@
 # plan.md — Việc đang làm
 
+## Dọn sau review voucher (17/12/2026, Khánh)
+- [x] Gom điều kiện `counts_voucher_usage` (9 chỗ) thành hằng `VoucherRepository.TINH_LUOT`. Không đổi kết quả SQL.
+- [x] Sửa dòng giải thích trong modal thống kê (`static/js/shop-owner/voucher.js`): không tính đơn hủy, bị từ chối, giao thất bại.
+
+## Sửa lỗi voucher: lịch phát và đơn hủy (17/12/2026, Khánh)
+- [x] Voucher `scheduled` đã tới giờ bắt đầu: khách thấy, lưu và dùng được (VoucherRepository.congKhai, apDungDuoc). Không thêm job, không sửa schema.
+- [x] Lượt đã dùng và tổng giảm chỉ đếm đơn có cờ `counts_voucher_usage` (giống view `v_voucher_usage`): đơn hủy, bị từ chối, giao thất bại trả lại lượt.
+- [x] Test DB `VoucherRepositoryDbTest` (tự hoàn tác) cho cả hai lỗi, đã xác nhận fail khi bỏ phần sửa. `mvn verify`: 509 test, 13 lỗi ở 5 lớp (StockCostReconciliationDbTest, HoanTienGiaLapDbTest, RefundFlowTest, RevenueReportDbTest, StorefrontProductDbTest) có sẵn trên develop do dữ liệu/cấu hình DB máy Khánh, không liên quan voucher.
+- [x] Chạy `/ponytail-review branch`: Ship, 2 góp ý nhỏ đã xử lý ở mục trên.
+
+## Thông báo khách hàng và chọn nhanh khuyến mãi trên Hieu (17/12/2026, Hiếu)
+- [x] Đưa chuông và số chưa đọc sang trái Tài khoản. Thu gọn danh sách và chi tiết trên giao diện khách, giữ thao tác đọc và các liên kết liên quan.
+- [x] Thêm chọn tất cả biến thể đủ điều kiện hoặc chỉ các biến thể đang hiện. Giữ giảm riêng và lọc lại khi đổi giờ.
+- [x] Rà soát trên Hieu. Maven verify ngoài nhóm db qua 444 test, Node qua 137 test ở hai múi giờ. Thử Chrome với dữ liệu giả từ 320 đến 1366 px, gồm thông báo dài, đánh dấu đọc và chọn biến thể hàng loạt.
+
+## Khuyến mãi chung theo sự kiện trên Hieu (17/12/2026, Hiếu)
+- [x] Đồng bộ đặc tả và API. Dùng app_settings cho từng cặp sự kiện và biến thể, giữ nguyên lịch cũ và schema.
+- [x] Tạo và sửa theo nhóm trong một giao dịch, kiểm tra trùng lịch theo sản phẩm, dùng cùng giá với cửa hàng và giỏ. Cập nhật form chọn quả và màn danh sách sự kiện. Kiểm thử quyền, giá, tồn và thời gian.
+- [x] Rà soát thay đổi trên Hieu. Maven verify theo CI qua 444 test ngoài nhóm db. Chạy riêng 2 test MySQL chỉ đọc của PromotionScopeDbTest. Node qua 133 test ở hai múi giờ. Chrome dùng dữ liệu giả kiểm tra tạo, sửa giờ và bố cục từ 320 px. Chưa ghi thử vào MySQL thật.
+
 ## Gộp PR #50 từ origin/develop vào Hieu (17/12/2026, Hiếu)
 - [x] Gộp `89f9998` vào `3d02457`. Giữ lịch sử plan của hai bên, đặt mục Sắp diễn ra sau Sản phẩm khuyến mãi trên trang chủ mới. Giữ nguyên controller của Hiếu và nhận các route đánh giá từ develop.
 - [x] Giữ 8 file giao diện và test giỏ hàng, thanh toán, voucher từ Hieu vì PR #50 đưa chúng về bản `35f006d`. Chạy lại test cũ phát hiện và xác nhận đã khắc phục 4 lỗi về vượt tồn, trần COD, đổi phương thức và giới hạn điểm.
@@ -826,6 +846,7 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [x] Bỏ bước Lưu voucher khỏi trang kho voucher, hiển thị voucher công khai trực tiếp.
 - [x] Cập nhật spec/API và test service cho luồng không cần lưu.
 
+
 ## Quản lý cây trồng và truy xuất (17/12/2026)
 
 - [x] 17/12 – Farm tạo giống và sản phẩm nháp trong một giao dịch, áp dụng cho cả Excel. Khóa danh mục chờ, bảo vệ tên và loại, lọc phiếu mua ngoài, kiểm tra quyền và luồng kho.
@@ -870,3 +891,23 @@ FarmLogService kiểm tra log cùng vụ và giai đoạn trong transaction, ch�
 
 ### Tự mở giai đoạn theo lịch
 CropSeasonService trả active_stage_id cho bước đầu tiên chưa hoàn thành khi vụ đã duyệt và đến ngày của bước theo giờ Việt Nam. FarmLogService khóa vụ, kiểm tra lịch và lưu trạng thái cùng nhật ký đầu tiên, kể cả ghi hàng loạt. POST giai đoạn chỉ nhận complete. Kiểm thử trước ngày, đúng ngày, ghi sai bước, hoàn thành rồi chờ bước kế tiếp. Merge develop và push ThaiTQ sau kiểm thử.
+
+## Recover stale export confirmation (17/12/2026)
+- [x] Verified live order DH-261217-8B73DF has shipment31 VD-261217-D6489D, created. Export failure/ambiguous response now reloads and verifies same-order shipment before closing stale modal and moving to handover. Successful/reconciled confirmation stays disabled and cannot POST twice. Real errors remain visible when no shipment is verified.
+- [x] 26 delivery JS tests passed, including committed409, lost network response, repeat submit and genuine error paths. Authenticated Edge test with intercepted APIs confirmed modal closes, handover tab and assignee selector appear, only one intercepted POST. No real export or DB mutation performed; no backend/design change; no commit/push.
+
+## Reveal complaint window after receipt confirmation (17/12/2026)
+- [x] Order detail complaint card/create link and deadline timer now activate only after completed; delivered keeps receipt button without deadline card. Original backend 24-hour origin from delivered retained. Twelve order JS tests pass, including receipt redraw, expired window and review regressions. Edge intercepted-API check verifies before/after receipt UI without changing real order53. Other uncommitted frontend work preserved; no commit/push.
+
+## Inventory list API performance (17/12/2026)
+- [x] Batched catalog images/selling counts and fetch category/seasons; batched variant availability/usage and fetch product/unit. Kept DTOs, ordering and exact CartRepository.CON_BAN formula. No frontend/schema/cache changes. Live snapshot comparison: all38 products and36 variants unchanged (season sets normalized). Catalog10.543s->0.555s; variants10.142s->0.823s.
+- [x] Offline Maven verify excluding db:425 tests passed, including new catalog batching/empty/missing-price regressions. Actual authenticated Edge inventory cards render in1.139s/1.455s across two navigations with no JS errors; filtered variants and individual product API also200. Performance measurements are current dataset/network samples. No shared DB writes or DB test suite; no commit/push.
+
+## Publish current branch (17/12/2026)
+- [x] User requested publishing all current code to future/ngoc. Reviewed current inventory batching, receipt/export recovery and existing UI/dashboard changes. Remote branch matches local HEAD before publish. Current104 Node tests and changed-JS syntax checks passed; latest Java verification425 tests passed excluding db. Conflict/added-secret scan clean. No local credentials or DB backups staged; no shared DB writes or schema changes. Full DB suite and full visual regression not run.
+
+## Merge develop updates with current structure preserved (17/12/2026)
+- [x] Merged origin/develop e36d7cf into future/ngoc. Combined shop-scoped promotion functionality with current batch availability/usage and eager unit loading. Current CSS/layout (9 files) are byte-identical;203 of213 existing UI files unchanged, only the10 previously described develop UI files updated. No unexpected changes outside incoming files and the adapted catalog regression. Backup branch backup/ngoc-before-develop-20261217-143249 and626-file SHA256 manifest saved before merge.
+- [x] Adapted catalog batching/empty regressions to authenticated variant-list signature. Offline Maven verify excluding db:435 passed; all133 Node tests passed. Read-only authenticated Edge checks on inventory, promotions, delivery, homepage, cart, checkout and voucher:all200, no JS errors/desktop overflow. Product API0.534s; variant API0.853s. Added-secret/conflict checks pass. No schema/data writes, full DB suite, mobile visual regression or push in this task.
+
+- [x] Tự mở giai đoạn theo ngày, ghi nhật ký riêng hoặc hàng loạt. Đã tích hợp develop f42763f, giữ giao diện kho mới và QR. 34 test Java theo nhóm và 149 test JavaScript đạt.

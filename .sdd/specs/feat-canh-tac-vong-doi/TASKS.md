@@ -30,3 +30,5 @@ FarmLogService kiểm tra log cùng vụ và giai đoạn trong transaction, ch�
 
 ### Tự mở giai đoạn theo lịch
 CropSeasonService trả active_stage_id cho bước đầu tiên chưa hoàn thành khi vụ đã duyệt và đến ngày của bước theo giờ Việt Nam. FarmLogService khóa vụ, kiểm tra lịch và lưu trạng thái cùng nhật ký đầu tiên, kể cả ghi hàng loạt. POST giai đoạn chỉ nhận complete. Kiểm thử trước ngày, đúng ngày, ghi sai bước, hoàn thành rồi chờ bước kế tiếp. Merge develop và push ThaiTQ sau kiểm thử.
+
+- [x] Tự mở giai đoạn theo ngày, ghi nhật ký riêng hoặc hàng loạt. Đã tích hợp develop f42763f, giữ giao diện kho mới và QR. 34 test Java theo nhóm và 149 test JavaScript đạt.

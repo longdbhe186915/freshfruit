@@ -10,10 +10,10 @@
 <body data-page="ord-detail" th:attr="data-order-id=${orderId}">
 <header th:replace="~{layout/customer :: header('orders')}"></header>
 
-<main class="container ord-page">
+<main class="container ord-page ord-detail-page">
     <div class="ord-head ord-head-row">
         <div>
-            <nav class="ord-crumb small" aria-label="Đường dẫn"><a th:href="@{/don-hang-cua-toi}">Đơn hàng của tôi</a> / <span>Chi tiết</span></nav>
+            <nav class="ord-crumb small" aria-label="Đường dẫn"><a th:href="@{/don-hang-cua-toi}">Đơn hàng của tôi</a> / <span>Chi tiết đơn hàng</span></nav>
             <h1 id="detailTitle">Chi tiết đơn hàng</h1>
             <div class="ord-sub" id="detailSub"></div>
         </div>
@@ -24,7 +24,7 @@
 </main>
 
 <div class="modal-backdrop" id="cancelModal">
-    <form class="modal modal-sm" id="cancelForm" role="dialog" aria-modal="true" aria-labelledby="cancelTitle" novalidate>
+    <form class="modal modal-sm ord-modal" id="cancelForm" role="dialog" aria-modal="true" aria-labelledby="cancelTitle" novalidate>
         <div class="modal-header">
             <h3 id="cancelTitle">Hủy đơn hàng</h3>
             <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
@@ -38,7 +38,7 @@
                 <label for="cancelNote">Ghi chú thêm</label>
                 <textarea class="textarea" id="cancelNote" maxlength="400" placeholder="Không bắt buộc"></textarea>
             </div>
-            <p class="small muted mt-16">Đơn đã thanh toán online sẽ được cửa hàng liên hệ hoàn tiền.</p>
+            <p class="small muted mt-16 m-0">Đơn đã thanh toán online sẽ được cửa hàng liên hệ hoàn tiền.</p>
         </div>
         <div class="modal-footer">
             <button class="btn btn-outline" type="button" data-modal-close>Giữ đơn</button>
@@ -48,29 +48,41 @@
 </div>
 
 <div class="modal-backdrop" id="reviewModal">
-    <form class="modal modal-sm" id="reviewForm" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle" novalidate>
+    <form class="modal modal-sm ord-modal" id="reviewForm" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle" novalidate>
         <div class="modal-header">
-            <h3 id="reviewModalTitle">Đánh giá sản phẩm</h3>
+            <h3 id="reviewModalTitle" class="ord-modal-title"><th:block th:replace="~{shared/icons :: icon('star')}"></th:block><span>Đánh giá sản phẩm</span></h3>
             <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
         </div>
         <div class="modal-body">
-            <p class="small muted m-0" id="reviewProductLabel"></p>
-            <div class="field mt-16">
-                <label>Số sao <span class="text-danger">*</span></label>
-                <div class="review-stars" id="reviewStars" role="radiogroup" aria-label="Chọn số sao">
-                    <button type="button" class="btn btn-outline btn-sm review-star" data-star="1" aria-pressed="false">1 sao</button>
-                    <button type="button" class="btn btn-outline btn-sm review-star" data-star="2" aria-pressed="false">2 sao</button>
-                    <button type="button" class="btn btn-outline btn-sm review-star" data-star="3" aria-pressed="false">3 sao</button>
-                    <button type="button" class="btn btn-outline btn-sm review-star" data-star="4" aria-pressed="false">4 sao</button>
-                    <button type="button" class="btn btn-outline btn-sm review-star" data-star="5" aria-pressed="false">5 sao</button>
+            <div class="review-product-box">
+                <span class="ord-thumb review-product-thumb" id="reviewProductThumb" aria-hidden="true"></span>
+                <div class="review-product-meta">
+                    <span class="small muted">Sản phẩm đã mua</span>
+                    <strong id="reviewProductLabel"></strong>
                 </div>
             </div>
             <div class="field mt-16">
-                <label for="reviewContent">Nội dung đánh giá</label>
-                <textarea class="textarea" id="reviewContent" maxlength="500" placeholder="Chia sẻ cảm nhận về chất lượng sản phẩm (không bắt buộc, tối đa 500 ký tự)"></textarea>
-                <small class="muted" id="reviewCharCount">0 / 500 ký tự</small>
+                <div class="review-label-row">
+                    <label>Mức độ hài lòng <span class="text-danger">*</span></label>
+                    <span class="small muted" id="reviewRatingText">Chưa chọn số sao</span>
+                </div>
+                <div class="review-stars" id="reviewStars" role="radiogroup" aria-label="Chọn số sao">
+                    <button type="button" class="review-star-btn" data-star="1" aria-pressed="false" aria-label="1 sao"><th:block th:replace="~{shared/icons :: icon('star')}"></th:block><span>1</span></button>
+                    <button type="button" class="review-star-btn" data-star="2" aria-pressed="false" aria-label="2 sao"><th:block th:replace="~{shared/icons :: icon('star')}"></th:block><span>2</span></button>
+                    <button type="button" class="review-star-btn" data-star="3" aria-pressed="false" aria-label="3 sao"><th:block th:replace="~{shared/icons :: icon('star')}"></th:block><span>3</span></button>
+                    <button type="button" class="review-star-btn" data-star="4" aria-pressed="false" aria-label="4 sao"><th:block th:replace="~{shared/icons :: icon('star')}"></th:block><span>4</span></button>
+                    <button type="button" class="review-star-btn" data-star="5" aria-pressed="false" aria-label="5 sao"><th:block th:replace="~{shared/icons :: icon('star')}"></th:block><span>5</span></button>
+                </div>
             </div>
-            <div class="callout danger mt-16" id="reviewError" role="alert" hidden></div>
+            <div class="field mt-16">
+                <div class="review-label-row">
+                    <label for="reviewContent">Nội dung đánh giá</label>
+                    <span class="small muted">Không bắt buộc</span>
+                </div>
+                <textarea class="textarea" id="reviewContent" maxlength="500" placeholder="Chia sẻ cảm nhận về độ tươi, đóng gói và hương vị sản phẩm (tối đa 500 ký tự)"></textarea>
+                <div class="review-count-row"><small class="muted" id="reviewCharCount">0 / 500 ký tự</small></div>
+            </div>
+            <div class="notice notice-danger mt-16 m-0" id="reviewError" role="alert" hidden></div>
         </div>
         <div class="modal-footer">
             <button class="btn btn-outline" type="button" data-modal-close>Hủy</button>

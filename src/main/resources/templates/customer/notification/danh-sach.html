@@ -1,18 +1,15 @@
 <!DOCTYPE html>
-<!--/*
-  LUỒNG: GET /thong-bao
-    -> SampleUiController (chỉ trả view, chưa có service / repository)
-    -> templates/customer/notification/danh-sach.html
-    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="notifications"
-  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
-*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Thông báo')}"></head>
 <body data-page="notifications">
-<header th:replace="~{layout/customer :: header('')}"></header>
-<main class="container">
-    <div class="page-head mt-24"><div><h1>Thông báo</h1><p class="muted">Cập nhật về đơn hàng và ưu đãi của bạn.</p></div><div class="row row-wrap"><a th:href="@{/}" class="btn btn-ghost">Về trang chủ</a><button class="btn btn-outline" type="button" data-read-all>Đánh dấu tất cả đã đọc</button></div></div>
-    <section class="notification-list" aria-label="Danh sách thông báo"><p class="card empty-state">Chưa có thông báo.</p></section>
+<header th:replace="~{layout/customer :: header('notifications')}"></header>
+<main class="container customer-notices">
+    <a th:href="@{/}" class="notice-back"><th:block th:replace="~{shared/icons :: icon('chevron')}"></th:block>Trang chủ</a>
+    <div class="notice-heading">
+        <h1>Thông báo</h1>
+        <button class="btn btn-ghost btn-sm" type="button" data-read-all disabled>Đánh dấu tất cả đã đọc</button>
+    </div>
+    <section class="notification-list card" aria-label="Danh sách thông báo"><p class="empty-state">Đang tải thông báo...</p></section>
 </main>
 <footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>

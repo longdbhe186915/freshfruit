@@ -18,6 +18,7 @@
  */
 (() => {
     const { when, thoiDiemVn, summary, delivery, timeline } = DH;
+    const icon = (name) => `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/images/ui/admin-icons.svg#${name}"></use></svg>`;
     const MUA_LAI = ['cancelled', 'rejected', 'delivery_failed', 'delivered', 'completed'];
     const CLAIM_STATES = {
         submitted: ['Chờ tiếp nhận', 'info'],
@@ -46,6 +47,8 @@
     };
     const idParam = () => new URLSearchParams(location.search).get('id');
     const PAY_METHOD = { cod: 'COD', online: 'VNPay' };
+    const PAY_METHOD_NOTE = { cod: 'Thanh toán bằng tiền mặt (COD)', online: 'Thanh toán online (VNPay)' };
+    const PAY_METHOD_FULL = { cod: 'Thanh toán khi nhận hàng (COD)', online: 'Thanh toán online (VNPay)' };
     const label = (s) => (STATUS[s] || {}).label || s;
 
     // Nút thanh toán: chỉ đơn chờ thanh toán còn hạn, không đếm ngược. Một setInterval ngầm kiểm hạn mọi nút; qua hạn thì gọi onExpire (vẽ lại từ server).
@@ -66,7 +69,8 @@
     };
     setInterval(tick, 1000);
 
-    const buyAgainButton = (o, cls = 'btn-outline btn-sm') => (canBuyAgain(o) ? `<button class="btn ${cls}" type="button" data-buy-again="${o.id}">Mua lại</button>` : '');
+    const buyAgainButton = (o, cls = 'btn-outline btn-sm', text = 'Mua lại', withIcon = false) => (canBuyAgain(o)
+        ? `<button class="btn ${cls}" type="button" data-buy-again="${o.id}">${withIcon ? icon('refresh') : ''}${esc(text)}</button>` : '');
 
     // Giỏ đặt được ngay: có dòng, không cần hỏi gộp giỏ tạm, mọi dòng còn bán và đủ tồn (cùng điều kiện nút Thanh toán ở gio-hang.js).
     // Đọc giỏ lỗi thì coi như chưa đặt được, để khách xem giỏ.
@@ -107,20 +111,27 @@
 
     const reviewActionHtml = (o, i) => {
         if (i.combo_id != null) return '';
-        if (i.da_danh_gia) return '<div class="ord-item-review"><span class="badge badge-success">Đã đánh giá</span></div>';
+        if (i.da_danh_gia) return `<div class="ord-item-review"><span class="badge badge-success">${icon('star')}Đã đánh giá</span></div>`;
         if (o.trang_thai === 'completed' && i.co_the_danh_gia) {
-            return `<div class="ord-item-review"><button class="btn btn-outline btn-sm" type="button" data-review-item="${i.id}" data-review-product="${esc(i.ten)}">Đánh giá</button></div>`;
+            return `<div class="ord-item-review"><button class="btn btn-outline btn-sm ord-review-btn" type="button" data-review-item="${i.id}" data-review-product="${esc(i.ten)}" data-review-thumb="${esc(i.anh || '')}">${icon('star')}Đánh giá sản phẩm</button></div>`;
         }
         return '';
     };
 
     // Bảng món của khách: dòng combo liệt kê món bên trong; dòng không có SKU thì không vẽ ô SKU trống.
     const itemsOf = (o) => `<div class="ord-items">${o.dong.map((i) => `<div class="ord-item-row">
-            <div><strong>${esc(i.ten)}</strong>${i.sku ? `<span class="small muted"> · ${esc(i.sku)}</span>` : ''}
+            ${DH.thumb(i, 'ord-item-thumb')}
+            <div class="ord-item-main"><strong>${esc(i.ten)}</strong>${i.sku ? `<div class="small muted ord-item-sku">${esc(i.sku)}</div>` : ''}
             ${i.thanh_phan ? `<div class="small muted">${i.thanh_phan.map((t) => `${esc(t.ten)} × ${t.so_luong}`).join(', ')}</div>` : ''}
             ${reviewActionHtml(o, i)}</div>
-            <span class="small muted">${money(i.don_gia)} × ${i.so_luong}</span>
-            <strong>${money(i.thanh_tien)}</strong></div>`).join('')}</div>`;
+            <span class="small muted ord-item-qty">${money(i.don_gia)} × ${i.so_luong}</span>
+            <strong class="ord-item-total">${money(i.thanh_tien)}</strong></div>`).join('')}</div>`;
+
+    const deliveryDetail = (o) => `<div class="ord-meta-list">
+        <div class="ord-meta-item">${icon('users')}<div><span class="small muted">Người nhận</span><strong>${esc(o.nguoi_nhan)} · ${esc(o.sdt)}</strong></div></div>
+        <div class="ord-meta-item">${icon('truck')}<div><span class="small muted">Địa chỉ</span><span>${esc(o.dia_chi)}, ${esc(o.ten_vung)}</span></div></div>
+        <div class="ord-meta-item">${icon('coins')}<div><span class="small muted">Thanh toán</span><span>${esc(PAY_METHOD_FULL[o.phuong_thuc] || o.phuong_thuc)}</span><div class="ord-meta-badge">${DH.payBadge(o.thanh_toan)}</div></div></div>
+    </div>`;
 
     const reasonOf = (o) => (o.ly_do && ['cancelled', 'rejected', 'delivery_failed'].includes(o.trang_thai) ? o.ly_do : '');
 
@@ -156,13 +167,15 @@
         switch (kn.trang_thai_thoi_han) {
             case 'CON_HAN':
                 badgeText = 'Còn thời hạn khiếu nại';
-                badgeCls = 'badge-success';
+                badgeCls = 'badge-warning';
                 body = `<div class="summary-list">
                         <div class="summary-row"><span class="muted">Đã giao lúc</span><strong>${esc(thoiDiemVn(kn.giao_thanh_cong_luc))}</strong></div>
-                        <div class="summary-row ord-deadline-row"><span class="muted">Hạn gửi khiếu nại</span><strong class="ord-deadline-value">${esc(thoiDiemVn(kn.han_khieu_nai))}</strong></div>
                     </div>
-                    <p class="small muted mt-16 m-0">${esc(kn.ly_do || 'Thời hạn được tính từ khi giao thành công.')}</p>
-                    ${kn.du_dieu_kien ? `<div class="mt-16"><a class="btn btn-outline btn-block" href="/khieu-nai?don_id=${encodeURIComponent(o.id)}" data-complaint-create>Khiếu nại đơn này</a></div>` : ''}`;
+                    <div class="ord-deadline-box">
+                        <div class="summary-row ord-deadline-row"><span class="muted">Hạn gửi khiếu nại</span><strong class="ord-deadline-value">${esc(thoiDiemVn(kn.han_khieu_nai))}</strong></div>
+                        <p class="small muted m-0">${esc(kn.ly_do || 'Thời hạn được tính từ khi giao thành công.')}</p>
+                    </div>
+                    ${kn.du_dieu_kien ? `<div class="mt-16"><a class="btn btn-outline btn-block ord-complaint-btn" href="/khieu-nai?don_id=${encodeURIComponent(o.id)}" data-complaint-create>${icon('message')}Khiếu nại đơn hàng này</a></div>` : ''}`;
                 break;
             case 'DA_CO_KHIEU_NAI':
                 badgeText = 'Đã có khiếu nại';
@@ -205,7 +218,7 @@
             <div class="ord-card-body">${body}${submittedClaimsHtml(kn)}</div>`;
     };
 
-    const complaintCard = (o) => (o.khieu_nai ? `<section class="ord-card" id="complaintWindowCard">${complaintCardInner(o)}</section>` : '');
+    const complaintCard = (o) => (o.trang_thai === 'completed' && o.khieu_nai ? `<section class="ord-card" id="complaintWindowCard">${complaintCardInner(o)}</section>` : '');
 
     const pages = {
         // Màn đặt thành công: tóm tắt đơn vừa tạo và bước tiếp theo.
@@ -303,7 +316,7 @@
 
             const checkComplaintExpiry = () => {
                 const kn = currentOrder?.khieu_nai;
-                if (!kn || !kn.trong_thoi_han || !kn.han_khieu_nai) return;
+                if (currentOrder?.trang_thai !== 'completed' || !kn || !kn.trong_thoi_han || !kn.han_khieu_nai) return;
                 const deadlineMs = Date.parse(kn.han_khieu_nai);
                 if (!Number.isFinite(deadlineMs)) return;
                 // Giữ điều kiện biên của backend: NOW(3) <= han_khieu_nai vẫn còn hạn; vượt quá mới hết hạn.
@@ -338,9 +351,9 @@
                     currentOrder = o;
                     const parsedServerNow = o.khieu_nai?.hien_tai_luc ? Date.parse(o.khieu_nai.hien_tai_luc) : NaN;
                     serverOffsetMs = Number.isFinite(parsedServerNow) ? parsedServerNow - Date.now() : 0;
-                    $('#detailTitle').textContent = `Đơn ${o.ma}`;
+                    $('#detailTitle').textContent = `Đơn hàng #${o.ma}`;
                     $('#detailSub').innerHTML = `${statusBadge(o.trang_thai)}<span class="small muted">Đặt lúc ${when(o.ngay_dat)}</span>`;
-                    $('#detailActions').innerHTML = `${payButton(o, '')}${buyAgainButton(o, 'btn-primary')}
+                    $('#detailActions').innerHTML = `${payButton(o, '')}${buyAgainButton(o, 'btn-primary', 'Mua lại đơn này', true)}
                         ${o.trang_thai === 'delivered' ? '<button class="btn btn-primary" type="button" id="receiveOrder">Đã nhận hàng</button>' : ''}
                         ${canCancel(o) ? '<button class="btn btn-outline ord-btn-danger" type="button" id="cancelOrder">Hủy đơn</button>' : ''}`;
                     root.innerHTML = `${reasonOf(o) ? `<div class="ord-alert ord-alert-danger">${esc(reasonOf(o))}</div>` : ''}
@@ -348,11 +361,11 @@
                         <div class="ord-layout">
                             <div class="ord-stack">
                                 <section class="ord-card"><div class="ord-card-head"><h2>Sản phẩm</h2><span class="small muted">${o.dong.length} món</span></div>${itemsOf(o)}
-                                    <div class="ord-card-body ord-card-foot">${summary(o)}</div></section>
-                                <section class="ord-card"><div class="ord-card-head"><h2>Tiến trình</h2></div><div class="ord-card-body">${timeline(o)}</div></section>
+                                    <div class="ord-card-body ord-card-foot">${summary(o)}${PAY_METHOD_NOTE[o.phuong_thuc] ? `<div class="small muted ord-pay-method-note">${esc(PAY_METHOD_NOTE[o.phuong_thuc])}</div>` : ''}</div></section>
+                                <section class="ord-card"><div class="ord-card-head"><h2>Tiến trình đơn hàng</h2></div><div class="ord-card-body">${timeline(o)}</div></section>
                             </div>
                             <aside class="ord-stack ord-summary">
-                                <section class="ord-card"><div class="ord-card-head"><h2>Giao hàng và thanh toán</h2></div><div class="ord-card-body">${delivery(o)}</div></section>
+                                <section class="ord-card"><div class="ord-card-head"><h2>Giao hàng và thanh toán</h2></div><div class="ord-card-body">${deliveryDetail(o)}</div></section>
                                 ${complaintCard(o)}
                             </aside>
                         </div>`;
@@ -401,13 +414,16 @@
             const reviewCount = $('#reviewCharCount');
             const reviewErr = $('#reviewError');
             const reviewSubmitBtn = $('#reviewSubmitBtn');
+            const reviewRatingText = $('#reviewRatingText');
+            const RATING_LABELS = ['', '1/5 · Rất tệ', '2/5 · Tạm ổn', '3/5 · Bình thường', '4/5 · Hài lòng', '5/5 · Tuyệt vời'];
             const syncReviewStars = (val) => {
                 reviewRating = val;
                 reviewStars?.querySelectorAll('[data-star]').forEach((btn) => {
-                    const active = Number(btn.dataset.star) === val;
-                    btn.classList.toggle('is-active', active);
-                    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                    const star = Number(btn.dataset.star);
+                    btn.classList.toggle('is-active', star <= val);
+                    btn.setAttribute('aria-pressed', star === val ? 'true' : 'false');
                 });
+                if (reviewRatingText) reviewRatingText.textContent = RATING_LABELS[val] || 'Chưa chọn số sao';
             };
             const updateReviewCount = () => {
                 if (reviewCount && reviewContent) {
@@ -433,8 +449,14 @@
                 const btn = e.target.closest('[data-review-item]');
                 if (!btn) return;
                 reviewItemId = Number(btn.dataset.reviewItem);
+                const name = btn.dataset.reviewProduct || '';
                 const label = $('#reviewProductLabel');
-                if (label) label.textContent = btn.dataset.reviewProduct || '';
+                if (label) label.textContent = name;
+                const thumb = $('#reviewProductThumb');
+                if (thumb) {
+                    const imgUrl = btn.dataset.reviewThumb || '';
+                    thumb.innerHTML = `${esc((name || '?').trim().charAt(0).toUpperCase())}${imgUrl ? `<img src="${esc(imgUrl)}" alt="">` : ''}`;
+                }
                 if (reviewContent) reviewContent.value = '';
                 syncReviewStars(0);
                 updateReviewCount();

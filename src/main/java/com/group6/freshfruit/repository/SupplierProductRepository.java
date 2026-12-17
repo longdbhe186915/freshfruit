@@ -1,13 +1,16 @@
 package com.group6.freshfruit.repository;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * Quan hệ sản phẩm - nhà cung cấp, lưu ở products.supplier_id (NULL = chưa gắn).
- * Đọc/ghi bằng SQL thẳng, không qua entity Product, để cửa hàng không phụ thuộc cột này.
+ * Quan hệ nhiều-nhiều sản phẩm - nhà cung cấp, lưu ở bảng supplier_products (cột products.supplier_id cũ không dùng nữa).
+ * Đọc/ghi bằng SQL thẳng, không qua entity Product, để cửa hàng không phụ thuộc bảng này.
  */
 @Repository
 public class SupplierProductRepository {
@@ -18,34 +21,45 @@ public class SupplierProductRepository {
         this.jdbc = jdbc;
     }
 
-    /** Mọi sản phẩm kèm nhà cung cấp hiện tại; da_nhap = đã từng có dòng phiếu mua (khi đó không đổi được nữa). */
+    /** Mọi sản phẩm kèm danh sách id nhà cung cấp đã gắn: {id, ten, ncc_ids}. */
     public List<Map<String, Object>> listAll() {
-        return jdbc.sql("""
-                SELECT p.id, p.name AS ten, p.supplier_id AS ncc_id, s.name AS ten_ncc,
-                       EXISTS (SELECT 1 FROM purchase_receipt_lines l WHERE l.product_id = p.id) AS da_nhap
-                FROM products p LEFT JOIN suppliers s ON s.id = p.supplier_id
-                ORDER BY p.name""").query().listOfRows();
+        var out = new ArrayList<Map<String, Object>>();
+        for (var row : jdbc.sql("""
+                SELECT p.id, p.name AS ten, GROUP_CONCAT(sp.supplier_id ORDER BY sp.supplier_id) AS ncc_ids
+                FROM products p LEFT JOIN supplier_products sp ON sp.product_id = p.id
+                GROUP BY p.id, p.name ORDER BY p.name""").query().listOfRows()) {
+            var item = new LinkedHashMap<String, Object>();
+            item.put("id", row.get("id"));
+            item.put("ten", row.get("ten"));
+            item.put("ncc_ids", row.get("ncc_ids") == null ? List.of()
+                    : Arrays.stream(row.get("ncc_ids").toString().split(",")).map(Long::valueOf).toList());
+            out.add(item);
+        }
+        return out;
     }
 
-    /** Sản phẩm trong danh sách (khóa dòng để kiểm và ghi nhất quán): {id, ncc_id, da_nhap}. */
-    public List<Map<String, Object>> lockProducts(List<Long> ids) {
-        return jdbc.sql("""
-                SELECT p.id, p.name AS ten, p.supplier_id AS ncc_id,
-                       EXISTS (SELECT 1 FROM purchase_receipt_lines l WHERE l.product_id = p.id) AS da_nhap
-                FROM products p WHERE p.id IN (:ids) FOR UPDATE""").param("ids", ids).query().listOfRows();
+    /** Id sản phẩm đang gắn với nhà cung cấp. */
+    public List<Long> productIdsOf(long supplierId) {
+        return jdbc.sql("SELECT product_id FROM supplier_products WHERE supplier_id = ?").param(supplierId).query(Long.class).list();
     }
 
-    public void assign(long supplierId, List<Long> productIds) {
-        jdbc.sql("UPDATE products SET supplier_id = :s WHERE id IN (:ids)")
+    /** Trong các id đã cho, những id có sản phẩm thật. */
+    public List<Long> existing(List<Long> productIds) {
+        return jdbc.sql("SELECT id FROM products WHERE id IN (:ids)").param("ids", productIds).query(Long.class).list();
+    }
+
+    public void add(long supplierId, List<Long> productIds) {
+        jdbc.sql("INSERT IGNORE INTO supplier_products (supplier_id, product_id) SELECT :s, id FROM products WHERE id IN (:ids)")
                 .param("s", supplierId).param("ids", productIds).update();
     }
 
-    public void unassign(List<Long> productIds) {
-        jdbc.sql("UPDATE products SET supplier_id = NULL WHERE id IN (:ids)").param("ids", productIds).update();
+    public void remove(long supplierId, List<Long> productIds) {
+        jdbc.sql("DELETE FROM supplier_products WHERE supplier_id = :s AND product_id IN (:ids)")
+                .param("s", supplierId).param("ids", productIds).update();
     }
 
     public boolean belongs(long productId, long supplierId) {
-        return jdbc.sql("SELECT COUNT(*) FROM products WHERE id = ? AND supplier_id = ? FOR SHARE")
+        return jdbc.sql("SELECT COUNT(*) FROM supplier_products WHERE product_id = ? AND supplier_id = ? FOR SHARE")
                 .params(productId, supplierId).query(Long.class).single() > 0;
     }
 }

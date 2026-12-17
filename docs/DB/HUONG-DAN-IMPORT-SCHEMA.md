@@ -15,6 +15,8 @@ Gồm **55 bảng, 18 view, 7 function, 1 procedure và 23 trigger**. Giữ ki�
 6. Với tính năng **Đánh giá sản phẩm**, áp dụng thêm `tools/db/20261216-reviews-order-product.sql` (hoặc chạy `tools/db/UpdateReviewsSchema.java --apply`) để bổ sung cột `reviews.order_id`, `reviews.product_id`, `reviews.moderated_at`, ràng buộc duy nhất `uq_reviews_order_product (order_id, product_id)` và index truy vấn. Chưa tự chạy migration này lên Railway nếu chưa có xác nhận.
 7. Với tính năng **gắn sản phẩm với nhà cung cấp**, áp dụng thêm `tools/db/20261217-product-supplier.sql` (hoặc chạy `tools/db/UpdateProductSupplier.java --apply`) để thêm cột `products.supplier_id` (NULL, khóa ngoại `suppliers.id`). Thiếu cột này thì `GET /api/quan-tri/nha-cung-cap/san-pham` và `POST /api/quan-tri/phieu-mua` lỗi. Chạy lại an toàn.
 
+8. Một sản phẩm có nhiều nhà cung cấp: áp dụng thêm `tools/db/20261218-supplier-products.sql` (hoặc chạy `tools/db/UpdateSupplierProducts.java --apply`) để tạo bảng `supplier_products` và chép cặp cũ từ `products.supplier_id` và phiếu mua. Thiếu bảng này thì `GET /api/quan-tri/nha-cung-cap/san-pham` và `POST /api/quan-tri/phieu-mua` lỗi. Chạy lại an toàn.
+
 Railway dùng chung đã được bổ sung cột `lots.sales_paused` ngày 16/12/2026 sau khi người dùng xác nhận; đã kiểm tra `/api/trang-chu` và `/api/san-pham` trả HTTP 200. DB riêng tạo từ snapshot vẫn cần thực hiện bước 5 nếu chưa có cột.
 
 File không ép `CREATE DATABASE`/`USE`, không có lệnh xóa bảng và không được thiết kế để chạy đè lên DB đang có đối tượng. Nếu import lỗi giữa chừng, DDL có thể đã được áp dụng một phần; nên sửa nguyên nhân rồi thử lại trên một DB trống khác. MySQL không rollback toàn bộ script DDL.

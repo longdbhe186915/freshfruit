@@ -45,84 +45,42 @@ class SupplierProductRuleTest {
         when(suppliers.findById(1L)).thenReturn(Optional.of(supplier));
     }
 
-    private static Map<String, Object> row(long id, Long owner, int used) {
-        return Map.of("id", id, "ten", "SP" + id, "ncc_id", java.math.BigInteger.valueOf(owner == null ? 0L : owner), "da_nhap", used);
-    }
-
-    /** Map.of không nhận null nên dùng hàm này cho dòng chưa gắn. */
-    private static Map<String, Object> unassigned(long id, int used) {
-        var m = new java.util.HashMap<String, Object>(row(id, null, used));
-        m.put("ncc_id", null);
-        return m;
-    }
-
     @Test
-    void assignsUnassignedProduct() {
-        when(links.listAll()).thenReturn(List.of());
-        when(links.lockProducts(any())).thenReturn(List.of(unassigned(5, 0)));
+    void addsProductAlsoOwnedByAnotherSupplier() {
+        when(links.existing(any())).thenReturn(List.of(5L));
+        when(links.productIdsOf(1L)).thenReturn(List.of());
 
         service.setProducts(1L, new SupplierProductsRequest(List.of(5L)));
 
-        verify(links).assign(1L, List.of(5L));
-        verify(links, never()).unassign(any());
+        verify(links).add(1L, List.of(5L));
+        verify(links, never()).remove(any(Long.class), any());
     }
 
     @Test
-    void movesUnusedProductFromAnotherSupplier() {
-        when(links.listAll()).thenReturn(List.of());
-        when(links.lockProducts(any())).thenReturn(List.of(row(5, 2L, 0)));
+    void removesOnlyProductsLeftOutOfTheList() {
+        when(links.existing(any())).thenReturn(List.of(6L));
+        when(links.productIdsOf(1L)).thenReturn(List.of(5L, 6L));
+
+        service.setProducts(1L, new SupplierProductsRequest(List.of(6L)));
+
+        verify(links).remove(1L, List.of(5L));
+        verify(links, never()).add(any(Long.class), any());
+    }
+
+    @Test
+    void unchangedListWritesNothing() {
+        when(links.existing(any())).thenReturn(List.of(5L));
+        when(links.productIdsOf(1L)).thenReturn(List.of(5L));
 
         service.setProducts(1L, new SupplierProductsRequest(List.of(5L)));
 
-        verify(links).assign(1L, List.of(5L));
-    }
-
-    @Test
-    void refusesToMoveProductAlreadyImportedFromAnotherSupplier() {
-        when(links.listAll()).thenReturn(List.of());
-        when(links.lockProducts(any())).thenReturn(List.of(row(5, 2L, 1)));
-
-        var e = assertThrows(ApiException.class, () -> service.setProducts(1L, new SupplierProductsRequest(List.of(5L))));
-
-        assertEquals(409, e.status().value());
-        verify(links, never()).assign(any(Long.class), any());
-    }
-
-    @Test
-    void refusesToRemoveProductAlreadyImported() {
-        when(links.listAll()).thenReturn(List.of(row(5, 1L, 1)));
-        when(links.lockProducts(any())).thenReturn(List.of(row(5, 1L, 1)));
-
-        var e = assertThrows(ApiException.class, () -> service.setProducts(1L, new SupplierProductsRequest(List.of())));
-
-        assertEquals(409, e.status().value());
-        verify(links, never()).unassign(any());
-    }
-
-    @Test
-    void removesProductNeverImported() {
-        when(links.listAll()).thenReturn(List.of(row(5, 1L, 0)));
-        when(links.lockProducts(any())).thenReturn(List.of(row(5, 1L, 0)));
-
-        service.setProducts(1L, new SupplierProductsRequest(List.of()));
-
-        verify(links).unassign(List.of(5L));
-    }
-
-    @Test
-    void legacyProductWithReceiptsButNoSupplierCanBeAssigned() {
-        when(links.listAll()).thenReturn(List.of());
-        when(links.lockProducts(any())).thenReturn(List.of(unassigned(5, 1)));
-
-        service.setProducts(1L, new SupplierProductsRequest(List.of(5L)));
-
-        verify(links).assign(1L, List.of(5L));
+        verify(links, never()).add(any(Long.class), any());
+        verify(links, never()).remove(any(Long.class), any());
     }
 
     @Test
     void unknownProductIs404() {
-        when(links.listAll()).thenReturn(List.of());
-        when(links.lockProducts(any())).thenReturn(List.of());
+        when(links.existing(any())).thenReturn(List.of());
 
         var e = assertThrows(ApiException.class, () -> service.setProducts(1L, new SupplierProductsRequest(List.of(99L))));
 
@@ -132,12 +90,60 @@ class SupplierProductRuleTest {
     @Test
     void inactiveSupplierCannotGetNewProducts() {
         supplier.setActive(false);
-        when(links.listAll()).thenReturn(List.of());
-        when(links.lockProducts(any())).thenReturn(List.of(unassigned(5, 0)));
+        when(links.existing(any())).thenReturn(List.of(5L));
+        when(links.productIdsOf(1L)).thenReturn(List.of());
 
         var e = assertThrows(ApiException.class, () -> service.setProducts(1L, new SupplierProductsRequest(List.of(5L))));
 
         assertEquals(409, e.status().value());
+        verify(links, never()).add(any(Long.class), any());
+    }
+
+    @Test
+    void inactiveSupplierCanStillDropProducts() {
+        supplier.setActive(false);
+        when(links.productIdsOf(1L)).thenReturn(List.of(5L));
+
+        service.setProducts(1L, new SupplierProductsRequest(List.of()));
+
+        verify(links).remove(1L, List.of(5L));
+    }
+
+    @Test
+    void cannotResumeSupplierWithExpiredContract() {
+        supplier.setActive(false);
+        supplier.setContractValidTo(LocalDate.now().minusDays(1));
+
+        var e = assertThrows(ApiException.class, () -> service.update(1L,
+                new com.group6.freshfruit.dto.UpdateSupplierRequest(null, null, null, true, null, null, null)));
+
+        assertEquals(409, e.status().value());
+    }
+
+    @Test
+    void canResumeSupplierWhileContractStillValid() {
+        supplier.setActive(false);
+        supplier.setContractValidTo(LocalDate.now().plusDays(30));
+
+        service.update(1L, new com.group6.freshfruit.dto.UpdateSupplierRequest(null, null, null, true, null, null, null));
+
+        org.junit.jupiter.api.Assertions.assertTrue(supplier.isActive());
+    }
+
+    @Test
+    void expiredContractBlocksNewReceipt() {
+        var receipts = mock(PurchaseReceiptRepository.class);
+        when(receipts.supplierActive(1L)).thenReturn(true);
+        when(receipts.contractExpired(any(Long.class), any())).thenReturn(true);
+        var receiptService = new PurchaseReceiptService(receipts, mock(InventoryRepository.class), mock(UserRepository.class),
+                mock(NotificationService.class), links);
+        var line = new PurchaseReceiptLineRequest(7L, BigDecimal.ONE, BigDecimal.TEN, null, LocalDate.now().plusDays(10));
+
+        var e = assertThrows(ApiException.class, () -> receiptService.create(new PurchaseReceiptRequest(1L, List.of(line)), "a@b.c"));
+
+        assertEquals(400, e.status().value());
+        assertEquals("ncc_id", e.field());
+        verify(receipts, never()).insertReceipt(any(Long.class), any(Long.class), any(), any(), any(Long.class), any(), any());
     }
 
     @Test

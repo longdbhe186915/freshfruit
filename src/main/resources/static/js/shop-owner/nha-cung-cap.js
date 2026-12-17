@@ -1,16 +1,22 @@
 'use strict';
 /*
- * Màn nhà cung cấp: GET /api/quan-tri/nha-cung-cap -> bảng.
+ * Màn nhà cung cấp: GET /api/quan-tri/nha-cung-cap và GET /nha-cung-cap/san-pham -> bảng có tìm, lọc theo trạng thái và theo sản phẩm (lọc ở trình duyệt).
 
  * Nút Sản phẩm: GET /nha-cung-cap/san-pham -> hộp chọn sản phẩm; Lưu: PUT /nha-cung-cap/{id}/san-pham {san_pham_ids} -> tải lại bảng.
  * Thêm / sửa / ngừng hợp tác: POST hoặc PATCH -> tải lại bảng. Nút Lịch sử mua: GET /nha-cung-cap/{id}/phieu-mua -> hộp thoại.
  */
-(() => {
+(async () => {
+    // Danh sách sản phẩm cho bộ lọc; mỗi lần tải bảng gắn thêm san_pham_ids (sản phẩm nhà cung cấp đó cung cấp).
+    const catalog = await BO.get('/api/quan-tri/nha-cung-cap/san-pham');
     const table = BO.list(BO.app, {
         heads: ['Tên', 'Số điện thoại', 'Địa chỉ', 'Số phiếu mua', 'Lần mua cuối', 'Hợp đồng', 'Trạng thái', 'Thao tác'],
-        load: () => BO.get('/api/quan-tri/nha-cung-cap'),
+        load: async () => {
+            const [suppliers, assigned] = await Promise.all([BO.get('/api/quan-tri/nha-cung-cap'), BO.get('/api/quan-tri/nha-cung-cap/san-pham')]);
+            return suppliers.map((s) => ({ ...s, san_pham_ids: assigned.filter((p) => p.ncc_ids.includes(s.id)).map((p) => p.id) }));
+        },
         empty: 'Không có nhà cung cấp phù hợp.',
         filters: [
+            { name: 'san_pham', html: BO.filter('san_pham', 'Mọi sản phẩm', catalog.map((p) => [p.id, p.ten])), test: (s, v) => s.san_pham_ids.includes(Number(v)) },
             { name: 'q', html: BO.search('q', 'Tìm theo tên, số điện thoại hoặc địa chỉ'), test: (s, v) => khopTuKhoa(`${s.ten} ${s.sdt} ${s.dia_chi}`, v) },
             { name: 'trang_thai', html: BO.filter('trang_thai', 'Mọi trạng thái', [['hop_tac', 'Đang hợp tác'], ['ngung', 'Đã ngừng']]), test: (s, v) => s.hoat_dong === (v === 'hop_tac') }
         ],
@@ -18,7 +24,7 @@
             <td>${BO.num(s.so_phieu)}</td><td>${s.lan_mua_cuoi ? BO.date(s.lan_mua_cuoi) : '<span class="muted">Chưa mua</span>'}</td>
             <td>${contract(s)}</td>
             <td>${s.hoat_dong ? BO.badge('Đang hợp tác', 'success') : BO.badge('Đã ngừng', 'warning')}</td>
-            <td class="cell-actions">${BO.button('edit', 'Sửa', s.id)}${BO.button('products', 'Sản phẩm', s.id)}${BO.button('history', 'Lịch sử mua', s.id)}${s.hoat_dong ? BO.button('stop', 'Ngừng hợp tác', s.id, 'danger') : ''}</td></tr>`
+            <td class="cell-actions">${BO.button('edit', 'Sửa', s.id)}${BO.button('products', 'Sản phẩm', s.id)}${BO.button('history', 'Lịch sử mua', s.id)}${s.hoat_dong ? BO.button('stop', 'Ngừng hợp tác', s.id, 'danger') : BO.button('resume', 'Hợp tác lại', s.id)}</td></tr>`
     });
 
     // Ô Hợp đồng: link Drive + hiệu lực; quá het_han thì gắn nhãn Hết hạn (so chuỗi yyyy-MM-dd).
@@ -50,21 +56,17 @@
             ? { field: 'sdt', message: 'Số điện thoại đã thuộc nhà cung cấp khác.' } : null);
     }
 
-    // Gắn sản phẩm: mỗi sản phẩm một nhà cung cấp. Sản phẩm đã nhập hàng thì khóa (server cũng chặn, 409).
+    // Gắn sản phẩm: một sản phẩm có thể có nhiều nhà cung cấp, tích hoặc bỏ tích không ảnh hưởng nhà cung cấp khác.
     async function products(s) {
         const rows = await BO.get('/api/quan-tri/nha-cung-cap/san-pham');
-        const line = (p) => {
-            const mine = p.ncc_id === s.id, locked = Number(p.da_nhap) !== 0 && p.ncc_id != null;
-            const note = locked ? '<span class="muted small"> (đã nhập hàng, không đổi được)</span>'
-                : p.ncc_id != null && !mine ? `<span class="muted small"> (đang thuộc ${esc(p.ten_ncc)}, tích để chuyển sang đây)</span>` : '';
-            return `<label class="check-row"><input type="checkbox" name="sp" value="${p.id}" ${mine ? 'checked' : ''} ${locked ? 'disabled' : ''}> ${esc(p.ten)}${note}</label>`;
-        };
+        const line = (p) => `<label class="check-row"><input type="checkbox" name="sp" value="${p.id}" ${p.ncc_ids.includes(s.id) ? 'checked' : ''}> ${esc(p.ten)}</label>`;
         BO.form(`Sản phẩm của ${s.ten}`,
             rows.length ? `<div style="max-height:50vh;overflow:auto">${rows.map(line).join('')}</div>` : '<div class="empty-state">Chưa có sản phẩm.</div>',
             async (v, f) => {
                 const ids = [...f.querySelectorAll('input[name="sp"]:checked')].map((x) => Number(x.value));
                 await BO.send(`/api/quan-tri/nha-cung-cap/${s.id}/san-pham`, { san_pham_ids: ids }, 'PUT');
                 toast('Đã lưu sản phẩm của nhà cung cấp.');
+                table.reload();
             });
     }
 
@@ -90,6 +92,12 @@
         edit: (id) => edit(table.find(id)),
         products: (id) => products(table.find(id)),
         history: (id) => history(table.find(id)),
+        // Hợp đồng hết hạn thì máy chủ từ chối (409): gia hạn ở nút Sửa trước.
+        resume: async (id) => {
+            await BO.send(`/api/quan-tri/nha-cung-cap/${id}`, { hoat_dong: true }, 'PATCH');
+            toast('Đã hợp tác lại.');
+            table.reload();
+        },
         stop: (id) => BO.confirm('Ngừng hợp tác', `Ngừng hợp tác với "${table.find(id).ten}"? Nhà cung cấp này sẽ không chọn được ở phiếu mua mới.`, 'Ngừng hợp tác', async () => {
             await BO.send(`/api/quan-tri/nha-cung-cap/${id}`, { hoat_dong: false }, 'PATCH');
             table.reload();

@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Quy tắc phiếu mua: nhà cung cấp còn hoạt động, hạn dùng sau ngày thu hoạch, kiểm chất lượng một lần, lô chỉ sinh khi có kg đạt.
+ * Quy tắc phiếu mua: nhà cung cấp còn hoạt động và hợp đồng chưa hết hạn, hạn dùng sau ngày thu hoạch, kiểm chất lượng một lần, lô chỉ sinh khi có kg đạt.
  * LUỒNG: staff/nhap-hang.js -> PurchaseReceiptController -> PurchaseReceiptService -> PurchaseReceiptRepository.
  *
  * LƯU Ý KHI SỬA:
@@ -67,6 +67,9 @@ public class PurchaseReceiptService {
             throw ApiException.invalid("ncc_id", "Nhà cung cấp không tồn tại hoặc đã ngừng.");
         }
         var today = DocumentCode.homNay();
+        if (receipts.contractExpired(form.ncc_id(), today)) {
+            throw ApiException.invalid("ncc_id", "Hợp đồng với nhà cung cấp đã hết hạn, gia hạn hợp đồng trước khi nhập hàng.");
+        }
         String contractUrl = DriveLink.clean("hop_dong_url", form.hop_dong_url(), "Link hợp đồng");
         if (form.han_giao() != null && form.han_giao().isBefore(today)) {
             throw ApiException.invalid("han_giao", "Hạn giao hàng không được ở quá khứ.");

@@ -33,13 +33,13 @@
     function createPage() {
         BO.actions.innerHTML = `<a class="btn btn-outline" href="${base}">Về danh sách</a>`;
         // Chọn nhà cung cấp trước: ô sản phẩm bên dưới chỉ liệt kê sản phẩm đã gắn với nhà cung cấp đó.
-        // Sản phẩm lấy từ GET /nha-cung-cap/san-pham ({id, ten, ncc_id, ten_ncc}); chưa gắn nhà cung cấp thì không hiện.
+        // Sản phẩm lấy từ GET /nha-cung-cap/san-pham ({id, ten, ncc_ids}); chỉ hiện sản phẩm đã gắn với nhà cung cấp đang chọn.
         BO.view(BO.app, () => Promise.all([BO.get('/api/quan-tri/nha-cung-cap'), BO.get('/api/quan-tri/nha-cung-cap/san-pham')]), ([suppliers, products]) => {
-            const optionsOf = (supplierId) => [['', 'Chọn'], ...products.filter((p) => String(p.ncc_id) === String(supplierId)).map((p) => [p.id, p.ten])]
+            const optionsOf = (supplierId) => [['', 'Chọn'], ...products.filter((p) => p.ncc_ids.includes(Number(supplierId))).map((p) => [p.id, p.ten])]
                 .map(([v, l], i) => `<option value="${esc(v)}">${esc(i === 0 && supplierId === '' ? 'Chọn nhà cung cấp trước' : l)}</option>`).join('');
             BO.app.innerHTML = `<form class="stack" novalidate>
                 <div class="card"><div class="card-body"><div class="form-grid">
-                    ${BO.select('ncc_id', 'Nhà cung cấp', suppliers.filter((s) => s.hoat_dong).map((s) => [s.id, s.ten]), '', { attrs: 'required' })}
+                    ${BO.select('ncc_id', 'Nhà cung cấp', suppliers.filter((s) => s.hoat_dong && !(s.het_han && s.het_han < BO.today())).map((s) => [s.id, s.ten]), '', { attrs: 'required' })}
                     ${BO.input('han_giao', 'Hạn giao hàng', { type: 'date', attrs: `min="${BO.today()}"` })}
                     ${BO.input('hop_dong_url', 'Link hợp đồng mua bán (Drive)', { type: 'url', attrs: 'maxlength="500"', cls: 'full' })}</div></div></div>
                 <div id="lines" class="stack"></div>

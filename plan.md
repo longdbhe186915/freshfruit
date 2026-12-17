@@ -760,3 +760,13 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 
 ## Publish future/ngoc (16/12/2026)
 - [x] Reviewed/staged 48 files: product reviews, order UI fixes, delivery refusal guard, full shipping refunds, migration docs and regressions. Maven offline verify excluding db passed418 tests; all122 Node tests passed under America/Los_Angeles. Secret scan found0 candidate secrets; staged diff check passes; application-local.yml ignored and DB backups outside Git. Publishing only future/ngoc by user request; no force push. Full DB test suite and visual browser regression not run.
+
+## Remove header registration link (17/12/2026)
+- [x] Removed desktop/mobile registration links from shared customer header. Live homepage header has no /dang-ky link; diff check passed. No tests needed for simple link removal; no visual browser check; no commit/push.
+
+## Delivery admin visual refresh (17/12/2026)
+- [x] User-authorized local outline SVG icons: added 21-symbol sprite and shared Thymeleaf icon fragment; updated admin navigation/header and delivery stats/search/refresh/driver visuals. Green active menu, blue/amber/green/red status cards, clearer tabs/table and responsive mobile styles. Updated icon convention in UI guide. Existing API/action hooks and pre-existing frontend changes preserved.
+- [x] 24 delivery JS regressions passed; SVG parses with unique symbol IDs. Actual authenticated Edge headless checks at1600x1050 and390x844: HTTP200, 36 rendered SVGs, no page JS errors or document horizontal overflow; live tab/search/refresh and mobile menu open/close pass. Desktop/mobile screenshots in private .codex directory. No backend/DB modifications and no commit/push in this task.
+
+## Merge latest develop preserving frontend (17/12/2026)
+- [ ] User requires current frontend unchanged. Snapshot templates/static and JS tests before merge; save local work in a commit and backup branch, merge origin/develop db21813, restore existing frontend/tests, resolve backend/docs conflicts, verify byte hashes and run backend/non-DB + current frontend tests. Do not push.

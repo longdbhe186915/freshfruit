@@ -6,30 +6,72 @@
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Đăng nhập')}"></head>
-<body>
-<main class="container auth-page">
-    <a class="logo" th:href="@{/}">FreshFruit</a>
-    <section class="card auth-panel">
-        <div class="card-body">
-            <div class="page-head"><div><h1>Chào mừng bạn trở lại</h1><p>Đăng nhập để tiếp tục mua sắm tại FreshFruit.</p></div></div>
-            <div class="notice notice-danger" th:if="${param.error}" role="alert">Sai số điện thoại, email hoặc mật khẩu.</div>
-            <div class="notice notice-info" th:if="${param.registered}">Đã tạo tài khoản. Mời bạn đăng nhập.</div>
-            <div class="notice notice-info" th:if="${param['dat-lai']}">Đã đặt mật khẩu mới. Mời bạn đăng nhập.</div>
-            <div class="notice notice-info" th:if="${param.logout}">Bạn đã đăng xuất.</div>
-            <form class="form-grid" th:action="@{/dang-nhap}" method="post">
-                <div class="field full"><label for="username">Số điện thoại hoặc email</label><input class="input" id="username" name="username" type="text" autocomplete="username" required></div>
-                <div class="field full password-field">
-                    <label for="password">Mật khẩu</label>
-                    <div class="password-input">
-                        <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
-                        <button class="btn btn-ghost btn-sm password-toggle" type="button" data-toggle-password="password" aria-label="Hiện mật khẩu">Hiện</button>
-                    </div>
+<body class="auth-split" data-page="auth-login">
+<main class="container auth-page auth-login-page">
+    <section class="auth-split-shell" aria-labelledby="loginTitle">
+        <aside class="auth-split-media">
+            <img class="auth-media-photo" th:src="@{/images/hero-fruit-basket.webp}"
+                 width="1536" height="1024" decoding="async"
+                 alt="Giỏ trái cây tươi FreshFruit">
+            <div class="auth-media-scrim"></div>
+            <div class="auth-media-content">
+                <span class="auth-media-pill">100% Trái cây tươi · Giao nhanh Hà Nội</span>
+                <div class="auth-media-bottom">
+                    <h2>Chào mừng trở lại FreshFruit</h2>
+                    <p>Thưởng thức trái cây tuyển chọn theo mùa, theo dõi đơn hàng và ưu đãi thành viên ngay trong tài khoản của bạn.</p>
+                    <div class="auth-media-badge">Kiểm định theo lô · Nguồn gốc minh bạch</div>
                 </div>
-                <div class="full"><a th:href="@{/quen-mat-khau}">Quên mật khẩu?</a></div>
-                <div class="full"><button class="btn btn-primary btn-block" type="submit">Đăng nhập</button></div>
-            </form>
-            <p class="muted mt-24">Chưa có tài khoản? <a th:href="@{/dang-ky}">Đăng ký ngay</a></p>
-            <p class="muted"><a th:href="@{/}">Quay lại trang chủ</a></p>
+            </div>
+        </aside>
+
+        <div class="auth-split-form">
+            <div class="auth-form-top">
+                <a class="auth-back-link" th:href="@{/}">Quay lại cửa hàng</a>
+                <span class="small muted">Tài khoản khách hàng</span>
+            </div>
+
+            <div class="auth-form-inner">
+                <div class="auth-form-head auth-anim-1">
+                    <a class="logo auth-brand" th:href="@{/}">FreshFruit</a>
+                    <h1 id="loginTitle">Đăng nhập tài khoản</h1>
+                    <p class="muted small">Nhập thông tin bên dưới để theo dõi đơn hàng, kho voucher và điểm thưởng.</p>
+                </div>
+
+                <div class="notice notice-danger auth-anim-1" th:if="${param.error}" role="alert">Sai số điện thoại, email hoặc mật khẩu.</div>
+                <div class="notice notice-info auth-anim-1" th:if="${param.registered}">Đã tạo tài khoản. Mời bạn đăng nhập.</div>
+                <div class="notice notice-info auth-anim-1" th:if="${param['dat-lai']}">Đã đặt mật khẩu mới. Mời bạn đăng nhập.</div>
+                <div class="notice notice-info auth-anim-1" th:if="${param.logout}">Bạn đã đăng xuất.</div>
+
+                <form class="form-grid auth-form" th:action="@{/dang-nhap}" method="post">
+                    <div class="field full auth-anim-2">
+                        <label for="username">Số điện thoại hoặc email</label>
+                        <input class="input auth-input" id="username" name="username" type="text"
+                               autocomplete="username" placeholder="VD: 0912345678 hoặc email@example.com" required>
+                    </div>
+                    <div class="field full password-field auth-anim-3">
+                        <div class="auth-label-row">
+                            <label for="password">Mật khẩu</label>
+                            <a class="auth-forgot-link" th:href="@{/quen-mat-khau}">Quên mật khẩu?</a>
+                        </div>
+                        <div class="password-input">
+                            <input class="input auth-input" id="password" name="password" type="password"
+                                   autocomplete="current-password" placeholder="Nhập mật khẩu của bạn" required>
+                            <button class="btn btn-ghost btn-sm password-toggle" type="button" data-toggle-password="password" aria-label="Hiện mật khẩu">Hiện</button>
+                        </div>
+                    </div>
+                    <div class="full auth-anim-4">
+                        <button class="btn btn-primary btn-block auth-submit-btn" type="submit">Đăng nhập</button>
+                    </div>
+                </form>
+
+                <div class="auth-form-foot auth-anim-4">
+                    <p class="muted small m-0">Chưa có tài khoản? <a class="auth-signup-link" th:href="@{/dang-ky}">Đăng ký ngay</a></p>
+                </div>
+            </div>
+
+            <div class="auth-security-note">
+                <span class="small muted">Phiên đăng nhập bảo vệ bằng CSRF · Hỗ trợ tài khoản FreshFruit</span>
+            </div>
         </div>
     </section>
 </main>

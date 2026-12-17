@@ -725,6 +725,25 @@ async function initHome() {
         });
     }
 
+    function setupHomeReveal() {
+        if (typeof IntersectionObserver === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+        const nodes = [...document.querySelectorAll('[data-home-reveal]')];
+        if (!nodes.length) return;
+        const io = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (!entry.isIntersecting) return;
+                entry.target.classList.remove('home-reveal-pending');
+                entry.target.classList.add('home-reveal-visible');
+                io.unobserve(entry.target);
+            });
+        }, { threshold: 0.01, rootMargin: '0px 0px 40px 0px' });
+        nodes.forEach((el) => {
+            el.classList.add('home-reveal-pending');
+            io.observe(el);
+        });
+    }
+
+    setupHomeReveal();
     await loadHomeGroup(true);
 }
 

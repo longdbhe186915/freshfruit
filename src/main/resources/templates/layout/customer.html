@@ -25,7 +25,6 @@
                     <a th:href="@{/#home-combos}" data-nav-combo hidden>Combo</a>
                     <a th:href="@{/kho-voucher}" th:classappend="${active == 'voucher'} ? 'active' : ''"
                        th:attr="aria-current=${active == 'voucher'} ? 'page' : null">Voucher</a>
-                    <a th:unless="${signedIn}" th:href="@{/dang-ky}" class="nav-mobile-only">Đăng ký</a>
                 </nav>
             </div>
             <div class="header-search-wrap">
@@ -39,7 +38,6 @@
             </div>
             <div class="header-actions">
                 <a th:unless="${signedIn}" th:href="@{/dang-nhap}" class="header-btn header-auth-btn">Đăng nhập</a>
-                <a th:unless="${signedIn}" th:href="@{/dang-ky}" class="header-btn header-register-btn">Đăng ký</a>
                 <div class="dropdown header-account" th:if="${signedIn}" data-dropdown>
                     <button class="header-btn header-account-btn" type="button"
                             data-dropdown-toggle aria-haspopup="true" aria-expanded="false">Tài khoản <span class="badge badge-success header-signed-badge">Đã đăng nhập</span></button>

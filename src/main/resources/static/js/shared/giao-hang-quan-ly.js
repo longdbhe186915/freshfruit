@@ -7,6 +7,7 @@
  * bàn giao: POST /api/quan-tri/van-don/{id}/ban-giao; hẹn lại: /giao-lai; hoàn kho: /hoan-kho (DeliveryController -> DeliveryService).
  */
 (() => {
+    const icon = (name) => `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/images/ui/admin-icons.svg#${name}"></use></svg>`;
     const params = new URLSearchParams(location.search);
     if (params.has('id')) return;
     const STATE = {
@@ -22,7 +23,25 @@
         returned: ['Đã hoàn về', 'danger']
     };
     const badge = (s) => `<span class="badge badge-${(STATE[s] || ['', 'info'])[1]}">${esc((STATE[s] || [s])[0])}</span>`;
-    const fmtTime = (v) => v ? new Date(v).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '';
+    const fmtTime = (v) => {
+        if (!v) return '';
+        const d = new Date(v);
+        if (Number.isNaN(d.getTime())) return '';
+        const t = d.toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
+        const day = d.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+        return `${t} · ${day}`;
+    };
+    const vnDayKey = (v) => {
+        if (!v) return '';
+        const d = new Date(v);
+        return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+    };
+    const initials = (name) => {
+        const parts = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+        if (!parts.length) return 'KH';
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    };
     const norm = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
     const canHandOver = (s) => s.trang_thai === 'assigned' && Boolean(s.nhan_vien_id) && Boolean(s.phan_cong_luc) && !s.ban_giao_luc;
     const STAGES = {
@@ -44,7 +63,7 @@
     const newestFirst = (a, b) => (Date.parse(b.ngay_dat) || 0) - (Date.parse(a.ngay_dat) || 0)
         || Number(b.don_id || b.id) - Number(a.don_id || a.id) || Number(b.id) - Number(a.id);
 
-    $('#ngocActions').innerHTML = '<button class="btn btn-outline" type="button" data-refresh-shipments>Làm mới</button>';
+    $('#ngocActions').innerHTML = `<button class="btn btn-outline" type="button" data-refresh-shipments>${icon('refresh')}Làm mới</button>`;
 
     async function readJson(url, list = true) {
         const res = await fetch(url, { headers: { Accept: 'application/json' } });
@@ -56,11 +75,25 @@
     }
 
     function renderStats() {
-        $('#ngocStats').innerHTML = `
-            <div class="card stat-card"><div><div class="value">${rows.filter((s) => s.trang_thai === 'cho_xuat').length}</div><div class="label">Đơn chờ xuất kho</div></div></div>
-            <div class="card stat-card"><div><div class="value">${rows.filter((s) => ['created', 'assigned'].includes(s.trang_thai)).length}</div><div class="label">Chờ phân công / bàn giao</div></div></div>
-            <div class="card stat-card"><div><div class="value">${rows.filter((s) => inStage(s, 'dang_giao')).length}</div><div class="label">Đang giao / cần xử lý</div></div></div>
-            <div class="card stat-card"><div><div class="value">${rows.filter((s) => s.trang_thai === 'returning').length}</div><div class="label">Chờ nhận hoàn kho</div></div></div>`;
+        const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+        const stats = [
+            ['is-blue', 'box', 'Đơn chờ xuất kho', (s) => s.trang_thai === 'cho_xuat'],
+            ['is-amber', 'users', 'Chờ phân công / bàn giao', (s) => ['created', 'assigned'].includes(s.trang_thai)],
+            ['is-green', 'truck', 'Đang giao / cần xử lý', (s) => inStage(s, 'dang_giao')],
+            ['is-danger', 'return', 'Chờ nhận hoàn kho', (s) => s.trang_thai === 'returning']
+        ];
+        $('#ngocStats').innerHTML = stats.map(([tone, code, label, pred]) => {
+            const matched = rows.filter(pred);
+            const todayCount = matched.filter((s) => vnDayKey(s.ngay_dat) === today).length;
+            return `<div class="card stat-card delivery-stat ${tone}">
+                <div class="delivery-stat-body">
+                    <div class="value">${matched.length}</div>
+                    <div class="label">${label}</div>
+                    <div class="delivery-stat-sub">${todayCount} đơn hôm nay</div>
+                </div>
+                <span class="delivery-stat-chip" aria-hidden="true">${icon(code)}</span>
+            </div>`;
+        }).join('');
     }
 
     function renderStages() {
@@ -75,13 +108,16 @@
         const candidates = rows.filter(s => inStage(s) && (!status || s.trang_thai === status));
         const visible = q ? candidates.filter((s) => norm(`${s.ma_van_don || ''} ${s.ma_don} ${s.nguoi_nhan} ${s.sdt} ${s.dia_chi} ${s.ten_vung} ${s.nhan_vien || ''}`).includes(q)) : candidates;
         const countEl = $('#shipCount');
-        if (countEl) countEl.textContent = `${visible.length} / ${candidates.length} đơn · Mới nhất trước`;
+        if (countEl) countEl.textContent = `Hiển thị ${visible.length} / ${candidates.length} đơn · Mới nhất trước`;
         $('#ngocContent').innerHTML = visible.length ? `<div class="card"><div class="table-wrap"><table class="data-table">
-            <thead><tr><th>Vận đơn</th><th>Đơn</th><th>Người nhận</th><th>Đặt lúc (VN)</th><th>Thanh toán</th><th>Trạng thái</th><th>Nhân viên</th><th>Thao tác</th></tr></thead>
-            <tbody>${visible.map((s) => `<tr><td class="nowrap">${s.cho_xuat ? 'Chưa tạo' : esc(s.ma_van_don)}</td><td class="nowrap">${esc(s.ma_don)}</td>
-                <td>${esc(s.nguoi_nhan)}<div class="small muted">${esc(s.sdt)} · ${esc(s.dia_chi)}, ${esc(s.ten_vung)}</div></td>
-                <td class="nowrap">${esc(fmtTime(s.ngay_dat) || '—')}${s.hen_lai_luc ? `<div class="small">Hẹn lại: ${esc(fmtTime(s.hen_lai_luc))}</div>` : ''}</td><td class="nowrap">${s.phuong_thuc === 'cod' ? `COD ${money(s.tong_tien)}` : 'Đã trả online'}</td>
-                <td>${badge(s.trang_thai)}${s.ban_giao_luc ? `<div class="small muted">Bàn giao: ${esc(fmtTime(s.ban_giao_luc))}</div>` : ''}${s.yeu_cau_hoan_luc ? `<div class="small muted">Yêu cầu hoàn: ${esc(fmtTime(s.yeu_cau_hoan_luc))}</div>` : ''}${s.so_lan_giao ? `<div class="small muted">${s.so_lan_giao} lần giao</div>` : ''}</td><td>${esc(s.nhan_vien || '—')}</td>
+            <thead><tr><th>Vận đơn &amp; đơn hàng</th><th>Người nhận</th><th>Đặt lúc</th><th>Thanh toán</th><th>Trạng thái</th><th>Nhân viên giao</th><th>Thao tác</th></tr></thead>
+            <tbody>${visible.map((s) => `<tr>
+                <td><div class="delivery-cell-code"><strong>${s.cho_xuat ? 'Chưa tạo' : esc(s.ma_van_don)}</strong><span class="small muted">${esc(s.ma_don)}</span></div></td>
+                <td><div class="delivery-cell-recipient"><span class="delivery-avatar" aria-hidden="true">${esc(initials(s.nguoi_nhan))}</span><div class="delivery-recipient-info"><strong>${esc(s.nguoi_nhan)}</strong><span class="small muted">${esc(s.sdt || '—')}</span><span class="small muted">${esc(s.dia_chi || '')}${s.ten_vung ? `, ${esc(s.ten_vung)}` : ''}</span></div></div></td>
+                <td class="nowrap"><div class="delivery-cell-time"><span>${esc(fmtTime(s.ngay_dat) || '—')}</span>${s.hen_lai_luc ? `<span class="small muted">Hẹn lại: ${esc(fmtTime(s.hen_lai_luc))}</span>` : ''}</div></td>
+                <td class="nowrap"><div class="delivery-cell-pay">${s.phuong_thuc === 'cod' ? `<span class="delivery-pay-tag is-cod">COD</span><strong>${money(s.tong_tien)}</strong>` : '<span class="delivery-pay-tag is-online">Đã trả online</span>'}</div></td>
+                <td>${badge(s.trang_thai)}${s.ban_giao_luc ? `<div class="small muted">Bàn giao: ${esc(fmtTime(s.ban_giao_luc))}</div>` : ''}${s.yeu_cau_hoan_luc ? `<div class="small muted">Yêu cầu hoàn: ${esc(fmtTime(s.yeu_cau_hoan_luc))}</div>` : ''}${s.so_lan_giao ? `<div class="small muted">${s.so_lan_giao} lần giao</div>` : ''}</td>
+                <td>${s.nhan_vien ? `<span class="delivery-driver-chip">${icon('driver')}${esc(s.nhan_vien)}</span>` : '<span class="muted">Chưa phân công</span>'}</td>
                 <td><div class="ngoc-actions">${s.cho_xuat ? `<button class="btn btn-primary btn-sm" type="button" data-export-order="${s.don_id}">Kiểm hàng và xuất kho</button>` : `<a class="btn btn-outline btn-sm" href="?id=${encodeURIComponent(s.id)}">Xem chi tiết</a>`}${['created', 'assigned'].includes(s.trang_thai) ? `<select class="select" data-assign="${s.id}" aria-label="Chọn nhân viên giao"><option value="">Chọn nhân viên...</option>
                     ${staff.map((u) => `<option value="${u.id}" ${u.id === s.nhan_vien_id ? 'selected' : ''}>${esc(u.ten)}</option>`).join('')}</select>` : ''}${canHandOver(s) ? `<button class="btn btn-primary btn-sm" type="button" data-handover="${s.id}">Xác nhận bàn giao</button>` : ''}${s.trang_thai === 'failed' ? `${s.ly_do_that_bai !== 'refused' ? `<button class="btn btn-primary btn-sm" type="button" data-reschedule="${s.id}">Hẹn giao lại</button>` : ''}<button class="btn btn-danger btn-sm" type="button" data-return-request="${s.id}">Yêu cầu hoàn kho</button>` : ''}${s.trang_thai === 'returning' ? `<button class="btn btn-primary btn-sm" type="button" data-receive-return="${s.id}">Kho nhận hàng hoàn</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div></div>`
             : `<div class="card empty-state">${q ? 'Không có đơn khớp từ khóa tìm kiếm.' : 'Chưa có đơn trong nhóm này.'}</div>`;
@@ -331,7 +367,7 @@
         if (s) confirmHandOver(s, btn);
     });
 
-    $('#ngocToolbar').innerHTML = `<div class="search"><input class="input" id="shipSearch" type="search" aria-label="Tìm đơn hàng hoặc vận đơn" placeholder="Tìm mã đơn, vận đơn, khách, SĐT..."></div><select class="select" id="shipStatus" aria-label="Lọc trạng thái"><option value="">Mọi trạng thái</option>
+    $('#ngocToolbar').innerHTML = `<div class="search delivery-search">${icon('search')}<input class="input" id="shipSearch" type="search" aria-label="Tìm đơn hàng hoặc vận đơn" placeholder="Tìm mã đơn, vận đơn, khách, SĐT..."></div><select class="select" id="shipStatus" aria-label="Lọc trạng thái"><option value="">Mọi trạng thái</option>
         ${Object.entries(STATE).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select><span class="spacer"></span><span class="muted small" id="shipCount"></span>`;
     $('#shipSearch').addEventListener('input', (e) => { searchQuery = e.target.value; renderTable(); });
     $('#shipStatus').addEventListener('change', renderTable);

@@ -27,12 +27,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Quy tắc biến thể và giá: quy cách không trùng, SKU tự sinh, giá chỉ thêm dòng mới.
+ * Quy tắc biến thể và giá: biến thể không trùng, SKU tự sinh, giá chỉ thêm dòng mới.
  * LUỒNG: shop-owner/bien-the.js -> ProductVariantController -> ProductVariantService -> các repository.
  */
 @Service
 @Transactional
 public class ProductVariantService {
+
+    /** Không còn bán theo gam: gói nhỏ ghi bằng kg (0,5 kg). Biến thể gam đã có vẫn chạy bình thường. */
+    private static final String GRAM = "g";
 
     private final ProductVariantRepository variants;
     private final VariantPriceRepository prices;
@@ -85,7 +88,7 @@ public class ProductVariantService {
 
     @Transactional(readOnly = true)
     public List<WeightUnitDto> units() {
-        return units.findByActiveTrueOrderById().stream()
+        return units.findByActiveTrueOrderById().stream().filter(u -> !GRAM.equals(u.getCode()))
                 .map(u -> new WeightUnitDto(u.getCode(), u.getName(), u.getFactorToKg())).toList();
     }
 
@@ -109,7 +112,7 @@ public class ProductVariantService {
     public void update(Long id, BigDecimal quantity, String unitCode, BigDecimal price, String email) {
         var variant = find(id);
         if (variants.usageCount(id) > 0) {
-            throw ApiException.conflict("so_luong", "Biến thể đã phát sinh, không đổi quy cách được.");
+            throw ApiException.conflict("so_luong", "Biến thể đã phát sinh, không đổi được số lượng và đơn vị.");
         }
         checkSpec(variant.getProduct().getId(), quantity, unitCode, id);
         variant.setQuantity(quantity);
@@ -176,7 +179,13 @@ public class ProductVariantService {
     }
 
     public void setSelling(Long id, boolean selling) {
-        find(id).setStatusCode(selling ? "on_sale" : "stopped");
+        var variant = find(id);
+        variant.setStatusCode(selling ? "on_sale" : "stopped");
+        // Tắt biến thể cuối cùng thì sản phẩm cũng ngừng bán, cùng quy tắc với ProductService.setSelling. Bật lại thì chủ shop tự mở bán sản phẩm.
+        var product = variant.getProduct();
+        if (!selling && product.isOnSale() && variants.countByProduct_IdAndStatusCode(product.getId(), "on_sale") == 0) {
+            product.setStatusCode("off_sale");
+        }
     }
 
     /** Giá vốn tối đa mỗi kg của biến thể (màn hình đổi sang đơn vị của biến thể); null là bỏ. Chỉ dùng để cảnh báo khi duyệt đơn. */
@@ -204,10 +213,11 @@ public class ProductVariantService {
         boolean duplicated = variants.findByProduct_IdOrderById(productId).stream()
                 .anyMatch(v -> v.getQuantity().compareTo(quantity) == 0 && v.getUnit().getCode().equals(unitCode)
                         && !v.getId().equals(exceptId));
-        if (duplicated) throw ApiException.conflict("so_luong", "Sản phẩm đã có biến thể cùng quy cách.");
+        if (duplicated) throw ApiException.conflict("so_luong", "Sản phẩm đã có biến thể trùng số lượng và đơn vị.");
     }
 
     private WeightUnit unit(String code) {
+        if (GRAM.equals(code)) throw ApiException.invalid("don_vi", "Không bán theo gam, hãy dùng kg (ví dụ 0,5 kg).");
         return units.findByCode(code).orElseThrow(() -> ApiException.invalid("don_vi", "Đơn vị cân không hợp lệ."));
     }
 

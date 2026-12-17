@@ -7,7 +7,7 @@ Phạm vi người dùng yêu cầu: bổ sung màn đọc dữ liệu thật ch
 - Kết quả `{van_don, dong_hang[], lich_su[]}`: người nhận, địa chỉ, vùng, ngày/khung giao, trạng thái đơn/vận đơn/thanh toán, tổng tiền, nhân viên và các mốc thời gian; hàng SKU/combo; mỗi lần giao có số thứ tự, bắt đầu/kết thúc, người giao, kết quả, lý do thất bại, COD thực thu, ảnh và ghi chú.
 - Mốc thời gian API là ISO UTC có `Z`, UI hiển thị Asia/Ho_Chi_Minh. Ảnh là mảng URL, không HTML.
 - Mở bằng nút Xem chi tiết và URL `?id=...` trên màn hiện có; tải lại vẫn đọc DB. Có Quay lại danh sách, loading, lỗi/Thử lại và lịch sử rỗng. Chỉ hiển thị, không đổi trạng thái.
-- Không đổi schema, quyền ghi, bàn giao, COD, giao lại hoặc các màn khiếu nại/đánh giá trong task này.
+- Không đổi schema, quyền ghi, bàn giao, COD, giao lại hoặc các màn khiếu nại trong task này.
 
 Thực hiện: repository bổ sung đọc theo nhân viên/dòng hàng/lần giao; service kiểm quyền trước khi đọc lịch sử; controller thêm GET; JS dùng chung dựng chi tiết, hai danh sách thêm liên kết. Test service sở hữu/404, MockMvc quyền, DB query và UI escape/URL ảnh/thời gian/rỗng/lỗi.
 

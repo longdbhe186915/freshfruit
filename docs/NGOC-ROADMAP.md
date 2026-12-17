@@ -1,11 +1,11 @@
-# Lộ trình phần Ngọc — giao hàng, khiếu nại, đánh giá
+# Lộ trình phần Ngọc — giao hàng và khiếu nại
 
 Đối chiếu ngày 14/12/2026 trên `future/ngoc`, commit `080efdd`, với workbook
-`SWP_Group6_ProjectTracking_DB_Simplified.xlsx`, sheet nghiệp vụ dòng 157–173.
+`SWP_Group6_ProjectTracking_DB_Simplified.xlsx`, phạm vi giao hàng/khiếu nại dòng 157–168.
 Đây là đánh giá tĩnh code hiện tại, không phải kết quả kiểm thử lại toàn bộ nghiệp vụ.
 Không coi API được liệt kê trong tài liệu là API đã triển khai.
 
-## 1. Hiện trạng 17 chức năng
+## 1. Hiện trạng giao hàng và khiếu nại
 
 | Dòng | Chức năng | Hiện trạng và việc thiếu |
 |---|---|---|
@@ -21,11 +21,6 @@ Không coi API được liệt kê trong tài liệu là API đã triển khai.
 | 166 | Tiếp nhận/xử lý | Demo; thiếu API, chuyển trạng thái, kiểm quyền Shop/Admin và kiểm phạm vi shop. |
 | 167 | Giải quyết/bồi thường | Demo. Khánh đã có `VoucherShopService.capBoiThuong`, nhưng chưa được nối với khiếu nại. |
 | 168 | Thống kê/báo cáo | Thống kê từ dữ liệu trình duyệt; chưa có truy vấn và xuất dữ liệu DB. |
-| 169 | Viết đánh giá | Demo; chưa kiểm server: đơn completed, hàng mua lẻ, sở hữu, chống trùng. |
-| 170 | Sửa/xóa đánh giá | Demo; chưa có API kiểm chủ sở hữu, hạn sửa/xóa và xóa mềm. |
-| 171 | Đánh giá công khai | Demo; chưa truy vấn DB, phân trang, tính điểm và lọc dữ liệu ẩn/xóa. |
-| 172 | Shop phản hồi | Demo; chưa lưu DB và chặn trả lời trùng. |
-| 173 | Admin kiểm duyệt | Demo trong khu Shop Owner; thiếu màn/quyền Admin, lý do và người kiểm duyệt. |
 
 ## 2. Các quyết định phải chốt trước khi code
 
@@ -36,10 +31,7 @@ Không coi API được liệt kê trong tài liệu là API đã triển khai.
   và cách lưu bàn giao mới khi giao lại; không tự thêm bảng/cột.
 - Admin được thao tác những bước nào? Hiện nhiều API GET quản trị chỉ cho Shop/Staff,
   API ghi chủ yếu chỉ Shop Owner. Chốt quyền cụ thể từng endpoint, không mở toàn bộ `/api/quan-tri/**` cho mọi role.
-- Hạn khiếu nại: cấu hình mặc định 24 giờ tính từ delivered; đánh giá sau completed.
-  Quy tắc sửa/xóa trong 7 ngày trong workbook còn ghi là đề xuất; chốt trước khi code.
-- Chống trùng đánh giá: workbook nói mỗi sản phẩm trong một đơn, DB UNIQUE theo order_item_id;
-  cần chốt cách xử lý một sản phẩm có nhiều dòng/SKU trong cùng đơn.
+- Hạn khiếu nại: cấu hình mặc định 24 giờ tính từ delivered.
 - Hoàn tiền là xác nhận giao dịch ngoài hệ thống có chứng từ; không xây cổng chuyển tiền.
 - Đối chiếu SQL thực tế trước khi sửa timeline: shared_context còn nói complaint_items.is_open,
   trong tài liệu schema hiện tại là blocks_new_claim; không suy diễn hai cột có cùng nghĩa.
@@ -50,7 +42,7 @@ Không coi API được liệt kê trong tài liệu là API đã triển khai.
 
 1. Đọc AGENTS.md, constitution, shared_context, business, docs/DB/database.md,
    STYLE-GUIDE, workbook và code các feature liên quan.
-2. Viết spec cho phần giao hàng bổ sung, khiếu nại và đánh giá; ghi rõ quyền,
+2. Viết spec cho phần giao hàng bổ sung và khiếu nại; ghi rõ quyền,
    trạng thái đầu/cuối, điều kiện, lỗi và giao dịch. Không tự sửa spec đã duyệt.
 3. Thống nhất một bộ API vì workbook, CRMS-API.md và Controller hiện có khác đường dẫn/method.
    Cập nhật hợp đồng API trước khi triển khai; giữ tương thích các màn đang gọi API.
@@ -102,23 +94,7 @@ hai request trùng, chuyển trạng thái sai, ghi event thất bại rollback 
 Test: vượt trần, voucher sai người, request giải quyết lặp/đồng thời,
 thiếu chứng từ, bồi thường lỗi không chuyển resolved, truy vấn báo cáo không lẫn shop.
 
-### Giai đoạn 4 — Đánh giá thật trên DB
-
-1. Tạo DanhGiaController/Service/Repository và DTO.
-2. Customer viết đánh giá cho đơn completed, đúng chủ sở hữu, chỉ hàng mua lẻ;
-   1–5 sao, giới hạn nội dung/ảnh, chống trùng theo quy tắc đã chốt.
-3. Sửa/xóa mềm đúng chủ và trong hạn cấu hình đã duyệt; không đổi tác giả/dòng đơn.
-4. GET công khai: phân trang, lọc sao/ảnh, tổng số và điểm trung bình;
-   loại đánh giá ẩn/xóa mềm và dòng phản hồi khỏi phép tính điểm.
-5. Shop phản hồi tối đa một lần/đánh giá; Admin ẩn với lý do và lưu người thực hiện.
-6. Nối các màn customer/shop-owner, bổ sung màn Admin theo style hiện tại;
-   thay phần review demo trên trang chi tiết sản phẩm bằng API thật.
-
-Test: chưa completed, đơn người khác, combo, sao ngoài khoảng,
-đánh giá trùng đồng thời, quá hạn, sửa/xóa của người khác,
-phản hồi trùng, Shop tự kiểm duyệt trái quyền, điểm công khai sau ẩn/xóa.
-
-### Giai đoạn 5 — Hoàn kho và phối hợp nhóm
+### Giai đoạn 4 — Hoàn kho và phối hợp nhóm
 
 - Ngọc: yêu cầu returning, lịch sử vận đơn, hiển thị kết quả returned.
 - Tấn: kiểm số lượng/chất lượng, return_in đúng lô/SKU và không vượt lượng đã xuất.
@@ -130,12 +106,12 @@ phản hồi trùng, Shop tự kiểm duyệt trái quyền, điểm công khai 
 Không đánh dấu hoàn kho xong chỉ vì đã đổi trạng thái vận đơn.
 Test tích hợp phải xác nhận tồn kho chỉ tăng đúng lượng hàng đạt thực nhận và đúng một lần.
 
-### Giai đoạn 6 — Nghiệm thu và giao code
+### Giai đoạn 5 — Nghiệm thu và giao code
 
 - Test tạo dữ liệu trong transaction và tự rollback; không phụ thuộc dữ liệu có sẵn của nhóm.
 - Unit test quy tắc, MockMvc quyền/CSRF, DB test giao dịch/đồng thời và luồng liên feature.
 - Chạy mvn verify; kiểm tra UI trên ít nhất 2 phiên đăng nhập/trình duyệt để chứng minh DB chung.
-- Demo: giao thành công → completed → đánh giá → phản hồi/ẩn; nhánh khác khiếu nại → bổ sung → bồi thường;
+- Demo: giao thành công → completed; nhánh khiếu nại → bổ sung → bồi thường;
   nhánh giao thất bại → hẹn lại hoặc yêu cầu hoàn → kho nhận → Long kết thúc đơn.
 - Kiểm upload ảnh, lỗi API, trạng thái rỗng/loading, giữ style chung và kiểm mật khẩu không vào Git.
 - Cập nhật plan.md, tài liệu API, báo cáo test; review theo ponytail trước PR.
@@ -143,9 +119,9 @@ Test tích hợp phải xác nhận tồn kho chỉ tăng đúng lượng hàng 
 ## 4. Prompt mở đầu cho agent
 
 > Đọc AGENTS.md và docs/NGOC-ROADMAP.md. Làm Giai đoạn 0 cho phần Ngọc:
-> đối chiếu workbook dòng 157–173 với code, schema và docs/api/CRMS-API.md;
+> đối chiếu workbook dòng 157–168 với code, schema và docs/api/CRMS-API.md;
 > lập ma trận chức năng/quyền/trạng thái, danh sách mâu thuẫn cần nhóm chốt.
-> Soạn spec, PLAN.md và TASKS.md cho phần giao hàng bổ sung, khiếu nại, đánh giá;
+> Soạn spec, PLAN.md và TASKS.md cho phần giao hàng bổ sung và khiếu nại;
 > dừng ở bước review tài liệu trước khi code theo quy trình repo.
 > Tái sử dụng layout/main.css/postJson và service đã có.
 > Không đọc/in application-local.yml, không đổi SQL/schema, không tự thêm blacklist COD,

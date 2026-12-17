@@ -4,6 +4,7 @@ import com.group6.freshfruit.repository.VoucherRepository.VoucherShop;
 import com.group6.freshfruit.util.TimeUtil;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * Một voucher nhìn từ màn quản lý của shop.
@@ -27,7 +28,9 @@ public record ShopVoucherDto(
         String bat_dau,
         String ket_thuc,
         String trang_thai,
-        boolean voucher_rieng) {
+        boolean voucher_rieng,
+        List<String> hang_duoc_dung,
+        boolean voucher_boi_thuong) {
 
     /**
      * Trạng thái hiển thị. Thứ tự ưu tiên: đã kết thúc → sắp diễn ra → tạm dừng → đang hoạt động.
@@ -47,6 +50,7 @@ public record ShopVoucherDto(
         return new ShopVoucherDto(v.id(), v.ma(), v.ten(), v.loaiGiam(), v.giaTriGiam(), v.tranGiam(),
                 v.donToiThieu(), v.tongSoLuong(), v.daDung(), v.daLuu(),
                 Math.max(0, v.tongSoLuong() - v.daDung()), v.nguoiNhanId(), v.nguoiNhan(),
-                TimeUtil.sangVn(v.batDau()), TimeUtil.sangVn(v.ketThuc()), trangThai, v.nguoiNhanId() != null);
+                TimeUtil.sangVn(v.batDau()), TimeUtil.sangVn(v.ketThuc()), trangThai, v.nguoiNhanId() != null,
+                v.hangDuocDung(), v.voucherBoiThuong());
     }
 }

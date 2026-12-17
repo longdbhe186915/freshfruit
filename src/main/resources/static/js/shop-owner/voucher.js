@@ -17,8 +17,21 @@
         ended: ['Đã kết thúc', 'danger']
     };
     const LOAI = { percent: 'Giảm theo %', fixed: 'Giảm số tiền' };
+    const HANG = {
+        member: 'Thành viên',
+        silver: 'Bạc',
+        gold: 'Vàng',
+        diamond: 'Kim cương'
+    };
 
     const nhan = (tt) => BO.badge(...(NHAN[tt] || [tt, '']));
+    const nhanHang = (v) => {
+        if (v.voucher_boi_thuong) return BO.badge('Bồi thường', 'warning');
+        const tiers = v.hang_duoc_dung || [];
+        return !tiers.length || tiers.length === Object.keys(HANG).length
+            ? BO.badge('Mọi hạng', 'success')
+            : BO.badge(tiers.map((tier) => HANG[tier]).join(', '), 'info');
+    };
     const giam = (v) => v.loai === 'percent'
         ? `${Number(v.gia_tri)}%${v.tran_giam ? ` · tối đa ${money(v.tran_giam)}` : ''}`
         : money(v.gia_tri);
@@ -38,7 +51,7 @@
         ],
         row: (v) => `<tr>
             <td><strong>${esc(v.ma)}</strong>${v.voucher_rieng ? ' ' + BO.badge('Riêng', 'info') : ''}</td>
-            <td>${esc(v.ten)}${v.nguoi_nhan ? `<br><span class="small muted">cho ${esc(v.nguoi_nhan)}</span>` : ''}</td>
+            <td>${esc(v.ten)}<br>${nhanHang(v)}${v.nguoi_nhan ? `<br><span class="small muted">cho ${esc(v.nguoi_nhan)}</span>` : ''}</td>
             <td>${giam(v)}</td>
             <td>${v.don_toi_thieu ? money(v.don_toi_thieu) : '—'}</td>
             <td>${BO.num(v.da_dung)} / ${BO.num(v.so_luong)}</td>
@@ -54,14 +67,40 @@
     });
 
     /* ---------------- Tạo / sửa ---------------- */
+    // Dòng "= 500.000 đ" dưới ô tiền cho dễ đọc; ô Giá trị giảm chỉ hiện khi loại giảm là số tiền.
+    function hienTien(f) {
+        const laTien = $('[name="loai"]', f)?.value === 'fixed';
+        ['gia_tri', 'tran_giam', 'don_toi_thieu'].forEach((ten) => {
+            const o = $(`[name="${ten}"]`, f);
+            if (!o) return;
+            let dong = $('[data-tien]', o.parentElement);
+            if (!dong) { dong = document.createElement('small'); dong.dataset.tien = ''; o.after(dong); }
+            dong.hidden = !(Number(o.value) > 0 && (ten !== 'gia_tri' || laTien));
+            dong.textContent = dong.hidden ? '' : `= ${money(Number(o.value))}`;
+        });
+    }
+    const theoDoiTien = (f) => {
+        hienTien(f);
+        f.addEventListener('input', () => hienTien(f));
+        f.addEventListener('change', () => hienTien(f));
+    };
+
     function form(v) {
         const tao = !v;
-        BO.form(tao ? 'Tạo voucher' : `Sửa voucher ${v.ma}`,
+        const hangDuocDung = v?.voucher_boi_thuong
+            ? `<div class="field full"><label>Hạng được dùng</label><p class="muted">Voucher bồi thường không giới hạn theo hạng.</p></div>`
+            : `<fieldset class="field full" data-field="hang_duoc_dung"><legend>Hạng được dùng</legend>
+                <div class="check-row">${Object.entries(HANG).map(([ma, ten]) =>
+                    `<label><input type="checkbox" name="hang_duoc_dung" value="${ma}" ${v?.hang_duoc_dung?.includes(ma) ? 'checked' : ''}> ${ten}</label>`
+                ).join('')}</div>
+                <small>Không chọn hoặc chọn đủ các hạng nghĩa là mọi khách hàng đều được dùng.</small>
+              </fieldset>`;
+        const f = BO.form(tao ? 'Tạo voucher' : `Sửa voucher ${v.ma}`,
             `<div class="form-grid">
              ${tao ? BO.input('ma', 'Mã voucher', { value: '', attrs: 'required maxlength="50" class="input uppercase"' })
                    : BO.field('ma', 'Mã voucher', `<input class="input" id="f-ma" name="ma" value="${esc(v.ma)}" readonly>`)}
              ${BO.input('ten', 'Tên chương trình', { value: v?.ten, attrs: 'required maxlength="200"' })}
-             ${BO.select('loai', 'Batchại giảm', Object.entries(LOAI), v?.loai ?? 'percent',
+             ${BO.select('loai', 'Loại giảm', Object.entries(LOAI), v?.loai ?? 'percent',
                         { attrs: tao ? 'required' : 'disabled', hint: tao ? '' : 'Không đổi được loại giảm sau khi tạo.' })}             ${BO.input('gia_tri', tao ? 'Giá trị giảm (%, hoặc đ)' : 'Giá trị giảm', { type: 'number', value: v?.gia_tri,
                         attrs: tao ? 'min="1" step="1" required' : 'readonly',
                         hint: tao ? '' : 'Không đổi được giá trị sau khi tạo; hãy tạo voucher mới.' })}
@@ -77,8 +116,11 @@
              ${tao ? BO.input('bat_dau', 'Bắt đầu', { type: 'datetime-local', value: today() + 'T00:00', attrs: 'required' })
                    : BO.field('bat_dau', 'Bắt đầu', `<input class="input" id="f-bat_dau" value="${esc(forInput(v.bat_dau))}" readonly>`)}
              ${BO.input('ket_thuc', 'Kết thúc', { type: 'datetime-local', value: forInput(v?.ket_thuc), attrs: 'required' })}
+             ${hangDuocDung}
             </div>`,
-            async (values) => {
+            async (values, modalForm) => {
+                const hang = [...modalForm.querySelectorAll('input[name="hang_duoc_dung"]:checked')]
+                    .map((input) => input.value);
                 const body = {
                     ten: values.ten,
                     so_luong: Number(values.so_luong),
@@ -89,6 +131,7 @@
                 if (tao) {
                     await BO.send('/api/quan-tri/voucher', {
                         ...body,
+                        hang_duoc_dung: hang,
                         ma: values.ma.trim().toUpperCase(),
                         loai: values.loai,
                         gia_tri: Number(values.gia_tri),
@@ -96,11 +139,15 @@
                         bat_dau: values.bat_dau
                     });
                 } else {
-                    await BO.send(`/api/quan-tri/voucher/${v.id}`, body, 'PATCH');
+                    await BO.send(`/api/quan-tri/voucher/${v.id}`, {
+                        ...body,
+                        ...(v.voucher_boi_thuong ? {} : { hang_duoc_dung: hang })
+                    }, 'PATCH');
                 }
                 toast(tao ? 'Đã tạo voucher.' : 'Đã lưu thay đổi.');
                 table.reload();
             }, { ok: tao ? 'Tạo voucher' : 'Lưu thay đổi' });
+        theoDoiTien(f);
     }
 
     /* ---------------- Thống kê ---------------- */
@@ -132,7 +179,7 @@
                     'Voucher luôn có số lượng 1 và vào thẳng kho voucher của khách.')}
                 ${BO.input('ma', 'Mã voucher', { attrs: 'required maxlength="50"' })}
                 ${BO.input('ten', 'Tên chương trình', { value: 'Voucher bồi thường', attrs: 'required maxlength="200"' })}
-                ${BO.select('loai', 'Batchại giảm', Object.entries(LOAI), 'fixed', { attrs: 'required' })}
+                ${BO.select('loai', 'Loại giảm', Object.entries(LOAI), 'fixed', { attrs: 'required' })}
                 ${BO.input('gia_tri', 'Giá trị giảm (đ hoặc %)', { type: 'number', value: 30000, attrs: 'min="1" step="1000" required' })}
                 ${BO.input('tran_giam', 'Trần giảm (đ)', { type: 'number', attrs: 'min="0" step="1000"', })}
                 ${BO.input('don_toi_thieu', 'Đơn tối thiểu (đ)', { type: 'number', value: 0, attrs: 'min="0" step="1000"' })}
@@ -143,6 +190,7 @@
              <button class="btn btn-primary" type="button" data-ok>Cấp voucher</button></div>`);
 
         const form = $('form', m), select = $('#f-nguoi_nhan_id', m), ok = $('[data-ok]', m);
+        theoDoiTien(form);
         try {
             const guests = await BO.get('/api/quan-tri/voucher/khach');
             select.innerHTML = BO.options(guests.map((g) => [g.id, `${g.full_name} · ${g.phone || g.email}`]), '', 'Chọn khách');

@@ -1,5 +1,14 @@
 # Tách xác nhận bàn giao khỏi bắt đầu giao hàng
 
+## Màn xuất kho và giao hàng gộp (16/12/2026)
+
+- Kho thao tác tại `/staff/giao-hang`; chủ shop có màn tương ứng `/shop-owner/giao-hang`. Có các nhóm Tất cả, Chờ xuất kho, Chờ bàn giao, Đang giao, Hoàn kho và Hoàn tất.
+- Đơn mới nhất xếp trước theo `orders.created_at DESC`, trùng thời điểm dùng `orders.id DESC`, cả trước và sau khi tạo vận đơn. Giao diện hiển thị giờ đặt theo Việt Nam và giữ thứ tự khi lọc/tìm kiếm/làm mới.
+- Đơn confirmed hiện nút `Kiểm hàng và xuất kho`. Mở phiếu nhặt để đối chiếu SKU, lô, hạn và số lượng; bấm `Xác nhận xuất kho` gọi API hiện có với `{}`. Server tự lấy hàng đang giữ, ghi phiếu issue và tạo vận đơn trong transaction hiện có. Sau thành công chuyển sang nhóm Chờ bàn giao để phân công, rồi xác nhận bàn giao.
+- Không tự xuất lúc chủ shop duyệt, không tự bàn giao khi vừa xuất; chặn gửi xuất trùng trên giao diện, giữ kiểm tra trạng thái/CSRF tại server. `/staff/xuat-kho?don=...` cũ chuyển sang màn mới và mở phiếu nhặt nếu đơn còn chờ xuất.
+
+## Bàn giao vận đơn (15/12/2026)
+
 Hoàn thành ngày 15/12/2026 trên phạm vi phần Ngọc (không thay đổi schema/SQL, không tắt trigger hoặc CSRF, bảo toàn các thay đổi quay lại và màn chi tiết vận đơn đang có).
 
 ## Luồng và thay đổi chính
@@ -19,7 +28,7 @@ Hoàn thành ngày 15/12/2026 trên phạm vi phần Ngọc (không thay đổi 
 
 ## Phạm vi chưa làm trong task này
 
-- Hẹn giao lại (`rescheduled`), phân công/bàn giao lại sau thất bại, xác nhận COD thực thu, hoàn kho, khiếu nại và đánh giá.
+- Hẹn giao lại (`rescheduled`), phân công/bàn giao lại sau thất bại, xác nhận COD thực thu, hoàn kho và khiếu nại.
 
 ## Kiểm tra sau sửa xác nhận cũ (15/12/2026)
 

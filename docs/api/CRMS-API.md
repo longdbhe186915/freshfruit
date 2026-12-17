@@ -118,7 +118,7 @@ Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết m�
 
 ## Kho, đóng gói, xuất kho
 
-Đã làm (khác bảng bên dưới): `POST /phieu-mua` không sinh lô; lô mua ngoài sinh khi `PATCH /phieu-mua/dong/{id}` ghi kg đạt (DB chỉ cho tạo lô sau khi có kg đạt), giá nhập lấy từ phiếu. `PATCH /lo/{id}` nhập giá nhập lô thu hoạch; `GET /lo/{id}/tem?sku_id=` trả dữ liệu tem, chưa có ảnh QR. Một endpoint `POST /phieu-kho` thay cho `/dong-goi`, `/hao-hut`, `/huy`, `/dieu-chinh`, phân loại bằng `loai` (`hao_hut`, `huy`, `dieu_chinh`). Đóng gói không có endpoint: `POST /don-hang` tự ghi phiếu `packing` khi cần. `GET /lo` có thêm `kg_con` (kg thô chưa đóng gói, tính bằng `fn_lot_raw_kg`). Chỉ nhân viên kho được POST `/phieu-kho` (chủ shop chỉ xem tồn) và PATCH `/phieu-mua/dong/{id}`; chủ shop lập `/phieu-mua`. Chưa làm: `hang-doi-xuat`, `phieu-kho/hoan-ve`, `lo/lich-su-khoa`, `lo/{id}/kiem-tra` (cần đơn hàng thật hoặc chưa có màn).
+Đã làm (khác bảng bên dưới): `POST /phieu-mua` không sinh lô; lô mua ngoài sinh khi `PATCH /phieu-mua/dong/{id}` ghi kg đạt (DB chỉ cho tạo lô sau khi có kg đạt), giá nhập lấy từ phiếu. `PATCH /lo/{id}` nhập giá nhập lô thu hoạch; `GET /lo/{id}/tem?sku_id=` trả dữ liệu tem và qr_code của lô thu hoạch đã nhận, đạt, còn hạn và công khai (chuỗi rỗng nếu chưa đủ điều kiện). Trình duyệt tạo QR từ /truy-xuat/{qr_code}. Một endpoint `POST /phieu-kho` thay cho `/dong-goi`, `/hao-hut`, `/huy`, `/dieu-chinh`, phân loại bằng `loai` (`hao_hut`, `huy`, `dieu_chinh`). Đóng gói không có endpoint: `POST /don-hang` tự ghi phiếu `packing` khi cần. `GET /lo` có thêm `kg_con` (kg thô chưa đóng gói, tính bằng `fn_lot_raw_kg`). Chỉ nhân viên kho được POST `/phieu-kho` (chủ shop chỉ xem tồn) và PATCH `/phieu-mua/dong/{id}`; chủ shop lập `/phieu-mua`. Chưa làm: `hang-doi-xuat`, `phieu-kho/hoan-ve`, `lo/lich-su-khoa`, `lo/{id}/kiem-tra` (cần đơn hàng thật hoặc chưa có màn).
 
 | Method và đường dẫn                                     | Làm gì                                        |
 |---------------------------------------------------------|-----------------------------------------------|
@@ -192,7 +192,7 @@ Bộ chọn địa chỉ trong hồ sơ và thanh toán
 | POST `/api/dat-hang/tinh-tam`                    | `{dia_chi_id, voucher_id?, diem_su_dung?}`: kiểm giỏ, phí ship, voucher, điểm, tổng tiền (gọi khi mở và khi đổi địa chỉ, voucher, điểm, giỏ). Trả thêm `loai_don` (`le`\|`lo`), `phi_co_ban`, `phu_phi_lo`, `con_thieu_de_mien_phi`, `giai_thich` |
 | POST `/api/don-hang`                             | `{dia_chi_id, phuong_thuc: cod\|online, khoa_chong_trung, voucher_id?, diem_su_dung?}` -> `{id}`. Khách không chọn ngày, giờ giao; `delivery_date` ghi ngày đặt. Đơn online: hạn trả = giờ đặt + `freshfruit.thanh-toan.han-phut` (5 phút). Đặt đơn COD hoặc online (chống trùng); phí ship ghi vào `ship_fee_snapshot`; `ngay_giao`, `khung_gio_id` gửi lên thì bỏ qua |
 | GET `/api/don-hang` ★                            | Đơn của tôi + lịch sử mua (chỉ đơn của chính tài khoản); đơn online quá hạn được hủy trước khi trả. Mỗi dòng có `phuong_thuc`, `han_thanh_toan` (ISO UTC, vd `2026-12-15T03:20:05Z`; null với COD), `mon` ("Táo × 2, Cam × 1"), `ly_do` |
-| GET `/api/don-hang/{id}` ★                       | Chi tiết + timeline, `han_thanh_toan` (ISO UTC), dòng combo có `combo_id` và `thanh_phan: [{ten, sku, so_luong}]` (theo combo hiện tại) |
+| GET `/api/don-hang/{id}` ★                       | Chi tiết + timeline, `han_thanh_toan` (ISO UTC), dòng combo có `combo_id` và `thanh_phan: [{ten, sku, so_luong}]` (theo combo hiện tại), và khối `khieu_nai` (`so_gio`, `giao_thanh_cong_luc`, `han_khieu_nai`, `hien_tai_luc`, `trong_thoi_han`, `du_dieu_kien`, `trang_thai_thoi_han`, `ly_do`, `da_gui[]`) |
 | POST `/api/don-hang/{id}/huy`                    | Hủy đơn                                                                       |
 | POST `/api/don-hang/{id}/mua-lai`                | Đơn `cancelled`, `rejected`, `delivery_failed`, `delivered`, `completed` của mình: cho các món vào giỏ theo giá hiện tại -> `{so_dong_da_them, bo_qua: [câu báo]}`. Đơn khác: 409 |
 | POST `/api/don-hang/{id}/xac-nhan-da-nhan`       | Xác nhận đã nhận                                                              |
@@ -226,15 +226,16 @@ Xem [API khuyến mãi theo quy cách](product-promotions.md) để biết cách
 
 | Method và đường dẫn                              | Làm gì                                           |
 |--------------------------------------------------|--------------------------------------------------|
-| GET `/api/voucher` ★                             | Voucher đang phát của shop                       |
-| POST `/api/voucher/{id}/luu`                     | Lưu voucher vào kho                              |
-| GET `/api/ho-so/voucher` ★                       | Kho voucher cá nhân (trang tài khoản + checkout) |
+| GET `/api/voucher` ★                             | Voucher đang phát phù hợp hạng hiện tại (đăng nhập) |
+| GET `/api/voucher/cong-khai`                     | Voucher áp dụng mọi hạng cho khách chưa đăng nhập |
+| POST `/api/voucher/{id}/luu`                     | Endpoint lưu thủ công còn tương thích; không cần lưu voucher công khai |
+| GET `/api/ho-so/voucher` ★                       | Voucher công khai phù hợp hạng + voucher riêng/bồi thường (có `status_code`); không cần lưu |
 | GET `/api/ho-so/diem` ★                          | Số dư điểm                                       |
 | GET `/api/ho-so/diem/lich-su`                    | Lịch sử cộng/trừ/hoàn điểm                       |
 | GET `/api/quan-tri/voucher`                      | Danh sách, lọc, tìm voucher                      |
 | GET `/api/quan-tri/voucher/{id}`                 | Chi tiết voucher                                 |
-| POST `/api/quan-tri/voucher`                     | Tạo voucher (kể cả voucher riêng)                |
-| PUT `/api/quan-tri/voucher/{id}`                 | Sửa voucher                                      |
+| POST `/api/quan-tri/voucher`                     | Tạo voucher (kể cả voucher riêng), tùy chọn `hang_duoc_dung`; response/list/detail trả danh sách đã chọn và cờ bồi thường |
+| PATCH `/api/quan-tri/voucher/{id}`                 | Sửa voucher; thiếu hoặc `[]` = mọi hạng, đủ bốn mã cũng = mọi hạng; voucher bồi thường không nhận cấu hình hạng |
 | PATCH `/api/quan-tri/voucher/{id}/trang-thai`    | Bật / tạm dừng / kết thúc                        |
 | GET `/api/quan-tri/voucher/{id}/thong-ke`        | Thống kê lượt lưu, dùng, tổng giảm               |
 | GET `/api/quan-tri/quy-tac-diem`                 | Xem quy tắc tích điểm                            |
@@ -333,7 +334,8 @@ Yêu cầu hoàn kho: xem `../NGOC-DELIVERY-RETURN.md`. Body `{ly_do, lan_giao}`
 
 | Method và đường dẫn                                 | Làm gì                                    |
 |-----------------------------------------------------|-------------------------------------------|
-| POST `/api/khieu-nai`                               | Tạo khiếu nại (trong 24h)                 |
+| POST `/api/khieu-nai`                               | Tạo khiếu nại (theo `complaint_window_hours`) |
+| GET `/api/khieu-nai/du-dieu-kien`                   | Đơn/dòng đủ điều kiện (`so_gio`, `giao_thanh_cong_luc`, `han_khieu_nai`, `hien_tai_luc`, `du_dieu_kien`) và lý do |
 | GET `/api/khieu-nai`                                | Khiếu nại của tôi                         |
 | GET `/api/khieu-nai/{id}`                           | Chi tiết, phản hồi, kết quả               |
 | POST `/api/khieu-nai/{id}/bo-sung`                  | Bổ sung ảnh/ghi chú                       |
@@ -345,17 +347,7 @@ Yêu cầu hoàn kho: xem `../NGOC-DELIVERY-RETURN.md`. Body `{ly_do, lan_giao}`
 | POST `/api/quan-tri/khieu-nai/{id}/giai-quyet`      | Duyệt/từ chối, hoàn tiền hoặc cấp voucher |
 | GET `/api/quan-tri/khieu-nai/thong-ke`              | Thống kê, xuất báo cáo                    |
 
-## Đánh giá
-
-| Method và đường dẫn                           | Làm gì                                    |
-|-----------------------------------------------|-------------------------------------------|
-| GET `/api/san-pham/{id}/danh-gia`             | Đánh giá công khai, lọc sao/ảnh           |
-| POST `/api/danh-gia`                          | Viết đánh giá                             |
-| PATCH `/api/danh-gia/{id}`                    | Sửa đánh giá (7 ngày)                     |
-| DELETE `/api/danh-gia/{id}`                   | Xóa mềm đánh giá                          |
-| GET `/api/quan-tri/danh-gia`                  | Danh sách đánh giá để phản hồi/kiểm duyệt |
-| POST `/api/quan-tri/danh-gia/{id}/phan-hoi`   | Phản hồi công khai                        |
-| POST `/api/quan-tri/danh-gia/{id}/kiem-duyet` | Ẩn đánh giá vi phạm                       |
+Chi tiết `khieu_nai` trong `GET /api/don-hang/{id}` dùng chung nguồn tính của `KhieuNaiRepository`/`KhieuNaiService` (`complaint_window_hours`, lần đầu vào `delivered` trong `order_status_history`, `NOW(3) <= han_khieu_nai`): `so_gio`, `giao_thanh_cong_luc` (ISO UTC), `han_khieu_nai` (ISO UTC), `hien_tai_luc` (ISO UTC), `trong_thoi_han`, `du_dieu_kien` (còn hạn và còn dòng chưa `blocks_new_claim=1`), `trang_thai_thoi_han` (`CHUA_GIAO` | `CON_HAN` | `HET_HAN` | `DA_CO_KHIEU_NAI` | `CHUA_XAC_DINH` | `KHONG_AP_DUNG`), `ly_do`, `da_gui[]` (`id`, `ly_do`, `trang_thai`, `tao_luc`, `so_tien_hoan`, `boi_thuong_luc`).
 
 ## Thông báo & cấu hình
 
@@ -409,16 +401,26 @@ Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng 
 | Endpoint | Ai dùng | Nội dung |
 |---|---|---|
 | GET `/api/ho-so/tuy-chon-giao-hang` | khách | `{vung[{id,ten,phi_ship,mien_phi_tu,dung_khung_gio,so_ngay_chuan_bi}], khung_gio[{id,tu,den}]}` |
+| GET `/api/ho-so/diem` | khách | `{soDu, daTich, daDung, diemMoiVnd, vndMoiDiem, tranPhanTram, diemXetHang, hangThanhVien:{ma,ten,heSo}}`; `daTich` và điểm xét hạng chỉ cộng `earn` trọn đời, hạng không giảm khi tiêu điểm |
+| GET `/api/ho-so/diem/lich-su` | khách | `{soDu, lichSu[{id, loai, diem, order_id, ma_don, thoi_diem}]}` |
+| GET `/api/quan-tri/quy-tac-diem` | chỉ Shop Owner | `{diemMoiVnd, vndMoiDiem, tranPhanTram, hangThanhVien[]}`; mỗi hạng `{ma,ten,diemToiThieu,heSo}`; bốn hạng cố định, ngưỡng và hệ số đọc từ cấu hình shop |
+| PUT `/api/quan-tri/quy-tac-diem` | chỉ Shop Owner | `{diem_moi_vnd, vnd_moi_diem, tran_phan_tram, hang_thanh_vien:[{ma,diem_toi_thieu,he_so}]}`; lưu cả quy tắc điểm và cấu hình hạng nguyên tử, hệ số từ x0,01 đến x10, ngưỡng tăng theo thứ tự và không vượt giới hạn số nguyên an toàn của JavaScript |
+| GET `/api/voucher/cong-khai` | guest | Chỉ voucher không giới hạn hạng |
+| GET `/api/voucher`, `/api/ho-so/voucher` | khách | Chỉ voucher phù hợp hạng hiện tại; `/api/ho-so/voucher` tự gồm voucher công khai chưa lưu; voucher bồi thường đúng người nhận luôn được giữ; voucher riêng khác vẫn xét hạng |
+| POST `/api/voucher/{id}/luu` | khách | Endpoint lưu thủ công còn tương thích; voucher công khai không cần lưu để hiện trong kho/checkout |
+| POST `/api/dat-hang/tinh-tam`, `/api/don-hang` | khách | Server kiểm tra lại hạng voucher trước khi tính tiền/đặt đơn |
+| POST `/api/quan-tri/voucher` | Shop Owner | Body có thể thêm `hang_duoc_dung: ["silver","gold"]`; thiếu, `[]` hoặc đủ bốn mã = mọi hạng; response có `hang_duoc_dung` và `voucher_boi_thuong` |
+| PATCH `/api/quan-tri/voucher/{id}` | Shop Owner | `hang_duoc_dung` thiếu = giữ cấu hình; `[]` hoặc đủ bốn mã = mọi hạng; voucher bồi thường không thể giới hạn theo hạng |
 | GET/POST `/api/ho-so/dia-chi`, PATCH/DELETE `/{id}`, PATCH `/{id}/mac-dinh` | khách | Body thêm/sửa: `{ten_nguoi_nhan, sdt, dia_chi, vung_id}` |
 | GET `/api/gio-hang` | khách | `{dong, can_hoi_gop, so_dong_gio_tam}`; mỗi dòng `{id, sku_id, combo_id, ten, so_luong, gia_luc_them, gia_hien_tai, con_ban, ton_kha_dung}` |
 | POST `/api/gio-hang/dong` | khách | `{sku_id, so_luong}` cộng dồn; lỗi 409 nếu ngừng bán hoặc vượt tồn |
 | PATCH/DELETE `/api/gio-hang/dong/{id}`, DELETE `/api/gio-hang`, POST `/api/gio-hang/chap-nhan-gia-moi` | khách | Đổi số lượng `{so_luong}`, xóa, xóa hết, nhận giá mới |
 | POST `/api/don-hang` | khách | `{dia_chi_id, ngay_giao, phuong_thuc: cod|online, khoa_chong_trung, voucher_id?, diem_su_dung?}` -> `{id}`. Giữ tồn theo lô hạn gần nhất; không còn `khung_gio_id` |
-| GET `/api/don-hang`, `/{id}` | khách | Danh sách; chi tiết kèm `dong[]`, `lich_su[]` |
+| GET `/api/don-hang`, `/{id}` | khách | Danh sách; chi tiết kèm `dong[]`, `lich_su[]` và `khieu_nai` (`so_gio`, `giao_thanh_cong_luc`, `han_khieu_nai`, `hien_tai_luc`, `trong_thoi_han`, `du_dieu_kien`, `trang_thai_thoi_han`, `ly_do`, `da_gui[]`) |
 | POST `/api/don-hang/{id}/huy` `{ly_do}`, `/xac-nhan-da-nhan` | khách | Hủy khi chưa duyệt (nhả hàng); xác nhận khi đã giao |
 | GET `/api/quan-tri/don-hang?trangThai=`, `/{id}` | shop, kho | Danh sách, chi tiết |
 | POST `/api/quan-tri/don-hang/{id}/duyet`, `/tu-choi` `{ly_do}` | chủ shop | Từ chối nhả hàng đang giữ |
-| GET `/api/quan-tri/hang-doi-xuat`, `/don-hang/{id}/phieu-nhat` | kho | Đơn chờ xuất; dòng cần nhặt theo lô |
+| GET `/api/quan-tri/hang-doi-xuat`, `/don-hang/{id}/phieu-nhat` | shop, kho | Đơn confirmed chờ xuất (ngay_dat ISO UTC, người nhận, SĐT, địa chỉ, phương thức/tổng tiền); dòng cần nhặt theo lô. Hàng đợi và danh sách vận đơn xếp orders.created_at DESC, orders.id DESC. |
 | POST `/api/quan-tri/don-hang/{id}/xuat-kho` | kho | `{}` xác nhận xuất các lô/số lượng đang giữ trong DB, không quét QR; ghi phiếu xuất, đơn sang đã xuất kho, tạo vận đơn |
 | GET `/api/quan-tri/van-don?trangThai=`, `/nhan-vien-giao-hang` | kho | Vận đơn (kèm `phan_cong_luc`, `ban_giao_luc`, `hen_lai_luc`, `yeu_cau_hoan_ly_do`, `yeu_cau_hoan_boi`, `yeu_cau_hoan_luc`); nhân viên giao đang hoạt động |
 | POST `/api/quan-tri/van-don/{id}/phan-cong` | kho | `{nhan_vien_id}` |

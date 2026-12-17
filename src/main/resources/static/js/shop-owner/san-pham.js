@@ -47,7 +47,7 @@
         BO.form(p ? 'Sửa sản phẩm' : 'Thêm sản phẩm',
             `<div class="form-grid">
              ${BO.input('ten', 'Tên sản phẩm', { value: p?.ten, attrs: 'required maxlength="150"', cls: 'full' })}
-             ${BO.select('danh_muc_id', 'Danh mục', categories.map((c) => [c.id, c.ten]), p?.danh_muc_id, { attrs: 'required' })}
+             ${BO.select('danh_muc_id', 'Danh mục', categories.filter((c) => c.hien_thi || c.id === p?.danh_muc_id).map((c) => [c.id, c.ten]), p?.danh_muc_id, { attrs: 'required' })}
              ${BO.field('mo_ta', 'Mô tả', `<textarea class="textarea" id="f-mo_ta" name="mo_ta">${esc(p?.mo_ta)}</textarea>`, '', 'full')}
              <fieldset class="field full" data-field="mua"><legend>Mùa</legend><div class="check-row">${checks}</div></fieldset>
              ${BO.field('anh', 'Ảnh sản phẩm',
@@ -108,7 +108,7 @@
                 </div></div></div>
 
               <div class="card"><div class="card-body"><h3>Biến thể (${variants.length})</h3></div>
-                ${table(['ID', 'SKU', 'Quy cách', 'Giá bán', 'Còn bán được', 'Trạng thái', 'Đã phát sinh'],
+                ${table(['ID', 'SKU', 'Biến thể', 'Giá bán', 'Còn bán được', 'Trạng thái', 'Đã phát sinh'],
                     variants.map((v) => `<tr><td class="muted">#${esc(v.id)}</td><td>${esc(v.sku)}</td><td>${BO.num(v.so_luong)} ${esc(v.don_vi)}</td>
                         <td>${v.gia == null ? '<span class="muted">Chưa đặt giá</span>' : money(v.gia)}</td>
                         <td>${BO.num(v.ton)}</td>

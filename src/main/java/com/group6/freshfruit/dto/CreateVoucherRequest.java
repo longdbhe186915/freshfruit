@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * Tạo voucher phía shop.
@@ -35,4 +36,7 @@ public record CreateVoucherRequest(
         Integer so_lan_toi_da_moi_khach,
         @NotBlank(message = "Không được để trống.") String bat_dau,
         @NotBlank(message = "Không được để trống.") String ket_thuc,
-        Long nguoi_nhan_id) {}
+        Long nguoi_nhan_id,
+        @Size(max = 4, message = "Chọn tối đa bốn hạng.")
+        List<@NotBlank(message = "Mã hạng không được để trống.")
+             @Pattern(regexp = "member|silver|gold|diamond", message = "Mã hạng không hợp lệ.") String> hang_duoc_dung) {}

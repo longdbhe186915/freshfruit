@@ -42,13 +42,21 @@ public class BatchService {
         var sku = skuByProduct().getOrDefault(lot.get("product_id"), List.of()).stream()
                 .filter(s -> ((Number) s.get("id")).longValue() == skuId).findFirst()
                 .orElseThrow(() -> ApiException.invalid("sku_id", "SKU không thuộc sản phẩm của lô."));
-        return Map.of("ten_san_pham", lot.get("ten_san_pham"), "sku", sku.get("sku"), "ma_lo", lot.get("ma_lo"), "han_dung", lot.get("han_dung"));
+        return Map.of("ten_san_pham", lot.get("ten_san_pham"), "sku", sku.get("sku"), "ma_lo", lot.get("ma_lo"), "han_dung", lot.get("han_dung"),
+                "qr_code", lots.publicLabelCode(id));
     }
 
     public void setCost(long id, CostPriceRequest form) {
         find(id);
         if (lots.setCost(id, form.gia_nhap_kg()) == 0) {
             throw ApiException.conflict("gia_nhap_kg", "Chỉ lô thu hoạch chưa có giá nhập mới nhập được.");
+        }
+    }
+
+    public void setSalesPaused(long id, boolean paused) {
+        find(id);
+        if (lots.setSalesPaused(id, paused) == 0) {
+            throw ApiException.conflict("tam_dung", "Chỉ lô còn dùng được mới tạm dừng hoặc mở bán lại được.");
         }
     }
 

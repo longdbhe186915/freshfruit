@@ -70,7 +70,7 @@ public class SecurityConfig {
                 // API quản lý danh mục: Staff chỉ đọc, ghi là việc của Shop Owner.
                 // Canh tác (module Farm Owner / Field Staff). Đứng trước các luật chung /api/quan-tri/**.
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/loai-cay").hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF", "FARM_OWNER")
-                .requestMatchers("/api/quan-tri/nha-kinh/**", "/api/quan-tri/giong-cay/**", "/api/quan-tri/quy-trinh-canh-tac/**", "/api/quan-tri/lo/*/qr", "/api/quan-tri/lo/*/anh-truy-xuat").hasRole("FARM_OWNER")
+                .requestMatchers("/api/quan-tri/nha-kinh/**", "/api/quan-tri/giong-cay/**", "/api/quan-tri/quy-trinh-canh-tac/**", "/api/quan-tri/lo/*/qr").hasRole("FARM_OWNER")
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/mua-vu/**", "/api/quan-tri/su-co/**", "/api/quan-tri/de-xuat-thu-hoach/**").hasAnyRole("FARM_OWNER", "FIELD_STAFF")
                 .requestMatchers(HttpMethod.POST, "/api/quan-tri/mua-vu/nhat-ky-nhieu", "/api/quan-tri/mua-vu/*/nhat-ky", "/api/quan-tri/mua-vu/*/tinh-trang", "/api/quan-tri/mua-vu/*/su-co", "/api/quan-tri/mua-vu/*/de-xuat-thu-hoach", "/api/quan-tri/mua-vu/*/thu-hoach", "/api/quan-tri/lo/*/ban-giao",
                         "/api/quan-tri/ban-giao/*/nhan-kho")
@@ -118,7 +118,8 @@ public class SecurityConfig {
     /**
      * Vai trò khác khách: về trang theo vai trò như cũ. Khách (home = "/"): gộp giỏ tạm (SPEC feat-dat-hang 2.2) rồi về
      * trang đã định vào trước khi bị đòi đăng nhập (yêu cầu ExceptionTranslationFilter lưu trong HttpSessionRequestCache),
-     * không có thì về "/". Đi từ /thanh-toan thì hai giỏ có hàng được gộp luôn thay vì hỏi.
+     * không có thì về "/". Đi từ /thanh-toan thì hai giỏ có hàng được gộp luôn thay vì hỏi; có gộp (hay chuyển giỏ tạm)
+     * thì mở /gio-hang thay vì /thanh-toan, để khách xem lại giỏ sau khi gộp rồi mới bấm thanh toán.
      * CartService lấy qua ObjectProvider: test lát cắt (@WebMvcTest) không có bean này thì bỏ qua bước gộp.
      */
     static AuthenticationSuccessHandler dangNhapThanhCong(ObjectProvider<CartService> gioHang) {
@@ -139,8 +140,9 @@ public class SecurityConfig {
             var token = GuestCartCookie.doc(request);
             if (service != null && token.isPresent()) {
                 var quyetDinh = service.sauDangNhap(token.get(), authentication.getName(), tuThanhToan);
-                if (quyetDinh == CartMerge.QuyetDinh.CHUYEN_HET || quyetDinh == CartMerge.QuyetDinh.GOP_VA_THANH_TOAN) {
+                if (quyetDinh == CartMerge.QuyetDinh.CHUYEN_HET || quyetDinh == CartMerge.QuyetDinh.GOP_LUON) {
                     GuestCartCookie.xoa(response);
+                    if (tuThanhToan) dich = request.getContextPath() + "/gio-hang";
                 }
             }
             response.sendRedirect(dich);

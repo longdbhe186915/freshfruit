@@ -20,7 +20,10 @@
     }
 
     async function load() {
-        const [products, rows] = await Promise.all([BO.get('/api/quan-tri/san-pham'), BO.get('/api/quan-tri/bien-the')]);
+        const [products, rows] = await Promise.all([
+            BO.get('/api/quan-tri/san-pham'),
+            BO.get('/api/quan-tri/bien-the')
+        ]);
         const changes = rows.flatMap(({ khuyen_mai: sale }) => {
             const status = state(sale);
             if (status !== 'scheduled' && status !== 'active') return [];

@@ -1,6 +1,7 @@
 package com.group6.freshfruit.controller;
 
 import com.group6.freshfruit.dto.PointRuleRequest;
+import com.group6.freshfruit.repository.PointConfigRepository;
 import com.group6.freshfruit.service.PointConfigService;
 import jakarta.validation.Valid;
 import java.util.Map;
@@ -24,19 +25,20 @@ class PointConfigController {
         this.service = service;
     }
 
-    /** `{diemMoiVnd, vndMoiDiem, tranPhanTram}` — thiếu cấu hình trong DB thì trả mặc định. */
+    /** Trả ba quy tắc điểm và bốn hạng; khóa chưa khởi tạo dùng mặc định. */
     @GetMapping
     Object doc() {
-        var rule = service.doc();
-        return Map.of("diemMoiVnd", rule.diemMoiVnd(), "vndMoiDiem", rule.vndMoiDiem(),
-                "tranPhanTram", rule.tranPhanTram());
+        return body(service.doc());
     }
 
-    /** Ghi cả ba quy tắc; trả lại giá trị đã đọc từ DB sau khi ghi. */
+    /** Ghi quy tắc điểm và hạng nguyên tử; trả lại giá trị đã đọc từ DB sau khi ghi. */
     @PutMapping
     Object luu(@Valid @RequestBody PointRuleRequest form) {
-        var rule = service.luu(form);
+        return body(service.luu(form));
+    }
+
+    private static Object body(PointConfigRepository.QuyTacDiem rule) {
         return Map.of("diemMoiVnd", rule.diemMoiVnd(), "vndMoiDiem", rule.vndMoiDiem(),
-                "tranPhanTram", rule.tranPhanTram());
+                "tranPhanTram", rule.tranPhanTram(), "hangThanhVien", rule.hangThanhVien());
     }
 }

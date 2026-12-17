@@ -3,6 +3,8 @@ package com.group6.freshfruit.repository;
 import com.group6.freshfruit.util.TextSearch;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -33,12 +35,13 @@ public class VoucherRepository {
     /** Một dòng màn quản lý voucher của shop, kèm số liệu thống kê nhanh. */
     public record VoucherShop(long id, String ma, String ten, String loaiGiam, BigDecimal giaTriGiam,
             BigDecimal tranGiam, BigDecimal donToiThieu, int tongSoLuong, int daDung, int daLuu,
-            Long nguoiNhanId, String nguoiNhan, LocalDateTime batDau, LocalDateTime ketThuc, String trangThai) {}
+            Long nguoiNhanId, String nguoiNhan, LocalDateTime batDau, LocalDateTime ketThuc, String trangThai,
+            List<String> hangDuocDung, boolean voucherBoiThuong) {}
 
     /** Voucher đã kiểm đủ điều kiện áp vào một đơn cụ thể. */
     public record VoucherApDung(long id, String ma, String loaiGiam, BigDecimal giaTriGiam, BigDecimal tranGiam,
             BigDecimal donToiThieu, Long nguoiNhanId, int tongSoLuong, int daDung,
-            int soLanToiDaMoiKhach, int daDungCuaKhach) {
+            int soLanToiDaMoiKhach, int daDungCuaKhach, List<String> hangDuocDung, boolean voucherBoiThuong) {
 
         public boolean conLuot() {
             return daDung < tongSoLuong;
@@ -46,6 +49,9 @@ public class VoucherRepository {
     }
 
     private static final String GIOI_HAN_MOI_KHACH = "voucher_max_uses_per_customer_";
+    private static final String HANG_DUOC_DUNG = "voucher_allowed_tiers_";
+    private static final String BOI_THUONG = "voucher_compensation_";
+    public static final List<String> HANG_THANH_VIEN = List.of("member", "silver", "gold", "diamond");
 
     private static final String COT = """
 
@@ -54,7 +60,14 @@ public class VoucherRepository {
             (SELECT MIN(cv.user_id) FROM customer_vouchers cv WHERE cv.voucher_id = v.id) AS nguoi_nhan_id,
             v.starts_at, v.ends_at, v.status_code,
             (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id) AS da_dung,
-            (SELECT COUNT(*) FROM customer_vouchers cv WHERE cv.voucher_id = v.id) AS da_luu
+            (SELECT COUNT(*) FROM customer_vouchers cv WHERE cv.voucher_id = v.id) AS da_luu,
+            COALESCE((SELECT s.value_text FROM app_settings s
+                      WHERE s.shop_id = v.shop_id AND s.setting_key = CONCAT('voucher_allowed_tiers_', v.id)), '')
+                AS hang_duoc_dung_raw,
+            (EXISTS (SELECT 1 FROM app_settings s
+                     WHERE s.shop_id = v.shop_id AND s.setting_key = CONCAT('voucher_compensation_', v.id)
+                       AND s.value_text = 'true')
+             OR EXISTS (SELECT 1 FROM complaints c WHERE c.compensation_voucher_id = v.id)) AS voucher_boi_thuong
             """;
 
     private final JdbcClient jdbc;
@@ -72,10 +85,18 @@ public class VoucherRepository {
     public List<Map<String, Object>> congKhai(Long userId) {
         return jdbc.sql("""
                         SELECT v.id, v.code, v.name, v.discount_type_code, v.discount_value, v.max_discount,
-                               v.min_order_value, v.starts_at, v.ends_at, v.total_quantity,
+                               v.min_order_value, v.starts_at, v.ends_at, v.total_quantity, v.status_code,
                                (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id) AS da_dung,
                                EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id
-                                       AND cv.user_id <=> ?) AS da_luu
+                                       AND cv.user_id <=> ?) AS da_luu,
+                               COALESCE((SELECT s.value_text FROM app_settings s
+                                         WHERE s.shop_id = v.shop_id AND s.setting_key = CONCAT(?, v.id)), '')
+                                   AS hang_duoc_dung_raw,
+                               (EXISTS (SELECT 1 FROM app_settings s
+                                        WHERE s.shop_id = v.shop_id
+                                          AND s.setting_key = CONCAT(?, v.id) AND s.value_text = 'true')
+                                OR EXISTS (SELECT 1 FROM complaints c WHERE c.compensation_voucher_id = v.id))
+                                   AS voucher_boi_thuong
                         FROM vouchers v
                         WHERE (v.total_quantity > 1
                                OR NOT EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id)
@@ -83,7 +104,10 @@ public class VoucherRepository {
                           AND v.status_code = 'active'
                           AND v.starts_at <= UTC_TIMESTAMP(3) AND v.ends_at > UTC_TIMESTAMP(3)
                         ORDER BY v.ends_at, v.id DESC""")
-                .param(1, userId, java.sql.Types.BIGINT).query().listOfRows();
+                .param(1, userId, java.sql.Types.BIGINT)
+                .param(2, HANG_DUOC_DUNG)
+                .param(3, BOI_THUONG)
+                .query().listOfRows().stream().map(VoucherRepository::withTierPolicy).toList();
     }
 
     /** Inventory voucher cá nhân: voucher đã lưu và voucher riêng được cấp cho chính khách. */
@@ -94,12 +118,21 @@ public class VoucherRepository {
                                (SELECT COUNT(*) FROM customer_vouchers cvdem WHERE cvdem.voucher_id = v.id) = 1 AS voucher_rieng,
                                (cv.user_id IS NOT NULL) AS da_luu,
                                (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND o.user_id = ?) AS da_dung_cua_toi,
-                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id) AS da_dung
+                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id) AS da_dung,
+                               COALESCE((SELECT s.value_text FROM app_settings s
+                                         WHERE s.shop_id = v.shop_id AND s.setting_key = CONCAT(?, v.id)), '')
+                                   AS hang_duoc_dung_raw,
+                               (EXISTS (SELECT 1 FROM app_settings s
+                                        WHERE s.shop_id = v.shop_id
+                                          AND s.setting_key = CONCAT(?, v.id) AND s.value_text = 'true')
+                                OR EXISTS (SELECT 1 FROM complaints c WHERE c.compensation_voucher_id = v.id))
+                                   AS voucher_boi_thuong
                         FROM vouchers v
                         LEFT JOIN customer_vouchers cv ON cv.voucher_id = v.id AND cv.user_id = ?
                         WHERE cv.user_id IS NOT NULL OR EXISTS (SELECT 1 FROM customer_vouchers cvrieng WHERE cvrieng.voucher_id = v.id AND cvrieng.user_id = ?)
                         ORDER BY v.ends_at, v.id DESC""")
-                .params(userId, userId, userId).query().listOfRows();
+                .params(userId, HANG_DUOC_DUNG, BOI_THUONG, userId, userId)
+                .query().listOfRows().stream().map(VoucherRepository::withTierPolicy).toList();
     }
 
     public Optional<Long> findIdByCode(long shopId, String code) {
@@ -128,7 +161,15 @@ public class VoucherRepository {
                                (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND o.user_id = ?) AS da_dung_cua_khach,
                                COALESCE((SELECT CAST(s.value_text AS UNSIGNED) FROM app_settings s
                                          WHERE s.shop_id = v.shop_id
-                                           AND s.setting_key = CONCAT(?, v.id)), 1) AS so_lan_toi_da_moi_khach
+                                           AND s.setting_key = CONCAT(?, v.id)), 1) AS so_lan_toi_da_moi_khach,
+                               COALESCE((SELECT s.value_text FROM app_settings s
+                                         WHERE s.shop_id = v.shop_id AND s.setting_key = CONCAT(?, v.id)), '')
+                                   AS hang_duoc_dung_raw,
+                               (EXISTS (SELECT 1 FROM app_settings s
+                                        WHERE s.shop_id = v.shop_id
+                                          AND s.setting_key = CONCAT(?, v.id) AND s.value_text = 'true')
+                                OR EXISTS (SELECT 1 FROM complaints c WHERE c.compensation_voucher_id = v.id))
+                                   AS voucher_boi_thuong
                         FROM vouchers v
                         WHERE v.id = ? AND v.status_code = 'active'
                           AND v.starts_at <= UTC_TIMESTAMP(3) AND v.ends_at > UTC_TIMESTAMP(3)
@@ -136,12 +177,13 @@ public class VoucherRepository {
                                OR NOT EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id)
                                OR EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id AND cv.user_id = ?)
                                OR (SELECT COUNT(*) FROM customer_vouchers cv WHERE cv.voucher_id = v.id) > 1)""")
-                .params(userId, GIOI_HAN_MOI_KHACH, voucherId, userId)
+                .params(userId, GIOI_HAN_MOI_KHACH, HANG_DUOC_DUNG, BOI_THUONG, voucherId, userId)
                 .query((rs, n) -> new VoucherApDung(rs.getLong("id"), rs.getString("code"),
                         rs.getString("discount_type_code"), rs.getBigDecimal("discount_value"),
                         rs.getBigDecimal("max_discount"), rs.getBigDecimal("min_order_value"),
                         rs.getObject("nguoi_nhan_id", Long.class), rs.getInt("total_quantity"), rs.getInt("da_dung"),
-                        rs.getInt("so_lan_toi_da_moi_khach"), rs.getInt("da_dung_cua_khach")))
+                        rs.getInt("so_lan_toi_da_moi_khach"), rs.getInt("da_dung_cua_khach"),
+                        docHang(rs.getString("hang_duoc_dung_raw")), rs.getBoolean("voucher_boi_thuong")))
                 .optional();
     }
 
@@ -157,6 +199,32 @@ public class VoucherRepository {
                         INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description)
                         VALUES (?, ?, ?, 'int', ?)""")
                 .params(shopId, key, limit, "Số lần tối đa mỗi khách sử dụng voucher " + voucherId).update();
+    }
+
+    /** Danh sách rỗng nghĩa là mọi hạng, nên xóa khóa để voucher cũ cũng giữ cùng mặc định. */
+    public void setAllowedTiers(long shopId, long voucherId, List<String> tiers) {
+        String key = HANG_DUOC_DUNG + voucherId;
+        if (tiers.isEmpty() || tiers.size() == HANG_THANH_VIEN.size()) {
+            jdbc.sql("DELETE FROM app_settings WHERE shop_id = ? AND setting_key = ?")
+                    .params(shopId, key).update();
+            return;
+        }
+        String value = String.join(",", tiers);
+        jdbc.sql("""
+                        INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description)
+                        VALUES (?, ?, ?, 'text', ?) AS new_value
+                        ON DUPLICATE KEY UPDATE value_text = new_value.value_text""")
+                .params(shopId, key, value, "Các hạng được dùng voucher " + voucherId).update();
+    }
+
+    /** Đánh dấu voucher bồi thường để bỏ qua điều kiện hạng nhưng vẫn kiểm tra người nhận. */
+    public void markCompensation(long shopId, long voucherId) {
+        String key = BOI_THUONG + voucherId;
+        jdbc.sql("""
+                        INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description)
+                        VALUES (?, ?, 'true', 'bool', ?) AS new_value
+                        ON DUPLICATE KEY UPDATE value_text = new_value.value_text""")
+                .params(shopId, key, "Voucher bồi thường " + voucherId).update();
     }
 
     /** Mã của một voucher; dùng để ghi snapshot mã vào đơn nếu cần hiển thị. */
@@ -183,7 +251,8 @@ public class VoucherRepository {
                         rs.getInt("total_quantity"), rs.getInt("da_dung"), rs.getInt("da_luu"),
                         rs.getObject("nguoi_nhan_id", Long.class), rs.getString("nguoi_nhan"),
                         rs.getTimestamp("starts_at").toLocalDateTime(), rs.getTimestamp("ends_at").toLocalDateTime(),
-                        rs.getString("status_code")))
+                        rs.getString("status_code"), docHang(rs.getString("hang_duoc_dung_raw")),
+                        rs.getBoolean("voucher_boi_thuong")))
                 .list().stream()
                 .filter(v -> TextSearch.khopMotTrong(tuKhoa, v.ma(), v.ten()))
                 .toList();
@@ -203,7 +272,8 @@ public class VoucherRepository {
                         rs.getInt("total_quantity"), rs.getInt("da_dung"), rs.getInt("da_luu"),
                         rs.getObject("nguoi_nhan_id", Long.class), rs.getString("nguoi_nhan"),
                         rs.getTimestamp("starts_at").toLocalDateTime(), rs.getTimestamp("ends_at").toLocalDateTime(),
-                        rs.getString("status_code")))
+                        rs.getString("status_code"), docHang(rs.getString("hang_duoc_dung_raw")),
+                        rs.getBoolean("voucher_boi_thuong")))
                 .optional();
     }
 
@@ -304,5 +374,22 @@ public class VoucherRepository {
                         UPDATE vouchers SET starts_at = UTC_TIMESTAMP(3)
                         WHERE shop_id = ? AND id = ? AND status_code = 'scheduled'""")
                 .params(shopId, id).update();
+    }
+
+    private static Map<String, Object> withTierPolicy(Map<String, Object> row) {
+        var result = new LinkedHashMap<>(row);
+        result.put("hang_duoc_dung", docHang((String) result.remove("hang_duoc_dung_raw")));
+        return result;
+    }
+
+    private static List<String> docHang(String value) {
+        if (value == null || value.isBlank()) return List.of();
+        List<String> tiers = Arrays.stream(value.split(",", -1)).map(String::trim).toList();
+        if (tiers.size() > HANG_THANH_VIEN.size()
+                || tiers.stream().anyMatch(tier -> !HANG_THANH_VIEN.contains(tier))
+                || tiers.stream().distinct().count() != tiers.size()) {
+            throw new IllegalStateException("Cấu hình hạng voucher không hợp lệ.");
+        }
+        return tiers;
     }
 }

@@ -3,7 +3,7 @@
  * Màn tồn kho (shop-owner và staff dùng chung một bố cục).
  * GET /api/quan-tri/bien-the, /lo, /san-pham, /ton-kho, /ton-kho/san-pham -> thanh lọc + danh sách sản phẩm (biến thể + các lô, mỗi lô một dòng tính bằng kg).
  * Chủ shop đặt ngưỡng cảnh báo tồn thấp của từng sản phẩm. Nhân viên bấm nút ở dòng lô -> form một phiếu -> POST /api/quan-tri/phieu-kho -> tải lại danh sách.
- * Không có nút đóng gói: gói được đóng tự động khi khách đặt đơn (OrderService.reserve), dòng tồn theo quy cách chỉ xuất hiện sau đó.
+ * Không có nút đóng gói: gói được đóng tự động khi khách đặt đơn (OrderService.reserve), dòng tồn theo biến thể chỉ xuất hiện sau đó.
  * Quyền thật kiểm ở backend (SecurityConfig: POST /phieu-kho chỉ staff).
  */
 (() => {
@@ -12,6 +12,7 @@
     // Khối lượng dễ đọc: dưới 1 kg hiện bằng gam để chủ shop không phải đọc số thập phân dài.
     const weight = (kg) => (Number(kg) < 1 ? `${BO.num(Number(kg) * 1000)} g` : BO.kg(kg));
     let total = new Map(), stockRows = [], loadProducts = () => {};
+    const lotKg = new Map();
 
     // Chủ shop và nhân viên cùng một bố cục: thanh lọc, rồi danh sách sản phẩm gập được; mỗi lô một dòng. Nhân viên có thêm cột thao tác.
     BO.app.innerHTML = `<div class="toolbar" data-filters>${BO.search('q', 'Tìm theo tên sản phẩm, SKU hoặc mã lô')}
@@ -51,21 +52,22 @@
         stockRows = stock;
         const stockOf = new Map();
         stock.forEach((s) => stockOf.set(s.lo_id, [...(stockOf.get(s.lo_id) || []), s]));
-        // Một lô một dòng, tính bằng kg: kg thô chưa đóng gói + các gói đã đóng (mọi quy cách) quy ra kg. Quy cách chỉ xem ở lịch sử phiếu kho.
+        // Một lô một dòng, tính bằng kg: kg thô chưa đóng gói + các gói đã đóng (mọi biến thể) quy ra kg. Biến thể chỉ xem ở lịch sử phiếu kho.
         const lotRows = (l) => {
             const rows = stockOf.get(l.id) || [];
             const sum = (f) => rows.reduce((kg, s) => kg + f(s) * Number(s.kg_moi_goi), 0);
             const onHand = Number(l.kg_con) + sum((s) => s.thuc_te), held = sum((s) => s.dang_giu);
+            lotKg.set(l.id, { ma: l.ma_lo, onHand });
             return `<tr><td><a href="/${BO.owner ? 'shop-owner' : 'staff'}/lo?id=${esc(l.id)}">${esc(l.ma_lo)}</a></td><td>${BO.date(l.ngay_thu_hoach)}</td><td>${BO.date(l.han_dung)} ${state(l)}</td>
-            <td>${l.gia_nhap_kg == null ? '-' : money(l.gia_nhap_kg)}</td><td>${weight(l.kg_dat)}</td><td>${weight(l.kg_da_ban)}</td><td>${weight(onHand)}</td><td>${weight(held)}</td><td>${weight(onHand - held)}</td>${BO.owner ? '' : `<td class="cell-actions">${BO.button('dispose', 'Hủy hàng', l.id, 'danger')}${BO.button('adjust', 'Điều chỉnh', l.id)}</td>`}</tr>`;
+            <td>${l.gia_nhap_kg == null ? '-' : money(l.gia_nhap_kg)}</td><td>${weight(l.kg_dat)}</td><td>${weight(l.kg_da_ban)}</td><td>${weight(onHand)}</td><td>${weight(held)}</td><td>${weight(onHand - held)}</td>${BO.owner ? '' : `<td class="cell-actions">${BO.button('adjust', 'Điều chỉnh', l.id)}</td>`}</tr>`;
         };
-        const state = (l) => (l.bi_khoa ? BO.badge('Đã khóa', 'danger') : l.sap_het_han ? BO.badge('Sắp hết hạn', 'warning') : '');
+        const state = (l) => [l.bi_khoa ? BO.badge('Đã khóa', 'danger') : l.sap_het_han ? BO.badge('Sắp hết hạn', 'warning') : '', l.tam_dung ? BO.badge('Tạm dừng bán', 'warning') : ''].join(' ');
         const sorted = [...products.values()].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
         byId = new Map(sorted.map((p) => [String(p.id), p]));
         productHost.innerHTML = sorted.map((p) => `<details class="card" data-product="${esc(p.id)}">
             <summary class="card-header product-stock-head">${images.get(p.id) ? `<img class="thumb-sm" src="${esc(images.get(p.id))}" alt="${esc(p.name)}">` : '<span class="thumb-sm"></span>'}<strong>${esc(p.name)}</strong><span class="muted small">${p.variants.length} biến thể, ${p.lots.length} lô</span><span class="spacer"></span><a class="btn btn-outline btn-sm" href="/${BO.owner ? 'shop-owner' : 'staff'}/chi-tiet-ton-kho?id=${esc(p.id)}">Chi tiết</a><span class="product-stock-total">Tổng kho: ${weight(total.get(p.id)?.tong_kg ?? 0)}</span>${total.get(p.id)?.ton_thap ? BO.badge('Tồn thấp', 'warning') : ''}</summary>
             <div class="card-body"><div class="summary-list">
-                <div class="summary-row"><span class="muted">Quy cách bán</span><span>${p.variants.length ? p.variants.map((v) => `${BO.num(v.so_luong)} ${esc(v.don_vi)} (${esc(v.sku)}${v.dang_ban ? '' : ', ngừng bán'})`).join('; ') : 'chưa có'}</span></div>
+                <div class="summary-row"><span class="muted">Biến thể bán</span><span>${p.variants.length ? p.variants.map((v) => `${BO.num(v.so_luong)} ${esc(v.don_vi)} (${esc(v.sku)}${v.dang_ban ? '' : ', ngừng bán'})`).join('; ') : 'chưa có'}</span></div>
                 <div class="summary-row"><span class="muted">Ngưỡng cảnh báo tồn thấp</span><span class="cell-actions">${total.get(p.id)?.nguong_kg == null ? 'Chưa đặt' : `${weight(total.get(p.id).nguong_kg)} trở xuống`}
                     ${BO.owner ? BO.button('threshold', total.get(p.id)?.nguong_kg == null ? 'Đặt ngưỡng' : 'Sửa', p.id) : ''}
                     ${BO.owner || total.get(p.id)?.nguong_kg == null ? '' : BO.button('clearThreshold', 'Bỏ', p.id, 'ghost')}</span></div>
@@ -85,57 +87,25 @@
         loadProducts();
     }
 
-    // Hao hụt lấy kg từ một lô đã đạt, chưa khóa.
-    async function lotForm(title, extra, submit) {
-        const lots = (await BO.get('/api/quan-tri/lo')).filter((l) => l.dat && !l.bi_khoa);
-        if (!lots.length) throw new Error('Không có lô đạt nào để lập phiếu.');
-        const remaining = (l) => l.kg_con;
-        const form = BO.form(title,
-            `<div class="form-grid">${BO.select('lo_id', 'Lô', lots.map((l) => [l.id, `${l.ma_lo}, ${l.ten_san_pham}`]), '', { attrs: 'required', cls: 'full', hint: '<span data-left></span>' })}${extra}</div>`,
-            (v) => { const lot = lots.find((l) => String(l.id) === v.lo_id); return submit(v, lot, remaining(lot)); });
-        form.elements.lo_id.addEventListener('change', () => {
-            const lot = lots.find((l) => String(l.id) === form.elements.lo_id.value);
-            $('[data-left]', form).textContent = lot ? `Còn ${BO.kg(remaining(lot))} chưa đóng gói.` : '';
-        });
-    }
-
-    const waste = () => lotForm('Phiếu hao hụt',
-        BO.input('khoi_luong_kg', 'Khối lượng hao hụt (kg)', { type: 'number', attrs: 'required min="0.001" step="any"' }) + reason,
-        (v, lot) => create({ loai: 'hao_hut', lo_id: lot.id, khoi_luong_kg: Number(v.khoi_luong_kg), ly_do: v.ly_do }, 'Đã ghi hao hụt.'));
-
-    // Hủy và điều chỉnh làm theo số gói của một quy cách; chọn quy cách trong các gói đã đóng của lô.
-    const packedOf = (loId) => {
-        const rows = stockRows.filter((s) => s.lo_id === Number(loId));
-        if (!rows.length) throw new Error('Lô chưa có gói đã đóng. Kg chưa đóng gói thì dùng "Ghi hao hụt".');
-        return rows;
-    };
-    const skuSelect = (rows) => BO.select('sku_id', 'Quy cách', rows.map((s) => [s.sku_id, `${BO.num(s.so_luong)} ${s.don_vi} (${s.sku}), tồn ${BO.num(s.thuc_te)} gói`]), '', { attrs: 'required', cls: 'full' });
-
-    function dispose(loId) {
-        const rows = packedOf(loId), lot = rows[0].ma_lo;
-        BO.form(`Hủy hàng, lô ${lot}`,
-            `<p class="muted">Phiếu đã lập không sửa, không xóa được. Chỉ hủy được phần chưa giữ cho đơn.</p><div class="form-grid">
-             ${skuSelect(rows)}${BO.input('so_luong', 'Số gói hủy', { type: 'number', attrs: 'required min="1" step="1"' })}${reason}</div>`,
-            (v) => create({ loai: 'huy', lo_id: Number(loId), sku_id: Number(v.sku_id), so_luong: Number(v.so_luong), ly_do: v.ly_do }, 'Đã lập phiếu hủy.'),
-            { ok: 'Xác nhận hủy hàng', danger: true });
-    }
-
+    // Điều chỉnh theo kg của cả lô: gửi số kg đếm thực, server tự tính chênh lệch và xử lý phần gói bên dưới.
     function adjust(loId) {
-        const rows = packedOf(loId), lot = rows[0].ma_lo;
-        const form = BO.form(`Điều chỉnh tồn, lô ${lot}`,
-            `<p>Nhập số gói đếm thực tế. <span data-diff></span></p><div class="form-grid">
-             ${skuSelect(rows)}${BO.input('so_dem', 'Số đếm thực (gói)', { type: 'number', attrs: 'required min="0" step="1"' })}${reason}</div>`,
+        const lot = lotKg.get(Number(loId));
+        const form = BO.form(`Điều chỉnh tồn, lô ${lot.ma}`,
+            `<p>Sổ kho ghi lô còn <strong>${weight(lot.onHand)}</strong>. <span data-diff></span></p><div class="form-grid">
+             ${BO.select('kieu', 'Cách điều chỉnh', [['dem', 'Nhập số kg đếm thực'], ['tang', 'Tăng thêm'], ['giam', 'Giảm bớt']], 'dem', { attrs: 'required' })}
+             ${BO.input('so_kg', 'Số kg', { type: 'number', attrs: 'required min="0" step="any"' })}${reason}</div>`,
             (v) => {
-                const s = rows.find((r) => String(r.sku_id) === v.sku_id);
-                if (Number(v.so_dem) === s.thuc_te) reject('so_dem', 'Số đếm trùng tồn hệ thống, không cần điều chỉnh.');
-                return create({ loai: 'dieu_chinh', lo_id: Number(loId), sku_id: s.sku_id, so_dem: Number(v.so_dem), ly_do: v.ly_do }, 'Đã lập phiếu điều chỉnh.');
+                const target = targetKg(v.kieu, v.so_kg);
+                if (target < 0) reject('so_kg', 'Giảm nhiều hơn số kg đang có.');
+                if (Math.round((target - lot.onHand) * 1000) === 0) reject('so_kg', 'Không thay đổi tồn, không cần điều chỉnh.');
+                return create({ loai: 'dieu_chinh', lo_id: Number(loId), khoi_luong_kg: target, ly_do: v.ly_do }, 'Đã điều chỉnh tồn.');
             });
-        const showDiff = () => {
-            const s = rows.find((r) => String(r.sku_id) === form.elements.sku_id.value), n = form.elements.so_dem.value;
-            $('[data-diff]', form).textContent = !s || n === '' ? '' : `Tồn hệ thống ${BO.num(s.thuc_te)}, chênh lệch: ${Number(n) - s.thuc_te > 0 ? '+' : ''}${BO.num(Number(n) - s.thuc_te)}`;
-        };
-        form.addEventListener('input', showDiff);
-        form.addEventListener('change', showDiff);
+        // Server nhận số kg đếm thực của lô; tăng/giảm quy về số đó ở đây.
+        const targetKg = (kieu, kg) => Math.round((kieu === 'tang' ? lot.onHand + Number(kg) : kieu === 'giam' ? lot.onHand - Number(kg) : Number(kg)) * 1000) / 1000;
+        form.addEventListener('input', () => {
+            const n = form.elements.so_kg.value, d = Math.round((targetKg(form.elements.kieu.value, n) - lot.onHand) * 1000) / 1000;
+            $('[data-diff]', form).textContent = n === '' ? '' : `Chênh lệch: ${d > 0 ? '+' : ''}${BO.num(d)} kg.`;
+        });
     }
 
     const thresholdUrl = (id) => `/api/quan-tri/ton-kho/san-pham/${encodeURIComponent(id)}/nguong`;
@@ -163,9 +133,5 @@
         saved('Đã bỏ ngưỡng cảnh báo.');
     }
 
-    if (!BO.owner) {
-        BO.actions.innerHTML = BO.button('waste', 'Ghi hao hụt', '', 'primary');
-        BO.on(BO.actions, { waste });
-    }
-    BO.on(BO.app, { dispose, adjust, threshold, clearThreshold });
+    BO.on(BO.app, { adjust, threshold, clearThreshold });
 })();

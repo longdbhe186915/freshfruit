@@ -94,6 +94,60 @@ class RewardPointServiceTest {
     }
 
     @Test
+    void tichDiemApDungHeSoHangTruocKhiLamTron() {
+        when(orders.find(7)).thenReturn(java.util.Optional.of(Map.of("id", 7L, "user_id", 3L)));
+        when(orders.netPaidTotal(7)).thenReturn(new BigDecimal("1000000"));
+        when(soDiem.daCoChoDon(7, "earn")).thenReturn(false);
+        when(soDiem.diemXetHang(3)).thenReturn(500L);
+
+        assertEquals(120, service.tichDiemChoDon(7));
+
+        InOrder order = inOrder(soDiem);
+        order.verify(soDiem).khoaNguoiDungChoGhi(3);
+        order.verify(soDiem).daCoChoDon(7, "earn");
+        order.verify(soDiem).diemXetHang(3);
+        order.verify(soDiem).ghi(3, 7L, "earn", 120);
+    }
+
+    @Test
+    void lamTronDiemXuongSauKhiNhanHeSo() {
+        when(orders.find(7)).thenReturn(java.util.Optional.of(Map.of("id", 7L, "user_id", 3L)));
+        when(orders.netPaidTotal(7)).thenReturn(new BigDecimal("19999"));
+        when(soDiem.daCoChoDon(7, "earn")).thenReturn(false);
+        when(soDiem.diemXetHang(3)).thenReturn(500L);
+
+        assertEquals(2, service.tichDiemChoDon(7));
+
+        verify(soDiem).ghi(3, 7L, "earn", 2);
+    }
+
+    @Test
+    void tomTatHienThiHangTheoTongDiemEarnTronDoi() {
+        when(soDiem.tongHop(3)).thenReturn(Map.of("da_tich", 2000, "da_dung", 0));
+        when(soDiem.soDu(3)).thenReturn(2100);
+        when(soDiem.diemXetHang(3)).thenReturn(2000L);
+
+        var summary = service.tomTat(3);
+
+        assertEquals(2000L, summary.get("diemXetHang"));
+        assertEquals(Map.of("ma", "diamond", "ten", "Kim Cương", "heSo", new BigDecimal("2.0")),
+                summary.get("hangThanhVien"));
+    }
+
+    @Test
+    void hangThanhVienDungNguongDangCauHinh() {
+        when(soDiem.diemXetHang(3)).thenReturn(0L, 499L, 500L, 999L, 1000L, 1999L, 2000L);
+
+        assertEquals("member", service.hangThanhVien(3));
+        assertEquals("member", service.hangThanhVien(3));
+        assertEquals("silver", service.hangThanhVien(3));
+        assertEquals("silver", service.hangThanhVien(3));
+        assertEquals("gold", service.hangThanhVien(3));
+        assertEquals("gold", service.hangThanhVien(3));
+        assertEquals("diamond", service.hangThanhVien(3));
+    }
+
+    @Test
     void tichDiemHaiLanChiCongMotLan() {
         when(orders.find(7)).thenReturn(java.util.Optional.of(Map.of("id", 7L, "user_id", 3L)));
         when(soDiem.daCoChoDon(7, "earn")).thenReturn(true);

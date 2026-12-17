@@ -84,6 +84,29 @@ public class PaymentService {
     }
 
     /**
+     * Khách đang trả online bấm "Đổi phương thức" rồi chọn COD ở trang thanh toán: đơn của mình, online, còn chờ trả,
+     * còn hạn và tổng không quá trần COD thì đổi sang COD, đóng link VNPay đang mở, đơn vào hàng chờ cửa hàng xác nhận.
+     * Giữ nguyên hàng đã giữ, voucher và điểm. Khóa đơn trước, nên VNPay báo "đã trả" cùng lúc thì một bên phải chờ:
+     * đơn đã trả xong thì không đổi được nữa (409).
+     */
+    public void doiSangCod(long orderId, String email) {
+        long userId = user(email);
+        var don = giaoDich.khoaDon(orderId).filter(d -> userId == ((Number) d.get("user_id")).longValue())
+                .orElseThrow(() -> ApiException.notFound("Không có đơn này."));
+        if (!"online".equals(don.get("phuong_thuc")) || !"pending_payment".equals(don.get("trang_thai"))) {
+            throw ApiException.conflict(null, "Đơn không còn chờ thanh toán.");
+        }
+        LocalDateTime han = ngay(don.get("han"));
+        if (han == null || !TimeUtil.utc(clock).isBefore(han)) throw ApiException.conflict(null, OrderRepository.LY_DO_QUA_HAN);
+        if (((BigDecimal) don.get("tong_tien")).compareTo(OrderService.COD_TOI_DA) > 0) {
+            throw ApiException.invalid("phuong_thuc", OrderService.LOI_COD_VUOT);
+        }
+        giaoDich.dongGiaoDichMo(orderId);
+        if (orders.doiSangCod(orderId) == 0) throw ApiException.conflict(null, "Đơn không còn chờ thanh toán.");
+        donHang.baoDaThanhToan(orderId, userId); // cùng thông báo như đơn vừa vào hàng chờ xác nhận
+    }
+
+    /**
      * URL sang VNPay (đã ký) cho giao dịch của chính khách, còn chờ trả và còn hạn.
      * Hạn trên VNPay (vnp_ExpireDate) bằng hạn thanh toán của đơn.
      */

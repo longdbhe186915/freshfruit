@@ -8,10 +8,11 @@ Status: Draft | Author: TanPTH | Reviewer: Tấn (`inventory`), Ngọc (`deliver
 
 ## 2. Acceptance Criteria
 
-- WHEN mở hàng đợi xuất THE SYSTEM SHALL liệt kê đơn `confirmed`, ngày giao sớm xếp trước.
+- WHEN mở màn xử lý giao hàng THE SYSTEM SHALL gộp hàng đợi `confirmed` chờ xuất và vận đơn trên cùng màn, có các nhóm chờ xuất, chờ bàn giao, đang giao, hoàn kho và hoàn tất. Mọi danh sách xếp theo thời điểm đặt đơn mới nhất (`orders.created_at DESC`, trùng thời điểm thì `orders.id DESC`).
+- WHEN mở `/staff/xuat-kho` cũ THE SYSTEM SHALL chuyển về `/staff/giao-hang`, giữ `?don=` để mở phiếu nhặt của đơn nếu còn chờ xuất. Xuất kho vẫn cần xác nhận riêng trước khi tạo vận đơn; sau đó phân công và bàn giao trên cùng màn.
 - WHEN mở phiếu nhặt của đơn THE SYSTEM SHALL trả các dòng theo lô và SKU với số lượng đang giữ cho đơn.
 - WHEN kho xác nhận xuất đơn đã duyệt, dùng lô và số lượng đang giữ trong DB THE SYSTEM SHALL chuyển đơn `confirmed → picking → shipped_out`, ghi phiếu `issue` (số lượng âm, trừ cả tồn lẫn phần giữ) và tạo vận đơn `created` với mã `VD-yyMMdd-XXXXXX`, trong một transaction.
-- IF thiếu mã quét cho một lô hoặc mã không khớp `lots.qr_code` THEN THE SYSTEM SHALL không đổi gì và báo lô sai (HTTP 400, `field` = `ma_qr`).
+- WHEN kho xác nhận xuất THE SYSTEM SHALL dùng phiếu nhặt và hàng giữ trên server, không yêu cầu nhập hoặc quét mã QR.
 - IF đơn không còn ở `confirmed` hoặc không còn hàng giữ THEN THE SYSTEM SHALL trả HTTP 409.
 - WHEN kho phân công vận đơn `created` hoặc `assigned` cho người có vai `delivery_staff` đang hoạt động THE SYSTEM SHALL ghi nhân viên, chuyển `assigned`. IF vận đơn đã giao đi THEN trả 409.
 - WHEN nhân viên giao bắt đầu giao vận đơn `assigned` hoặc `failed` của chính mình THE SYSTEM SHALL chuyển `in_transit`, mở một lần giao mới, và nếu đơn đang `shipped_out` thì chuyển `delivering`.
@@ -27,7 +28,7 @@ Ghi ở `docs/api/CRMS-API.md`: `/api/quan-tri/hang-doi-xuat`, `/api/quan-tri/do
 
 ## 4. Dữ liệu
 
-- Ghi: `orders` (trạng thái, trạng thái thanh toán), `stock_documents` (`issue`), `stock_document_lines`, `shipments`, `delivery_attempts`. Đọc: `lots.qr_code`, `v_order_totals`.
+- Ghi: `orders` (trạng thái, trạng thái thanh toán), `stock_documents` (`issue`), `stock_document_lines`, `shipments`, `delivery_attempts`. Đọc: lô, SKU, hàng đang giữ và `v_order_totals`.
 - Trigger DB: `ORDER_NOT_READY` (chỉ tạo vận đơn khi đơn đã xuất kho), chuyển trạng thái vận đơn hợp lệ, bằng chứng giao hàng. Không đổi schema.
 
 ## 5. Gọi sang người khác

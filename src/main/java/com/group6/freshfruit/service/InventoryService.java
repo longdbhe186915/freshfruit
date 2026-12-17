@@ -110,6 +110,7 @@ public class InventoryService {
         long userId = people.userId(email).orElseThrow(() -> ApiException.invalid(null, "Không xác định được người dùng."));
         var lot = kho.lot(form.lo_id()).orElseThrow(() -> ApiException.invalid("lo_id", "Không có lô này."));
         String reason = form.ly_do() == null || form.ly_do().isBlank() ? null : form.ly_do().trim();
+        if ("dieu_chinh".equals(form.loai()) && form.sku_id() == null) return adjustLot(form, lot, reason, userId);
         String type;
         Long variantId = null;
         int quantity = 0;
@@ -152,6 +153,101 @@ public class InventoryService {
         kho.insertLine(docId, lot.id(), variantId, quantity, kg, cost);
         return Map.of("id", docId, "ma", docNo);
     }
+
+    /**
+     * Điều chỉnh theo kg của cả lô: khoi_luong_kg là số kg đếm thực (gồm cả gói đã đóng). Gói chỉ là cách ghi sổ nên người dùng không phải nghĩ tới.
+     * Thiếu thì trừ kg thô bằng phiếu hao hụt, chưa đủ thì hủy gói rảnh (không động tới gói đang giữ cho đơn); gói hủy dư kg thì cộng lại kg thô.
+     * Dư thì cộng vào kg thô. Kiểm xong mới ghi, nên lỗi không để lại phiếu dở.
+     */
+    private Map<String, Object> adjustLot(StockSlipRequest form, LoKho lot, String reason, long userId) {
+        if (form.khoi_luong_kg() == null || form.khoi_luong_kg().signum() < 0) bad("khoi_luong_kg");
+        reason = required(reason);
+        BigDecimal cost = costPerKg(lot);
+        BigDecimal raw = kho.rawKg(lot.id());
+        record Pack(long variantId, BigDecimal kgPer, long onHand, long free, BienTheKho variant) {}
+        var packs = new java.util.ArrayList<Pack>();
+        BigDecimal total = raw;
+        for (long variantId : kho.packedVariants(lot.id())) {
+            var variant = kho.variant(variantId).orElseThrow();
+            long onHand = kho.onHand(lot.id(), variantId);
+            packs.add(new Pack(variantId, variant.kgPerUnit(), onHand, onHand - kho.reserved(lot.id(), variantId), variant));
+            total = total.add(variant.kgPerUnit().multiply(BigDecimal.valueOf(onHand)));
+        }
+        BigDecimal diff = form.khoi_luong_kg().subtract(total);
+        if (diff.signum() == 0) throw ApiException.invalid("khoi_luong_kg", "Số đếm trùng tồn hệ thống, không cần điều chỉnh.");
+        BigDecimal loss = BigDecimal.ZERO, back = BigDecimal.ZERO;
+        var dispose = new LinkedHashMap<Pack, Integer>();
+        if (diff.signum() > 0) back = diff;
+        else {
+            BigDecimal need = diff.negate();
+            loss = need.min(raw);
+            BigDecimal rest = need.subtract(loss);
+            for (var p : packs) {
+                if (rest.signum() <= 0) break;
+                if (p.free() <= 0) continue;
+                int n = (int) Math.min(p.free(), rest.divide(p.kgPer(), 0, RoundingMode.CEILING).longValue());
+                dispose.put(p, n);
+                rest = rest.subtract(p.kgPer().multiply(BigDecimal.valueOf(n)));
+            }
+            if (rest.signum() > 0) throw ApiException.invalid("khoi_luong_kg", "Số đếm thấp hơn phần hàng đang giữ cho đơn, không điều chỉnh được.");
+            back = rest.negate();
+        }
+        Map<String, Object> first = null;
+        if (loss.signum() > 0) first = slip(lot, "loss", reason, userId, null, 0, loss.negate(), cost);
+        if (!dispose.isEmpty()) {
+            long docId = kho.insertDoc(people.shopId(), DocumentCode.tao("PK"), "disposal", reason, userId);
+            for (var e : dispose.entrySet()) kho.insertLine(docId, lot.id(), e.getKey().variantId(), -e.getValue(), BigDecimal.ZERO, perUnit(lot, e.getKey().variant()));
+        }
+        if (back.signum() > 0) {
+            var made = slip(lot, "adjustment", reason, userId, null, 0, back, cost);
+            if (first == null) first = made;
+        }
+        return first != null ? first : Map.of();
+    }
+
+    private Map<String, Object> slip(LoKho lot, String type, String reason, long userId, Long variantId, int quantity, BigDecimal kg, BigDecimal cost) {
+        String docNo = DocumentCode.tao("PK");
+        long docId = kho.insertDoc(people.shopId(), docNo, type, reason, userId);
+        kho.insertLine(docId, lot.id(), variantId, quantity, kg, cost);
+        return Map.of("id", docId, "ma", docNo);
+    }
+
+    /**
+     * Tự hủy hàng của mọi lô đã quá hạn dùng: phiếu hủy cho gói đã đóng chưa giữ cho đơn, phiếu hao hụt cho kg thô.
+     * Người lập là chủ shop đầu tiên đang hoạt động, lý do ghi rõ là tự động. Lô chưa có giá nhập thì bỏ qua (không có giá vốn để ghi sổ).
+     * Phần đã giữ cho đơn còn chờ xử lý được hủy ở lượt chạy sau khi đơn nhả hàng.
+     * Trả {so_lo, so_phieu, lo_thieu_gia}.
+     */
+    public Map<String, Object> disposeExpired() {
+        long shopId = people.shopId();
+        long owner = people.ownerId().orElseThrow(() -> ApiException.notFound("Không có chủ shop đang hoạt động để lập phiếu."));
+        int lots = 0, slips = 0, noCost = 0;
+        for (long lotId : kho.expiredLotsWithStock()) {
+            var lot = kho.lot(lotId).orElseThrow();
+            if (lot.costPerKg() == null) { noCost++; continue; }
+            int made = 0;
+            for (long variantId : kho.packedVariants(lotId)) {
+                long free = kho.onHand(lotId, variantId) - kho.reserved(lotId, variantId);
+                if (free <= 0) continue;
+                String docNo = DocumentCode.tao("PK");
+                long docId = kho.insertDoc(shopId, docNo, "disposal", AUTO_REASON, owner);
+                kho.insertLine(docId, lotId, variantId, (int) -free, BigDecimal.ZERO, perUnit(lot, kho.variant(variantId).orElseThrow()));
+                made++;
+            }
+            BigDecimal raw = kho.rawKg(lotId);
+            if (raw.signum() > 0) {
+                String docNo = DocumentCode.tao("PK");
+                long docId = kho.insertDoc(shopId, docNo, "loss", AUTO_REASON, owner);
+                kho.insertLine(docId, lotId, null, 0, raw.negate(), lot.costPerKg());
+                made++;
+            }
+            if (made > 0) lots++;
+            slips += made;
+        }
+        return Map.of("so_lo", lots, "so_phieu", slips, "lo_thieu_gia", noCost);
+    }
+
+    private static final String AUTO_REASON = "Tự động: lô đã quá hạn sử dụng.";
 
     public record DongNhanHoan(long loId,long skuId,int dat,BigDecimal giaVon) {}
 

@@ -66,10 +66,9 @@ Database **không** kiểm soát việc chuyển trạng thái và phân quyền
 
 `order_status_history` do trigger tự ghi. **Code không tự insert.** Muốn lưu người đổi và lý do thì đặt `status_changed_by`, `status_reason` trong cùng câu UPDATE đơn.
 
-### 3.4 Khiếu nại và đánh giá
+### 3.4 Khiếu nại
 - Khiếu nại: chủ đơn, trong `complaint_window_hours` (24h) kể từ `delivered`; tạo `complaints` (`submitted`) + `complaint_items` + `complaint_events` cùng transaction. `damaged`/`spoiled` bắt buộc có ảnh.
 - `submitted` → `reviewing` ⇄ `awaiting_customer` → `compensating` → `resolved`, hoặc `rejected`/`withdrawn`. Đã đóng thì không mở lại.
-- Đánh giá: đơn `completed`, đúng chủ đơn, chỉ dòng SKU (không phải dòng combo), 1–5 sao. Phản hồi của shop là dòng `reviews` có `parent_review_id`.
 
 ## 4. Sổ kho (quan trọng nhất)
 
@@ -888,7 +887,7 @@ Dong thoi gian xu ly khieu nai, khong sua
 - CHECK: `((photos is null) or (json_type(photos) = 'ARRAY'))`
 
 ### reviews
-Danh gia san pham cua khach
+Đối tượng legacy trong schema dùng chung. Tính năng đánh giá đã gỡ khỏi ứng dụng ngày 16/12/2026; không còn route, giao diện hay importer sử dụng bảng này. Giữ mô tả dưới đây để phản ánh đúng schema hiện có, không thực hiện xóa bảng/dữ liệu.
 
 - `id bigint unsigned`
 - `order_item_id bigint unsigned?` → order_items.id — NULL = dong tra loi (phan hoi)
@@ -972,6 +971,13 @@ Thong bao gui toi nguoi dung
 | points_earn_per_amount | 10000 | VND/diem |
 | points_redeem_value | 1000 | VND/diem |
 | points_max_pct_per_order | 20 | % |
+| points_tier_member_multiplier | 1.0 | he so |
+| points_tier_silver_min_points | 500 | diem |
+| points_tier_silver_multiplier | 1.2 | he so |
+| points_tier_gold_min_points | 1000 | diem |
+| points_tier_gold_multiplier | 1.5 | he so |
+| points_tier_diamond_min_points | 2000 | diem |
+| points_tier_diamond_multiplier | 2.0 | he so |
 | otp_ttl_minutes | 5 | phut |
 | otp_max_attempts | 5 | lan |
 | password_min_length | 8 | ky tu |

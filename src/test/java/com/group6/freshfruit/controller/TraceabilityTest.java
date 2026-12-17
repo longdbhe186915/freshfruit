@@ -66,12 +66,12 @@ class TraceabilityTest {
     @Test
     void khachQuetMa() throws Exception {
         LocalDate day = LocalDate.of(2026, 12, 10);
-        when(trace.find("abc")).thenReturn(Optional.of(Map.of("variety_name", "Dưa lưới", "seed_source", new com.group6.freshfruit.dto.FarmRequest.NguonGiong("Vườn A", "Đà Lạt", "LG-01", day), "handed", day,
+        when(trace.find("abc")).thenReturn(Optional.of(Map.of("variety_name", "Dưa lưới", "seed_source", Map.of("lot_code", "LG-01"), "handed", day,
                 "harvested_on", day, "expires_on", day.plusDays(5),
                 "journal", List.of(Map.of("day", day, "stage", "Nuôi quả", "activities", "Tưới nước")))));
         mvc.perform(get("/truy-xuat/abc")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Tưới nước")))
-                .andExpect(content().string(containsString("LG-01")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("LG-01"))))
                 .andExpect(content().string(containsString("Dưa lưới")));
         mvc.perform(get("/truy-xuat/hidden")).andExpect(status().isNotFound());
         verify(trace, never()).deliveries(anyString(), anyString());

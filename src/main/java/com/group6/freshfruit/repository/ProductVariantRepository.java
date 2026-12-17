@@ -38,7 +38,7 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
                              JOIN weight_units wu ON wu.id = v.weight_unit_id
                              LEFT JOIN v_stock_by_lot_variant s ON s.lot_id = lt.id AND s.variant_id = v.id
                              WHERE lt.product_id = v.product_id
-                               AND lt.status_code = 'passed'
+                               AND lt.status_code = 'passed' AND lt.sales_paused = 0
                                AND lt.expires_on >= DATE(UTC_TIMESTAMP() + INTERVAL 7 HOUR)), 0) AS available
             FROM product_variants v
             WHERE v.id IN (:ids)""", nativeQuery = true)
@@ -53,7 +53,7 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
 
     long countByProduct_IdAndStatusCode(Long productId, String statusCode);
 
-    /** Biến thể đã vào phiếu kho hoặc đơn hàng thì không được đổi quy cách. */
+    /** Biến thể đã vào phiếu kho hoặc đơn hàng thì không được đổi số lượng và đơn vị. */
     @Query(value = """
             SELECT (SELECT COUNT(*) FROM stock_document_lines WHERE variant_id = :id)
                  + (SELECT COUNT(*) FROM order_items WHERE variant_id = :id)""", nativeQuery = true)
@@ -80,7 +80,7 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
             JOIN lots lt ON lt.product_id = p.id
             LEFT JOIN v_stock_by_lot_variant s ON s.lot_id = lt.id AND s.variant_id = v.id
             WHERE v.id IN :ids AND p.status_code = 'on_sale' AND v.status_code = 'on_sale'
-              AND lt.status_code = 'passed' AND lt.expires_on >= :today
+              AND lt.status_code = 'passed' AND lt.sales_paused = 0 AND lt.expires_on >= :today
             ORDER BY lt.expires_on, lt.id, v.id
             """, nativeQuery = true)
     List<SellableLot> sellableLots(@Param("ids") List<Long> ids, @Param("today") LocalDate today);

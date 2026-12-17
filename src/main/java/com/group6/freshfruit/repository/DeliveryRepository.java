@@ -19,6 +19,7 @@ public class DeliveryRepository {
             SELECT s.id, s.tracking_no AS ma_van_don, s.status_code AS trang_thai, o.id AS don_id, o.order_no AS ma_don,
                    o.ship_to_name AS nguoi_nhan, o.ship_to_phone AS sdt, o.ship_to_line AS dia_chi, z.name AS ten_vung,
                    o.delivery_date AS ngay_giao, o.payment_method_code AS phuong_thuc, o.payment_status_code AS thanh_toan,
+                   DATE_FORMAT(o.created_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS ngay_dat,
                    t.total AS tong_tien, s.delivery_staff_id AS nhan_vien_id, u.full_name AS nhan_vien,
                    DATE_FORMAT(s.assigned_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS phan_cong_luc,
                    DATE_FORMAT(s.handed_over_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS ban_giao_luc,
@@ -53,13 +54,17 @@ public class DeliveryRepository {
 
     // ---------- Xuất kho ----------
 
-    /** Đơn đã duyệt chờ kho, giao sớm xếp trước. */
+    /** Đơn đã duyệt chờ kho, đơn mới đặt xếp trước. */
     public List<Map<String, Object>> exportQueue() {
         return jdbc.sql("""
                 SELECT o.id AS don_id, o.order_no AS ma_don, u.full_name AS khach, o.delivery_date AS ngay_giao,
+                       DATE_FORMAT(o.created_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS ngay_dat,
+                       o.ship_to_name AS nguoi_nhan,o.ship_to_phone AS sdt,o.ship_to_line AS dia_chi,
+                       z.name AS ten_vung,o.payment_method_code AS phuong_thuc,t.total AS tong_tien,
                        (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS so_dong
                 FROM orders o LEFT JOIN users u ON u.id = o.user_id
-                WHERE o.status_code = 'confirmed' ORDER BY o.delivery_date, o.id""").query().listOfRows();
+                LEFT JOIN delivery_zones z ON z.id=o.zone_id JOIN v_order_totals t ON t.order_id=o.id
+                WHERE o.status_code = 'confirmed' ORDER BY o.created_at DESC,o.id DESC""").query().listOfRows();
     }
 
     /** Dòng cần nhặt: phần đang giữ của đơn theo lô và SKU. */
@@ -87,7 +92,7 @@ public class DeliveryRepository {
     }
 
     public List<Map<String, Object>> shipments(String status, Long staffId) {
-        return jdbc.sql(SHIPMENT + " WHERE (? IS NULL OR s.status_code = ?) AND (? IS NULL OR s.delivery_staff_id = ?) ORDER BY o.delivery_date, s.id")
+        return jdbc.sql(SHIPMENT + " WHERE (? IS NULL OR s.status_code = ?) AND (? IS NULL OR s.delivery_staff_id = ?) ORDER BY o.created_at DESC,o.id DESC,s.id DESC")
                 .params(status, status, staffId, staffId).query().listOfRows();
     }
 

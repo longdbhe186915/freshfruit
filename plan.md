@@ -1,5 +1,11 @@
 # plan.md — Việc đang làm
 
+## Sửa lỗi voucher: lịch phát và đơn hủy (17/12/2026, Khánh)
+- [x] Voucher `scheduled` đã tới giờ bắt đầu: khách thấy, lưu và dùng được (VoucherRepository.congKhai, apDungDuoc). Không thêm job, không sửa schema.
+- [x] Lượt đã dùng và tổng giảm chỉ đếm đơn có cờ `counts_voucher_usage` (giống view `v_voucher_usage`): đơn hủy, bị từ chối, giao thất bại trả lại lượt.
+- [x] Test DB `VoucherRepositoryDbTest` (tự hoàn tác) cho cả hai lỗi, đã xác nhận fail khi bỏ phần sửa. `mvn verify`: 509 test, 13 lỗi ở 5 lớp (StockCostReconciliationDbTest, HoanTienGiaLapDbTest, RefundFlowTest, RevenueReportDbTest, StorefrontProductDbTest) có sẵn trên develop do dữ liệu/cấu hình DB máy Khánh, không liên quan voucher.
+- [ ] Chạy `/ponytail-review branch` trước khi mở PR.
+
 ## Thông báo khách hàng và chọn nhanh khuyến mãi trên Hieu (17/12/2026, Hiếu)
 - [x] Đưa chuông và số chưa đọc sang trái Tài khoản. Thu gọn danh sách và chi tiết trên giao diện khách, giữ thao tác đọc và các liên kết liên quan.
 - [x] Thêm chọn tất cả biến thể đủ điều kiện hoặc chỉ các biến thể đang hiện. Giữ giảm riêng và lọc lại khi đổi giờ.

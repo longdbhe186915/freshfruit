@@ -22,7 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
  * LƯU Ý KHI SỬA:
  * - Thứ tự kiểm: còn hiệu lực → đúng người nhận → còn lượt → đơn tối thiểu. Mỗi lỗi trả 400/409 kèm field
  *   để giao diện chỉ đúng ô nhập.
- * - Lượt đã dùng đếm từ `orders.voucher_id`; "còn lượt" là điều kiện cuối cùng vì nó đọc bảng đơn.
+ * - Lượt đã dùng đếm từ `orders.voucher_id`, chỉ đơn có cờ `counts_voucher_usage` (đơn hủy không tính);
+ *   "còn lượt" là điều kiện cuối cùng vì nó đọc bảng đơn.
  * - Giảm theo % dùng `discount_value` là phần trăm, chặn trần `max_discount`; giảm cố định không vượt tiền hàng.
  * - Voucher riêng chỉ dùng được bởi đúng người nhận, kể cả khi người khác biết mã.
  */

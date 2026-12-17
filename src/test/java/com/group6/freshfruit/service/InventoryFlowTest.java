@@ -13,6 +13,7 @@ import com.group6.freshfruit.dto.StockSlipRequest;
 import com.group6.freshfruit.dto.PurchaseReceiptRequest;
 import com.group6.freshfruit.dto.ProductRequest;
 import com.group6.freshfruit.dto.AddSupplierRequest;
+import com.group6.freshfruit.dto.SupplierProductsRequest;
 import com.group6.freshfruit.dto.UpdateSupplierRequest;
 import com.group6.freshfruit.util.DocumentCode;
 import java.math.BigDecimal;
@@ -78,6 +79,7 @@ class InventoryFlowTest {
         Long sku = variants.create(product, BigDecimal.ONE, "kg", null, null);
 
         var today = DocumentCode.homNay();
+        suppliers.setProducts(supplier, new SupplierProductsRequest(List.of(product)));
         Long receipt = (long) receipts.create(new PurchaseReceiptRequest(supplier,
                 List.of(new PurchaseReceiptLineRequest(product, kg("10"), kg("20000"), today.minusDays(1), today.plusDays(5)))), STAFF);
         var line = ((List<Map<String, Object>>) receipts.get(receipt).get("dong")).get(0);
@@ -132,24 +134,26 @@ class InventoryFlowTest {
         assertNull(receipts.saveContractLink(receipt, ""));
         assertNull(receipts.get(receipt).get("hop_dong_url"));
         Long other = suppliers.create(new AddSupplierRequest("Kh " + suffix, "09" + (long) (Math.random() * 1e8), "x"));
+        Long product2 = products.save(null, new ProductRequest("SP2 " + suffix, "", category, null, List.of()));
+        suppliers.setProducts(other, new SupplierProductsRequest(List.of(product2)));
         assertThrows(ApiException.class, () -> receipts.create(new PurchaseReceiptRequest(other,
-                List.of(new PurchaseReceiptLineRequest(product, kg("1"), kg("1000"), today.minusDays(1), today.plusDays(5))), null, today.minusDays(1)), STAFF), "hạn giao ở quá khứ");
+                List.of(new PurchaseReceiptLineRequest(product2, kg("1"), kg("1000"), today.minusDays(1), today.plusDays(5))), null, today.minusDays(1)), STAFF), "hạn giao ở quá khứ");
         Long linked = (long) receipts.create(new PurchaseReceiptRequest(other,
-                List.of(new PurchaseReceiptLineRequest(product, kg("1"), kg("1000"), today.minusDays(1), today.plusDays(5))),
+                List.of(new PurchaseReceiptLineRequest(product2, kg("1"), kg("1000"), today.minusDays(1), today.plusDays(5))),
                 "https://drive.google.com/x", today.plusDays(3)), STAFF);
         assertEquals("https://drive.google.com/x", receipts.get(linked).get("hop_dong_url"));
         assertEquals(today.plusDays(3).toString(), receipts.get(linked).get("han_giao"));
 
         // Ngày giao phải trước hạn kết thúc của phiếu.
         assertThrows(ApiException.class, () -> receipts.create(new PurchaseReceiptRequest(other,
-                List.of(new PurchaseReceiptLineRequest(product, kg("1"), kg("1000"), null, today.plusDays(5))), null, today.plusDays(5)), STAFF), "ngày giao trùng hạn kết thúc");
+                List.of(new PurchaseReceiptLineRequest(product2, kg("1"), kg("1000"), null, today.plusDays(5))), null, today.plusDays(5)), STAFF), "ngày giao trùng hạn kết thúc");
 
         // Bỏ trống ngày thu hoạch thì lấy ngày lập phiếu, nên hạn kết thúc phải sau hôm nay.
         Long noHarvest = (long) receipts.create(new PurchaseReceiptRequest(other,
-                List.of(new PurchaseReceiptLineRequest(product, kg("1"), kg("1000"), null, today.plusDays(5)))), STAFF);
+                List.of(new PurchaseReceiptLineRequest(product2, kg("1"), kg("1000"), null, today.plusDays(5)))), STAFF);
         assertEquals(today.toString(), ((List<Map<String, Object>>) receipts.get(noHarvest).get("dong")).get(0).get("ngay_thu_hoach"));
         assertThrows(ApiException.class, () -> receipts.create(new PurchaseReceiptRequest(other,
-                List.of(new PurchaseReceiptLineRequest(product, kg("1"), kg("1000"), null, today))), STAFF), "hạn kết thúc phải sau ngày lập phiếu");
+                List.of(new PurchaseReceiptLineRequest(product2, kg("1"), kg("1000"), null, today))), STAFF), "hạn kết thúc phải sau ngày lập phiếu");
 
         // Nhân viên nhập hạn sử dụng riêng lúc kiểm (không phải hạn kết thúc giao hàng): bắt buộc khi có kg đạt, lô lấy hạn này.
         long noHarvestLine = ((Number) ((List<Map<String, Object>>) receipts.get(noHarvest).get("dong")).get(0).get("id")).longValue();

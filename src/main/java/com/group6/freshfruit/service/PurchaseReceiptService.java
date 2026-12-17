@@ -6,6 +6,7 @@ import com.group6.freshfruit.dto.LineCheckRequest;
 import com.group6.freshfruit.dto.PurchaseReceiptRequest;
 import com.group6.freshfruit.repository.InventoryRepository;
 import com.group6.freshfruit.repository.PurchaseReceiptRepository;
+import com.group6.freshfruit.repository.SupplierProductRepository;
 import com.group6.freshfruit.util.DocumentCode;
 import com.group6.freshfruit.util.DriveLink;
 import java.util.LinkedHashMap;
@@ -28,11 +29,13 @@ public class PurchaseReceiptService {
     private final PurchaseReceiptRepository receipts;
     private final InventoryRepository kho;
     private final UserRepository people;
+    private final SupplierProductRepository supplierProducts;
 
     private final NotificationService notifications;
 
     PurchaseReceiptService(PurchaseReceiptRepository receipts, InventoryRepository kho, UserRepository people,
-            NotificationService notifications) {
+            NotificationService notifications, SupplierProductRepository supplierProducts) {
+        this.supplierProducts = supplierProducts;
         this.notifications = notifications;
         this.people = people;
         this.receipts = receipts;
@@ -72,6 +75,9 @@ public class PurchaseReceiptService {
             var line = form.dong().get(i);
             String at = "dong[" + i + "].";
             if (!receipts.productExists(line.san_pham_id())) throw ApiException.invalid(at + "san_pham_id", "Sản phẩm không tồn tại.");
+            if (!supplierProducts.belongs(line.san_pham_id(), form.ncc_id())) {
+                throw ApiException.invalid(at + "san_pham_id", "Sản phẩm chưa gắn với nhà cung cấp này. Gắn ở trang Nhà cung cấp trước khi nhập.");
+            }
             var harvested = harvestDate(line, today);
             if (harvested.isAfter(today)) throw ApiException.invalid(at + "ngay_thu_hoach", "Ngày thu hoạch không được ở tương lai.");
             if (!line.han_dung().isAfter(harvested)) throw ApiException.invalid(at + "han_dung", "Hạn sử dụng phải sau ngày lập phiếu.");

@@ -27,41 +27,6 @@ class FarmController {
         return service.page(LISTS.get(list), trang, kichThuoc, tuKhoa);
     }
 
-    @GetMapping("/giong-cay/loai-cay")
-    Object types(@RequestParam(defaultValue="1") int trang, @RequestParam(defaultValue="20") int kichThuoc,
-                 @RequestParam(defaultValue="") String tuKhoa) {
-        return service.page(DanhSach.LOAI_CAY, trang, kichThuoc, tuKhoa);
-    }
-
-    @PutMapping("/giong-cay/loai-cay/{id}")
-    Object editType(@PathVariable long id, @Valid @RequestBody PlantType type) {
-        service.updatePlantType(id, type);
-        return Map.of("data", Map.of("id", id));
-    }
-
-    @PatchMapping("/giong-cay/loai-cay/{id}/trang-thai")
-    Object typeStatus(@PathVariable long id, @Valid @RequestBody TrangThaiGiong form) {
-        service.setPlantTypeActive(id, form.is_active());
-        return Map.of("data", Map.of("id", id));
-    }
-
-    @DeleteMapping("/giong-cay/loai-cay/{id}")
-    Object deleteType(@PathVariable long id) {
-        service.deletePlantType(id);
-        return Map.of("data", Map.of("id", id));
-    }
-
-    @DeleteMapping("/giong-cay/{id}")
-    Object deleteVariety(@PathVariable long id) {
-        service.deleteVariety(id);
-        return Map.of("data", Map.of("id", id));
-    }
-
-    @PostMapping("/giong-cay/loai-cay")
-    Object addType(@Valid @RequestBody PlantType type) {
-        return Map.of("data", Map.of("id", service.createPlantType(type)));
-    }
-
     @PostMapping("/nha-kinh")
     Object createGreenhouse(@Valid @RequestBody NhaKinh form) {
         return Map.of("data", Map.of("id", service.createGreenhouse(form)));
@@ -77,11 +42,6 @@ class FarmController {
     Object greenhouseStatus(@PathVariable long id, @Valid @RequestBody TrangThaiNhaKinh form) {
         service.setGreenhouseStatus(id, form.status_code());
         return Map.of("data", Map.of("id", id));
-    }
-
-    @PostMapping("/giong-cay")
-    Object createVariety(@Valid @RequestBody GiongCay form) {
-        return Map.of("data", Map.of("id", service.createVariety(form)));
     }
 
     @PutMapping("/giong-cay/{id}")

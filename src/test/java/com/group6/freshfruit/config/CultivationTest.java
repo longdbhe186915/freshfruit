@@ -25,7 +25,9 @@ class CultivationTest {
 
     @Test
     @WithMockUser(roles = "SHOP_OWNER")
-    void shopCannotCreateType() throws Exception {
+    void shopCannotSetFarmCost() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/quan-tri/lo/1").with(csrf()))
+                .andExpect(status().isForbidden());
         mvc.perform(post("/api/quan-tri/giong-cay/loai-cay").with(csrf())).andExpect(status().isForbidden());
     }
 

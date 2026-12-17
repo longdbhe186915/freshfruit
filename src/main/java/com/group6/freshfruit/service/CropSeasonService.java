@@ -34,7 +34,7 @@ public class CropSeasonService {
             + "EXISTS(SELECT 1 FROM crop_cycles other WHERE other.greenhouse_id=c.greenhouse_id AND other.id<>c.id "
             + "AND other.status_code='planned' AND other.start_date<=c.expected_harvest_date AND other.expected_harvest_date>=c.start_date) AS overlaps_plan, "
             + "EXISTS(SELECT 1 FROM farm_records r0 WHERE r0.crop_cycle_id=c.id AND r0.record_type_code='condition' AND r0.note LIKE '[Mất mùa] %') AS lost, "
-            + "g.name AS greenhouse_name, v.name AS variety_name, v.product_id, pr.name AS product_name, cs.id AS active_stage_id, cs.harvest_id AS care_harvest_id, " + FarmRepository.STAGE_NAME + " AS active_stage_name, p.name AS procedure_name, p.standards_note, "
+            + "g.name AS greenhouse_name, v.name AS variety_name, v.harvest_type, v.product_id, pr.name AS product_name, cs.id AS active_stage_id, cs.harvest_id AS care_harvest_id, " + FarmRepository.STAGE_NAME + " AS active_stage_name, p.name AS procedure_name, p.standards_note, "
             + "r.stage_id, CASE WHEN r.stage_id IS NULL AND r.cycle_stage_id IS NULL THEN r.note END AS diary_text, CAST(DATE(r.recorded_at + INTERVAL 7 HOUR) AS CHAR) AS last_record ";
     // Cùng điều kiện cho danh sách, chi tiết và lần ghi nhật ký đầu tiên. Không ghi DB khi đọc.
     static final String CURRENT_STAGE = """
@@ -233,11 +233,11 @@ public class CropSeasonService {
         }
         var greenhouse = requireFree(f.greenhouse_id());
         var matches = farm.rows("SELECT v.density FROM plant_varieties v "
-                + "JOIN cultivation_procedures p ON p.plant_type_id = v.plant_type_id "
+                + "JOIN cultivation_procedures p ON ((p.id=v.default_procedure_id AND p.procedure_type='initial') OR (v.harvest_type='multiple' AND p.id=v.aftercare_procedure_id AND p.procedure_type='aftercare')) "
                 + "JOIN products pr ON pr.id=v.product_id AND pr.shop_id=? "
-                + "WHERE v.id = ? AND p.id = ? AND v.is_active = 1 AND p.status_code = 'active' FOR UPDATE",
+                + "WHERE v.id = ? AND p.id = ? AND v.is_active = 1 AND v.harvest_type IS NOT NULL AND p.status_code = 'active' FOR UPDATE",
                 products.shopId(), f.variety_id(), f.procedure_id());
-        if (matches.isEmpty()) throw ApiException.invalid("procedure_id", "Kiểm tra sản phẩm liên kết, giống và quy trình cùng loại cây.");
+        if (matches.isEmpty()) throw ApiException.invalid("procedure_id", "Chọn quy trình đã gắn với giống đã đủ thông tin.");
         if (matches.getFirst().get("density") == null) {
             throw ApiException.invalid("variety_id", "Hãy bổ sung mật độ cây trong phần Giống cây.");
         }

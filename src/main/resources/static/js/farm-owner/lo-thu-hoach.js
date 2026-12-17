@@ -1,8 +1,11 @@
 'use strict';
 (() => {
-    CT.listPage({ path: 'lo-thu-hoach', cols: CT.lotCols,
+    CT.listPage({ path: 'lo-thu-hoach', cols: [...CT.lotCols,['Giá xuất/kg',x=>x.gia_nhap_kg==null?'Chưa chốt':BO.num(x.gia_nhap_kg)+' đ']],
         acts: (x, reload) => {
             const actions = [['Chi tiết', () => CT.lotDetail(x)]];
+            if (x.gia_nhap_kg == null) actions.push(['Chốt giá xuất', () => BO.form('Giá xuất · '+x.lot_code,
+                BO.input('gia_nhap_kg','Đồng/kg',{type:'number',attrs:'required min="1" step="0.01"',hint:'Chỉ chốt một lần. Kho sẽ dùng giá này làm giá nhập.'}),
+                data=>CT.act('lo/'+x.id,{gia_nhap_kg:data.gia_nhap_kg},reload,'PATCH'),{ok:'Chốt giá'})]);
             const route = 'lo/' + x.id + '/qr';
             const visible = !!Number(x.is_public_trace);
             const eligible = (!x.expires_on || x.expires_on >= BO.today()) && Number(x.accepted_kg) > 0 && ['passed', 'depleted'].includes(x.status_code);

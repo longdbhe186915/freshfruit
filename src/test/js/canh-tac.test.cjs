@@ -25,37 +25,13 @@ async function open(page, form, catalog, search = '') {
     return async data => { await save(data); return sent; };
 }
 
-test('Tab Loại cây tạo loại qua API của farm', async () => {
-    const save = await open('giong-cay', {}, {}, 'tab=loai');
-    const sent = await save({name:'Cam',shelf_life_days:'8'});
-    assert.equal(sent.url,'/api/quan-tri/giong-cay/loai-cay');
-    assert.equal(sent.data.shelf_life_days,8);
-});
-
-test('Giống chỉ gửi mô tả và thông số lập kế hoạch, bỏ nguồn giống', async () => {
-    const fields = { name:{value:'Cam'}, plant_type_id: { value: '2' }, product_id: {value: '1'}, procedure_id: {} };
-    const save = await open('giong-cay', { elements: fields, querySelector: () => ({}) }, {});
-    const result = await save({ name: 'Cam', plant_type_id:'2', product_id: '1', traits: 'Mô tả riêng', supplier: 'A', color: 'Vàng' });
-    assert.equal('product_id' in result.data,false);
-    assert.equal(result.data.name,'Cam');
-    assert.equal(result.data.plant_type_id,'2');
-    assert.equal(result.data.traits, 'Mô tả riêng');
-    assert.equal('seed_source' in result.data, false);
-    assert.equal('color' in result.data, false);
-});
-
-test('Đổi loại cây lọc lại quy trình của giống', async () => {
-    const fields = { name:{value:''}, plant_type_id:{value:'3',selectedOptions:[{textContent:'Xoài'}]}, procedure_id:{} };
-    await open('giong-cay', { elements:fields }, {
-        'quy-trinh-canh-tac': [3,4].map(id=>({id,name:'QT'+id,status_code:'active',plant_type_id:id}))
-    });
-    assert.equal(fields.procedure_id.innerHTML,'QT3');
-    assert.equal(fields.name.value,'Xoài');
-    fields.name.value='Tên riêng';
-    fields.plant_type_id.value='4';
-    fields.plant_type_id.onchange();
-    assert.equal(fields.name.value,'Tên riêng');
-    assert.equal(fields.procedure_id.innerHTML,'QT4');
+test('Giống sinh từ sản phẩm và chờ Farm Owner bổ sung, không có nút tạo hay xóa', () => {
+    const source=fs.readFileSync(path.join(__dirname,'../../main/resources/static/js/farm-owner/giong-cay.js'),'utf8');
+    let config;
+    vm.runInNewContext(source,{CT:{text(){},listPage(c){config=c;}}});
+    assert.equal(config.add,undefined);
+    assert.deepEqual(Array.from(config.acts({id:5}),a=>a[0]),['Bổ sung']);
+    assert.deepEqual(Array.from(config.acts({id:5,is_active:1,in_use:1,harvest_type:'single'}),a=>a[0]),['Chi tiết và sửa']);
 });
 
 test('Lọc quy trình, gợi ý lịch, gửi một yêu cầu gồm hai kế hoạch độc lập', async () => {
@@ -66,10 +42,10 @@ test('Lọc quy trình, gợi ý lịch, gửi một yêu cầu gồm hai kế h
         querySelector: () => ({}), addEventListener() {} };
     const save = await open('mua-vu', form, {
         'nha-kinh': selected.map(h => ({ id: h.value, status_code: 'active' })),
-        'giong-cay': [{ id: 7, plant_type_id: 1, is_active: true, density: '1.5', expected_growth_days: 40, seed_source: { supplier: 'Vườn A', origin: 'Đà Lạt', lot_code: 'L11' } }],
-        'quy-trinh-canh-tac': [1, 2].map(id => ({ id, plant_type_id: id, status_code: 'active', name: 'QT' + id, version: 1 }))
+        'giong-cay': [{ id: 7, procedure_id:1, harvest_type:"multiple", aftercare_procedure_id:2, is_active: true, density: '1.5', expected_growth_days: 40, seed_source: { supplier: 'Vườn A', origin: 'Đà Lạt', lot_code: 'L11' } }],
+        'quy-trinh-canh-tac': [1, 2].map(id => ({ id, procedure_type: id===1?'initial':'aftercare', status_code: 'active', name: 'QT' + id, version: 1 }))
     });
-    assert.equal(fields.procedure_id.innerHTML, 'QT1');
+    assert.equal(fields.procedure_id.innerHTML, 'Trồng mới · QT1,Cây đang khai thác · QT2');
     assert.equal(fields.expected_harvest_date.value, '2027-01-10');
     fields.expected_harvest_date.value = '2027-01-12';
     fields.start_date.onchange();
@@ -88,7 +64,7 @@ test('Lọc quy trình, gợi ý lịch, gửi một yêu cầu gồm hai kế h
 function lotActions(actor, lot, BO) {
     let actions;
     const source = file => fs.readFileSync(path.join(__dirname, '../../main/resources/static/js', file + '.js'), 'utf8');
-    const CT = { listPage: config => { actions = config.acts; }, get: async () => lot, api: s => s };
+    const CT = { lotCols:[], listPage: config => { actions = config.acts; }, get: async () => lot, api: s => s };
     const qr = actor === 'farm-owner' ? source('shared/qrcode') + '\n' + source('shared/tem-qr') : '';
     vm.runInNewContext(qr + '\n' + source(actor + '/lo-thu-hoach'), {
         BO, CT, toast() {}, URL, esc: String, location: { origin: 'https://freshfruit.example', hostname: 'freshfruit.example' }
@@ -234,7 +210,7 @@ test('Theo kỳ chỉ tính đúng hành động, tách kỳ trước, kỳ hi�
 });
 
 test('Lô đã giao một phần không có nút bàn giao lần hai', () => {
-    const lot = { id: 3, status_code: 'pending_qc', quantity_kg: 20, handed_kg: 10, pending_count: 1 };
+    const lot = { id: 3, status_code: 'pending_qc', quantity_kg: 20, gia_nhap_kg: 30000, handed_kg: 10, pending_count: 1 };
     assert.equal(lotActions('field-staff', lot, {})['Bàn giao'], undefined);
     assert.ok(lotActions('field-staff', { ...lot, handed_kg: 0, pending_count: 0 }, {})['Bàn giao']);
 });
@@ -308,44 +284,13 @@ test('Chỉ nhân viên thấy nút chuyển giai đoạn và ghi nhật ký đ�
     assert.doesNotMatch(care,/Ghi riêng|Dự kiến undefined/);
 });
 
-test('Tên giống bắt đầu bằng đúng tên loại, không ghép liền từ khác', async () => {
-    const fields = { name:{value:'Cam'}, plant_type_id:{value:'2'}, procedure_id:{} };
-    const save = await open('giong-cay',{elements:fields},{'/api/quan-tri/loai-cay':[{id:2,ten:'Cam'}]});
-    for (const name of ['Chanh', 'Camellia']) await assert.rejects(save({plant_type_id:'2',name}),/bắt đầu/);
-    assert.equal((await save({plant_type_id:'2', name:'CAM sành'})).data.name,'CAM sành');
-});
-
-test('Nút xóa và ngừng bám theo liên kết giống, loại và lịch sử mùa vụ', () => {
-    const source = fs.readFileSync(path.join(__dirname,'../../main/resources/static/js/farm-owner/giong-cay.js'),'utf8');
-    function labels(tab, row) {
-        let config;
-        const BO={params:()=>new URLSearchParams({tab}),app:{insertAdjacentHTML(){}}};
-        vm.runInNewContext(source,{BO,CT:{text(){},listPage(c){config=c;}}});
-        return config.acts(row,()=>{}).map(a=>a[0]);
-    }
-    assert.ok(labels('giong',{procedure_id:5,used:'0'}).includes('Xem quy trình'));
-    assert.ok(!labels('giong',{procedure_id:5,used:1,in_use:0}).includes('Xem quy trình'));
-    assert.ok(labels('loai',{is_active:1}).includes('Xóa'));
-    const linked=labels('loai',{varieties:1,is_active:1,active_varieties:0});
-    assert.ok(linked.includes('Ngừng') && !linked.includes('Xóa'));
-    assert.ok(!labels('loai',{varieties:1,is_active:1,active_varieties:1}).includes('Ngừng'));
-    const draft={type_active:1,is_active:1,unused_draft:1};
-    assert.ok(labels('giong',draft).includes('Xóa'));
-    const busy=labels('giong',{...draft,used:1,in_use:1});
-    assert.ok(!busy.includes('Xóa') && !busy.includes('Ngừng'));
-    assert.ok(!labels('giong',{...draft,unused_draft:0}).includes('Xóa'));
-});
-
-test('Chi tiết giống giải thích điều kiện xóa theo lịch sử và sản phẩm', () => {
-    const source = fs.readFileSync(path.join(__dirname,'../../main/resources/static/js/farm-owner/giong-cay.js'),'utf8');
-    let config, html;
-    const BO={params:()=>new URLSearchParams(),app:{insertAdjacentHTML(){}},modal:(_,body)=>{html=body;}};
-    vm.runInNewContext(source,{BO,esc:String,CT:{text(){},listPage(c){config=c;}}});
-    for (const [row, message] of [[{used:1,in_use:1},/đang có kế hoạch/],[{used:1},/đã từng lập vụ/],
-        [{unused_draft:0},/bản nháp nguyên gốc/],[{unused_draft:1,product_id:3},/cũng sẽ bị xóa/]]) {
-        config.acts(row,()=>{}).find(a=>a[0]==='Chi tiết')[1]();
-        assert.match(html,message);
-    }
+test('Chốt giá trước khi bàn giao lô', () => {
+    const lot={id:7,quantity_kg:5,handed_kg:0,status_code:'pending_qc',gia_nhap_kg:null};
+    assert.ok(lotActions('farm-owner',lot,{today:()=> '2026-12-18'})['Chốt giá xuất']);
+    assert.ok(!lotActions('field-staff',lot,{})['Bàn giao']);
+    lot.gia_nhap_kg=30000;
+    assert.ok(lotActions('field-staff',lot,{})['Bàn giao']);
+    assert.ok(!lotActions('farm-owner',lot,{today:()=> '2026-12-18'})['Chốt giá xuất']);
 });
 
 test('Chỉ Field Staff xác nhận sự cố, Farm Owner đưa hướng xử lý', () => {
@@ -363,25 +308,16 @@ test('Chỉ Field Staff xác nhận sự cố, Farm Owner đưa hướng xử l�
     assert.deepEqual(Object.keys(actions('field-staff','resolved')),['Lịch sử']);
 });
 
-test('Tên loại mở danh sách giống đã lọc, chỉ loại đang dùng cho thêm giống', () => {
-    let config;
-    const BO={params:()=>new URLSearchParams('tab=loai'),app:{insertAdjacentHTML(){}}};
-    const source=fs.readFileSync(path.join(__dirname,'../../main/resources/static/js/farm-owner/giong-cay.js'),'utf8');
-    vm.runInNewContext(source,{BO,esc:String,CT:{text(){},listPage(c){config=c;}}});
-    assert.match(config.cols[1][1]({name:'Cam ngọt'}),/tab=giong&f2=Cam%20ng/);
-    for(const active of [0,1]) assert.equal(config.acts({is_active:active}).some(a=>a[0]==='Thêm giống'),!!active);
-});
-
-test('Ghi thu hoạch tự tính hạn, chỉ hỏi lần cuối khi thu nhiều đợt', () => {
+test('Field Staff nhập ngày hết hạn và không được quyết định đợt cuối', () => {
     const source=fs.readFileSync(path.join(__dirname,'../../main/resources/static/js/field-staff/de-xuat.js'),'utf8');
     let config;
     const CT={text(){},date(){},open:(...args)=>args,listPage(c){ config=c; }};
     vm.runInNewContext(source,{CT,BO:{today:()=> '2026-12-17'}});
     for (const note of ['Thu một lần','Thu nhiều lần','Nội dung đề xuất cũ']) {
-        const [,fields,,opts]=config.acts({id:1,decision_code:'approved',shelf_life_days:7,note})[0][1]();
-        assert.equal(fields.some(x=>x[0]==='expires_on'),false);
-        assert.equal(fields.some(x=>x[0]==='final_harvest'),note!=='Thu một lần');
-        assert.equal(opts.shelfDays,7);
+        const [,fields,,opts]=config.acts({id:1,decision_code:'approved',final_harvest:1,note})[0][1]();
+        assert.equal(fields.some(x=>x[0]==='expires_on'),true);
+        assert.equal(fields.some(x=>x[0]==='final_harvest'),false);
+        assert.equal(opts.shelfDays,undefined);
     }
 });
 

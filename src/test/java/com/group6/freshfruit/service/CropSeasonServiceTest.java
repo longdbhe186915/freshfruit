@@ -129,9 +129,9 @@ class CropSeasonServiceTest {
         var farm = mock(FarmRepository.class);
         var products = mock(ProductRepository.class);
         var service = new HarvestService(farm, products, null, null);
-        when(farm.rows(startsWith("SELECT c.id"), eq(2L), eq(0L))).thenReturn(List.of(Map.of("id", 5L)));
+        when(farm.rows(startsWith("SELECT c.id"), eq(2L), eq(0L))).thenReturn(List.of(Map.of("id", 5L,"harvest_type","single")));
         when(farm.rows(startsWith("SELECT id FROM farm_records"), eq(5L))).thenReturn(List.of(Map.of("id", 9L)));
-        var error = assertThrows(ApiException.class, () -> service.decide(2, new QuyetDinh("approved", null), "user"));
+        var error = assertThrows(ApiException.class, () -> service.decide(2, new QuyetDinh("approved", null,true), "user"));
         assertTrue(error.getMessage().contains("sự cố"));
         verify(farm, never()).update(anyString(), any(Object[].class));
     }

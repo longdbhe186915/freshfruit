@@ -32,3 +32,10 @@ FarmLogService kiểm tra log cùng vụ và giai đoạn trong transaction, ch�
 CropSeasonService trả active_stage_id cho bước đầu tiên chưa hoàn thành khi vụ đã duyệt và đến ngày của bước theo giờ Việt Nam. FarmLogService khóa vụ, kiểm tra lịch và lưu trạng thái cùng nhật ký đầu tiên, kể cả ghi hàng loạt. POST giai đoạn chỉ nhận complete. Kiểm thử trước ngày, đúng ngày, ghi sai bước, hoàn thành rồi chờ bước kế tiếp. Merge develop và push ThaiTQ sau kiểm thử.
 
 - [x] Tự mở giai đoạn theo ngày, ghi nhật ký riêng hoặc hàng loạt. Đã tích hợp develop f42763f, giữ giao diện kho mới và QR. 34 test Java theo nhóm và 149 test JavaScript đạt.
+
+### Nhà vườn và chu kỳ chăm sóc
+- Danh mục Nhà vườn được tạo khi khởi động nếu đã có shop. Sản phẩm thuộc danh mục tạo giống chờ bổ sung trong cùng giao dịch. Giữ loại mặc định nội bộ. Không xóa sản phẩm từ farm.
+- GET giong-cay và PUT giong-cay/{id} dùng density, expected_growth_days, harvest_type (single/multiple), procedure_id và aftercare_procedure_id. Excel điền sẵn sản phẩm thiếu dữ liệu, xác thực theo ID trong giao dịch. Quy trình có procedure_type initial/aftercare. Giữ lịch sử cũ.
+- Mùa vụ chọn quy trình ban đầu hoặc chăm sóc đã liên kết. Đề xuất tự lấy hình thức thu, Farm Owner quyết định final_harvest khi duyệt. Staff ghi expires_on. Đợt tiếp mở lại các bước chăm sóc theo lịch. Đợt cuối trả nhà kính.
+- PATCH /api/quan-tri/lo/{id} với gia_nhap_kg dành cho Farm Owner, chốt một lần trước bàn giao. Giữ giá lô đã ghi. Kiểm tra quyền, giá, vòng lặp, Excel và QR.
+- [x] 18/12 áp dụng UpdateGarden --add-fields và --stage-rules. Dữ liệu cũ giữ nguyên, một danh mục Nhà vườn. Đã kiểm tra Excel, giai đoạn lặp, quyền chốt giá, hạn lô và QR. 47 kiểm thử Java theo nhóm và 21 kiểm thử JS farm/QR đạt. Hai kiểm thử voucher ở ho-so.test.js thiếu con_luot_cua_toi, ngoài phạm vi.

@@ -73,6 +73,7 @@ public class SecurityConfig {
                 // API quản lý danh mục: Staff chỉ đọc, ghi là việc của Shop Owner.
                 // Canh tác (module Farm Owner / Field Staff). Đứng trước các luật chung /api/quan-tri/**.
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/loai-cay").hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF", "FARM_OWNER")
+                .requestMatchers(HttpMethod.PATCH, "/api/quan-tri/lo/*").hasRole("FARM_OWNER")
                 .requestMatchers("/api/quan-tri/excel-canh-tac/**", "/api/quan-tri/nha-kinh/**", "/api/quan-tri/giong-cay/**", "/api/quan-tri/quy-trinh-canh-tac/**", "/api/quan-tri/lo/*/qr").hasRole("FARM_OWNER")
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/mua-vu/**", "/api/quan-tri/su-co/**", "/api/quan-tri/de-xuat-thu-hoach/**").hasAnyRole("FARM_OWNER", "FIELD_STAFF")
                 .requestMatchers(HttpMethod.POST, "/api/quan-tri/mua-vu/*/giai-doan/*", "/api/quan-tri/mua-vu/nhat-ky-nhieu", "/api/quan-tri/mua-vu/*/nhat-ky", "/api/quan-tri/mua-vu/*/tinh-trang", "/api/quan-tri/mua-vu/*/su-co", "/api/quan-tri/mua-vu/*/de-xuat-thu-hoach", "/api/quan-tri/mua-vu/*/thu-hoach", "/api/quan-tri/lo/*/ban-giao",

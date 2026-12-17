@@ -48,6 +48,9 @@ public class CategoryService {
     /** Chỉ cần sửa entity: hết giao dịch, JPA tự ghi xuống DB. */
     public void update(Long id, UpdateCategoryRequest form) {
         var category = categories.findById(id).orElseThrow(() -> ApiException.notFound("Không có danh mục này."));
+        if (com.group6.freshfruit.util.DefaultFruitTypes.GARDEN.equals(category.getName())
+                && ((form.ten()!=null && !category.getName().equals(form.ten().trim())) || Boolean.FALSE.equals(form.hien_thi())))
+            throw ApiException.conflict(null,"Không thể đổi tên hoặc ẩn danh mục Nhà vườn.");
         if (form.ten() != null) {
             if (form.ten().isBlank()) throw ApiException.invalid("ten", "Không được để trống.");
             checkName(form.ten().trim(), id);
@@ -61,6 +64,8 @@ public class CategoryService {
     /** Chỉ xóa danh mục chưa có sản phẩm nào (kể cả nháp, đã tắt bán). */
     public void delete(Long id) {
         var category = categories.findById(id).orElseThrow(() -> ApiException.notFound("Không có danh mục này."));
+        if (com.group6.freshfruit.util.DefaultFruitTypes.GARDEN.equals(category.getName()))
+            throw ApiException.conflict(null,"Không thể xóa danh mục Nhà vườn.");
         if (products.countByCategory_Id(id) > 0) throw ApiException.conflict(null, "Danh mục đang có sản phẩm, không xóa được.");
         categories.delete(category);
     }

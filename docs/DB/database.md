@@ -53,7 +53,7 @@ Database **không** kiểm soát việc chuyển trạng thái và phân quyền
 3. `harvest_proposals` → quyết định `approved`/`rejected`.
 4. Trong một transaction: tạo `lots` (`source_code='harvested'`) rồi `harvests` (`lot_id` bắt buộc).
 5. `handovers`: giao (`handed_*`), kho nhận (`received_*`).
-6. Chủ shop nhập `lots.unit_cost_per_kg` (chỉ một lần), sau đó mới đóng gói được.
+6. Farm Owner chốt `lots.unit_cost_per_kg` trước khi bàn giao lô thu hoạch.
 
 ### 3.3 Bán hàng
 1. `carts`/`cart_items`: giỏ có **hoặc** `user_id` **hoặc** `guest_token`.
@@ -439,7 +439,7 @@ Lo hang: don vi theo doi ton kho, gia von va han dung
 - `harvested_on date`
 - `expires_on date`
 - `accepted_kg decimal(12,3)`
-- `unit_cost_per_kg decimal(15,2)?` — NULL = Shop Owner chua nhap gia (lo thu hoach); nhap 1 lan
+- `unit_cost_per_kg decimal(15,2)?` — NULL = Farm Owner chua chot gia (lo thu hoach); nhap 1 lan
 - `status_code varchar(50)` lookup:lot_status
 - `locked_at datetime(3)?` — NULL = chua khoa
 - `qr_code varchar(100)`
@@ -1007,3 +1007,10 @@ Thong bao gui toi nguoi dung
 | review_edit_window_days | 7 | ngay |
 
 Vai trò (`roles.code`): `customer`, `admin`, `shop_owner`, `staff`, `warehouse_staff`, `field_staff`, `delivery_staff`
+
+### Migration Nhà vườn 18/12
+Sau UpdateFarmStages.java, chạy tools/db/UpdateGarden.java với --add-fields rồi --stage-rules. Không cần chạy lại trên DB chung đã cập nhật ngày 18/12. Thông tin này thay thế ràng buộc cũ ở phần trên.
+- plant_varieties.product_id duy nhất, expected_growth_days cho phép trống, harvest_type là single/multiple hoặc NULL khi chờ bổ sung, aftercare_procedure_id tham chiếu cultivation_procedures.
+- cultivation_procedures.procedure_type là initial/aftercare. harvest_proposals.final_harvest do chủ vườn chốt khi duyệt.
+- crop_cycle_stages giữ khóa thứ tự và một bước đang chạy. Khóa uq_round_step theo mùa vụ, bước mẫu và đợt thu (0 khi chưa có đợt). ck_stage_source cho phép liên kết đồng thời bước và đợt, giữ được dòng chăm sóc cũ chỉ có harvest_id.
+- plant_types dùng nội bộ. Ảnh và mô tả lấy từ sản phẩm liên kết. Lô thu hoạch nhận expires_on từ Field Staff và unit_cost_per_kg từ Farm Owner.

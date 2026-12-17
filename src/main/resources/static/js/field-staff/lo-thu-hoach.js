@@ -40,7 +40,7 @@
         const actions = [['Chi tiết', () => CT.lotDetail(x)]];
         if (!['pending_qc', 'passed'].includes(x.status_code)) return actions;
         const remaining = Math.round((x.quantity_kg - x.handed_kg) * 1000) / 1000;
-        if (remaining > 0 && Number(x.handed_kg) === 0 && x.status_code === 'pending_qc') actions.push(['Bàn giao', () => CT.open('Chỉ bàn giao một lần · ' + x.lot_code,
+        if (x.gia_nhap_kg!=null && remaining > 0 && Number(x.handed_kg) === 0 && x.status_code === 'pending_qc') actions.push(['Bàn giao', () => CT.open('Chỉ bàn giao một lần · ' + x.lot_code,
             [['handed_kg', 'Khối lượng bàn giao (kg)', 'number']],
             'lo/' + x.id + '/ban-giao', { done: reload, values: { handed_kg: remaining } })]);
         if (Number(x.pending_count)) actions.push(['Xác nhận kg đạt', () => receive(x, reload)]);

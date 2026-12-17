@@ -4,16 +4,16 @@
     const guides = ['watering_guide','fertilizing_guide','pest_guide','environment_guide'];
 
     async function edit(reload, row) {
-        const [types, p] = await Promise.all([BO.get('/api/quan-tri/loai-cay'), row ? CT.get(path + '/' + row.id) : {}]);
+        const p = row ? await CT.get(path + '/' + row.id) : {};
         const form = BO.form(row ? 'Sửa quy trình' : 'Tạo quy trình',
             `<div class="stack">
-            ${BO.select('plant_type_id', 'Loại cây', types.filter(t => t.ten !== 'Trái cây tươi' || t.id === p.plant_type_id).map(t => [t.id, t.ten]), p.plant_type_id, { attrs: 'required' })}
+            ${BO.select('procedure_type','Mục đích',[['initial','Canh tác ban đầu'],['aftercare','Chăm sóc sau thu hoạch']],p.procedure_type,{attrs:'required'})}
             ${BO.input('name', 'Tên quy trình', { value: p.name, attrs: 'required maxlength="200"' })}
             ${BO.input('standards_note', 'Tiêu chuẩn áp dụng (nếu có)', { value: p.standards_note, attrs: 'maxlength="1000"' })}
             <div data-stages class="stack"></div>
             <div class="row"><button type="button" class="btn btn-outline" data-add>+ Thêm giai đoạn</button>
             <strong data-total aria-live="polite"></strong></div></div>`, async data => {
-                const payload = { name: data.name, plant_type_id: data.plant_type_id,
+                const payload = { name: data.name, procedure_type: data.procedure_type,
                     standards_note: data.standards_note, stages: Array.from(list.children, read) };
                 const update = !!row;
                 await BO.send(CT.api(update ? path + '/' + row.id : path), payload, update ? 'PUT' : 'POST');
@@ -56,7 +56,7 @@
     }
 
     CT.listPage({ path, add: ['Tạo quy trình', reload => edit(reload).catch(e => toast(e.message, 'error'))],
-        cols: [['Quy trình', CT.text('name')], ['Sử dụng', x => Number(x.cycles) ? x.cycles + ' mùa vụ' : Number(x.used) ? 'Đã gắn giống' : 'Chưa áp dụng'], ['Tiêu chuẩn', CT.text('standards_note')]],
+        cols: [['Quy trình', CT.text('name')], ['Mục đích', x => x.procedure_type==='aftercare'?'Chăm sóc sau thu hoạch':'Canh tác ban đầu'], ['Sử dụng', x => Number(x.cycles) ? x.cycles + ' mùa vụ' : Number(x.used) ? 'Đã gắn giống' : 'Chưa áp dụng'], ['Tiêu chuẩn', CT.text('standards_note')]],
         acts: (x, reload) => [['Chi tiết', () => CT.showProcedure(x.id)], ...(Number(x.used) ? [] : [
             ['Sửa', () => edit(reload, x)],
             ['Xóa', () => BO.confirm('Xóa quy trình', 'Xóa quy trình “' + esc(x.name) + '” và các giai đoạn?', 'Xóa',

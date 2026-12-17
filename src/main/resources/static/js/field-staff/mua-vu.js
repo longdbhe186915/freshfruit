@@ -44,14 +44,17 @@ if (id) {
             BO.app.insertAdjacentHTML('afterbegin', '<p class="small">Chưa đến ngày thu dự kiến. Kiểm tra giai đoạn thực tế trước khi đề xuất.</p>');
         }
     });
-    const quick = [['Ghi nhật ký', CT.diary(id), 'nhat-ky'], ['Báo sự cố', CT.INCIDENT, 'su-co', CT.incidentMap], ['Đề xuất thu hoạch', CT.PROPOSAL, 'de-xuat-thu-hoach']];
+    const quick = [['Ghi nhật ký', CT.diary(id), 'nhat-ky'], ['Báo sự cố', CT.INCIDENT, 'su-co', CT.incidentMap], ['Đề xuất thu hoạch', [], 'de-xuat-thu-hoach']];
     BO.actions.innerHTML = quick.map((q, i) => `<button class="btn btn-outline" type="button" disabled data-q="${i}">${q[0]}</button>`).join(' ');
     BO.actions.onclick = (e) => {
         const q = quick[e.target.closest('[data-q]')?.dataset.q];
         if (q?.[2] === 'nhat-ky') return CT.open('Ghi nhật ký · ' + current.active_stage_name, CT.diary(), 'mua-vu/' + id + '/nhat-ky', { extra: { cycle_stage_id: current.active_stage_id }, done: load });
-        if (q?.[2] === 'de-xuat-thu-hoach' && current?.harvests?.length)
-            return BO.confirm('Đề xuất thu hoạch','Gửi đề xuất cho đợt thu tiếp theo của vụ thu nhiều lần?', 'Gửi đề xuất',
-                () => CT.act('mua-vu/' + id + '/de-xuat-thu-hoach',{note:'Thu nhiều lần'},load));
+        if (q?.[2] === 'de-xuat-thu-hoach') {
+            if (!current?.harvest_type) return toast('Farm Owner cần bổ sung thông tin giống trước khi đề xuất.', 'error');
+            const label = current.harvest_type==='single'?'thu một lần':'thu nhiều lần';
+            return BO.confirm('Đề xuất thu hoạch','Gửi đề xuất cho giống '+label+'?', 'Gửi đề xuất',
+                () => CT.act('mua-vu/' + id + '/de-xuat-thu-hoach',{},load));
+        }
         if (q) CT.open(q[0], q[1], `mua-vu/${id}/${q[2]}`, { done: load, map: q[3] });
     };
     const back = document.createElement('a');

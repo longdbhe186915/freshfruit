@@ -23,7 +23,7 @@ const CT = (() => {
         return urls;
     }
     // Ô nhập [tên, nhãn, kiểu, không bắt buộc]. Kiểu: text|number|date|area|file|[[mã,nhãn]]|hàm trả danh sách.
-    async function open(title, fields, path, { values = {}, method = 'POST', extra = {}, map, done, batch, shelfDays } = {}) {
+    async function open(title, fields, path, { values = {}, method = 'POST', extra = {}, map, done, batch } = {}) {
         try {
             const html = await Promise.all(fields.map(async ([name, label, type = 'text', optional]) => {
                 const value = values[name] ?? '', req = optional ? '' : 'required';
@@ -53,14 +53,11 @@ const CT = (() => {
             if (dialog.elements.harvested_on) {
                 const day = dialog.elements.harvested_on;
                 day.max = BO.today();
-                const hint = document.createElement('small');
-                hint.setAttribute('role','status');
-                day.after(hint);
                 day.onchange = () => {
                     const date = day.valueAsDate;
-                    if (!date || !Number(shelfDays)) { hint.textContent = ''; return; }
-                    date.setUTCDate(date.getUTCDate() + Number(shelfDays));
-                    hint.textContent = 'Hạn dùng ' + BO.date(date.toISOString()) + ' · ' + shelfDays + ' ngày theo loại cây';
+                    if (!date) return;
+                    date.setUTCDate(date.getUTCDate()+1);
+                    dialog.elements.expires_on.min = [BO.today(),date.toISOString().slice(0,10)].sort().pop();
                 };
                 day.onchange();
             }
@@ -72,6 +69,7 @@ const CT = (() => {
         if (x.expires_on && x.expires_on < BO.today()) return ['Hết hạn', 'danger'];
         if (x.status_code === 'locked') return ['Đã khóa', 'danger'];
         if (x.status_code === 'depleted') return ['Hết hàng', ''];
+        if (x.status_code==='pending_qc' && x.gia_nhap_kg==null && !Number(x.handed_kg)) return ['Chờ chốt giá', 'warning'];
         if (Number(x.pending_count)) return ['Chờ nhận kho', 'warning'];
         if (Number(x.accepted_kg)) return ['Đã nhận đạt', 'success'];
         return Number(x.handed_kg) ? ['Loại toàn bộ', 'danger'] : ['Chờ bàn giao', 'info'];
@@ -94,14 +92,10 @@ const CT = (() => {
                 facets: [['Trạng thái', x => x.status_code === 'active' ? Number(x.occupied) ? 'Đang trồng' : 'Còn trống' : STATUS[x.status_code]?.[0]],
                     ['Giống cây', x => x.variety_name]], name: true
             },
-            'giong-cay/loai-cay': {
-                hint: 'Mã hoặc tên loại cây', fields: ['code','name'], name: true,
-                facets: [['Trạng thái', x => Number(x.is_active) ? 'Đang dùng' : 'Đã ngừng']]
-            },
             'giong-cay': {
-                hint: 'Tên giống, mô tả, quy trình', fields: ['name', 'traits', 'procedure_name', 'suitable_conditions'],
-                facets: [['Trạng thái', x => Number(x.is_active) ? 'Đang dùng' : 'Đã ngừng'],
-                    ['Quy trình', x => x.procedure_name || 'Chưa chọn'], ['Loại cây', x => x.type_name]], name: true
+                hint: 'Tên giống, mô tả, quy trình', fields: ['name','product_id','traits','procedure_name','care_name'],
+                facets: [['Trạng thái', x => !x.harvest_type?'Chờ bổ sung':Number(x.is_active) ? 'Đang dùng' : 'Đã ngừng'],
+                    ['Quy trình', x => x.procedure_name || 'Chưa chọn'], ['Hình thức thu', x => x.harvest_type==='multiple'?'Nhiều lần':x.harvest_type==='single'?'Một lần':'Chờ bổ sung']], name: true
             },
             'quy-trinh-canh-tac': {
                 hint: 'Tên quy trình, tiêu chuẩn', fields: ['name', 'standards_note'],
@@ -150,13 +144,10 @@ const CT = (() => {
     }
 
     function excelDialog(path, reload) {
-        const help = path === 'cay-trong' ? 'Mỗi dòng một giống. Lặp lại tên loại cây, nhập hạn dùng ở dòng đầu của loại mới. Nếu chỉ tạo loại mới, điền hai cột đầu. Khi thêm giống, điền đủ tên giống, mật độ, số ngày sinh trưởng và mô tả. Quy trình có thể để trống.'
-            : path === 'loai-cay' ? 'Mỗi dòng gồm tên loại cây và hạn dùng mặc định tính bằng số ngày nguyên dương.'
-            : path === 'quy-trinh-canh-tac' ? 'Điền hai sheet với cùng mã tham chiếu. Đánh số giai đoạn liên tục từ 1.'
+        const help = path === 'quy-trinh-canh-tac' ? 'Điền hai sheet với cùng mã tham chiếu. Đánh số giai đoạn liên tục từ 1.'
             : path === 'mua-vu' ? 'Chọn nhà kính, giống và ngày trồng. Để trống quy trình nếu dùng mặc định của giống.'
-            : path === 'giong-cay' ? 'Nhập tên giống và chọn loại cây. Mỗi giống sẽ tạo một sản phẩm nháp trên shop.' : 'Mã nhà kính sẽ được tạo tự động.';
-        const combined = path === 'cay-trong';
-        const m = BO.modal(combined ? 'Nhập loại cây và giống cây' : 'Nhập từ Excel',
+            : path === 'giong-cay' ? 'Mẫu có sẵn tối đa 300 giống chờ bổ sung. Giữ nguyên mã và tên sản phẩm, chọn hình thức thu, quy trình ban đầu và thêm quy trình chăm sóc nếu thu nhiều lần. Để trống hình thức thu ở dòng chưa muốn nhập.' : 'Mã nhà kính sẽ được tạo tự động.';
+        const m = BO.modal('Nhập từ Excel',
             '<p>' + help + '</p><p>Tệp .xlsx tối đa 2 MB, 300 dòng mỗi sheet. Cột có dấu * là bắt buộc. Không dùng công thức.</p>'
             + '<input class="input" aria-label="Chọn file Excel" type="file" accept=".xlsx"><p role="status"></p>'
             + '<div class="table-wrap" style="max-height:38vh;overflow:auto"></div>',
@@ -182,7 +173,7 @@ const CT = (() => {
             status.textContent = ready ? 'Đang lưu…' : 'Đang kiểm tra…';
             try {
                 const result = (await BO.upload(api('excel-canh-tac/' + path), data)).data;
-                const unit = combined ? ' dòng' : ' bản ghi';
+                const unit = ' bản ghi';
                 if (result.saved) {
                     toast('Đã nhập ' + result.count + unit + '.');
                     m.classList.remove('open');
@@ -281,7 +272,6 @@ const CT = (() => {
                     const value = params.has(key) ? params.get(key) : el.value;
                     params.delete(key);
                     const values = [...new Set(index.map(r => r.values[i]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }));
-                    if (path === 'giong-cay' && key === 'f2' && value && !values.includes(value)) values.push(value);
                     el.innerHTML = BO.options(values.map(v => [v, v]), value, 'Tất cả');
                 });
                 ready = true;
@@ -318,16 +308,16 @@ const CT = (() => {
         BO.on(BO.app, { run: key => { const [id, i] = key.split(':'); return rows[id][i][1](); } });
         body.onclick = e => { if (e.target.closest('[data-retry]')) reload(); };
         reload();
-        if (add) {
-            BO.actions.innerHTML = `<button class="btn btn-primary" type="button">${add[0]}</button>`;
-            const kind = ['giong-cay/loai-cay','giong-cay'].includes(path) ? 'cay-trong' : path;
-            if (document.body?.dataset.page?.startsWith('farm-') && ['nha-kinh','cay-trong','quy-trinh-canh-tac','mua-vu'].includes(kind)) {
+        if (add || path === 'giong-cay') {
+            if (add) BO.actions.innerHTML = `<button class="btn btn-primary" type="button">${add[0]}</button>`;
+            const kind = path;
+            if (document.body?.dataset.page?.startsWith('farm-') && ['nha-kinh','giong-cay','quy-trinh-canh-tac','mua-vu'].includes(kind)) {
                 BO.actions.insertAdjacentHTML('beforeend', ' <a class="btn btn-outline" href="' + api('excel-canh-tac/' + kind)
-                    + '">Tải mẫu Excel</a> <button type="button" class="btn btn-outline" data-excel>' + (kind === 'cay-trong' ? 'Nhập loại và giống' : 'Nhập Excel') + '</button>');
+                    + '">Tải mẫu Excel</a> <button type="button" class="btn btn-outline" data-excel>Nhập Excel</button>');
             }
             BO.actions.onclick = (e) => {
                 if (e.target.closest('[data-excel]')) return excelDialog(kind, reload);
-                if (!e.target.closest('button')) return;
+                if (!add || !e.target.closest('button')) return;
                 if (typeof add[1] === 'function') return add[1](reload);
                 open(add[0], add[1], path, { map: add[2], done: reload });
             };
@@ -540,7 +530,7 @@ const CT = (() => {
         try {
             const lot = await get(`lo-thu-hoach/${x.id}`);
             const rows = [['Mã lô', lot.lot_code], ['Sản phẩm', lot.product_name], ['Mùa vụ', lot.crop_cycle_id && '#' + lot.crop_cycle_id], ['Ngày thu', BO.date(lot.harvested_on)],
-                ['Kg thu hoạch', lot.quantity_kg], ['Kg đạt', lot.accepted_kg], ['Kg loại', Number(lot.pending_count) ? 'Chưa nhận' : BO.kg(Number(lot.handed_kg) - Number(lot.accepted_kg))], ['Trạng thái', lot.status_code], ['Mã QR', lot.qr_code]];
+                ['Hạn dùng', BO.date(lot.expires_on)], ['Kg thu hoạch', lot.quantity_kg], ['Kg đạt', lot.accepted_kg], ['Kg loại', Number(lot.pending_count) ? 'Chưa nhận' : BO.kg(Number(lot.handed_kg) - Number(lot.accepted_kg))], ['Trạng thái', lot.status_code], ['Mã QR', lot.qr_code]];
             BO.modal('Lô ' + esc(lot.lot_code), `<div class="summary-list">${rows.map(([l, v]) => `<div class="summary-row"><span class="muted">${l}</span><span>${esc(v)}</span></div>`).join('')}</div>
                 
                 <ul class="timeline">${(lot.history || []).map((h) => `<li>${BO.date(h.recorded_at)} ${esc(h.note)}</li>`).join('')}</ul>`);
@@ -549,6 +539,5 @@ const CT = (() => {
     const lotCols = [['Mã lô', text('lot_code')], ['Sản phẩm', text('product_name')], ['Ngày thu', date('harvested_on')],
         ['Kg thu hoạch', text('quantity_kg')], ['Kg giao', text('handed_kg')], ['Kg đạt', text('accepted_kg')],
         ['Trạng thái', x => BO.badge(...lotStatus(x))]];
-    const PROPOSAL = [['note', 'Cách thu hoạch', [['Thu một lần','Thu một lần · ví dụ rau, củ'], ['Thu nhiều lần','Thu nhiều lần · ví dụ cây ăn trái lâu năm']]]];
-    return { upload, seasonUrl, filterSpec, filterIndex, filterRows, seasonBadge, checks, parseGuide, closeSeason, staffSeasons, catalog, showProcedure, gallery, api, get, badge, text, date, open, act, listPage, cycleCols, progressCols, seasonDetail, diary, INCIDENT, incidentLocation, incidentHistory, incidentMap, lotCols, lotDetail, PROPOSAL };
+    return { upload, seasonUrl, filterSpec, filterIndex, filterRows, seasonBadge, checks, parseGuide, closeSeason, staffSeasons, catalog, showProcedure, gallery, api, get, badge, text, date, open, act, listPage, cycleCols, progressCols, seasonDetail, diary, INCIDENT, incidentLocation, incidentHistory, incidentMap, lotCols, lotDetail };
 })();

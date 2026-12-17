@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Chi tiết một lô, mở từ màn tồn kho bằng ?id=. GET /lo/{id}; chủ shop PATCH giá nhập; GET /lo/{id}/tem?sku_id= để in tem QR.
+ * Chi tiết một lô, mở từ màn tồn kho bằng ?id=. GET /lo/{id}; chủ shop xem giá nhập; GET /lo/{id}/tem?sku_id= để in tem QR.
  */
 (() => {
     BO.on(BO.app, { stockQr });
@@ -24,11 +24,8 @@
         const load = () => BO.view(BO.app, () => BO.get(url), draw);
 
         function draw(l) {
-            const canPrice = BO.owner && l.nguon === 'thu_hoach';
-            const price = canPrice
-                ? `<form class="mt-16" novalidate>${BO.input('gia_nhap_kg', 'Giá nhập mỗi kg (đ)', { type: 'number', value: l.gia_nhap_kg ?? '', attrs: 'required min="1" step="1"' })}
-                   <button class="btn btn-primary mt-16" type="submit">Lưu giá nhập</button></form>`
-                : BO.owner ? row('Giá nhập mỗi kg (theo phiếu mua)', l.gia_nhap_kg == null ? '' : money(l.gia_nhap_kg)) : '';
+            const price = BO.owner ? row(l.nguon==='thu_hoach'?'Giá nhập/kg từ nhà vườn':'Giá nhập/kg theo phiếu mua',
+                l.gia_nhap_kg == null ? 'Chờ chốt giá' : money(l.gia_nhap_kg)) : '';
             BO.app.innerHTML = `<div class="stack">
                 <div class="card"><div class="card-header">${l.anh_dai_dien ? `<img class="thumb-sm" src="${esc(l.anh_dai_dien)}" alt="${esc(l.ten_san_pham)}">` : ''}<h3>${esc(l.ma_lo)}</h3><span>${status(l)}</span></div><div class="card-body"><div class="summary-list">
                     ${row('Sản phẩm', esc(l.ten_san_pham))}${row('Nguồn', `${source(l)}: ${esc(l.ten_nguon)}`)}
@@ -46,22 +43,6 @@
                         ${l.lich_su_khoa.map((h) => `<tr><td>${BO.date(h.thoi_diem)}</td><td>${esc(h.ly_do)}</td></tr>`).join('')}</tbody></table></div>`
                         : '<div class="empty-state">Lô chưa từng bị khóa.</div>'}</div></div>`;
 
-            const form = $('form', BO.app);
-            if (form) form.onsubmit = async (e) => {
-                e.preventDefault();
-                const save = $('[type="submit"]', form);
-                BO.clearErrors(form);
-                if (save.disabled || !BO.validate(form)) return;
-                save.disabled = true;
-                try {
-                    await BO.send(url, { gia_nhap_kg: Number(form.elements.gia_nhap_kg.value) }, 'PATCH');
-                    toast('Đã lưu giá nhập.');
-                    load();
-                } catch (err) {
-                    BO.serverError(form, err, save);
-                    save.disabled = false;
-                }
-            };
             const pause = $('#pause');
             if (pause) pause.onclick = async () => {
                 pause.disabled = true;

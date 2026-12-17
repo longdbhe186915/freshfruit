@@ -53,7 +53,8 @@
                         </form>
                     </div>
                 </div>
-                <a th:href="@{/gio-hang}" class="header-btn header-cart-btn">Giỏ hàng
+                <a th:href="@{/gio-hang}" class="header-btn header-cart-btn"
+                   th:attr="aria-current=${active == 'cart'} ? 'page' : null">Giỏ hàng
                     <span class="cart-count" data-cart-count hidden>0</span>
                 </a>
                 <button class="header-btn nav-toggle" type="button"

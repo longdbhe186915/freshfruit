@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -79,6 +80,25 @@ class MyOrdersTest {
         assertEquals("PRICE_CHANGED", assertThrows(ApiException.class, () -> checkout.place(stale, EMAIL)).code());
         long id = checkout.place(new PlaceOrderRequest(1L, "cod", "late-order", null, 0, price), EMAIL);
         verify(orders).insertItem(id, 9L, 1, price, price);
+    }
+
+    @Test
+    void donTren5TrieuKhongDatCodDuoc() {
+        var cart = mock(CartRepository.class);
+        var addresses = mock(AddressRepository.class);
+        var points = mock(RewardPointService.class);
+        var checkout = new OrderService(orders, cart, addresses, people, mock(VoucherService.class),
+                points, combos, Clock.systemUTC(), mock(NotificationService.class), complaints, BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
+        var price = new BigDecimal("5000001");
+        when(cart.items(7L)).thenReturn(List.of(Map.of("sku_id", 9L, "so_luong", 1, "gia_hien_tai", price, "con_ban", true)));
+        when(addresses.find(7L, 1L)).thenReturn(Optional.of(Map.of("vung_id", 2L)));
+        when(addresses.zone(2L)).thenReturn(Optional.of(Map.of("phi_ship", BigDecimal.ZERO)));
+        when(points.tinhDiem(7L, price, 0)).thenReturn(new RewardPointService.KetQuaDiem(0, 0, BigDecimal.ZERO, 0, 0));
+
+        var loi = assertThrows(ApiException.class, () -> checkout.place(new PlaceOrderRequest(1L, "cod", "cod-lon"), EMAIL));
+        assertEquals("phuong_thuc", loi.field());
+        assertEquals(OrderService.COD_TOI_DA, checkout.tinhTam(new OrderPreviewRequest(1L, null, 0), EMAIL).codToiDa());
+        verify(orders, never()).insertOrder(anyLong(), any(), anyLong(), any(), anyLong(), any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), any());
     }
 
     @Test

@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 
 /** Gợi ý đổi gói ở trang giỏ: giỏ có 1 gói táo 10 kg 210.000 đ, gói 12 kg đang khuyến mãi 200.000 đ. */
 class CartDoiGoiTest {
@@ -81,6 +82,22 @@ class CartDoiGoiTest {
         giaGoi12("250000");
         var loi = assertThrows(ApiException.class, () -> service.setQuantity(5L, new CartItemRequest(GOI_12, 1), EMAIL, null));
         assertFalse(loi.getMessage().isBlank());
+        verify(cart, never()).remove(anyLong(), anyLong());
+        verify(cart, never()).upsert(anyLong(), anyLong(), anyInt(), any());
+    }
+
+    @Test
+    void doiGoiCongDonVuot99ThiBao409KhongGhi() {
+        var goi12 = new HashMap<String, Object>(bienThe(GOI_12, "12", "200000"));
+        goi12.put("ton_kha_dung", new BigDecimal("500")); // đủ hàng: chỉ còn giới hạn 99 chặn
+        when(cart.bienTheCungSanPham(any())).thenReturn(List.of(bienThe(GOI_10, "10", "210000"), goi12));
+        // Dòng gói 12 kg đã có 60, dòng gói 10 kg có 50: đổi thì dòng 12 kg thành 110 > 99.
+        var cu = new HashMap<String, Object>(Map.of("id", 5L, "sku_id", GOI_10, "so_luong", 50));
+        var moi = new HashMap<String, Object>(Map.of("id", 6L, "sku_id", GOI_12, "so_luong", 60));
+        when(cart.itemsOfCart(1L)).thenReturn(List.of(cu, moi));
+        var loi = assertThrows(ApiException.class, () -> service.setQuantity(5L, new CartItemRequest(GOI_12, 50), EMAIL, null));
+        assertEquals(HttpStatus.CONFLICT, loi.status());
+        assertEquals("Mỗi sản phẩm trong giỏ tối đa 99, hãy giảm số lượng.", loi.getMessage());
         verify(cart, never()).remove(anyLong(), anyLong());
         verify(cart, never()).upsert(anyLong(), anyLong(), anyInt(), any());
     }

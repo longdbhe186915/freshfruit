@@ -157,7 +157,7 @@ public class PaymentService {
         if (duKien == PaymentResult.HanhDong.BO_QUA_DA_XU_LY) {
             return new KetQuaVnpay("02", "Order already confirmed", ma);
         }
-        xuLy(gd, thanhCong, 1, payload(params)); // chữ ký đã đúng (dòng 146)
+        xuLy(gd, thanhCong, 1, payload(params)); // chữ ký đã kiểm ở đầu hàm
         return new KetQuaVnpay("00", "Confirm Success", ma);
     }
 

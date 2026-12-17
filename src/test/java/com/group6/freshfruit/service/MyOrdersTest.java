@@ -96,8 +96,9 @@ class MyOrdersTest {
         var loi = assertThrows(ApiException.class, () -> checkout.place(new PlaceOrderRequest(1L, "cod", "tab-2"), EMAIL));
         assertEquals(HttpStatus.CONFLICT, loi.status());
         assertEquals("Giỏ hàng đang trống.", loi.getMessage());
-        var thuTu = inOrder(cart);
-        thuTu.verify(cart).khoaGio(7L);
+        var thuTu = inOrder(cart, people); // khóa giỏ trước cả câu đọc user (ảnh REPEATABLE READ chụp ở câu đọc đầu tiên)
+        thuTu.verify(cart).khoaGio(EMAIL);
+        thuTu.verify(people).userId(EMAIL);
         thuTu.verify(cart).items(7L);
     }
 

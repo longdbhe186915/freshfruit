@@ -1,5 +1,12 @@
 # plan.md — Việc đang làm
 
+## Sửa các lỗi nghiệp vụ voucher còn lại (17/12/2026, Khánh)
+- [x] Kho voucher hiện ngày hết hạn theo giờ Việt Nam (`kho-voucher.js`), không cắt ngày UTC.
+- [x] Chủ shop xem và sửa được `so_lan_toi_da_moi_khach` (DTO, PATCH, form sửa); `setMaxUsesPerCustomer` ghi đè khi đã có.
+- [x] Lưu lý do cấp voucher bồi thường vào `app_settings` (`voucher_compensation_reason_{id}`), trả `ly_do_boi_thuong` và hiện trên màn chủ shop.
+- [x] Voucher riêng xác định bằng `vouchers.recipient_user_id` (ghi khi tạo); voucher bồi thường cũ chưa có cột này vẫn nhận người nhận từ `customer_vouchers`. Voucher công khai đã có người lưu không còn hiện "Riêng"; voucher công khai số lượng 1 không bị người lưu đầu tiên chiếm. Không sửa voucher riêng sang số lượng khác 1. DB hiện không có voucher riêng cũ cần chuyển dữ liệu.
+- [x] Test: VoucherRepositoryDbTest 8, ShopVoucherServiceTest 21 (thêm 2), JS 114. `mvn verify` 516 test, chỉ còn 13 lỗi có sẵn ở 5 lớp hoàn tiền/báo cáo/tồn kho. Đã ghi `docs/api/CRMS-API.md`.
+
 ## Sửa voucher phía khách: trạng thái theo giờ và lượt mỗi khách (17/12/2026, Khánh)
 - [x] `VoucherRepository.congKhai`, `khoCuaKhach` trả `status_code` tính theo giờ (cùng thứ tự với `ShopVoucherDto.tu`): voucher đặt lịch đã tới giờ hiện là `active`, voucher quá hạn hiện là `ended`.
 - [x] Hai truy vấn trên trả thêm `con_luot_cua_toi` (khách chưa dùng hết `so_lan_toi_da_moi_khach`).

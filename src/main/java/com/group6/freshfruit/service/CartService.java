@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
  * - sauDangNhap() do SecurityConfig (đăng nhập thành công, vai trò khách) gọi; nơi gọi tự xóa cookie (util/GuestCartCookie) khi kết quả
  *   là CHUYEN_HET hoặc GOP_LUON; đi từ nút thanh toán mà có gộp thì mở /gio-hang để khách xem lại.
  * - business.md ghi giỏ không kiểm tồn, code hiện kiểm khi thêm và đổi số lượng (câu hỏi Q1 trong feat-dat-hang).
+ * - Gợi ý đổi gói (DoiQuyCach, thuần, có test): trangThai() gắn `goi_y_doi` vào dòng SKU có gói cùng sản phẩm nặng hơn mà
+ *   tổng tiền không cao hơn. Khách chọn Mua thêm (add() 1 gói), Đổi (setQuantity() với `sku_id` mới, server xét lại) hoặc Từ chối.
  */
 @Service
 @Transactional
@@ -38,6 +41,12 @@ public class CartService {
     private final ComboRepository combos;
     private final UserRepository users;
     private final Clock clock;
+
+    // Ngưỡng và phụ phí lô như OrderService; gán qua field để CartStockTest vẫn dựng bằng constructor cũ.
+    @Value("${freshfruit.ship.nguong-lo-kg:30}")
+    private BigDecimal nguongLoKg = new BigDecimal("30");
+    @Value("${freshfruit.ship.phu-phi-lo:20000}")
+    private BigDecimal phuPhiLo = new BigDecimal("20000");
 
     CartService(CartRepository cart, ComboRepository combos, UserRepository users, Clock clock) {
         this.cart = cart;
@@ -54,12 +63,14 @@ public class CartService {
     public Map<String, Object> trangThai(String email, String guestToken) {
         var out = new LinkedHashMap<String, Object>();
         if (email == null) {
-            out.put("dong", gioTam(guestToken).map(cart::itemsOfCart).orElse(List.of()));
+            var tam = gioTam(guestToken);
+            out.put("dong", tam.map(id -> ganGoiY(cart.itemsOfCart(id), id)).orElse(List.of()));
             out.put("can_hoi_gop", false);
             out.put("so_dong_gio_tam", 0);
             return out;
         }
-        var dong = cart.items(user(email));
+        long userId = user(email);
+        var dong = cart.userCartId(userId).map(id -> ganGoiY(cart.items(userId), id)).orElse(List.of());
         int soDongTam = gioTam(guestToken).map(cart::countLines).orElse(0);
         out.put("dong", dong);
         out.put("can_hoi_gop", soDongTam > 0 && !dong.isEmpty());
@@ -72,6 +83,7 @@ public class CartService {
         var price = cart.sellingPrice(form.sku_id()).orElseThrow(() -> ApiException.conflict("sku_id", "Sản phẩm đã ngừng bán hoặc chưa có giá."));
         long cartId = taoHoacLayGio(email, guestToken);
         int total = cart.quantityOf(cartId, form.sku_id()) + form.so_luong();
+        checkMax(total);
         checkStock(form.sku_id(), total);
         cart.upsert(cartId, form.sku_id(), total, price);
     }
@@ -85,14 +97,21 @@ public class CartService {
         }
         long cartId = taoHoacLayGio(email, guestToken);
         int total = cart.comboQuantityOf(cartId, form.combo_id()) + form.so_luong();
+        checkMax(total);
         cart.upsertCombo(cartId, form.combo_id(), total, combo.gia());
     }
 
     public void setQuantity(long itemId, CartItemRequest form, String email, String guestToken) {
+        checkMax(form.so_luong());
         long cartId = gioDangCo(email, guestToken);
-        var item = cart.itemsOfCart(cartId).stream().filter(i -> ((Number) i.get("id")).longValue() == itemId).findFirst()
+        var dong = cart.itemsOfCart(cartId);
+        var item = dong.stream().filter(i -> ((Number) i.get("id")).longValue() == itemId).findFirst()
                 .orElseThrow(() -> ApiException.notFound("Không có dòng này trong giỏ."));
         Object comboId = item.get("combo_id");
+        if (comboId == null && form.sku_id() != null && form.sku_id() != ((Number) item.get("sku_id")).longValue()) {
+            doiGoi(cartId, dong, item, form.sku_id());
+            return;
+        }
         if (comboId != null) {
             combos.dangBanMot(users.shopId(), ((Number) comboId).longValue())
                     .orElseThrow(() -> ApiException.conflict("combo_id", "Combo đã ngừng bán, hãy xóa khỏi giỏ."));
@@ -112,6 +131,65 @@ public class CartService {
 
     public void acceptNewPrices(String email, String guestToken) {
         cart.refreshPrices(gioDangCo(email, guestToken));
+    }
+
+    // ---------- Gợi ý đổi gói ----------
+
+    /** Gắn `goi_y_doi` {sku_id, so_luong_quy_cach, don_vi, gia, gia_goc, tiet_kiem, them_kg} vào các dòng có gói lợi hơn. Trả lại `dong`. */
+    private List<Map<String, Object>> ganGoiY(List<Map<String, Object>> dong, long cartId) {
+        var bienThe = cart.bienTheCungSanPham(dong.stream().filter(d -> d.get("combo_id") == null).map(d -> so(d.get("sku_id"))).toList());
+        if (bienThe.size() < 2) return dong;
+        var kgGio = ShippingFee.tongKgTuHang(cart.khoiLuongGio(cartId));
+        for (var d : dong) {
+            goiY(d, dong, bienThe, kgGio, null).ifPresent(g -> {
+                var b = g.bienThe();
+                var goiY = new LinkedHashMap<String, Object>(Map.of("sku_id", b.skuId(), "so_luong_quy_cach", b.soLuongQuyCach(),
+                        "don_vi", b.donVi(), "gia", b.gia(), "tiet_kiem", g.tietKiem(), "them_kg", g.themKg()));
+                goiY.put("gia_goc", b.giaGoc());
+                d.put("goi_y_doi", goiY);
+            });
+        }
+        return dong;
+    }
+
+    /** Khách bấm Đổi: xét lại (giá, tồn, phụ phí lô có thể đã đổi) rồi bỏ dòng cũ, cộng số gói vào dòng gói mới. */
+    private void doiGoi(long cartId, List<Map<String, Object>> dong, Map<String, Object> item, long skuMoi) {
+        var g = goiY(item, dong, cart.bienTheCungSanPham(List.of(so(item.get("sku_id")))),
+                ShippingFee.tongKgTuHang(cart.khoiLuongGio(cartId)), skuMoi)
+                .orElseThrow(() -> ApiException.conflict("sku_id", "Ưu đãi đổi gói đã thay đổi, giỏ hàng vừa được cập nhật lại."));
+        int tong = daCo(dong, skuMoi) + ((Number) item.get("so_luong")).intValue();
+        checkMax(tong);
+        cart.remove(cartId, so(item.get("id")));
+        cart.upsert(cartId, skuMoi, tong, g.bienThe().gia());
+    }
+
+    /** Gói nên đổi cho một dòng SKU: `skuMoi` null thì chọn gói lợi nhất, có thì chỉ xét gói đó. */
+    private Optional<DoiQuyCach.GoiY> goiY(Map<String, Object> d, List<Map<String, Object>> dong, List<Map<String, Object>> bienThe,
+            BigDecimal kgGio, Long skuMoi) {
+        if (d.get("combo_id") != null) return Optional.empty();
+        long sku = so(d.get("sku_id"));
+        var hienTai = bienThe.stream().filter(b -> so(b.get("sku_id")) == sku).findFirst();
+        if (hienTai.isEmpty()) return Optional.empty();
+        var cungSanPham = bienThe.stream().filter(b -> b.get("san_pham_id").equals(hienTai.get().get("san_pham_id")))
+                .map(CartService::bienThe).filter(b -> skuMoi == null || b.skuId() == skuMoi).toList();
+        int soLuong = ((Number) d.get("so_luong")).intValue();
+        return DoiQuyCach.chon(bienThe(hienTai.get()), soLuong, cungSanPham, id -> daCo(dong, id), kgGio, nguongLoKg, phuPhiLo);
+    }
+
+    private static DoiQuyCach.BienThe bienThe(Map<String, Object> r) {
+        var quyCach = (BigDecimal) r.get("so_luong_quy_cach");
+        return new DoiQuyCach.BienThe(so(r.get("sku_id")), quyCach.multiply((BigDecimal) r.get("he_so_kg")), quyCach,
+                (String) r.get("don_vi"), (BigDecimal) r.get("gia"), (BigDecimal) r.get("gia_goc"), so(r.get("ton_kha_dung")));
+    }
+
+    /** Số gói của biến thể `sku` đang có trong giỏ. */
+    private static int daCo(List<Map<String, Object>> dong, long sku) {
+        return dong.stream().filter(d -> d.get("combo_id") == null && so(d.get("sku_id")) == sku)
+                .mapToInt(d -> ((Number) d.get("so_luong")).intValue()).sum();
+    }
+
+    private static long so(Object n) {
+        return ((Number) n).longValue();
     }
 
     // ---------- Gộp giỏ ----------
@@ -180,6 +258,13 @@ public class CartService {
     private long gioDangCo(String email, String guestToken) {
         var id = email != null ? cart.userCartId(user(email)) : gioTam(guestToken);
         return id.orElseThrow(() -> ApiException.notFound("Giỏ hàng đang trống."));
+    }
+
+    /** Mỗi dòng giỏ tối đa 99 (như gộp giỏ ở CartMerge). */
+    private static void checkMax(int quantity) {
+        if (quantity > CartMerge.TOI_DA) {
+            throw ApiException.conflict("so_luong", "Mỗi sản phẩm trong giỏ tối đa " + CartMerge.TOI_DA + ", hãy giảm số lượng.");
+        }
     }
 
     private void checkStock(long skuId, int quantity) {

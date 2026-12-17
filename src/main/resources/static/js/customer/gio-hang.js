@@ -9,6 +9,10 @@
  * Bấm "Thanh toán": tải lại giỏ từ DB. Giá đổi so với lúc thêm thì báo khách, nhận giá mới vào giỏ (chap-nhan-gia-moi)
  *   và ở lại trang giỏ; món ngừng bán hay vượt tồn thì draw() báo và khóa nút; còn lại mới mở /thanh-toan.
  * Chưa đăng nhập: cùng các API trên, server dùng giỏ tạm theo cookie ff_guest.
+ * Gợi ý gói lớn hơn: dòng có `goi_y_doi` (gói cùng sản phẩm nặng hơn mà tổng tiền không cao hơn, server tính cả phụ phí lô)
+ *   thì hỏi khách. "Mua thêm" -> POST /api/gio-hang/dong {sku_id: gói mới, so_luong: 1}, giữ dòng cũ;
+ *   "Đổi" -> PATCH /api/gio-hang/dong/{id} {sku_id: gói mới, so_luong}, server xét lại rồi thay dòng cũ bằng gói mới;
+ *   "Từ chối" giữ nguyên giỏ, ẩn câu hỏi của dòng đó tới hết phiên (sessionStorage ff_bo_goi_y).
  * Hỏi gộp: GET trả {dong, can_hoi_gop, so_dong_gio_tam}; can_hoi_gop thì mở #mergeModal,
  *   chọn -> POST /api/gio-hang/gop {lua_chon: 'gop' | 'bo'} rồi tải lại giỏ. Bấm "Để sau": lần sau mở giỏ hỏi lại.
  */
@@ -36,6 +40,22 @@
     const thumb = (l) => DH.thumb(l, 'cart-thumb');
     const priceOf = (l) => Number(l.gia_hien_tai ?? l.gia_luc_them);
     const doiGia = (l) => l.con_ban && Number(l.gia_hien_tai) !== Number(l.gia_luc_them);
+    const boGoiY = () => JSON.parse(sessionStorage.getItem('ff_bo_goi_y') || '[]');
+    const khoaGoiY = (l) => `${l.id}:${l.goi_y_doi.sku_id}`;
+
+    // Hỏi khách khi có gói cùng loại nặng hơn mà không đắt hơn: Mua thêm, Đổi hoặc Từ chối (đã từ chối thì thôi).
+    function goiY(l) {
+        const g = l.goi_y_doi;
+        if (!g || boGoiY().includes(khoaGoiY(l))) return '';
+        const goi = `${num(g.so_luong_quy_cach)} ${esc(g.don_vi)}`;
+        const gia = g.gia_goc != null ? `đang giảm còn ${money(g.gia)}` : `chỉ ${money(g.gia)}`;
+        return `<div class="cart-swap" role="note">
+                    <span>Có sản phẩm cùng loại gói ${goi} ${gia}. Quý khách có muốn mua thêm hay đổi sang gói ${goi} không?</span>
+                    <button class="btn btn-outline btn-sm" type="button" data-swap-add="${l.id}">Mua thêm</button>
+                    <button class="btn btn-primary btn-sm" type="button" data-swap="${l.id}">Đổi</button>
+                    <button class="btn btn-ghost btn-sm" type="button" data-swap-skip="${l.id}">Từ chối</button>
+                </div>`;
+    }
 
     // Mỗi dòng một hàng: ảnh, tên + quy cách + đơn giá, ô số lượng, thành tiền, nút xóa.
     function draw() {
@@ -57,6 +77,7 @@
                 </div>
                 <strong class="cart-total">${money(priceOf(l) * l.so_luong)}</strong>
                 <button class="cart-remove" type="button" data-remove="${l.id}" aria-label="Xóa ${esc(l.ten)}">Xóa</button>
+                ${goiY(l)}
             </div>`;
         }).join('');
         $('#cartEmpty').hidden = items.length > 0;
@@ -95,7 +116,26 @@
     document.addEventListener('click', (e) => {
         const qty = e.target.closest('[data-qty]');
         const remove = e.target.closest('[data-remove]');
-        if (qty) {
+        const swap = e.target.closest('[data-swap]');
+        const swapAdd = e.target.closest('[data-swap-add]');
+        const skip = e.target.closest('[data-swap-skip]');
+        if (swapAdd) {
+            const g = lineOf(swapAdd.dataset.swapAdd).goi_y_doi;
+            run(async () => {
+                await postJson('/api/gio-hang/dong', { sku_id: g.sku_id, so_luong: 1 });
+                toast(`Đã thêm gói ${num(g.so_luong_quy_cach)} ${g.don_vi} vào giỏ.`);
+            });
+        } else if (swap) {
+            const line = lineOf(swap.dataset.swap);
+            run(async () => {
+                await postJson(`/api/gio-hang/dong/${line.id}`, { sku_id: line.goi_y_doi.sku_id, so_luong: line.so_luong }, 'PATCH');
+                toast(`Đã đổi ${line.ten} sang gói ${num(line.goi_y_doi.so_luong_quy_cach)} ${line.goi_y_doi.don_vi}.`);
+            });
+        } else if (skip) {
+            const line = lineOf(skip.dataset.swapSkip);
+            sessionStorage.setItem('ff_bo_goi_y', JSON.stringify([...boGoiY(), khoaGoiY(line)]));
+            draw();
+        } else if (qty) {
             const line = lineOf(qty.dataset.qty);
             const next = line.so_luong + Number(qty.dataset.delta);
             if (next >= 1 && next <= MAX_QTY) setQty(line, next);

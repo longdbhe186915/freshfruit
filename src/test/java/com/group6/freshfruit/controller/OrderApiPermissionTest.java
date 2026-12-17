@@ -52,4 +52,21 @@ class OrderApiPermissionTest {
         mvc.perform(get("/api/giao-hang")).andExpect(status().isForbidden());
     }
 
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void staffCannotPlaceOrSeeCustomerOrders() throws Exception {
+        String don = "{\"dia_chi_id\":1,\"phuong_thuc\":\"cod\",\"khoa_chong_trung\":\"k1\"}";
+        mvc.perform(post("/api/don-hang").with(csrf()).contentType("application/json").content(don)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/dat-hang/tinh-tam").with(csrf()).contentType("application/json").content("{}")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/don-hang")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCanStillPlaceOrders() throws Exception {
+        String don = "{\"dia_chi_id\":1,\"phuong_thuc\":\"cod\",\"khoa_chong_trung\":\"k1\"}";
+        mvc.perform(post("/api/don-hang").with(csrf()).contentType("application/json").content(don)).andExpect(status().isOk());
+        mvc.perform(get("/api/don-hang")).andExpect(status().isOk());
+    }
+
 }

@@ -7,6 +7,7 @@ import com.group6.freshfruit.service.OrderService;
 import jakarta.validation.Valid;
 import java.security.Principal;
 import java.util.Map;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,9 +36,17 @@ class OrderController {
         return service.tinhTam(form, user.getName());
     }
 
+    /**
+     * Hai lần gửi cùng khóa chạy song song: lần sau đụng UNIQUE uq_orders_idem. Bắt ở đây (ngoài transaction của place,
+     * nên phiếu giữ hàng của lần lỗi đã rollback) rồi trả đơn đã tạo của chính khách; khóa của người khác thì giữ lỗi 409.
+     */
     @PostMapping("/api/don-hang")
     Object place(@Valid @RequestBody PlaceOrderRequest form, Principal user) {
-        return Map.of("id", service.place(form, user.getName()));
+        try {
+            return Map.of("id", service.place(form, user.getName()));
+        } catch (DuplicateKeyException e) {
+            return Map.of("id", service.donTheoKhoa(form.khoa_chong_trung(), user.getName()).orElseThrow(() -> e));
+        }
     }
 
     @GetMapping("/api/don-hang")

@@ -152,6 +152,9 @@
             <span class="ord-line-name">${esc(ten)}<small>${money(donGia)} × ${soLuong}</small></span>
             <span class="ord-line-total">${money(thanhTien)}</span></div>`;
 
+    // Phí giao hàng cố định, như ShippingFee.PHI_CO_DINH ở server; chỉ dùng cho số ước tính trước khi server trả về.
+    const PHI_SHIP = 15000;
+
     // Con số hiển thị luôn lấy từ /api/dat-hang/tinh-tam; khi chưa có (chưa chọn địa chỉ) thì ước tính tại chỗ.
     function drawSummary() {
         schedulePriceRefresh(items, refreshPrices);
@@ -159,14 +162,12 @@
         zoneOff = false;
         $('#ckZoneNotice').hidden = true;
         const subtotal = items.reduce((s, l) => s + Number(l.gia_hien_tai) * l.so_luong, 0);
-        let ship = zone ? Number(zone.phi_ship) : 0;
-        if (zone && zone.mien_phi_tu != null && subtotal >= Number(zone.mien_phi_tu)) ship = 0;
+        const ship = zone ? PHI_SHIP : 0;
         $('#ckItems').innerHTML = items.map((l) => lineHtml(l.ten, l.anh, l.gia_hien_tai, l.so_luong, Number(l.gia_hien_tai) * l.so_luong)).join('')
             || '<p class="muted small">Giỏ hàng đang trống.</p>';
         $('#ckSubtotal').textContent = money(subtotal);
         $('#ckShipping').textContent = !zone ? 'Chọn địa chỉ' : ship ? money(ship) : 'Miễn phí';
         $('#ckLotRow').hidden = true;
-        $('#ckFreeHint').hidden = true;
         $('#ckTotal').textContent = money(subtotal + ship);
         drawStockWarnings();
         $('#placeOrder').disabled = !items.length || blocked;
@@ -177,8 +178,6 @@
         $('#ckShipping').textContent = Number(q.phi_co_ban) ? money(q.phi_co_ban) : 'Miễn phí';
         $('#ckLotRow').hidden = !Number(q.phu_phi_lo);
         $('#ckLotFee').textContent = money(q.phu_phi_lo);
-        $('#ckFreeHint').hidden = !(Number(q.con_thieu_de_mien_phi) > 0);
-        $('#ckFreeHint').textContent = `Mua thêm ${money(q.con_thieu_de_mien_phi)} để được miễn phí giao hàng.`;
         $('#ckVoucherRow').hidden = !Number(q.giamVoucher);
         $('#ckVoucherDiscount').textContent = '-' + money(q.giamVoucher);
         $('#ckPointsRow').hidden = !Number(q.giamDiem);

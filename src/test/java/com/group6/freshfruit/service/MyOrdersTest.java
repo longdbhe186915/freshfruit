@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -77,11 +78,28 @@ class MyOrdersTest {
         when(points.tinhDiem(7L, price, 0)).thenReturn(new RewardPointService.KetQuaDiem(0, 0, BigDecimal.ZERO, 0, 0));
         when(orders.lotsFor(9L, date)).thenReturn(List.of(new OrderRepository.LoCon(3L, 1, BigDecimal.ZERO, true)));
 
-        assertEquals(price, checkout.tinhTam(new OrderPreviewRequest(1L, null, 0), EMAIL).tongTien());
+        assertEquals(price.add(ShippingFee.PHI_CO_DINH), checkout.tinhTam(new OrderPreviewRequest(1L, null, 0), EMAIL).tongTien());
         var stale = new PlaceOrderRequest(1L, "cod", "late-order", null, 0, BigDecimal.valueOf(40000));
         assertEquals("PRICE_CHANGED", assertThrows(ApiException.class, () -> checkout.place(stale, EMAIL)).code());
         long id = checkout.place(new PlaceOrderRequest(1L, "cod", "late-order", null, 0, price), EMAIL);
         verify(orders).insertItem(id, 9L, 1, price, price);
+    }
+
+    @Test
+    void datDonKhoaGioTruocRoiMoiDocGioTrongThiBao409() {
+        // Tab kia vừa đặt xong: sau khi chờ khóa giỏ, giỏ đã trống.
+        var cart = mock(CartRepository.class);
+        var checkout = new OrderService(orders, cart, mock(AddressRepository.class), people, mock(VoucherService.class),
+                mock(RewardPointService.class), combos, Clock.systemUTC(), mock(NotificationService.class), complaints, reviews,
+                BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
+        when(cart.items(7L)).thenReturn(List.of());
+        var loi = assertThrows(ApiException.class, () -> checkout.place(new PlaceOrderRequest(1L, "cod", "tab-2"), EMAIL));
+        assertEquals(HttpStatus.CONFLICT, loi.status());
+        assertEquals("Giỏ hàng đang trống.", loi.getMessage());
+        var thuTu = inOrder(cart, people); // khóa giỏ trước cả câu đọc user (ảnh REPEATABLE READ chụp ở câu đọc đầu tiên)
+        thuTu.verify(cart).khoaGio(EMAIL);
+        thuTu.verify(people).userId(EMAIL);
+        thuTu.verify(cart).items(7L);
     }
 
     @Test
@@ -127,7 +145,7 @@ class MyOrdersTest {
         var preview = checkout.tinhTam(new OrderPreviewRequest(1L, 21L, 0), EMAIL);
         assertEquals(sale, preview.tamTinh());
         assertEquals(BigDecimal.valueOf(4000), preview.giamVoucher());
-        assertEquals(net, preview.tongTien());
+        assertEquals(net.add(ShippingFee.PHI_CO_DINH), preview.tongTien());
         long id = checkout.place(new PlaceOrderRequest(1L, "cod", "promo-order", 21L, 0, sale), EMAIL);
         verify(vouchers).lockForUse(21L);
         verify(orders).insertItem(id, 9L, 1, sale, net);

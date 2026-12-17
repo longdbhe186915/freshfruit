@@ -59,6 +59,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.DELETE, "/api/gio-hang", "/api/gio-hang/dong/*").permitAll()
                 // PUBLIC ENDPOINT: VNPay gọi IPN từ máy chủ của họ và đưa khách về trang trả về; chỉ tin chữ ký (PaymentService).
                 .requestMatchers(HttpMethod.GET, "/api/thanh-toan/vnpay-ipn", "/thanh-toan/vnpay-tra-ve").permitAll()
+                // Đặt đơn, đơn của tôi, thanh toán: chỉ khách. Đứng SAU luật VNPay công khai ở trên.
+                .requestMatchers("/api/dat-hang/**", "/api/don-hang/**", "/api/thanh-toan/**").hasRole("CUSTOMER")
                 // Quản trị tài khoản: chỉ Admin. Đứng trước luật GET /api/quan-tri/** bên dưới.
                 .requestMatchers(ADMIN_ACCOUNT_APIS).hasRole("ADMIN")
                 .requestMatchers("/khieu-nai", "/api/khieu-nai", "/api/khieu-nai/**").hasRole("CUSTOMER")
@@ -84,7 +86,6 @@ public class SecurityConfig {
                 .requestMatchers("/api/tep").hasAnyRole("FARM_OWNER", "FIELD_STAFF")
                 .requestMatchers("/api/quan-tri/hoan-tien", "/api/quan-tri/hoan-tien/**").hasRole("SHOP_OWNER")
                 .requestMatchers("/api/quan-tri/doanh-thu", "/api/quan-tri/doanh-thu/**").hasRole("SHOP_OWNER")
-                .requestMatchers(HttpMethod.GET,"/api/don-hang/*/hoan-tien").hasRole("CUSTOMER")
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/don-hang/*/canh-bao-gia-von").hasRole("SHOP_OWNER")
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/**").hasAnyRole("SHOP_OWNER", "STAFF", "WAREHOUSE_STAFF")
                 // Nhập hàng: chủ shop quyết định (POST phiếu mua, PUT link hợp đồng rơi xuống luật chủ shop cuối danh sách);

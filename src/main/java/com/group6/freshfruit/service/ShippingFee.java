@@ -2,15 +2,19 @@ package com.group6.freshfruit.service;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Phí giao hàng lẻ/lô (SPEC feat-dat-hang 2.8). Thuần, không đọc DB.
- * Phí = (tạm tính ≥ ngưỡng miễn phí ? 0 : phí vùng) + (đơn lô ? phụ phí lô : 0). Phụ phí lô không được miễn.
+ * Phí = 15.000 đ cố định mọi vùng + (đơn lô ? phụ phí lô : 0). Không có miễn phí giao hàng (bỏ 17/12, Long):
+ * khuyến mãi không làm đơn đắt hơn vì mất ngưỡng miễn phí.
  */
 final class ShippingFee {
 
     static final String LE = "le";
     static final String LO = "lo";
+    /** Phí giao hàng cố định mọi đơn, mọi vùng (Long, 17/12); `delivery_zones.ship_fee` không còn đọc. */
+    static final BigDecimal PHI_CO_DINH = new BigDecimal("15000");
 
     /**
      * Một biến thể trong giỏ. Dòng SKU: `soLuongMoiPhan` = 1. Dòng combo: mỗi thành phần một dòng,
@@ -22,8 +26,7 @@ final class ShippingFee {
         }
     }
 
-    record KetQua(String loaiDon, BigDecimal phiCoBan, BigDecimal phuPhiLo, BigDecimal conThieuDeMienPhi,
-            BigDecimal tong, String giaiThich) {
+    record KetQua(String loaiDon, BigDecimal phiCoBan, BigDecimal phuPhiLo, BigDecimal tong, String giaiThich) {
     }
 
     private ShippingFee() {
@@ -34,29 +37,23 @@ final class ShippingFee {
         return dong.stream().map(DongKg::kg).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    /** `nguongMienPhi` null = không bao giờ miễn phí phí vùng. */
-    static KetQua tinh(BigDecimal tamTinh, BigDecimal tongKg, BigDecimal phiVung, BigDecimal nguongMienPhi,
-            BigDecimal nguongLoKg, BigDecimal phuPhiLo) {
-        boolean lo = tongKg.compareTo(nguongLoKg) >= 0;
-        boolean mienPhi = nguongMienPhi != null && tamTinh.compareTo(nguongMienPhi) >= 0;
-        BigDecimal coBan = mienPhi ? BigDecimal.ZERO : phiVung;
-        BigDecimal phu = lo ? phuPhiLo : BigDecimal.ZERO;
-        BigDecimal conThieu = mienPhi || nguongMienPhi == null ? BigDecimal.ZERO : nguongMienPhi.subtract(tamTinh);
-
-        String giaiThich;
-        if (lo) {
-            giaiThich = "Đơn từ " + nguongLoKg.stripTrailingZeros().toPlainString() + " kg: "
-                    + (mienPhi ? "miễn phí phí vùng" : "phí vùng " + tien(coBan)) + " + phụ phí hàng lô " + tien(phu) + ".";
-        } else if (mienPhi) {
-            giaiThich = "Đơn lẻ: miễn phí giao hàng vì đơn từ " + tien(nguongMienPhi) + ".";
-        } else {
-            giaiThich = "Đơn lẻ: phí " + tien(coBan)
-                    + (nguongMienPhi == null ? "." : ", miễn phí từ " + tien(nguongMienPhi) + " (còn thiếu " + tien(conThieu) + ").");
-        }
-        return new KetQua(lo ? LO : LE, coBan, phu, conThieu, coBan.add(phu), giaiThich);
+    /** Tổng kg từ các hàng SQL khoiLuongGio (so_luong_gio, so_luong_moi_phan, quy_cach, he_so_kg). */
+    static BigDecimal tongKgTuHang(List<Map<String, Object>> hang) {
+        return tongKg(hang.stream().map(r -> new DongKg(((Number) r.get("so_luong_gio")).intValue(),
+                ((Number) r.get("so_luong_moi_phan")).intValue(), (BigDecimal) r.get("quy_cach"), (BigDecimal) r.get("he_so_kg"))).toList());
     }
 
-    /** "20.000 đ", cùng dạng money() ở giao diện. */
+    static KetQua tinh(BigDecimal tongKg, BigDecimal nguongLoKg, BigDecimal phuPhiLo) {
+        boolean lo = tongKg.compareTo(nguongLoKg) >= 0;
+        BigDecimal phu = lo ? phuPhiLo : BigDecimal.ZERO;
+        String giaiThich = lo
+                ? "Đơn từ " + nguongLoKg.stripTrailingZeros().toPlainString() + " kg: phí giao hàng " + tien(PHI_CO_DINH)
+                        + " + phụ phí hàng lô " + tien(phu) + "."
+                : "Đơn lẻ: phí giao hàng " + tien(PHI_CO_DINH) + ".";
+        return new KetQua(lo ? LO : LE, PHI_CO_DINH, phu, PHI_CO_DINH.add(phu), giaiThich);
+    }
+
+    /** "15.000 đ", cùng dạng money() ở giao diện. */
     private static String tien(BigDecimal n) {
         return String.format("%,d", n.longValue()).replace(',', '.') + " đ";
     }

@@ -134,7 +134,7 @@ public class PaymentService {
         if (!THAT_BAI.equals(ketQua)) {
             throw ApiException.invalid("ket_qua", "Chỉ giả lập được thanh toán thất bại; thanh toán thật qua VNPay.");
         }
-        return xuLy(cuaKhach(ma, email), false, "{\"gia_lap\": true, \"ket_qua\": \"" + THAT_BAI + "\"}");
+        return xuLy(cuaKhach(ma, email), false, null, "{\"gia_lap\": true, \"ket_qua\": \"" + THAT_BAI + "\"}");
     }
 
     /**
@@ -151,46 +151,47 @@ public class PaymentService {
             return new KetQuaVnpay("04", "Invalid amount", ma);
         }
         boolean thanhCong = "00".equals(params.get("vnp_ResponseCode")) && "00".equals(params.get("vnp_TransactionStatus"));
-        // Đơn đã qua bước chờ thanh toán bằng đường khác (KHONG_HOP_LE) hoặc giao dịch đã có kết quả: không ghi gì thêm.
+        // Giao dịch đã có kết quả: không ghi gì thêm.
         var duKien = PaymentResult.quyetDinh(gd.trangThaiDon(), gd.hanThanhToan(), gd.trangThaiGd(), thanhCong,
                 TimeUtil.utc(clock));
-        if (duKien == PaymentResult.HanhDong.KHONG_HOP_LE || duKien == PaymentResult.HanhDong.BO_QUA_DA_XU_LY) {
+        if (duKien == PaymentResult.HanhDong.BO_QUA_DA_XU_LY) {
             return new KetQuaVnpay("02", "Order already confirmed", ma);
         }
-        xuLy(gd, thanhCong, payload(params));
+        xuLy(gd, thanhCong, 1, payload(params)); // chữ ký đã kiểm ở đầu hàm
         return new KetQuaVnpay("00", "Confirm Success", ma);
     }
 
-    private PaymentResult.HanhDong xuLy(GiaoDich gd, boolean thanhCong, String payload) {
+    private PaymentResult.HanhDong xuLy(GiaoDich gd, boolean thanhCong, Integer chuKy, String payload) {
         var hanhDong = PaymentResult.quyetDinh(gd.trangThaiDon(), gd.hanThanhToan(), gd.trangThaiGd(), thanhCong,
                 TimeUtil.utc(clock));
         switch (hanhDong) {
             case XAC_NHAN_DON -> {
-                ghi(gd, "success", null, payload);
+                ghi(gd, "success", null, chuKy, payload);
                 if (orders.xacNhanDaThanhToan(gd.orderId()) == 0) {
                     throw ApiException.conflict(null, "Đơn không còn chờ thanh toán, hãy tải lại.");
                 }
                 donHang.baoDaThanhToan(gd.orderId(), gd.userId());
             }
             case DANH_DAU_THAT_BAI -> {
-                ghi(gd, "failed", null, payload);
+                ghi(gd, "failed", null, chuKy, payload);
                 // Chỉ đơn còn chờ trả và còn hạn mới trả lại được (taoLink); đơn đã hủy hoặc hết hạn thì không báo.
                 if ("pending_payment".equals(gd.trangThaiDon()) && gd.hanThanhToan() != null
                         && TimeUtil.utc(clock).isBefore(gd.hanThanhToan())) {
                     donHang.baoThanhToanThatBai(gd.orderId(), gd.userId(), gd.hanThanhToan());
                 }
             }
-            case GHI_LATE_PAYMENT -> ghi(gd, "success", "late_payment", payload);
-            case GHI_PAID_AFTER_CANCEL -> ghi(gd, "success", "paid_after_cancel", payload);
+            case GHI_LATE_PAYMENT -> ghi(gd, "success", "late_payment", chuKy, payload);
+            case GHI_PAID_AFTER_CANCEL -> ghi(gd, "success", "paid_after_cancel", chuKy, payload);
             case BO_QUA_DA_XU_LY -> { }
-            case KHONG_HOP_LE -> throw ApiException.conflict(null, "Đơn không còn chờ thanh toán.");
+            // Tiền đã về nhưng đơn đã qua bước chờ trả (vd khách đổi sang COD): ghi lại để shop đối soát, không đổi đơn.
+            case KHONG_HOP_LE -> ghi(gd, "success", "late_payment", chuKy, payload);
         }
         return hanhDong;
     }
 
-    private void ghi(GiaoDich gd, String trangThai, String ngoaiLe, String payload) {
+    private void ghi(GiaoDich gd, String trangThai, String ngoaiLe, Integer chuKy, String payload) {
         // Đã khóa giao dịch nên 0 dòng chỉ xảy ra khi khóa bị bỏ; báo lỗi để transaction hoàn tác.
-        if (giaoDich.ghiKetQua(gd.id(), trangThai, ngoaiLe, payload) == 0) {
+        if (giaoDich.ghiKetQua(gd.id(), trangThai, ngoaiLe, chuKy, payload) == 0) {
             throw ApiException.conflict(null, "Giao dịch đã có kết quả, hãy tải lại.");
         }
     }

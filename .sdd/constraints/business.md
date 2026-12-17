@@ -25,7 +25,7 @@
 ## Phí giao hàng *(sửa 15/12, Long: chờ nhóm đồng ý)*
 
 - Phí ship = (tiền hàng ≥ ngưỡng miễn phí ? 0 : phí vùng) + (đơn lô ? phụ phí lô : 0). Ngưỡng miễn phí lấy của vùng, không có thì `free_ship_threshold`.
-- Đơn lô = tổng khối lượng hàng ≥ 10 kg (combo tính theo thành phần). Ngưỡng 10 kg và phụ phí 20.000 đ để trong `application.yml` tới khi nhóm thêm key vào `app_settings`.
+- Đơn lô = tổng khối lượng hàng ≥ 30 kg (combo tính theo thành phần). Ngưỡng 30 kg và phụ phí 20.000 đ để trong `application.yml` tới khi nhóm thêm key vào `app_settings`.
 - Phí ship lúc đặt ghi vào `orders.ship_fee_snapshot`, không đổi sau đó.
 
 ## Đơn hàng (`order_status`)

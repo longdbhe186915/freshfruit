@@ -19,7 +19,7 @@ public final class PaymentResult {
         GHI_PAID_AFTER_CANCEL,
         /** Giao dịch đã có kết quả cuối: báo lại không xử lý lần hai. */
         BO_QUA_DA_XU_LY,
-        /** Đơn đã qua bước chờ thanh toán bằng đường khác; SPEC chưa nói, service báo 409 và không ghi. */
+        /** Đơn đã qua bước chờ thanh toán bằng đường khác (vd đổi sang COD): service ghi `success` + `late_payment`, không đổi đơn. */
         KHONG_HOP_LE
     }
 

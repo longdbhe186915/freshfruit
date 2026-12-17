@@ -119,6 +119,32 @@ class PaymentServiceTest {
         verify(orders, never()).xacNhanDaThanhToan(anyLong());
     }
 
+    // ---------- doiSangCod ----------
+
+    @Test
+    void doiSangCodKhiConHanThiDongLinkVnpayVaVaoHangChoXacNhan() {
+        don(7L, "online", "pending_payment", HAN);
+        when(orders.doiSangCod(5L)).thenReturn(1);
+        service.doiSangCod(5L, EMAIL);
+        verify(repo).dongGiaoDichMo(5L);
+        verify(donHang).baoDaThanhToan(5L, 7L);
+    }
+
+    @Test
+    void khongDoiSangCodKhiDonDaTraQuaHanVuotTranHoacCuaNguoiKhac() {
+        don(7L, "online", "pending_confirm", HAN);
+        assertEquals(HttpStatus.CONFLICT, status(() -> service.doiSangCod(5L, EMAIL)));
+        don(7L, "online", "pending_payment", NOW);
+        assertEquals(HttpStatus.CONFLICT, status(() -> service.doiSangCod(5L, EMAIL)));
+        don(8L, "online", "pending_payment", HAN);
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> service.doiSangCod(5L, EMAIL)));
+        don(7L, "online", "pending_payment", HAN);
+        repo.khoaDon(5L).orElseThrow().put("tong_tien", new BigDecimal("5000001"));
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> service.doiSangCod(5L, EMAIL)));
+        verify(orders, never()).doiSangCod(anyLong());
+        verify(repo, never()).dongGiaoDichMo(anyLong());
+    }
+
     // ---------- taoLink ----------
 
     @Test

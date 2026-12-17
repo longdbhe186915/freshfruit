@@ -124,10 +124,10 @@ class LoginCartMergeTest {
     }
 
     @Test
-    void diTuThanhToanThiGopXoaCookieVeThanhToan() throws Exception {
+    void diTuThanhToanThiGopXoaCookieVeGioHang() throws Exception {
         gioTaiKhoanCoHang();
         mvc.perform(dangNhap("0900000005", dinhVao("/thanh-toan")))
-                .andExpect(redirectedUrl("/thanh-toan"))
+                .andExpect(redirectedUrl("/gio-hang"))
                 .andExpect(header().string("Set-Cookie", containsString(GuestCartCookie.TEN + "=;")));
         verify(cart).upsert(200L, 11L, 3, new BigDecimal("40000"));
         verify(cart).deleteGuestCart(100L);
@@ -144,7 +144,7 @@ class LoginCartMergeTest {
     }
 
     @Test
-    void dangKyXacNhanOtpRoiDangNhapVanVeThanhToan() throws Exception {
+    void dangKyXacNhanOtpRoiDangNhapThiChuyenGioTamVeGioHang() throws Exception {
         var session = dinhVao("/thanh-toan");
         when(users.addRole(anyLong(), anyString())).thenReturn(1);
         mvc.perform(post("/dang-ky").with(csrf()).session(session).param("fullName", "Khách Mới").param("phone", "0912345678")
@@ -165,7 +165,7 @@ class LoginCartMergeTest {
         khach(0, "0912345678", "moi@b.vn");
         when(cart.userCartId(0)).thenReturn(Optional.empty());
         when(cart.cartId(0)).thenReturn(300L);
-        mvc.perform(dangNhap("0912345678", session)).andExpect(redirectedUrl("/thanh-toan"));
+        mvc.perform(dangNhap("0912345678", session)).andExpect(redirectedUrl("/gio-hang"));
         verify(cart).upsert(300L, 11L, 2, new BigDecimal("45000"));
     }
 }

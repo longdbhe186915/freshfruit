@@ -118,7 +118,8 @@ public class SecurityConfig {
     /**
      * Vai trò khác khách: về trang theo vai trò như cũ. Khách (home = "/"): gộp giỏ tạm (SPEC feat-dat-hang 2.2) rồi về
      * trang đã định vào trước khi bị đòi đăng nhập (yêu cầu ExceptionTranslationFilter lưu trong HttpSessionRequestCache),
-     * không có thì về "/". Đi từ /thanh-toan thì hai giỏ có hàng được gộp luôn thay vì hỏi.
+     * không có thì về "/". Đi từ /thanh-toan thì hai giỏ có hàng được gộp luôn thay vì hỏi; có gộp (hay chuyển giỏ tạm)
+     * thì mở /gio-hang thay vì /thanh-toan, để khách xem lại giỏ sau khi gộp rồi mới bấm thanh toán.
      * CartService lấy qua ObjectProvider: test lát cắt (@WebMvcTest) không có bean này thì bỏ qua bước gộp.
      */
     static AuthenticationSuccessHandler dangNhapThanhCong(ObjectProvider<CartService> gioHang) {
@@ -139,8 +140,9 @@ public class SecurityConfig {
             var token = GuestCartCookie.doc(request);
             if (service != null && token.isPresent()) {
                 var quyetDinh = service.sauDangNhap(token.get(), authentication.getName(), tuThanhToan);
-                if (quyetDinh == CartMerge.QuyetDinh.CHUYEN_HET || quyetDinh == CartMerge.QuyetDinh.GOP_VA_THANH_TOAN) {
+                if (quyetDinh == CartMerge.QuyetDinh.CHUYEN_HET || quyetDinh == CartMerge.QuyetDinh.GOP_LUON) {
                     GuestCartCookie.xoa(response);
+                    if (tuThanhToan) dich = request.getContextPath() + "/gio-hang";
                 }
             }
             response.sendRedirect(dich);

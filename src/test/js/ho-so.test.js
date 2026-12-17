@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const vm = require('node:vm');
 
-async function profile(page = 'ho-so') {
+async function profile(page = 'ho-so', vouchers) {
     const controls = {};
     const requests = [];
     const $ = (id) => controls[id] ??= {
@@ -16,9 +16,11 @@ async function profile(page = 'ho-so') {
         '/api/ho-so': {},
         '/api/gio-hang': { dong: [{ ten: 'Cam', gia_hien_tai: 50000, so_luong: 1 }] },
         '/api/ho-so/tuy-chon-giao-hang': { vung: [] },
-        '/api/ho-so/voucher': [{ id: 21, code: 'CAM', name: 'Cam', status_code: 'active', da_dung: 0,
-            total_quantity: 5, min_order_value: 50000, discount_type_code: 'amount', discount_value: 3000 }],
-        '/api/ho-so/diem': { soDu: 0 },
+        '/api/ho-so/voucher': vouchers ?? [{ id: 21, code: 'CAM', name: 'Cam', status_code: 'active', da_dung: 0,
+            total_quantity: 5, min_order_value: 50000, discount_type_code: 'amount', discount_value: 3000 },
+        { id: 22, code: 'PAUSED', name: 'Tạm dừng', status_code: 'paused', da_dung: 0,
+            total_quantity: 5, min_order_value: 0, discount_type_code: 'amount', discount_value: 3000 }],
+        '/api/ho-so/diem': { soDu: 247, vndMoiDiem: 1000, tranPhanTram: 20 },
         '/api/dat-hang/ngay-giao?dia_chi_id=7': [],
         '/api/dat-hang/ngay-giao?dia_chi_id=8': [{ ngay: '2027-01-02', chon_duoc: true }],
         '/api/ho-so/danh-muc-dia-chi': {
@@ -36,6 +38,11 @@ async function profile(page = 'ho-so') {
         fetch: async (url) => ({ ok: true, json: async () => data[url] }),
         postJson: async (url, body, method) => {
             requests.push({ url, body, method });
+            if (url === '/api/dat-hang/tinh-tam') {
+                return { phi_co_ban: 0, phu_phi_lo: 0, con_thieu_de_mien_phi: 0,
+                    giamVoucher: 0, giamDiem: 0, tongTien: 50000,
+                    diemKhaDung: 247, diemToiDa: 7, tranPhanTram: 20 };
+            }
             if (url === '/api/ho-so/dia-chi' && method === 'POST') {
                 data[url].push({ id: 8, ...body, dia_chi: body.dia_chi + ', Phường Ba Đình, Hà Nội' });
             }
@@ -111,6 +118,23 @@ test('Khi hết khuyến mãi, thanh toán cập nhật giá và tính lại v�
     assert.equal($('#ckSubtotal').textContent, '65000');
     assert.equal(requests.at(-1).body.voucher_id, 21);
     assert.equal(requests.at(-1).body.dia_chi_id, 7);
+});
+
+test('Thanh toán nhập điểm trực tiếp và không vượt trần server', async () => {
+    const { $, controls, requests } = await profile('thanh-toan');
+    assert.equal(controls.ckUsePoints, undefined);
+    assert.equal($('#ckPoints').disabled, false);
+    assert.equal(Number($('#ckPoints').max), 7);
+    $('#ckPoints').value = '10';
+    $('#ckPoints').input();
+    assert.equal(Number($('#ckPoints').value), 7);
+    assert.equal(requests.at(-1).body.diem_su_dung, 7);
+});
+
+test('Dropdown voucher chỉ giữ mã khả dụng và không thêm lựa chọn mã hết hiệu lực', async () => {
+    const { $ } = await profile('thanh-toan');
+    assert.match($('#ckVoucher').innerHTML, /value="21"/);
+    assert.doesNotMatch($('#ckVoucher').innerHTML, /PAUSED/);
 });
 
 test('Chỉ cho xóa khi sửa và đã xác nhận đúng địa chỉ', async () => {

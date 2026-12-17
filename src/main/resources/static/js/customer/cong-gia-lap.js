@@ -8,7 +8,9 @@
  *                    VNPay trả về /thanh-toan/vnpay-tra-ve (server kiểm chữ ký, ghi kết quả) -> /thanh-toan/ket-qua?ma=.
  *   Hủy thanh toán -> hỏi lại ngay trên trang, khách đồng ý thì POST /api/don-hang/{don_hang_id}/huy {ly_do}
  *                    (cùng đường hủy đơn ở chi tiết đơn: nhả hàng, hoàn điểm) -> /don-hang-cua-toi/{id}: đơn "Đã hủy", có nút Mua lại.
- *                    Đơn đã hủy hoặc không còn chờ thanh toán thì trang chỉ báo và đưa link xem đơn.
+ *   Đổi phương thức -> /thanh-toan?don={don_hang_id}: chọn lại VNPay hoặc COD cho chính đơn này (customer/thanh-toan.js).
+ *   Giao dịch đã có kết quả hoặc đơn không còn chờ thanh toán (đã trả, đã hủy, đã đổi sang COD): chuyển thẳng sang trang
+ *                    kết quả hoặc chi tiết đơn bằng location.replace, nên bấm Back không quay lại được trang trả tiền.
  */
 (() => {
     const root = $('#gatewayRoot');
@@ -22,15 +24,9 @@
         const res = await fetch(`/api/thanh-toan/ket-qua?ma=${encodeURIComponent(ma)}`);
         const gd = await res.json().catch(() => null);
         if (!res.ok) return show(`<div class="notice notice-danger">${esc(gd?.message || 'Không tải được giao dịch.')}</div>`);
-        if (gd.trang_thai_gd !== 'created' && gd.trang_thai_gd !== 'expired') {
-            return show(`<div class="notice notice-info">Giao dịch này đã có kết quả.</div>
-                <a class="btn btn-primary mt-16" href="${ketQuaUrl()}">Xem kết quả</a>`);
-        }
+        if (gd.trang_thai_gd !== 'created' && gd.trang_thai_gd !== 'expired') return location.replace(ketQuaUrl());
         donHangId = Number(gd.don_hang_id);
-        if (gd.trang_thai_don && gd.trang_thai_don !== 'pending_payment') {
-            return show(`<div class="notice notice-info">Đơn ${esc(gd.ma_don)} không còn chờ thanh toán.</div>
-                <a class="btn btn-primary mt-16" href="/don-hang-cua-toi/${donHangId}">Xem đơn hàng</a>`);
-        }
+        if (gd.trang_thai_don && gd.trang_thai_don !== 'pending_payment') return location.replace(`/don-hang-cua-toi/${donHangId}`);
         show(`<div class="summary-list">
                 <div class="summary-row"><span class="muted">Mã giao dịch</span><strong>${esc(gd.ma_giao_dich)}</strong></div>
                 <div class="summary-row"><span class="muted">Đơn hàng</span><strong>${esc(gd.ma_don)}</strong></div>
@@ -40,6 +36,7 @@
             </div>
             <div class="mt-16 row row-wrap">
                 <button class="btn btn-primary" type="button" data-action="vnpay">Thanh toán qua VNPay</button>
+                <button class="btn btn-outline" type="button" data-action="doi">Đổi phương thức thanh toán</button>
                 <button class="btn btn-outline" type="button" data-action="huy">Hủy thanh toán</button>
             </div>
             <div class="notice notice-warning mt-16" id="gwCancelConfirm" hidden>
@@ -92,6 +89,7 @@
         const button = e.target.closest('[data-action]');
         if (!button) return;
         if (button.dataset.action === 'huy') { $('#gwCancelConfirm').hidden = false; return; }
+        if (button.dataset.action === 'doi') { location.href = `/thanh-toan?don=${donHangId}`; return; }
         buttons().forEach((b) => { b.disabled = true; });
         try {
             location.href = (await postJson(`/api/thanh-toan/vnpay/${encodeURIComponent(ma)}`)).url;

@@ -6,6 +6,8 @@
  * Xóa: hỏi xác nhận (openConfirm) rồi DELETE /api/gio-hang/dong/{id}; chấp nhận giá mới: POST /api/gio-hang/chap-nhan-gia-moi.
  * Lỗi server (hết hàng, ngừng bán) hiện bằng toast, giỏ được tải lại từ DB.
  * Sau "Mua lại" (customer/don-hang.js) khi giỏ còn dòng cần sửa: câu báo món bỏ qua nằm ở sessionStorage ff_mua_lai_bao, hiện bằng toast rồi xóa.
+ * Bấm "Thanh toán": tải lại giỏ từ DB. Giá đổi so với lúc thêm thì báo khách, nhận giá mới vào giỏ (chap-nhan-gia-moi)
+ *   và ở lại trang giỏ; món ngừng bán hay vượt tồn thì draw() báo và khóa nút; còn lại mới mở /thanh-toan.
  * Chưa đăng nhập: cùng các API trên, server dùng giỏ tạm theo cookie ff_guest.
  * Hỏi gộp: GET trả {dong, can_hoi_gop, so_dong_gio_tam}; can_hoi_gop thì mở #mergeModal,
  *   chọn -> POST /api/gio-hang/gop {lua_chon: 'gop' | 'bo'} rồi tải lại giỏ. Bấm "Để sau": lần sau mở giỏ hỏi lại.
@@ -33,6 +35,7 @@
 
     const thumb = (l) => DH.thumb(l, 'cart-thumb');
     const priceOf = (l) => Number(l.gia_hien_tai ?? l.gia_luc_them);
+    const doiGia = (l) => l.con_ban && Number(l.gia_hien_tai) !== Number(l.gia_luc_them);
 
     // Mỗi dòng một hàng: ảnh, tên + quy cách + đơn giá, ô số lượng, thành tiền, nút xóa.
     function draw() {
@@ -40,12 +43,11 @@
         const count = items.reduce((s, l) => s + l.so_luong, 0);
         $('#cartBody').innerHTML = items.map((l) => {
             const het = !l.con_ban || l.so_luong > l.ton_kha_dung;
-            const doiGia = l.con_ban && Number(l.gia_hien_tai) !== Number(l.gia_luc_them);
             return `<div class="cart-line${het ? ' is-problem' : ''}">
                 ${thumb(l)}
                 <div class="cart-info">
                     <strong class="cart-name">${esc(l.ten)}</strong>
-                    <span class="small muted">${l.combo_id != null ? 'Combo' : `${esc(l.so_luong_quy_cach)} ${esc(l.don_vi)}`} · ${money(priceOf(l))}${l.gia_goc != null || doiGia ? ` <s>${money(l.gia_goc ?? l.gia_luc_them)}</s>` : ''}</span>
+                    <span class="small muted">${l.combo_id != null ? 'Combo' : `${esc(l.so_luong_quy_cach)} ${esc(l.don_vi)}`} · ${money(priceOf(l))}${l.gia_goc != null || doiGia(l) ? ` <s>${money(l.gia_goc ?? l.gia_luc_them)}</s>` : ''}</span>
                     ${!l.con_ban ? '<span class="ord-tag ord-tag-danger">Đã ngừng bán</span>' : l.so_luong > l.ton_kha_dung ? `<span class="ord-tag ord-tag-warning">Còn ${l.ton_kha_dung}</span>` : ''}
                 </div>
                 <div class="qty-input qty-input-sm">
@@ -70,7 +72,7 @@
             else if (l.so_luong > l.ton_kha_dung) warnings.push(`${l.ten} chỉ còn ${l.ton_kha_dung} trong kho, hãy giảm số lượng.`);
             else if (Number(l.gia_hien_tai) !== Number(l.gia_luc_them)) warnings.push(`${l.ten} đổi giá từ ${money(l.gia_luc_them)} thành ${money(l.gia_hien_tai)}.`);
         }
-        const priceChanged = items.some((l) => l.con_ban && Number(l.gia_hien_tai) !== Number(l.gia_luc_them));
+        const priceChanged = items.some(doiGia);
         $('#cartWarnings').innerHTML = warnings.length
             ? `<div class="ord-alert ord-alert-warning"><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : '';
         $('#acceptPrices').hidden = !priceChanged;
@@ -127,7 +129,14 @@
         run(() => postJson('/api/gio-hang/gop', { lua_chon: b.dataset.merge }));
     });
     $('#acceptPrices').addEventListener('click', () => run(() => postJson('/api/gio-hang/chap-nhan-gia-moi')));
-    $('#goCheckout').addEventListener('click', () => { location.href = '/thanh-toan'; });
+    $('#goCheckout').addEventListener('click', async () => {
+        await load();
+        if (items.some(doiGia)) {
+            toast('Giá sản phẩm có sự thay đổi, xin vui lòng kiểm tra lại đơn hàng trước khi thanh toán.', 'error');
+            return run(() => postJson('/api/gio-hang/chap-nhan-gia-moi'));
+        }
+        if (!$('#goCheckout').disabled) location.href = '/thanh-toan';
+    });
     DH.baoMuaLai();
     load();
 })();

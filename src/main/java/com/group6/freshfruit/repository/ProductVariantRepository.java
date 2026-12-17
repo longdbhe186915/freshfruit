@@ -11,7 +11,14 @@ import org.springframework.data.repository.query.Param;
 /** Đọc/ghi biến thể. */
 public interface ProductVariantRepository extends JpaRepository<ProductVariant, Long> {
 
+    @Query(value = "SELECT COALESCE(fn_setting_int(:shop, 'expiry_warning_days'), 2)", nativeQuery = true)
+    int expiryWarningDays(@Param("shop") long shop);
+
     List<ProductVariant> findByProduct_IdOrderById(Long productId);
+
+    @Query("SELECT v FROM ProductVariant v JOIN FETCH v.product p WHERE p.shopId = :shop "
+            + "AND (:productId IS NULL OR p.id = :productId) ORDER BY v.id")
+    List<ProductVariant> forShop(@Param("shop") long shop, @Param("productId") Long productId);
 
     /** Lấy biến thể đang bán của toàn bộ danh sách sản phẩm trong một lượt. */
     @Query("SELECT v FROM ProductVariant v JOIN FETCH v.unit "

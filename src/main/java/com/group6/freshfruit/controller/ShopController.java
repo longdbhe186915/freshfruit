@@ -1,11 +1,13 @@
 package com.group6.freshfruit.controller;
 
 import com.group6.freshfruit.dto.HomePageDto;
+import com.group6.freshfruit.dto.HomePageDto.Upcoming;
 import com.group6.freshfruit.dto.ShopProductDto;
 import com.group6.freshfruit.service.ProductService;
 import com.group6.freshfruit.util.TimeUtil;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,7 +39,11 @@ class ShopController {
                 : products.featuredProducts(all, season, danhMucId, mua, 8);
         var offers = all.stream().filter(p -> p.bien_the().stream()
                 .anyMatch(v -> v.gia_goc() != null)).toList();
-        return new HomePageDto(products.homepageCategories(all), featured, offers);
+        var upcoming = all.stream().flatMap(p -> p.bien_the().stream()
+                        .filter(v -> v.upcoming() != null)
+                        .map(v -> Upcoming.of(p, v)))
+                .sorted(Comparator.comparing(Upcoming::bat_dau)).toList();
+        return new HomePageDto(products.homepageCategories(all), featured, offers, upcoming);
     }
 
     // PUBLIC ENDPOINT: khách chưa đăng nhập được xem sản phẩm đang bán.

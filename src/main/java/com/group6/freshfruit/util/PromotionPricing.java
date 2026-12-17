@@ -18,7 +18,7 @@ public class PromotionPricing {
         this.clock = clock;
     }
 
-    public record Price(BigDecimal amount, BigDecimal original, Instant until) {}
+    public record Price(BigDecimal amount, BigDecimal original, Instant until, Promotion upcoming) {}
 
     public Instant now() { return clock.instant(); }
 
@@ -30,8 +30,9 @@ public class PromotionPricing {
 
     public Price quote(BigDecimal base, String value, Instant now) {
         var promo = schedule(value);
-        if (base == null || base.signum() <= 0 || promo == null || !promo.active(now))
-            return new Price(base, null, null);
-        return new Price(promo.price(base), base, promo.end());
+        if (base == null || base.signum() <= 0 || promo == null || !now.isBefore(promo.end()))
+            return new Price(base, null, null, null);
+        if (!promo.active(now)) return new Price(base, null, null, promo);
+        return new Price(promo.price(base), base, promo.end(), null);
     }
 }

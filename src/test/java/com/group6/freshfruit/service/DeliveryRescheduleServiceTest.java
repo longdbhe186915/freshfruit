@@ -46,4 +46,12 @@ class DeliveryRescheduleServiceTest {
         verifyNoMoreInteractions(notices);
         verify(shipping, never()).startAttempt(anyLong(), anyLong());
     }
+    @Test void refusedDeliveryCannotBeRescheduledOrSendNotification() {
+        when(shipping.shipment(1)).thenReturn(Optional.of(Map.of("ly_do_that_bai", "refused")));
+        var form = new RescheduleDeliveryRequest(Instant.now().plusSeconds(3600), "Retry", 1L);
+        var error = assertThrows(ApiException.class, () -> service.reschedule(1, form, "staff@test"));
+        assertEquals(HttpStatus.CONFLICT, error.status());
+        verify(shipping, never()).reschedule(anyLong(), anyLong(), any());
+        verifyNoInteractions(notices);
+    }
 }

@@ -79,7 +79,7 @@ public class OrderRepository {
 
     public List<Map<String, Object>> items(long orderId) {
         return jdbc.sql("""
-                SELECT oi.id, oi.combo_id, v.sku, COALESCE(p.name, c.name) AS ten, oi.quantity AS so_luong, oi.unit_price_snapshot AS don_gia,
+                SELECT oi.id, oi.combo_id, oi.variant_id, v.product_id, v.sku, COALESCE(p.name, c.name) AS ten, oi.quantity AS so_luong, oi.unit_price_snapshot AS don_gia,
                        oi.quantity * oi.unit_price_snapshot - oi.discount_snapshot AS thanh_tien
                 FROM order_items oi
                 LEFT JOIN product_variants v ON v.id = oi.variant_id
@@ -287,6 +287,17 @@ public class OrderRepository {
                 WHERE id = ? AND status_code = 'pending_payment'""").param(orderId).update();
     }
 
+    /**
+     * Đơn online chưa trả đổi sang COD (PaymentService.doiSangCod): bỏ hạn thanh toán, vào hàng chờ xác nhận.
+     * Có điều kiện còn `pending_payment`; trigger DB ghi lịch sử. Trả 0 nếu đơn đã đổi trạng thái.
+     */
+    public int doiSangCod(long orderId) {
+        return jdbc.sql("""
+                UPDATE orders SET payment_method_code = 'cod', payment_due_at = NULL, status_code = 'pending_confirm',
+                       status_reason = 'Khách đổi sang thanh toán khi nhận hàng', status_changed_by = user_id
+                WHERE id = ? AND status_code = 'pending_payment'""").param(orderId).update();
+    }
+
     /** Đơn online quá hạn còn chờ trả, hạn cũ nhất trước. `now` (UTC) lấy từ bean Clock, không dùng NOW() của DB. */
     public List<Long> overdueOnline(LocalDateTime now, int limit) {
         return jdbc.sql("""
@@ -315,7 +326,7 @@ public class OrderRepository {
     }
 
     /** Lý do lưu khi hệ thống hủy đơn quá hạn thanh toán; khách thấy ở danh sách và chi tiết đơn. */
-    public static final String LY_DO_QUA_HAN = "Đơn đã quá hạn thanh toán, vui lòng đặt lại.";
+    public static final String LY_DO_QUA_HAN = "Thanh toán quá hạn";
 
     public void setPaymentStatus(long orderId, String status) {
         jdbc.sql("UPDATE orders SET payment_status_code = ? WHERE id = ?").params(status, orderId).update();

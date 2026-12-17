@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<!--/*
+  LUỒNG: GET /shop-owner/danh-gia
+    -> ManagementPageController trả view
+    -> templates/shop-owner/review/danh-gia.html
+    -> shared/back-office.html -> shared/bo.js + shop-owner/danh-gia.js
+*/-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/back-office :: page('Đánh giá sản phẩm',
+        'Theo dõi đánh giá khách hàng, ẩn đánh giá vi phạm hoặc hiện lại khi phù hợp.',
+        'owner-danh-gia', '/js/shop-owner/danh-gia.js')}"></html>

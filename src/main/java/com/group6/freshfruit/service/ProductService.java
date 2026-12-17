@@ -205,7 +205,7 @@ public class ProductService {
                             v.getQuantity().stripTrailingZeros().toPlainString() + " " + v.getUnit().getCode(),
                             price.amount(), sellableMap.get(v.getId()),
                             StorefrontStock.variant(lots.getOrDefault(v.getId(), List.of())).expiry(),
-                            price.original(), price.until());
+                            price.original(), price.until(), price.upcoming());
                 })
                 .toList();
         if (options.isEmpty()) return null;

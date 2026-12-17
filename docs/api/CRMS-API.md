@@ -215,9 +215,12 @@ Bộ chọn địa chỉ trong hồ sơ và thanh toán
 
 ## Giảm giá theo quy cách
 
+Xem [API khuyến mãi theo quy cách](product-promotions.md) để biết cách trang chủ hiển thị lịch sắp diễn ra và cách kiểm tra hàng đủ bán trước khi đặt hoặc sửa lịch.
+
 - Shop Owner mở `GET /shop-owner/khuyen-mai` để xem sản phẩm từ `GET /api/quan-tri/san-pham`, quy cách và lịch giảm từ `GET /api/quan-tri/bien-the`. Trang `GET /shop-owner/voucher` quản lý mã giảm giá qua các API voucher hiện có.
-- Chỉ Shop Owner được ghi lịch trên màn `/shop-owner/khuyen-mai`, có CSRF. `GET /api/quan-tri/bien-the` giữ `gia` gốc và có thêm `khuyen_mai` gồm `so_tien_giam`, `bat_dau`, `ket_thuc` hoặc null.
-- `PUT /api/quan-tri/bien-the/{id}/khuyen-mai` đặt hoặc thay lịch của SKU. Gửi `{so_tien_giam, bat_dau, ket_thuc}` với số nguyên đồng dương không vượt giá gốc, thời gian địa phương Việt Nam dạng `yyyy-MM-ddTHH:mm`. Lịch có hiệu lực từ đầu đến trước mốc kết thúc. `DELETE` cùng URL gỡ lịch. Trả `{ok:true}`, 400 nếu tiền hoặc thời gian sai, 404 nếu SKU ngoài shop, 409 nếu chưa có giá bán.
+- Chỉ Shop Owner được ghi lịch, có CSRF. `GET /api/quan-tri/bien-the` giữ `gia` gốc và trả `khuyen_mai` của từng SKU cho chủ shop. Gửi lại `phien_ban` khi thao tác trên SKU đã có lịch.
+- `PUT /api/quan-tri/bien-the/{id}/khuyen-mai` tạo lịch hoặc sửa trước giờ bắt đầu. Tên bắt buộc, giảm theo đồng, giờ Việt Nam. Lịch đã kết thúc được lưu lại khi đặt lịch mới.
+- `DELETE /api/quan-tri/bien-the/{id}/khuyen-mai?phien_ban=...` chỉ xóa lịch chưa bắt đầu. `POST /api/quan-tri/bien-the/{id}/khuyen-mai/ket-thuc` nhận `{phien_ban}` để kết thúc sớm lịch đang chạy. Sai trạng thái hoặc phiên bản trả 409.
 - `GET /api/trang-chu` có thêm `khuyen_mai` gồm các sản phẩm có quy cách đang giảm. Trên trang chủ, danh sách và chi tiết, `gia` là giá hiện tại. Mỗi biến thể đang giảm có `gia_goc` và `ket_thuc_khuyen_mai` (ISO UTC). Giỏ dùng `gia_hien_tai` và cùng hai trường này khi có giảm.
 - `POST /api/gio-hang/chap-nhan-gia-moi` cập nhật giá lúc thêm theo giá đang áp dụng. Khi hết hạn, khách thấy giá mới cùng thông báo. `POST /api/don-hang` có thể gửi thêm `tam_tinh` là tiền hàng khách đang thấy trước voucher và điểm. Nếu khác giá máy chủ tính lại, trả 409 `PRICE_CHANGED` để cập nhật tổng trước khi gửi lại. Giá ghi đơn luôn do máy chủ tính.
 
@@ -227,8 +230,8 @@ Bộ chọn địa chỉ trong hồ sơ và thanh toán
 |--------------------------------------------------|--------------------------------------------------|
 | GET `/api/voucher` ★                             | Voucher đang phát phù hợp hạng hiện tại (đăng nhập) |
 | GET `/api/voucher/cong-khai`                     | Voucher áp dụng mọi hạng cho khách chưa đăng nhập |
-| POST `/api/voucher/{id}/luu`                     | Lưu voucher; server kiểm tra hạng hiện tại        |
-| GET `/api/ho-so/voucher` ★                       | Kho voucher phù hợp hạng hiện tại + bồi thường của khách |
+| POST `/api/voucher/{id}/luu`                     | Endpoint lưu thủ công còn tương thích; không cần lưu voucher công khai |
+| GET `/api/ho-so/voucher` ★                       | Voucher công khai phù hợp hạng + voucher riêng/bồi thường (có `status_code`); không cần lưu |
 | GET `/api/ho-so/diem` ★                          | Số dư điểm                                       |
 | GET `/api/ho-so/diem/lich-su`                    | Lịch sử cộng/trừ/hoàn điểm                       |
 | GET `/api/quan-tri/voucher`                      | Danh sách, lọc, tìm voucher                      |
@@ -405,8 +408,8 @@ Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng 
 | GET `/api/quan-tri/quy-tac-diem` | chỉ Shop Owner | `{diemMoiVnd, vndMoiDiem, tranPhanTram, hangThanhVien[]}`; mỗi hạng `{ma,ten,diemToiThieu,heSo}`; bốn hạng cố định, ngưỡng và hệ số đọc từ cấu hình shop |
 | PUT `/api/quan-tri/quy-tac-diem` | chỉ Shop Owner | `{diem_moi_vnd, vnd_moi_diem, tran_phan_tram, hang_thanh_vien:[{ma,diem_toi_thieu,he_so}]}`; lưu cả quy tắc điểm và cấu hình hạng nguyên tử, hệ số từ x0,01 đến x10, ngưỡng tăng theo thứ tự và không vượt giới hạn số nguyên an toàn của JavaScript |
 | GET `/api/voucher/cong-khai` | guest | Chỉ voucher không giới hạn hạng |
-| GET `/api/voucher`, `/api/ho-so/voucher` | khách | Chỉ voucher phù hợp hạng hiện tại; voucher bồi thường đúng người nhận luôn được giữ; voucher riêng khác vẫn xét hạng |
-| POST `/api/voucher/{id}/luu` | khách | Lưu voucher công khai còn hiệu lực và phù hợp hạng; khác hạng trả lỗi |
+| GET `/api/voucher`, `/api/ho-so/voucher` | khách | Chỉ voucher phù hợp hạng hiện tại; `/api/ho-so/voucher` tự gồm voucher công khai chưa lưu; voucher bồi thường đúng người nhận luôn được giữ; voucher riêng khác vẫn xét hạng |
+| POST `/api/voucher/{id}/luu` | khách | Endpoint lưu thủ công còn tương thích; voucher công khai không cần lưu để hiện trong kho/checkout |
 | POST `/api/dat-hang/tinh-tam`, `/api/don-hang` | khách | Server kiểm tra lại hạng voucher trước khi tính tiền/đặt đơn |
 | POST `/api/quan-tri/voucher` | Shop Owner | Body có thể thêm `hang_duoc_dung: ["silver","gold"]`; thiếu, `[]` hoặc đủ bốn mã = mọi hạng; response có `hang_duoc_dung` và `voucher_boi_thuong` |
 | PATCH `/api/quan-tri/voucher/{id}` | Shop Owner | `hang_duoc_dung` thiếu = giữ cấu hình; `[]` hoặc đủ bốn mã = mọi hạng; voucher bồi thường không thể giới hạn theo hạng |
@@ -415,7 +418,7 @@ Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng 
 | POST `/api/gio-hang/dong` | khách | `{sku_id, so_luong}` cộng dồn; lỗi 409 nếu ngừng bán hoặc vượt tồn |
 | PATCH/DELETE `/api/gio-hang/dong/{id}`, DELETE `/api/gio-hang`, POST `/api/gio-hang/chap-nhan-gia-moi` | khách | Đổi số lượng `{so_luong}`, xóa, xóa hết, nhận giá mới |
 | POST `/api/don-hang` | khách | `{dia_chi_id, ngay_giao, phuong_thuc: cod|online, khoa_chong_trung, voucher_id?, diem_su_dung?}` -> `{id}`. Giữ tồn theo lô hạn gần nhất; không còn `khung_gio_id` |
-| GET `/api/don-hang`, `/{id}` | khách | Danh sách; chi tiết kèm `dong[]`, `lich_su[]` và `khieu_nai` (`so_gio`, `giao_thanh_cong_luc`, `han_khieu_nai`, `hien_tai_luc`, `trong_thoi_han`, `du_dieu_kien`, `trang_thai_thoi_han`, `ly_do`, `da_gui[]`) |
+| GET `/api/don-hang`, `/{id}` | khách | Danh sách; chi tiết kèm `dong[]` (`id`, `combo_id`, `variant_id`, `product_id`, `sku`, `ten`, `so_luong`, `don_gia`, `thanh_tien`, `co_the_danh_gia`, `da_danh_gia`), `lich_su[]` và `khieu_nai` (`so_gio`, `giao_thanh_cong_luc`, `han_khieu_nai`, `hien_tai_luc`, `trong_thoi_han`, `du_dieu_kien`, `trang_thai_thoi_han`, `ly_do`, `da_gui[]`) |
 | POST `/api/don-hang/{id}/huy` `{ly_do}`, `/xac-nhan-da-nhan` | khách | Hủy khi chưa duyệt (nhả hàng); xác nhận khi đã giao |
 | GET `/api/quan-tri/don-hang?trangThai=`, `/{id}` | shop, kho | Danh sách, chi tiết |
 | POST `/api/quan-tri/don-hang/{id}/duyet`, `/tu-choi` `{ly_do}` | chủ shop | Từ chối nhả hàng đang giữ |
@@ -444,3 +447,19 @@ Kiểm tra đầu vào và quyền:
 - `canh_bao.gia_von_da_doi_soat` liệt kê `{ma_phieu, ma_lo, sku, gia_von_goc, gia_von_doi_soat}` cho lỗi g/kg đã xác minh bằng phiếu packing gốc cùng shop/lô/SKU trước đó. Tổng, chi tiết và giá trị đang giao dùng cùng giá đã đối soát; dữ liệu DB gốc không thay đổi. Sai lệch không có bằng chứng vẫn nằm trong cảnh báo thiếu/nghi sai giá vốn.
 - Chỉ tài khoản có vai trò `SHOP_OWNER` đọc được (vai trò khác nhận `403`, chưa đăng nhập chuyển hướng `302`). Số liệu tự khóa theo `shop_id` của tài khoản đang đăng nhập.
 - `tu`/`den` sai định dạng `YYYY-MM-DD`, `tu > den`, hoặc khoảng vượt quá `366` ngày trả `400`.
+
+## Đánh giá sản phẩm (`/san-pham/{id}`, `/don-hang-cua-toi/{id}`, `/shop-owner/danh-gia`)
+
+| Endpoint | Ai dùng | Nội dung |
+|---|---|---|
+| GET `/api/san-pham/{id}/danh-gia?trang=1` | công khai | Điểm trung bình 1 chữ số thập phân (`diem_trung_binh`, `null` khi chưa có đánh giá), `tong_danh_gia`, `danh_gia[]` (`id`, `nguoi_danh_gia`, `so_sao`, `noi_dung`, `tao_luc` ISO UTC; không lộ email/SĐT) và `meta` (`trang`, `kich_thuoc: 10`, `tong`, `tong_trang`), xếp `created_at DESC, id DESC`, chỉ lấy `is_hidden = 0` và `deleted_at IS NULL`. |
+| POST `/api/danh-gia` | khách (`CUSTOMER`, CSRF) | `{dong_don_id, so_sao, noi_dung?}` -> `201 {id, dong_don_id, product_id, so_sao, noi_dung, tao_luc}`. Chỉ chủ đơn có đơn `completed` với dòng mua lẻ (`variant_id IS NOT NULL`, không hỗ trợ combo); `so_sao` nguyên `1..5`; `noi_dung` sau `trim()` tối đa 500 ký tự. Mỗi `(order_id, product_id)` chỉ đánh giá 1 lần (kể cả khi đã bị Shop ẩn hoặc mua nhiều biến thể cùng sản phẩm trong một đơn). |
+| GET `/api/quan-tri/danh-gia?trang=1&trangThai=` | chỉ `SHOP_OWNER` | Danh sách phân trang phía server (`trangThai`: `''`, `hien`, `an`), kèm `san_pham_id`, `ten_san_pham`, `order_id`, `ma_don`, `khach_hang`, `so_sao`, `noi_dung`, `tao_luc`, `bi_an`, `ly_do_an`, `nguoi_kiem_duyet`, `kiem_duyet_luc` và `meta`. |
+| POST `/api/quan-tri/danh-gia/{id}/an` | chỉ `SHOP_OWNER` (CSRF) | `{ly_do}` (`trim()` 1..500 ký tự) -> cập nhật `is_hidden = 1`, `moderated_by`, `moderated_at`, `moderation_reason`. |
+| POST `/api/quan-tri/danh-gia/{id}/hien` | chỉ `SHOP_OWNER` (CSRF) | `{}` -> khôi phục `is_hidden = 0`, lưu người thao tác và thời điểm hiện lại, cập nhật lại điểm trung bình công khai. |
+
+Migration bắt buộc trước khi chạy chức năng đánh giá trên DB mới từ snapshot cũ: `tools/db/20261216-reviews-order-product.sql` (hoặc `tools/db/UpdateReviewsSchema.java --apply`).
+
+Delivery reschedule rule (16/12/2026): latest attempt failure_reason_code=refused blocks POST /api/quan-tri/van-don/{id}/giao-lai with 409. Shipment responses include ly_do_that_bai from the latest attempt. Return-to-stock remains available.
+
+Refund shipping (16/12/2026): complete order coverage and reason damaged/spoiled/wrong_item/missing allow the entire paid order total including ship. Otherwise complaint cap excludes ship. Amounts above goods cap must equal full order total. Eligible candidates expose tien_hang and phi_ship_hoan. complaints.refund_amount stores goods component; order_refunds.amount stores total transfer. Existing one-refund/order and compensated guards still apply.

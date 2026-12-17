@@ -40,7 +40,7 @@ const baseOrder = (overrides = {}) => ({
     ...overrides
 });
 
-async function renderDetail({ order, responses = [], nowMs = Date.parse('2026-12-16T06:15:00.000Z') } = {}) {
+async function renderDetail({ order, responses = [], responseStatus = 200, nowMs = Date.parse('2026-12-16T06:15:00.000Z') } = {}) {
     let currentNow = nowMs;
     const nodes = new Map();
     const docListeners = {};
@@ -111,7 +111,7 @@ async function renderDetail({ order, responses = [], nowMs = Date.parse('2026-12
         fetch: async (url) => {
             fetches.push(url);
             const payload = responses.length ? responses[Math.min(fetchIndex++, responses.length - 1)] : order;
-            return { ok: true, json: async () => payload };
+            return { ok: responseStatus === 200, status: responseStatus, json: async () => payload };
         }
     };
 
@@ -331,4 +331,40 @@ test('open page honors exact <= boundary, updates when deadline passes, and refr
     p.setNow(deadlineMs + 5000);
     await p.triggerVisible();
     assert.equal(p.fetches.length, 3);
+});
+
+test('order detail renders Đánh giá only for completed unreviewed retail lines and shows Đã đánh giá when reviewed', async () => {
+    const completed = baseOrder({
+        trang_thai: 'completed',
+        dong: [
+            { id: 10, combo_id: null, ten: 'Táo Envy 1kg', sku: 'TAO-1KG', so_luong: 1, don_gia: 120000, thanh_tien: 120000, co_the_danh_gia: true, da_danh_gia: false },
+            { id: 11, combo_id: null, ten: 'Cam Sành 1kg', sku: 'CAM-1KG', so_luong: 1, don_gia: 80000, thanh_tien: 80000, co_the_danh_gia: false, da_danh_gia: true },
+            { id: 12, combo_id: 5, ten: 'Combo Sáng', sku: null, so_luong: 1, don_gia: 200000, thanh_tien: 200000, co_the_danh_gia: false, da_danh_gia: false }
+        ]
+    });
+    const delivered = baseOrder({
+        trang_thai: 'delivered',
+        dong: [
+            { id: 10, combo_id: null, ten: 'Táo Envy 1kg', sku: 'TAO-1KG', so_luong: 1, don_gia: 120000, thanh_tien: 120000, co_the_danh_gia: false, da_danh_gia: false }
+        ]
+    });
+
+    const pCompleted = await renderDetail({ order: completed });
+    assert.match(pCompleted.html(), /data-review-item="10"/);
+    assert.match(pCompleted.html(), /Đã đánh giá/);
+    assert.doesNotMatch(pCompleted.html(), /data-review-item="12"/);
+
+    const pDelivered = await renderDetail({ order: delivered });
+    assert.doesNotMatch(pDelivered.html(), /data-review-item=/);
+});
+
+test('API conflict shows load failure rather than claiming the order is missing', async () => {
+    const p = await renderDetail({ order: baseOrder(), responseStatus: 409 });
+    assert.match(p.html(), /Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c/);
+    assert.doesNotMatch(p.html(), /Kh\u00f4ng t\u00ecm th\u1ea5y/);
+    assert.match(p.html(), /href="\/don-hang-cua-toi"/);
+});
+test('missing order still displays not-found message', async () => {
+    const p = await renderDetail({ order: baseOrder(), responseStatus: 404 });
+    assert.match(p.html(), /Kh\u00f4ng t\u00ecm th\u1ea5y/);
 });

@@ -17,22 +17,35 @@ public interface VariantPriceRepository extends JpaRepository<VariantPrice, Long
                 AND promo.setting_key = CONCAT('promotion_variant_', v.id)
             """;
 
+    // Khóa cả SKU để hai lần tạo lịch đầu tiên không ghi đè nhau.
+    @Query(value = """
+            SELECT v.id AS variantId, cp.price AS price, promo.value_text AS promotion
+            FROM product_variants v
+            JOIN products p ON p.id = v.product_id
+            LEFT JOIN v_current_prices cp ON cp.variant_id = v.id
+            """ + PROMOTION_JOIN + " WHERE v.id = :id AND p.shop_id = :shop FOR UPDATE", nativeQuery = true)
+    Optional<CurrentPriceRow> lockPromotion(@Param("shop") long shop, @Param("id") long id);
+
     @Modifying
     @Query(value = """
             INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description)
             VALUES (:shop, CONCAT('promotion_variant_', :id), :schedule, 'text', 'Lịch giảm giá theo quy cách')
             ON DUPLICATE KEY UPDATE value_text = :schedule
             """, nativeQuery = true)
-    void savePromotion(@Param("shop") long shop, @Param("id") long id, @Param("schedule") String schedule);
+    int savePromotion(@Param("shop") long shop, @Param("id") long id, @Param("schedule") String schedule);
+
+    @Modifying
+    @Query(value = """
+            UPDATE app_settings SET setting_key = CONCAT('promotion_history_', :id, '_', id)
+            WHERE shop_id = :shop AND setting_key = CONCAT('promotion_variant_', :id)
+            """, nativeQuery = true)
+    int archivePromotion(@Param("shop") long shop, @Param("id") long id);
 
     @Modifying
     @Query(value = "DELETE FROM app_settings WHERE shop_id = :shop AND setting_key = CONCAT('promotion_variant_', :id)", nativeQuery = true)
-    void removePromotion(@Param("shop") long shop, @Param("id") long id);
+    int removePromotion(@Param("shop") long shop, @Param("id") long id);
 
-    @Query(value = "SELECT price FROM v_current_prices WHERE variant_id = :id", nativeQuery = true)
-    Optional<BigDecimal> currentPrice(@Param("id") Long variantId);
-
-    /** Giá hiện hành cho nhiều biến thể, dùng cùng view với currentPrice để giữ quy tắc giá. */
+    /** Giá gốc hiện hành và lịch giảm theo quy cách. */
     @Query(value = """
             SELECT cp.variant_id AS variantId, cp.price AS price, promo.value_text AS promotion
             FROM v_current_prices cp

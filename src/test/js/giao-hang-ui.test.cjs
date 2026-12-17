@@ -512,3 +512,19 @@ test('driver history separates completed shipments, searches and exposes read-on
     assert.match(ui.html(), /DH-RETURN/);
     assert.doesNotMatch(ui.html(), /DH-DONE/);
 });
+
+test('refused delivery hides reschedule but retains return; absent customer can be rescheduled', async () => {
+    const ui = await runStaff({ shipments: [
+        { id: 81, ma_van_don: 'VD-81', trang_thai: 'failed', so_lan_giao: 1, ly_do_that_bai: 'refused' },
+        { id: 82, ma_van_don: 'VD-82', trang_thai: 'failed', so_lan_giao: 1, ly_do_that_bai: 'customer_absent' }
+    ] });
+    assert.doesNotMatch(ui.html(), /data-reschedule="81"/);
+    assert.match(ui.html(), /data-return-request="81"/);
+    assert.match(ui.html(), /data-reschedule="82"/);
+});
+
+test('driver refusal notice directs warehouse return without suggesting redelivery', async () => {
+    const ui = await runDriver({ shipments: [{ id: 81, trang_thai: 'failed', ly_do_that_bai: 'refused' }] });
+    assert.match(ui.html(), /Kh\u00e1ch t\u1eeb ch\u1ed1i nh\u1eadn/);
+    assert.doesNotMatch(ui.html(), /h\u1eb9n l\u1ecbch giao l\u1ea1i/);
+});

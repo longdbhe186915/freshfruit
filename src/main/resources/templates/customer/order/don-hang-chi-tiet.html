@@ -47,6 +47,38 @@
     </form>
 </div>
 
+<div class="modal-backdrop" id="reviewModal">
+    <form class="modal modal-sm" id="reviewForm" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle" novalidate>
+        <div class="modal-header">
+            <h3 id="reviewModalTitle">Đánh giá sản phẩm</h3>
+            <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Đóng</button>
+        </div>
+        <div class="modal-body">
+            <p class="small muted m-0" id="reviewProductLabel"></p>
+            <div class="field mt-16">
+                <label>Số sao <span class="text-danger">*</span></label>
+                <div class="review-stars" id="reviewStars" role="radiogroup" aria-label="Chọn số sao">
+                    <button type="button" class="btn btn-outline btn-sm review-star" data-star="1" aria-pressed="false">1 sao</button>
+                    <button type="button" class="btn btn-outline btn-sm review-star" data-star="2" aria-pressed="false">2 sao</button>
+                    <button type="button" class="btn btn-outline btn-sm review-star" data-star="3" aria-pressed="false">3 sao</button>
+                    <button type="button" class="btn btn-outline btn-sm review-star" data-star="4" aria-pressed="false">4 sao</button>
+                    <button type="button" class="btn btn-outline btn-sm review-star" data-star="5" aria-pressed="false">5 sao</button>
+                </div>
+            </div>
+            <div class="field mt-16">
+                <label for="reviewContent">Nội dung đánh giá</label>
+                <textarea class="textarea" id="reviewContent" maxlength="500" placeholder="Chia sẻ cảm nhận về chất lượng sản phẩm (không bắt buộc, tối đa 500 ký tự)"></textarea>
+                <small class="muted" id="reviewCharCount">0 / 500 ký tự</small>
+            </div>
+            <div class="callout danger mt-16" id="reviewError" role="alert" hidden></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" type="button" data-modal-close>Hủy</button>
+            <button class="btn btn-primary" type="submit" id="reviewSubmitBtn">Gửi đánh giá</button>
+        </div>
+    </form>
+</div>
+
 <footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
 <script th:src="@{/js/shared/don-hang-ui.js}"></script>

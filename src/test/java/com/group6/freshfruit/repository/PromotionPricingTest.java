@@ -28,7 +28,10 @@ class PromotionPricingTest {
         var start = clock.instant();
         assertEquals(offer, pricing.schedule(raw));
         assertEquals(base, pricing.quote(base, raw, start.minusMillis(1)).amount());
+        assertEquals(offer, pricing.quote(base, raw, start.minusMillis(1)).upcoming());
         var price = pricing.quote(base, raw, start);
+        assertNull(price.upcoming());
+        assertNull(pricing.quote(base, raw, price.until()).upcoming());
         assertEquals(BigDecimal.valueOf(40000), price.amount());
         assertEquals(base, price.original());
         assertEquals(start.plusSeconds(3600), price.until());

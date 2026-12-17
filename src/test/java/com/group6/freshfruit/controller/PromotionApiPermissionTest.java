@@ -41,21 +41,21 @@ class PromotionApiPermissionTest {
 
     private static final String SALE = "/api/quan-tri/bien-the/9/khuyen-mai";
     private static final String BODY = """
-            {"so_tien_giam":10000,"bat_dau":"2030-01-01T11:00","ket_thuc":"2030-01-01T15:00"}
+            {"ten":"Cuối tuần","so_tien_giam":10000,"bat_dau":"2030-01-01T11:00","ket_thuc":"2030-01-01T15:00"}
             """;
 
     @Test
     @WithMockUser(roles = "SHOP_OWNER")
     void ownerGetsExpiryForPromotions() throws Exception {
         mvc.perform(get("/api/quan-tri/bien-the")).andExpect(status().isOk());
-        org.mockito.Mockito.verify(variants).list(null, true);
+        org.mockito.Mockito.verify(variants).list(null, true, "user");
     }
 
     @Test
     @WithMockUser(roles = "STAFF")
     void staffVariantListDoesNotRequestPromotionExpiry() throws Exception {
         mvc.perform(get("/api/quan-tri/bien-the")).andExpect(status().isOk());
-        org.mockito.Mockito.verify(variants).list(null, false);
+        org.mockito.Mockito.verify(variants).list(null, false, "user");
     }
 
     @Test
@@ -65,7 +65,19 @@ class PromotionApiPermissionTest {
         mvc.perform(put(SALE).with(csrf()).contentType("application/json").content(BODY)).andExpect(status().isOk());
         mvc.perform(put(SALE).with(csrf()).contentType("application/json").content(BODY.replace("10000", "2.5")))
                 .andExpect(status().isBadRequest());
-        mvc.perform(delete(SALE).with(csrf())).andExpect(status().isOk());
+        for (String name : new String[]{"   ", "a".repeat(101)}) {
+            mvc.perform(put(SALE).with(csrf()).contentType("application/json").content(BODY.replace("Cuối tuần", name)))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("ten"));
+        }
+        mvc.perform(put(SALE).with(csrf()).contentType("application/json").content(BODY.replace("\"ten\":\"Cuối tuần\",", "")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(delete(SALE)).andExpect(status().isForbidden());
+        mvc.perform(delete(SALE).param("phien_ban", "v1").with(csrf())).andExpect(status().isOk());
+        org.mockito.Mockito.verify(variants).removePromotion(9L, "v1", "user");
+        mvc.perform(post(SALE + "/ket-thuc")).andExpect(status().isForbidden());
+        mvc.perform(post(SALE + "/ket-thuc").with(csrf()).contentType("application/json")
+                .content("{\"phien_ban\":\"v2\"}")).andExpect(status().isOk());
+        org.mockito.Mockito.verify(variants).endPromotion(9L, "v2", "user");
     }
 
     @Test
@@ -73,6 +85,8 @@ class PromotionApiPermissionTest {
     void nonOwnersCannotSetOrRemovePromotions() throws Exception {
         mvc.perform(put(SALE).with(csrf()).contentType("application/json").content(BODY)).andExpect(status().isForbidden());
         mvc.perform(delete(SALE).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post(SALE + "/ket-thuc").with(csrf()).contentType("application/json").content("{}"))
+                .andExpect(status().isForbidden());
     }
     @MockitoBean ComboService combo;
     @MockitoBean CampaignService campaign;

@@ -1,26 +1,25 @@
 package com.group6.freshfruit.dto;
 
-import com.group6.freshfruit.config.ApiException;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import tools.jackson.databind.JsonNode;
+import java.util.UUID;
 
 public record PromotionRequest(
         @NotNull @Positive @Digits(integer = 13, fraction = 0) BigDecimal so_tien_giam,
-        @NotNull LocalDateTime bat_dau, @NotNull LocalDateTime ket_thuc, JsonNode chien_dich_id) {
+        @NotNull LocalDateTime bat_dau, @NotNull LocalDateTime ket_thuc,
+        @NotBlank(message = "Nhập tên khuyến mãi.") @Size(max = 100, message = "Tên khuyến mãi tối đa 100 ký tự.")
+        String ten, String phien_ban) {
 
-    // Ứng dụng cũ bỏ qua trường này. Chỉ null tường minh mới gỡ sự kiện.
+    public PromotionRequest {
+        if (ten != null) ten = ten.strip();
+    }
+
     public Promotion schedule(Long previousCampaign) {
-        Long id = previousCampaign;
-        if (chien_dich_id != null && !chien_dich_id.isMissingNode()) {
-            if (chien_dich_id.isNull()) id = null;
-            else if (chien_dich_id.isIntegralNumber() && chien_dich_id.canConvertToLong() && chien_dich_id.asLong() > 0)
-                id = chien_dich_id.asLong();
-            else throw ApiException.invalid("chien_dich_id", "Mã sự kiện phải là số nguyên dương.");
-        }
-        return new Promotion(so_tien_giam, bat_dau, ket_thuc, id);
+        return new Promotion(so_tien_giam, bat_dau, ket_thuc, previousCampaign, ten, UUID.randomUUID().toString(), null);
     }
 }

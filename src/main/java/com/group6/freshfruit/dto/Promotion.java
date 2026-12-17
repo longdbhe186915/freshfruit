@@ -5,13 +5,31 @@ import com.group6.freshfruit.util.TimeUtil;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 /** Một lịch theo SKU. Giờ nhập và lưu trong cấu hình là giờ Việt Nam. */
 public record Promotion(
-        BigDecimal so_tien_giam, LocalDateTime bat_dau, LocalDateTime ket_thuc, Long chien_dich_id) {
+        BigDecimal so_tien_giam, LocalDateTime bat_dau, LocalDateTime ket_thuc, Long chien_dich_id,
+        String ten, String phien_ban, LocalDateTime ket_thuc_du_kien) {
+
+    public Promotion {
+        // Lịch cũ chưa có phiên bản. Mỗi lần ghi mới đều cấp một UUID riêng.
+        if (phien_ban == null) phien_ban = "legacy";
+    }
 
     public Promotion(BigDecimal amount, LocalDateTime from, LocalDateTime until) {
         this(amount, from, until, null);
+    }
+
+    public Promotion(BigDecimal amount, LocalDateTime from, LocalDateTime until, Long campaign) {
+        this(amount, from, until, campaign, null, null, null);
+    }
+
+    public Promotion endEarly(Instant now) {
+        if (!active(now))
+            throw ApiException.conflict(null, "Chỉ được kết thúc khuyến mãi đang chạy. Vui lòng tải lại danh sách.");
+        return new Promotion(so_tien_giam, bat_dau, LocalDateTime.ofInstant(now, TimeUtil.VN),
+                chien_dich_id, ten, UUID.randomUUID().toString(), ket_thuc);
     }
 
     public Instant start() {

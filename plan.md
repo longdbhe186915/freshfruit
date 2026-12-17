@@ -1,5 +1,16 @@
 # plan.md — Việc đang làm
 
+## Tồn kho khi đặt khuyến mãi trên Hieu (17/12/2026, Hiếu)
+- [x] Dùng cùng điều kiện lô đủ bán cho danh sách và lúc lưu. Chặn tạo, sửa khi không có hàng, vẫn cho xóa lịch tương lai hoặc kết thúc lịch đang chạy.
+- [x] Bỏ chọn sự kiện khỏi form và yêu cầu lưu. Giữ dữ liệu các lịch cũ và màn Chiến dịch riêng.
+- [x] Rà soát ponytail-review branch. Maven verify loại nhóm DB qua 375 test, kiểm tra riêng phạm vi shop trên MySQL bằng SELECT qua 1 test và Node qua 93 test. Chưa thử ghi trên MySQL hoặc mở trình duyệt thật.
+
+## Tên và quyền gỡ khuyến mãi theo quy cách (17/12/2026, Hiếu)
+- [x] Đối chiếu màn Shop Owner, quyền ghi, giá theo SKU và schema hiện có. Chốt giảm theo đồng, thêm tên, chỉ xóa trước giờ bắt đầu, lịch đang chạy chỉ được kết thúc sớm và giữ lịch sử.
+- [x] Soạn [đặc tả](.sdd/specs/feat-product-promotions/SPEC.md) và [API](docs/api/product-promotions.md). Theo yêu cầu của Hiếu, triển khai trực tiếp trên `Hieu` theo [kế hoạch](.sdd/specs/feat-product-promotions/PLAN.md), giữ nguyên schema.
+- [x] Thêm tên và tìm kiếm, nút xác nhận theo thời gian, kiểm tra shop của tài khoản, khóa và đối chiếu phiên bản lịch. Khi tạo lịch kế tiếp, giữ bản cũ trong `app_settings`. Không đổi giá đã ghi vào đơn.
+- [x] Rà soát ponytail-review branch. JDK 25 chạy `mvn -o verify -DexcludedGroups=db` qua 373 test. Chạy riêng `PromotionScopeDbTest` trên MySQL chỉ SELECT và 92 test Node đều qua. Chưa kiểm thử ghi vào MySQL hoặc thao tác trên trình duyệt thật.
+
 ## Triển khai ba thay đổi khuyến mãi trên Hieu (17/12/2026)
 - [x] Trang chủ hiển thị quy cách sắp giảm, giá dự kiến và giờ bắt đầu. Đến giờ tải lại giá từ máy chủ.
 - [x] Khuyến mãi của Shop Owner hiển thị hạn gần nhất, xếp trước và lọc hàng cận hạn, chọn sự kiện tùy ý. Đã kiểm tra lô đủ bán, quyền và lịch cũ.

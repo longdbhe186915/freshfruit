@@ -30,7 +30,7 @@ class ProductVariantController {
 
     @GetMapping("/quan-tri/bien-the")
     Object list(@RequestParam(value = "san_pham_id", required = false) Long productId, HttpServletRequest request) {
-        return service.list(productId, request.isUserInRole("SHOP_OWNER"));
+        return service.list(productId, request.isUserInRole("SHOP_OWNER"), request.getUserPrincipal().getName());
     }
 
     @PostMapping("/quan-tri/bien-the")
@@ -57,14 +57,22 @@ class ProductVariantController {
     }
 
     @PutMapping("/quan-tri/bien-the/{id}/khuyen-mai")
-    Object setPromotion(@PathVariable Long id, @Valid @RequestBody PromotionRequest form) {
-        service.setPromotion(id, form);
+    Object setPromotion(@PathVariable Long id, @Valid @RequestBody PromotionRequest form, Principal user) {
+        service.setPromotion(id, form, user.getName());
         return Map.of("ok", true);
     }
 
     @DeleteMapping("/quan-tri/bien-the/{id}/khuyen-mai")
-    Object removePromotion(@PathVariable Long id) {
-        service.removePromotion(id);
+    Object removePromotion(@PathVariable Long id, @RequestParam(required = false) String phien_ban, Principal user) {
+        service.removePromotion(id, phien_ban, user.getName());
+        return Map.of("ok", true);
+    }
+
+    record EndPromotionRequest(String phien_ban) {}
+
+    @PostMapping("/quan-tri/bien-the/{id}/khuyen-mai/ket-thuc")
+    Object endPromotion(@PathVariable Long id, @Valid @RequestBody EndPromotionRequest form, Principal user) {
+        service.endPromotion(id, form.phien_ban(), user.getName());
         return Map.of("ok", true);
     }
 

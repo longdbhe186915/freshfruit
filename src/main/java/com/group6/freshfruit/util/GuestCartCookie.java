@@ -13,7 +13,7 @@ import org.springframework.http.ResponseCookie;
 /**
  * Cookie `ff_guest` giữ mã giỏ tạm của khách chưa đăng nhập (`carts.guest_token`, char(64)). HttpOnly, 7 ngày.
  * LUỒNG: CartController đọc/đặt; sau đăng nhập, nơi gọi CartService.sauDangNhap() xóa cookie khi
- * kết quả là CHUYEN_HET hoặc GOP_VA_THANH_TOAN (giữ lại khi HOI để trang giỏ hỏi lại).
+ * kết quả là CHUYEN_HET hoặc GOP_LUON (giữ lại khi HOI để trang giỏ hỏi lại).
  */
 public final class GuestCartCookie {
 

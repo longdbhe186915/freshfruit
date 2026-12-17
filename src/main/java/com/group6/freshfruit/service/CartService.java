@@ -27,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   có email thì luôn dùng giỏ tài khoản; giỏ tạm chỉ được gộp qua chonGop() hoặc sauDangNhap().
  * - Gộp giỏ: quyết định và phép cộng nằm ở CartMerge (thuần, có test). Gộp không kiểm tồn (giỏ không giữ hàng).
  * - sauDangNhap() do SecurityConfig (đăng nhập thành công, vai trò khách) gọi; nơi gọi tự xóa cookie (util/GuestCartCookie) khi kết quả
- *   là CHUYEN_HET hoặc GOP_VA_THANH_TOAN, và mở /thanh-toan khi đi từ nút thanh toán.
+ *   là CHUYEN_HET hoặc GOP_LUON; đi từ nút thanh toán mà có gộp thì mở /gio-hang để khách xem lại.
  * - business.md ghi giỏ không kiểm tồn, code hiện kiểm khi thêm và đổi số lượng (câu hỏi Q1 trong feat-dat-hang).
  */
 @Service
@@ -129,7 +129,7 @@ public class CartService {
     /**
      * Gọi ngay sau khi đăng nhập thành công (Hiếu). Giỏ tạm rỗng: không làm gì. Giỏ tài khoản rỗng: chuyển hết.
      * Hai giỏ có hàng: đi từ nút thanh toán thì gộp, ngược lại để nguyên cho trang giỏ hỏi (HOI).
-     * Nơi gọi xóa cookie ff_guest khi kết quả là CHUYEN_HET hoặc GOP_VA_THANH_TOAN.
+     * Nơi gọi xóa cookie ff_guest khi kết quả là CHUYEN_HET hoặc GOP_LUON.
      */
     public CartMerge.QuyetDinh sauDangNhap(String guestToken, String email, boolean tuThanhToan) {
         return sauDangNhap(guestToken, user(email), tuThanhToan);
@@ -140,7 +140,7 @@ public class CartService {
         boolean tamCoHang = tam.map(cart::countLines).orElse(0) > 0;
         boolean taiKhoanCoHang = cart.userCartId(userId).map(cart::countLines).orElse(0) > 0;
         var quyetDinh = CartMerge.quyetDinh(tamCoHang, taiKhoanCoHang, tuThanhToan);
-        if (quyetDinh == CartMerge.QuyetDinh.CHUYEN_HET || quyetDinh == CartMerge.QuyetDinh.GOP_VA_THANH_TOAN) {
+        if (quyetDinh == CartMerge.QuyetDinh.CHUYEN_HET || quyetDinh == CartMerge.QuyetDinh.GOP_LUON) {
             ghiGop(userId, tam.get());
             cart.deleteGuestCart(tam.get());
         }

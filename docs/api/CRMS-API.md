@@ -237,7 +237,7 @@ Xem [API khuyến mãi theo quy cách](product-promotions.md) để biết cách
 | POST `/api/quan-tri/voucher`                     | Tạo voucher (kể cả voucher riêng), tùy chọn `hang_duoc_dung`; response/list/detail trả danh sách đã chọn và cờ bồi thường |
 | PATCH `/api/quan-tri/voucher/{id}`                 | Sửa voucher; thiếu hoặc `[]` = mọi hạng, đủ bốn mã cũng = mọi hạng; voucher bồi thường không nhận cấu hình hạng |
 | PATCH `/api/quan-tri/voucher/{id}/trang-thai`    | Bật / tạm dừng / kết thúc                        |
-| GET `/api/quan-tri/voucher/{id}/thong-ke`        | Thống kê lượt lưu, dùng, tổng giảm               |
+| GET `/api/quan-tri/voucher/{id}/thong-ke`        | Thống kê lượt lưu, dùng, tổng giảm. Lượt dùng và tổng giảm không tính đơn `cancelled` (khách hủy, hủy quá hạn) và `rejected`; khách dùng lại được voucher của đơn đó. Cùng cách đếm ở mọi API voucher và lúc đặt đơn |
 | GET `/api/quan-tri/quy-tac-diem`                 | Xem quy tắc tích điểm                            |
 | PUT `/api/quan-tri/quy-tac-diem`                 | Lưu quy tắc tích điểm                            |
 | GET `/api/quan-tri/diem/khach`                   | Danh sách khách hoạt động và số dư, tìm kiếm, phân trang (`tuKhoa`, `trang`, `kichThuoc`; tối đa 100 dòng/trang) |

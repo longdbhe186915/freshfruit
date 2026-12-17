@@ -1,6 +1,7 @@
 # plan.md — Việc đang làm
 
 ## Long: sửa lỗi review F4/F5 giỏ hàng, đặt đơn, thanh toán (17/12/2026)
+- [x] Voucher: đơn `cancelled` (khách hủy, hủy quá hạn) và `rejected` không tính lượt dùng (8 câu đếm trong `VoucherRepository`); test `VoucherReuseDbTest`. Cập nhật SPEC 2.7, mục 6, PLAN, TASKS T028, `docs/srs-f4f5/sections.md`.
 - [x] VNPay báo đã trả khi đơn đã qua bước chờ trả (vd khách đổi sang COD): ghi giao dịch `success` + `late_payment`, không đổi đơn (`PaymentService.xuLy`). Trước đây không ghi gì nên mất dấu tiền.
 - [x] IPN/trang trả về VNPay đã kiểm chữ ký ghi `signature_valid = 1` (`PaymentRepository.ghiKetQua`); giả lập để NULL. Hoàn tiền và báo cáo doanh thu nay tính tiền VNPay thật. `HoanTienGiaLapDbTest` chuyển sang IPN có chữ ký như `OrderFlowTest`.
 - [x] Mỗi dòng giỏ tối đa 99: `@Max(99)` ở `CartItemRequest`, `AddComboToCartRequest`; `CartService.checkMax` ở thêm, thêm combo, đổi số lượng, đổi gói (409).
@@ -9,7 +10,10 @@
 - [x] Đặt đơn khóa giỏ trước (`CartRepository.khoaGio`, thứ tự giỏ → voucher → người dùng → lô): hai tab cùng đặt thì tab sau thấy giỏ trống. Bỏ `@Transactional` thừa ở `muaLai`.
 - [x] SPEC feat-dat-hang sửa chữ cho khớp code (giỏ chặn vượt tồn, chia phần lẻ, lý do quá hạn, ngày giao, phí ship, tên class, thứ tự khóa, mục 6, mục 7).
 - [x] Test qua: PaymentServiceTest, PaymentResultTest, HoanTienGiaLapDbTest, CartStockTest, CartMergeTest, CartDoiGoiTest, MyOrdersTest, OrderApiPermissionTest, OrderPlaceRetryTest (mới), OrderMultiLotTest, LoginCartMergeTest, QuyenApiThanhToanTest, Refund*, KhieuNaiLuongTest.
-- [ ] `OrderFlowTest` còn hỏng ở `delivery.start()` (code giao hàng, Ngọc); phần giỏ, đặt đơn, gửi lại cùng khóa qua. `RevenueReportDbTest` hỏng sẵn vì dữ liệu Railway và tiền COD cứng trong test, không do F4/F5.
+- [ ] `OrderFlowTest` còn hỏng ở `delivery.start()` (code giao hàng, Ngọc); phần giỏ, đặt đơn, gửi lại cùng khóa qua. `RevenueReportDbTest` hỏng từ trước: test gọi `giaLap("thanh_cong")` mà `giaLap` chỉ nhận `that_bai` (`PaymentService.giaLap`), không phải do thiếu dữ liệu Railway.
+- [ ] Báo người phụ trách báo cáo doanh thu chuyển `RevenueReportDbTest` sang IPN có chữ ký như `ipnDaTra` trong `HoanTienGiaLapDbTest`.
+- [x] Sửa theo review lượt cuối: `khoaGio` khóa theo email và là câu đầu tiên của `place` (REPEATABLE READ chụp ảnh ở câu đọc đầu tiên, đọc user trước khóa thì tab sau vẫn thấy giỏ cũ); test đổi gói vượt 99; bỏ luật thừa `GET /api/don-hang/*/hoan-tien` ở `SecurityConfig`.
+- [ ] Bấm thử 2 tab cùng đặt từ một giỏ trên localhost: tab sau phải báo "Giỏ hàng đang trống." (chưa có test DB đồng thời vì test DB tự hoàn tác).
 - [ ] Bỏ qua: lỗi trigger vẫn báo câu chung vì `ApiExceptionHandler` dùng chung cả dự án. Chưa test đồng thời thật trên DB, chưa thử trình duyệt, chưa chạy `/ponytail-review branch`.
 
 ## Gộp PR #50 từ origin/develop vào Hieu (17/12/2026, Hiếu)

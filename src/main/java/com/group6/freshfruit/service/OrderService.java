@@ -29,6 +29,7 @@ import java.util.Set;
 import java.util.function.LongSupplier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -44,6 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
  * - Thông báo đơn online: lúc đặt chỉ báo khách hạn trả; shop chỉ được báo "đơn mới" khi đã trả (baoDaThanhToan).
  * - Tiền giảm voucher/điểm ghi vào orders.voucher_discount, points_discount, points_used NGAY LÚC INSERT; đơn và dòng đơn không sửa được sau đó. Tiền giảm được CHIA xuống order_items.net_paid_snapshot (tiền thực trả của dòng); discount_snapshot = 0, nếu ghi giảm vào đó thì v_order_totals trừ hai lần.
  * - Thứ tự khóa khi đặt đơn: giỏ của khách -> voucher -> người dùng (trừ điểm) -> lô hàng. Thêm khóa mới phải giữ thứ tự này để tránh deadlock.
+ *   Khóa giỏ đi đầu để giữ thứ tự khóa; READ_COMMITTED (xem place) lo việc đọc dữ liệu mới.
  * - Không có ngày giao, khung giờ hay giờ đóng cửa (Long bỏ ngày 15/12/2026): cửa hàng nhận đơn cả ngày, khách không chọn ngày.
  *   Cột orders.delivery_date bắt buộc nên ghi ngày đặt (giờ Việt Nam); slot_id = NULL. Lô hàng lấy theo hạn từ ngày đặt. Phí ship lẻ/lô ở ShippingFee.
  * - Mua lại (muaLai): đơn đã hủy, bị từ chối, giao thất bại, đã giao hoặc hoàn tất; cho lại vào giỏ phần còn bán và còn hàng, báo phần bỏ qua.
@@ -128,10 +130,15 @@ public class OrderService {
                 form.diem_su_dung() == null ? 0 : form.diem_su_dung());
     }
 
-    /** Đặt đơn từ giỏ. Gửi lại cùng khóa chống trùng thì trả đơn đã tạo, không tạo thêm. */
+    /**
+     * Đặt đơn từ giỏ. Gửi lại cùng khóa chống trùng thì trả đơn đã tạo, không tạo thêm.
+     * READ_COMMITTED: sau khi chờ khóa (voucher, lô), các câu đếm/đọc thấy đơn người khác vừa commit; REPEATABLE READ thì
+     * đọc ảnh chụp ở câu đọc đầu, hai khách khác nhau cùng lấy được lượt voucher cuối. Chỉ có hiệu lực khi place là giao dịch ngoài cùng.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public long place(PlaceOrderRequest form, String email) {
+        cart.khoaGio(email); // câu đầu tiên, trước mọi câu đọc: giỏ -> voucher -> người dùng -> lô
         long userId = user(email);
-        cart.khoaGio(userId); // khóa đầu tiên: giỏ -> voucher -> người dùng -> lô
         var existing = orders.byIdempotencyKey(userId, form.khoa_chong_trung());
         if (existing.isEmpty() && form.voucher_id() != null) {
             vouchers.khoaChoDatHang(form.voucher_id()); // khóa rồi đọc lại: hai lần gửi cùng lúc chỉ một lần tạo đơn

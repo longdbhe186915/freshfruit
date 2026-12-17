@@ -19,6 +19,8 @@ import org.springframework.stereotype.Repository;
  * LƯU Ý KHI SỬA:
  * - "Đã dùng" đếm từ `orders.voucher_id`, KHÔNG lưu cột riêng: đơn đã ghi voucher thì không sửa được,
  *   nên đếm là nguồn đúng duy nhất. "Còn lại" = total_quantity − đã dùng.
+ * - Đơn `cancelled` (khách hủy, hủy quá hạn) và `rejected` (shop từ chối) KHÔNG tính lượt dùng: khách dùng lại được voucher.
+ *   Mọi câu đếm `da_dung`, `tong_giam` phải cùng điều kiện `o.status_code NOT IN ('cancelled', 'rejected')`.
  * - Voucher riêng là voucher chỉ có một người trong `customer_vouchers`; luôn có `total_quantity = 1`.
  * - Không đọc `v_voucher_usage` vì tên cột của view chưa chốt; đếm trực tiếp từ bảng gốc cho chắc.
  * - Số lượt mỗi khách cũng đếm từ orders.voucher_id; checkout khóa dòng vouchers trong lúc đặt đơn để không vượt trần đồng thời.
@@ -59,7 +61,7 @@ public class VoucherRepository {
             v.total_quantity,
             (SELECT MIN(cv.user_id) FROM customer_vouchers cv WHERE cv.voucher_id = v.id) AS nguoi_nhan_id,
             v.starts_at, v.ends_at, v.status_code,
-            (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id) AS da_dung,
+            (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND o.status_code NOT IN ('cancelled', 'rejected')) AS da_dung,
             (SELECT COUNT(*) FROM customer_vouchers cv WHERE cv.voucher_id = v.id) AS da_luu,
             COALESCE((SELECT s.value_text FROM app_settings s
                       WHERE s.shop_id = v.shop_id AND s.setting_key = CONCAT('voucher_allowed_tiers_', v.id)), '')
@@ -86,7 +88,7 @@ public class VoucherRepository {
         return jdbc.sql("""
                         SELECT v.id, v.code, v.name, v.discount_type_code, v.discount_value, v.max_discount,
                                v.min_order_value, v.starts_at, v.ends_at, v.total_quantity, v.status_code,
-                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id) AS da_dung,
+                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND o.status_code NOT IN ('cancelled', 'rejected')) AS da_dung,
                                EXISTS (SELECT 1 FROM customer_vouchers cv WHERE cv.voucher_id = v.id
                                        AND cv.user_id <=> ?) AS da_luu,
                                COALESCE((SELECT s.value_text FROM app_settings s
@@ -117,8 +119,8 @@ public class VoucherRepository {
                                v.min_order_value, v.starts_at, v.ends_at, v.total_quantity, v.status_code,
                                (SELECT COUNT(*) FROM customer_vouchers cvdem WHERE cvdem.voucher_id = v.id) = 1 AS voucher_rieng,
                                (cv.user_id IS NOT NULL) AS da_luu,
-                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND o.user_id = ?) AS da_dung_cua_toi,
-                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id) AS da_dung,
+                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND o.status_code NOT IN ('cancelled', 'rejected') AND o.user_id = ?) AS da_dung_cua_toi,
+                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND o.status_code NOT IN ('cancelled', 'rejected')) AS da_dung,
                                COALESCE((SELECT s.value_text FROM app_settings s
                                          WHERE s.shop_id = v.shop_id AND s.setting_key = CONCAT(?, v.id)), '')
                                    AS hang_duoc_dung_raw,
@@ -157,8 +159,8 @@ public class VoucherRepository {
                                      THEN (SELECT MIN(cv.user_id) FROM customer_vouchers cv WHERE cv.voucher_id = v.id)
                                      ELSE NULL END) AS nguoi_nhan_id,
                                v.total_quantity,
-                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id) AS da_dung,
-                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND o.user_id = ?) AS da_dung_cua_khach,
+                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND o.status_code NOT IN ('cancelled', 'rejected')) AS da_dung,
+                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND o.status_code NOT IN ('cancelled', 'rejected') AND o.user_id = ?) AS da_dung_cua_khach,
                                COALESCE((SELECT CAST(s.value_text AS UNSIGNED) FROM app_settings s
                                          WHERE s.shop_id = v.shop_id
                                            AND s.setting_key = CONCAT(?, v.id)), 1) AS so_lan_toi_da_moi_khach,
@@ -348,8 +350,8 @@ public class VoucherRepository {
         return jdbc.sql("""
                         SELECT v.id, v.code, v.total_quantity,
                                (SELECT COUNT(*) FROM customer_vouchers cv WHERE cv.voucher_id = v.id) AS da_luu,
-                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id) AS da_dung,
-                               COALESCE((SELECT SUM(o.voucher_discount) FROM orders o WHERE o.voucher_id = v.id), 0)
+                               (SELECT COUNT(*) FROM orders o WHERE o.voucher_id = v.id AND o.status_code NOT IN ('cancelled', 'rejected')) AS da_dung,
+                               COALESCE((SELECT SUM(o.voucher_discount) FROM orders o WHERE o.voucher_id = v.id AND o.status_code NOT IN ('cancelled', 'rejected')), 0)
                                    AS tong_giam
                         FROM vouchers v WHERE v.shop_id = ? AND v.id = ?""")
                 .params(shopId, id)

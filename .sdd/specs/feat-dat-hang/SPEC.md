@@ -41,7 +41,8 @@ Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đ
 - **Ngày giao** (bỏ 15/12, Long): khách không chọn và trang không hiện ngày giao; cửa hàng sắp xếp giao sau khi duyệt. `orders.delivery_date` (NOT NULL) ghi ngày đặt theo giờ Việt Nam, `slot_id` = NULL; không còn sức chứa ngày, không còn `DELIVERY_DATE_FULL`. Lô xuất theo FEFO, chỉ lấy lô còn hạn tới ngày đặt.
 - IF tồn khả dụng không đủ cho một dòng THEN THE SYSTEM SHALL không tạo đơn và báo tên sản phẩm (HTTP 409).
 - WHEN gửi lại cùng `khoa_chong_trung` THE SYSTEM SHALL trả đơn đã tạo, không tạo thêm.
-- THE SYSTEM SHALL khóa theo thứ tự giỏ của khách → voucher → người dùng (điểm) → lô hàng để hai đơn cùng lúc không dùng lố lượt voucher, điểm hay tồn, và hai tab cùng đặt từ một giỏ thì tab sau thấy giỏ trống (409 "Giỏ hàng đang trống.").
+- THE SYSTEM SHALL khóa theo thứ tự giỏ của khách → voucher → người dùng (điểm) → lô hàng để hai đơn cùng lúc không dùng lố lượt voucher, điểm hay tồn, và hai tab cùng đặt từ một giỏ thì tab sau thấy giỏ trống (409 "Giỏ hàng đang trống."). Khóa giỏ đi đầu để giữ thứ tự khóa; READ_COMMITTED (xem place) lo việc đọc dữ liệu mới.
+- THE SYSTEM SHALL chạy đặt đơn ở mức cô lập READ COMMITTED (`OrderService.place`): kết nối mặc định là REPEATABLE READ, đọc theo ảnh chụp ở câu đọc đầu nên sau khi chờ khóa voucher, hai khách khác nhau vẫn thấy lượt cũ và cùng lấy lượt voucher cuối.
 
 ### 2.5 Thanh toán online qua VNPay
 - WHEN khách bấm thanh toán cho đơn `pending_payment` còn hạn THE SYSTEM SHALL tạo `payment_transactions` (`gateway_code` = `vnpay`, mã tự sinh, `status` = `created`, `amount` = tổng đơn, `expires_at` = `payment_due_at`) và mở trang "Thanh toán VNPay".
@@ -67,6 +68,7 @@ Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đ
 - WHILE đơn online `pending_payment` còn hạn THE SYSTEM SHALL hiện nút "Tiếp tục thanh toán" kèm đếm ngược ở cả danh sách và chi tiết; hết hạn thì ẩn nút.
 - WHEN khách hủy đơn `pending_payment` hoặc `pending_confirm` THE SYSTEM SHALL chuyển `cancelled`, ghi lý do, nhả hàng, hoàn điểm. IF đơn đã `confirmed` trở đi THEN THE SYSTEM SHALL từ chối (HTTP 409).
 - WHEN chủ shop duyệt đơn `pending_confirm` THE SYSTEM SHALL chuyển `confirmed`. WHEN từ chối THE SYSTEM SHALL bắt buộc lý do, chuyển `rejected`, nhả hàng, hoàn điểm.
+- THE SYSTEM SHALL không tính đơn `cancelled` (khách hủy, hủy quá hạn) và `rejected` vào lượt dùng voucher (tổng lượt và lượt mỗi khách): khách đặt lại được với voucher đó. Đơn còn hiệu lực (mọi trạng thái khác, kể cả `delivery_failed`) vẫn tính lượt (`VoucherRepository`, điều kiện `o.status_code NOT IN ('cancelled', 'rejected')`).
 - WHEN khách xác nhận đã nhận đơn `delivered` THE SYSTEM SHALL chuyển `completed` và tích điểm một lần cho đơn.
 - THE SYSTEM SHALL chỉ cho khách xem và thao tác đơn của chính mình (HTTP 404 với đơn của người khác).
 
@@ -106,6 +108,7 @@ Ghi ở `docs/api/CRMS-API.md`, mục "Giỏ hàng, đặt hàng, thanh toán". 
 
 - Bấm đặt hai lần: cùng khóa nên chỉ một đơn.
 - Hai khách cùng đặt món cuối: đơn sau chờ khóa lô rồi bị từ chối (409 hết tồn).
+- Voucher mỗi khách 1 lượt, khách hủy đơn (hoặc shop từ chối) rồi đặt lại: dùng lại được, vì đơn hủy/từ chối không tính lượt. Đơn hủy vẫn giữ `voucher_id` và `voucher_discount` (đơn không sửa được), chỉ câu đếm bỏ qua nó.
 - Đơn cũ đặt trước khi bỏ khung giờ vẫn có `slot_id`, `delivery_date` theo ngày khách chọn: giữ nguyên, các màn giao hàng của nhóm vẫn đọc được.
 - Khách vừa trả tiền đúng lúc trang hủy đơn quá hạn: UPDATE có điều kiện nên chỉ một bên thắng, như job.
 - Giỏ đổi giữa lúc tính tạm và đặt (vd thêm hàng làm đơn vượt 30 kg): phí lúc đặt tính theo giỏ lúc đặt. Nút Đặt hàng gọi tính tạm trước để số khách thấy khớp số được ghi.

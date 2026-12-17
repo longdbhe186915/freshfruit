@@ -257,13 +257,21 @@ public class ProductService {
         // Sản phẩm cũ đang ở danh mục đã ẩn vẫn được sửa; chỉ chặn chọn danh mục ẩn mới.
         boolean changed = product.getCategory() == null || !product.getCategory().getId().equals(category.getId());
         if (changed && !category.isVisible()) throw ApiException.invalid("danh_muc_id", "Danh mục này đang ẩn.");
+        boolean garden = com.group6.freshfruit.util.DefaultFruitTypes.GARDEN.equals(category.getName());
+        boolean linked = id != null && products.varietyCount(id)>0;
+        if (changed && linked && !garden) throw ApiException.conflict("danh_muc_id","Sản phẩm đã liên kết giống, không thể chuyển sang nguồn nhập ngoài.");
         product.setCategory(category);
         // Cột plant_type_id bắt buộc trong DB nhưng màn sản phẩm không hỏi loại cây: giữ giá trị cũ, sản phẩm mới nhận loại đầu tiên đang dùng.
         if (form.loai_cay_id() != null) product.setPlantTypeId(form.loai_cay_id());
         else if (product.getPlantTypeId() == null) product.setPlantTypeId(defaultPlantType());
         product.getSeasons().clear();
         if (form.mua() != null) product.getSeasons().addAll(form.mua());
-        return products.save(product).getId();
+        Long saved = products.save(product).getId();
+        if (garden) {
+            if (linked) products.syncGardenVariety(saved);
+            else products.createGardenVariety(saved);
+        }
+        return saved;
     }
 
     private Long defaultPlantType() {

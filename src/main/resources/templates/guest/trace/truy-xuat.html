@@ -32,7 +32,7 @@
             <h2>Hành trình chăm sóc</h2>
             <p th:if="${lot['journal'].isEmpty()}">Lô này chưa có nhật ký chăm sóc để hiển thị.</p>
             <ol>
-                <li data-log th:each="log : ${lot['journal']}">
+                <li data-log th:attr="data-stage=${log['cycle_stage_id']}" th:each="log : ${lot['journal']}">
                     <time th:text="${#temporals.format(log['day'], 'dd/MM/yyyy')}"></time>
                     <h3 th:text="${#strings.isEmpty(log['stage']) ? 'Ghi nhận tại vườn' : log['stage']}"></h3>
                     <p style="white-space: pre-line" th:text="${log['activities']}"></p>

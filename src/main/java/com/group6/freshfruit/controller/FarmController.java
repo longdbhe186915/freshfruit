@@ -44,11 +44,6 @@ class FarmController {
         return Map.of("data", Map.of("id", id));
     }
 
-    @PostMapping("/giong-cay")
-    Object createVariety(@Valid @RequestBody GiongCay form) {
-        return Map.of("data", Map.of("id", service.createVariety(form)));
-    }
-
     @PutMapping("/giong-cay/{id}")
     Object updateVariety(@PathVariable long id, @Valid @RequestBody GiongCay form) {
         service.updateVariety(id, form);

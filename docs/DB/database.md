@@ -53,7 +53,7 @@ Database **không** kiểm soát việc chuyển trạng thái và phân quyền
 3. `harvest_proposals` → quyết định `approved`/`rejected`.
 4. Trong một transaction: tạo `lots` (`source_code='harvested'`) rồi `harvests` (`lot_id` bắt buộc).
 5. `handovers`: giao (`handed_*`), kho nhận (`received_*`).
-6. Chủ shop nhập `lots.unit_cost_per_kg` (chỉ một lần), sau đó mới đóng gói được.
+6. Farm Owner chốt `lots.unit_cost_per_kg` trước khi bàn giao lô thu hoạch.
 
 ### 3.3 Bán hàng
 1. `carts`/`cart_items`: giỏ có **hoặc** `user_id` **hoặc** `guest_token`.
@@ -439,7 +439,7 @@ Lo hang: don vi theo doi ton kho, gia von va han dung
 - `harvested_on date`
 - `expires_on date`
 - `accepted_kg decimal(12,3)`
-- `unit_cost_per_kg decimal(15,2)?` — NULL = Shop Owner chua nhap gia (lo thu hoach); nhap 1 lan
+- `unit_cost_per_kg decimal(15,2)?` — NULL = Farm Owner chua chot gia (lo thu hoach); nhap 1 lan
 - `status_code varchar(50)` lookup:lot_status
 - `locked_at datetime(3)?` — NULL = chua khoa
 - `qr_code varchar(100)`
@@ -670,6 +670,7 @@ Nha kinh trong cay
 - CHECK: `(area_m2 > 0)`
 
 ### plant_varieties
+Sau migration tools/db/UpdateFarmStages.java (17/12), bổ sung product_id BIGINT UNSIGNED tham chiếu products.id, density DECIMAL(10,4) dương và default_procedure_id BIGINT UNSIGNED tham chiếu cultivation_procedures.id. Các cột cho phép NULL để tương thích mã cũ. Ứng dụng yêu cầu sản phẩm và mật độ khi lưu giống.
 Giong cay thuoc mot loai cay
 
 - `id bigint unsigned`
@@ -731,7 +732,14 @@ Mua vu: mot lan trong tai nha kinh theo quy trinh
 - CHECK: `((area_m2 > 0) and (planned_plants > 0))`
 - CHECK: `(expected_harvest_date > start_date)`
 
+### crop_cycle_stages
+
+Lịch thực tế sau migration tools/db/UpdateFarmStages.java. Mỗi dòng tham chiếu crop_cycles.id và đúng một trong hai cột procedure_stage_id hoặc harvest_id, duy nhất theo (crop_cycle_id,seq) và (crop_cycle_id,procedure_stage_id). planned_start_date, planned_end_date, actual_start_date, actual_end_date lưu ngày dự kiến và thực tế. status_code dùng lookup cycle_stage_status gồm pending, in_progress, completed, skipped và cancelled. active_cycle là cột sinh bảo đảm mỗi vụ chỉ có một giai đoạn đang mở. note ghi lý do bỏ qua.
+
+Migration UpdateFarmStages.java --after-harvest cho phép procedure_stage_id trống và thêm harvest_id tham chiếu harvests.id, duy nhất cho mỗi đợt thu. Bước chăm sóc bắt đầu vào ngày thu, hai mốc kế hoạch dùng cùng ngày này, không đặt hạn hoàn thành. Chạy --apply cho cài đặt mới cũng bao gồm thay đổi trên.
+
 ### farm_records
+Sau migration 17/12, cycle_stage_id BIGINT UNSIGNED nullable. FK ghép (crop_cycle_id,cycle_stage_id) bảo đảm liên kết đúng vụ. Nhật ký mới nhận giai đoạn thực tế, máy chủ tự xác định stage_id của quy trình.
 Ghi nhan hoat dong, su co tren mua vu
 
 - `id bigint unsigned`
@@ -999,3 +1007,10 @@ Thong bao gui toi nguoi dung
 | review_edit_window_days | 7 | ngay |
 
 Vai trò (`roles.code`): `customer`, `admin`, `shop_owner`, `staff`, `warehouse_staff`, `field_staff`, `delivery_staff`
+
+### Migration Nhà vườn 18/12
+Sau UpdateFarmStages.java, chạy tools/db/UpdateGarden.java với --add-fields rồi --stage-rules. Không cần chạy lại trên DB chung đã cập nhật ngày 18/12. Thông tin này thay thế ràng buộc cũ ở phần trên.
+- plant_varieties.product_id duy nhất, expected_growth_days cho phép trống, harvest_type là single/multiple hoặc NULL khi chờ bổ sung, aftercare_procedure_id tham chiếu cultivation_procedures.
+- cultivation_procedures.procedure_type là initial/aftercare. harvest_proposals.final_harvest do chủ vườn chốt khi duyệt.
+- crop_cycle_stages giữ khóa thứ tự và một bước đang chạy. Khóa uq_round_step theo mùa vụ, bước mẫu và đợt thu (0 khi chưa có đợt). ck_stage_source cho phép liên kết đồng thời bước và đợt, giữ được dòng chăm sóc cũ chỉ có harvest_id.
+- plant_types dùng nội bộ. Ảnh và mô tả lấy từ sản phẩm liên kết. Lô thu hoạch nhận expires_on từ Field Staff và unit_cost_per_kg từ Farm Owner.

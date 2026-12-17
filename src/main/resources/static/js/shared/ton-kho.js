@@ -258,7 +258,10 @@
                 return products.get(id);
             };
             variants.forEach((v) => of(v.san_pham_id, v.ten_san_pham).variants.push(v));
-            lots.forEach((l) => of(l.product_id, l.ten_san_pham).lots.push(l));
+            lots.forEach((l) => {
+                if (l.anh_dai_dien) images.set(l.product_id, l.anh_dai_dien);
+                of(l.product_id, l.ten_san_pham).lots.push(l);
+            });
             stockRows = stock;
             const stockOf = new Map();
             stock.forEach((s) => stockOf.set(s.lo_id, [...(stockOf.get(s.lo_id) || []), s]));
@@ -280,7 +283,7 @@
                 const { onHand, held, sellable } = lotMetrics(l);
                 lotKg.set(l.id, { ma: l.ma_lo, onHand });
                 return `<tr>
-                    <td><a class="stock-lot-link" href="/${BO.owner ? 'shop-owner' : 'staff'}/lo?id=${esc(l.id)}">${esc(l.ma_lo)}</a></td>
+                    <td><a class="stock-lot-link" href="/${BO.owner ? 'shop-owner' : 'staff'}/lo?id=${esc(l.id)}">${esc(l.ma_lo)}</a>${stockTrace(l)}</td>
                     <td>${BO.date(l.ngay_thu_hoach)}</td>
                     <td>${BO.date(l.han_dung)} ${state(l)}</td>
                     <td class="num-col">${l.gia_nhap_kg == null ? '—' : money(l.gia_nhap_kg)}</td>
@@ -440,5 +443,5 @@
         saved('Đã bỏ ngưỡng cảnh báo.');
     }
 
-    BO.on(BO.app, { adjust, threshold, clearThreshold });
+    BO.on(BO.app, { adjust, threshold, clearThreshold, stockQr });
 })();

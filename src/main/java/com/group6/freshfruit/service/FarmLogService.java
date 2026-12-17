@@ -23,9 +23,10 @@ import tools.jackson.databind.ObjectMapper;
 public class FarmLogService {
 
     private static final String OWN = "FROM farm_records r JOIN crop_cycles c ON c.id = r.crop_cycle_id "
-            + "LEFT JOIN procedure_stages s ON s.id = r.stage_id WHERE c.shop_id = ? ";
-    private static final String COLUMNS = "SELECT r.id, r.stage_id, r.record_type_code, r.crop_cycle_id, r.recorded_at, r.health_note, r.soil_moisture, r.pest_note, "
-            + "r.environment_note, r.inputs_used, r.incident_status_code, r.note, s.name AS stage_name, c.status_code AS cycle_status, "
+            + "JOIN greenhouses g ON g.id=c.greenhouse_id AND g.shop_id=c.shop_id JOIN plant_varieties v ON v.id=c.variety_id "
+            + "LEFT JOIN procedure_stages s ON s.id = r.stage_id LEFT JOIN crop_cycle_stages cs ON cs.id=r.cycle_stage_id WHERE c.shop_id = ? ";
+    private static final String COLUMNS = "SELECT g.code AS greenhouse_code, g.name AS greenhouse_name, v.name AS variety_name, r.id, r.cycle_stage_id, r.stage_id, r.record_type_code, r.crop_cycle_id, r.recorded_at, r.health_note, r.soil_moisture, r.pest_note, "
+            + "r.environment_note, r.inputs_used, r.incident_status_code, r.note, " + FarmRepository.STAGE_NAME + " AS stage_name, c.status_code AS cycle_status, "
             + "(r.incident_status_code IN ('open','handling') AND c.status_code <> 'cancelled' AND "
             + "COALESCE((SELECT MAX(a.recorded_at) FROM farm_records a WHERE a.parent_record_id=r.id), r.recorded_at) "
             + "<= UTC_TIMESTAMP(3) - INTERVAL 7 DAY) AS overdue ";
@@ -90,7 +91,7 @@ public class FarmLogService {
     }
 
     static void unpackDiary(Map<String, Object> row) {
-        if (!"log".equals(row.get("record_type_code")) || row.get("stage_id") != null) return;
+        if (!"log".equals(row.get("record_type_code")) || row.get("stage_id") != null || row.get("cycle_stage_id") != null) return;
         String stage = manualStage(row.get("note"));
         if (stage == null) return;
         String text = row.get("note").toString();
@@ -98,27 +99,28 @@ public class FarmLogService {
         row.put("note", text.substring(text.indexOf('\n') + 1));
     }
 
+    public void transition(long id, long stageId, FarmLogRequest.Transition form) {
+        requireRunning(id);
+        var today = java.time.LocalDate.now(TimeUtil.VN);
+        if (farm.rows("SELECT id FROM crop_cycle_stages WHERE crop_cycle_id=? AND id=? AND status_code='in_progress' FOR UPDATE",
+                id, stageId).isEmpty()) throw ApiException.conflict(null, "Giai đoạn chưa mở hoặc đã hoàn thành.");
+        if (!"complete".equals(form.action())) throw ApiException.invalid("action", "Thao tác không hợp lệ.");
+        if (farm.rows("SELECT id FROM farm_records WHERE crop_cycle_id=? AND cycle_stage_id=? "
+                + "AND record_type_code='log' LIMIT 1 FOR UPDATE", id, stageId).isEmpty())
+            throw ApiException.conflict(null, "Hãy ghi ít nhất một nhật ký cho giai đoạn này trước khi hoàn thành.");
+        farm.update("UPDATE crop_cycle_stages SET status_code='completed',actual_end_date=?,note=? WHERE id=?",
+                today, blank(form.note()), stageId);
+    }
+
     public void batch(List<FarmLogRequest.Dong> entries, String email) {
-        var stage = entries.getFirst().diary().stage_id();
-        var manual = entries.getFirst().diary().stage_name();
-        if (entries.stream().map(FarmLogRequest.Dong::cycle_id).distinct().count() != entries.size()
-                || entries.stream().anyMatch(e -> !java.util.Objects.equals(stage, e.diary().stage_id())
-                        || !java.util.Objects.equals(manual, e.diary().stage_name()))) {
-            throw ApiException.invalid("stage_id", "Chọn các vụ khác nhau cùng giai đoạn.");
-        }
+        if (entries.stream().map(FarmLogRequest.Dong::cycle_id).distinct().count() != entries.size())
+            throw ApiException.invalid("cycle_id", "Không ghi trùng vụ.");
+        DiaryStage shared = null;
         for (var entry : entries.stream().sorted(java.util.Comparator.comparing(FarmLogRequest.Dong::cycle_id)).toList()) {
-            if (manual != null) {
-                diary(entry.cycle_id(), entry.diary(), email);
-                continue;
-            }
-            if (stage == null) throw ApiException.invalid("stage_name", "Nhập giai đoạn.");
-            requireRunning(entry.cycle_id());
-            var last = farm.rows("SELECT stage_id FROM farm_records WHERE crop_cycle_id=? AND record_type_code='log' "
-                    + "AND stage_id IS NOT NULL ORDER BY recorded_at DESC,id DESC LIMIT 1 FOR UPDATE", entry.cycle_id());
-            if (!last.isEmpty() && ((Number) last.getFirst().get("stage_id")).longValue() != stage) {
-                throw ApiException.conflict(null, "Giai đoạn đã thay đổi. Kiểm tra lại vụ #" + entry.cycle_id());
-            }
-            diary(entry.cycle_id(), entry.diary(), email);
+            DiaryStage template = diaryStage(entry.cycle_id(), entry.diary());
+            if (shared != null && !shared.equals(template)) throw ApiException.conflict(null, "Các vụ phải cùng giai đoạn.");
+            shared = template;
+            insert(entry.cycle_id(), "log", null, entry.diary(), null, entry.diary().note(), email, template.step());
         }
     }
 
@@ -137,45 +139,43 @@ public class FarmLogService {
         farm.update("UPDATE harvest_proposals SET decision_code='rejected', decided_by=?, decided_at=?, decision_reason=? "
                 + "WHERE crop_cycle_id=? AND decision_code IS NULL", users.userId(email).orElseThrow(), TimeUtil.nowUtc(),
                 "Đã kết thúc vụ. Xem lý do trong hồ sơ mùa vụ.", id);
+        farm.update("UPDATE crop_cycle_stages SET status_code='cancelled',actual_end_date=IF(actual_start_date IS NULL,NULL,?) "
+                + "WHERE crop_cycle_id=? AND status_code IN ('pending','in_progress')", java.time.LocalDate.now(TimeUtil.VN), id);
         farm.update("UPDATE crop_cycles SET status_code='cancelled', occupies_greenhouse=0 WHERE id=?", id);
     }
 
-    public void resolve(long id, FarmLogRequest f, String email) {
-        var incident = requireOpen(id);
-        require(f.note(), "note");
-        insert(((Number) incident.get("crop_cycle_id")).longValue(), "incident_action", id, f, null,
-                "[Chủ vườn xác nhận] " + f.note().trim(), email);
-        farm.update("UPDATE farm_records SET incident_status_code='resolved' WHERE id=?", id);
+    public long diary(long cycleId, FarmLogRequest f, String email) {
+        DiaryStage template = diaryStage(cycleId, f);
+        return insert(cycleId, "log", null, f, null, f.note(), email, template.step());
     }
 
-    public long diary(long cycleId, FarmLogRequest f, String email) {
+    private record DiaryStage(Long step, long procedure, int sequence) {}
+
+    private DiaryStage diaryStage(long cycleId, FarmLogRequest f) {
         String status = requireRunning(cycleId);
-        if (f.stage_name() != null) {
-            require(f.stage_name(), "stage_name");
-            require(f.note(), "note");
-            if (f.stage_id() != null || f.stage_name().matches("(?s).*[\\r\\n].*")) {
-                throw ApiException.invalid("stage_name", "Nhập tên giai đoạn trên một dòng.");
-            }
-            String text = PUBLIC + f.stage_name().strip() + "\n" + f.note().strip();
-            long id = insert(cycleId, "log", null, f, null, text, email);
-            if ("approved".equals(status)) farm.update("UPDATE crop_cycles SET status_code = 'growing' WHERE id = ?", cycleId);
-            return id;
+        require(f.note(), "note");
+        if (f.cycle_stage_id() == null) throw ApiException.invalid("cycle_stage_id", "Chưa có giai đoạn đến lịch.");
+        var rows = farm.rows("""
+                SELECT cs.procedure_stage_id, cs.seq, c.procedure_id, cs.status_code,
+                       COALESCE(cs.actual_start_date, GREATEST(cs.planned_start_date, c.start_date,
+                           COALESCE(prev.actual_end_date, c.start_date))) AS actual_start_date
+                FROM crop_cycle_stages cs JOIN crop_cycles c ON c.id=cs.crop_cycle_id
+                LEFT JOIN crop_cycle_stages prev ON prev.crop_cycle_id=c.id AND prev.seq=cs.seq-1
+                WHERE cs.id=? AND c.id=? AND cs.id=
+                """ + CropSeasonService.CURRENT_STAGE + " FOR UPDATE", f.cycle_stage_id(), cycleId);
+        if (rows.isEmpty()) throw ApiException.conflict(null, "Giai đoạn chưa đến lịch, đã đóng hoặc chưa hoàn thành bước trước.");
+        if (f.performed_at() != null && !f.performed_at().isBlank()) {
+            var actual = TimeUtil.docNgay(f.performed_at()).orElseThrow(() -> ApiException.invalid("performed_at", "Thời điểm không hợp lệ."));
+            if (actual.atZone(java.time.ZoneOffset.UTC).withZoneSameInstant(TimeUtil.VN).toLocalDate().isBefore(java.time.LocalDate.parse(rows.getFirst().get("actual_start_date").toString())))
+                throw ApiException.invalid("performed_at", "Chưa bắt đầu giai đoạn vào ngày này.");
         }
-        if (f.activities() != null && (f.activities().contains("Bón phân") || f.activities().contains("Phun thuốc"))) {
-            require(f.inputs_used(), "inputs_used");
-            if (f.inputs_used().trim().chars().noneMatch(Character::isDigit)
-                    || f.inputs_used().trim().chars().noneMatch(Character::isLetter)) {
-                throw ApiException.invalid("inputs_used", "Ghi rõ tên vật tư, liều lượng bằng số và đơn vị đã sử dụng.");
-            }
-        }
-        String note = diaryNote(f.activities(), f.note());
-        if (f.stage_id() == null || !farm.exists("SELECT COUNT(*) FROM procedure_stages s JOIN crop_cycles c ON c.procedure_id = s.procedure_id "
-                + "WHERE s.id = ? AND c.id = ?", f.stage_id(), cycleId)) {
-            throw ApiException.invalid("stage_id", "Giai đoạn không thuộc quy trình của mùa vụ.");
-        }
-        long id = insert(cycleId, "log", null, f, null, note, email);
-        if ("approved".equals(status)) farm.update("UPDATE crop_cycles SET status_code = 'growing' WHERE id = ?", cycleId);
-        return id;
+        var row=rows.getFirst();
+        if ("pending".equals(row.get("status_code")))
+            farm.update("UPDATE crop_cycle_stages SET status_code='in_progress',actual_start_date=? WHERE id=?",
+                    row.get("actual_start_date"), f.cycle_stage_id());
+        if ("approved".equals(status)) farm.update("UPDATE crop_cycles SET status_code='growing' WHERE id=?", cycleId);
+        Number step=(Number)row.get("procedure_stage_id");
+        return new DiaryStage(step==null?null:step.longValue(),((Number)row.get("procedure_id")).longValue(),((Number)row.get("seq")).intValue());
     }
 
     public long condition(long cycleId, FarmLogRequest f, String email) {
@@ -187,26 +187,31 @@ public class FarmLogService {
     public long report(long cycleId, FarmLogRequest f, String email) {
         requireRunning(cycleId);
         require(f.note(), "note");
-        return insert(cycleId, "incident", null, f, "open", f.note(), email);
+        return insert(cycleId, "incident", null, f, "handling", f.note(), email);
     }
 
     /** Field Staff cập nhật biện pháp, kết quả và trạng thái sự cố. */
     public void handle(long id, FarmLogRequest f, String email) {
         var incident = requireOpen(id);
         require(f.note(), "note");
-        require(f.incident_status_code(), "incident_status_code");
-        insert(((Number) incident.get("crop_cycle_id")).longValue(), "incident_action", id, f, null, f.note(), email);
+        if (!"handling".equals(f.incident_status_code()) && !"resolved".equals(f.incident_status_code()))
+            throw ApiException.invalid("incident_status_code","Chọn cập nhật hoặc xác nhận đã xử lý.");
+        insert(((Number) incident.get("crop_cycle_id")).longValue(), "incident_action", id, f, null, ("resolved".equals(f.incident_status_code()) ? "[Đã xử lý] " : "[Cập nhật] ") + f.note().trim(), email);
         farm.update("UPDATE farm_records SET incident_status_code = ? WHERE id = ?", f.incident_status_code(), id);
     }
 
-    /** Farm Owner yêu cầu bổ sung hoặc đưa hướng xử lý: chỉ thêm vào lịch sử. */
-    public void comment(long id, String prefix, FarmLogRequest f, String email) {
+    /** Farm Owner ghi hướng xử lý vào lịch sử. */
+    public void comment(long id, FarmLogRequest f, String email) {
         var incident = requireOpen(id);
         require(f.note(), "note");
-        insert(((Number) incident.get("crop_cycle_id")).longValue(), "incident_action", id, f, null, prefix + f.note().trim(), email);
+        insert(((Number) incident.get("crop_cycle_id")).longValue(), "incident_action", id, f, null, "[Hướng xử lý] " + f.note().trim(), email);
     }
 
     private long insert(long cycleId, String type, Long parent, FarmLogRequest f, String incidentStatus, String note, String email) {
+        return insert(cycleId, type, parent, f, incidentStatus, note, email, null);
+    }
+
+    private long insert(long cycleId, String type, Long parent, FarmLogRequest f, String incidentStatus, String note, String email, Long stageId) {
         long userId = users.userId(email).orElseThrow(() -> ApiException.invalid(null, "Không xác định được người dùng."));
         String photos = f.photos() == null || f.photos().isEmpty() ? null : json.writeValueAsString(f.photos());
         LocalDateTime at = TimeUtil.nowUtc();
@@ -219,15 +224,15 @@ public class FarmLogService {
                 at = actual;
             }
             var repeated = farm.rows("SELECT id FROM farm_records WHERE crop_cycle_id=? AND record_type_code='log' "
-                    + "AND recorded_by=? AND stage_id <=> ? AND note=? AND inputs_used <=> ? AND pest_note <=> ? "
+                    + "AND recorded_by=? AND cycle_stage_id <=> ? AND note=? AND inputs_used <=> ? AND pest_note <=> ? "
                     + "AND recorded_at BETWEEN ? - INTERVAL 3 SECOND AND ? + INTERVAL 3 SECOND LIMIT 1 FOR UPDATE",
-                    cycleId, userId, f.stage_id(), note, blank(f.inputs_used()), blank(f.pest_note()), at, at);
+                    cycleId, userId, f.cycle_stage_id(), note.trim(), blank(f.inputs_used()), blank(f.pest_note()), at, at);
             if (!repeated.isEmpty()) throw ApiException.conflict(null, "Nhật ký trùng thời điểm và nội dung, vui lòng kiểm tra.");
         }
-        return farm.insert("INSERT INTO farm_records (crop_cycle_id, record_type_code, stage_id, parent_record_id, recorded_by, recorded_at, "
+        return farm.insert("INSERT INTO farm_records (crop_cycle_id, record_type_code, stage_id, cycle_stage_id, parent_record_id, recorded_by, recorded_at, "
                         + "health_note, soil_moisture, pest_note, environment_note, inputs_used, incident_status_code, note, photos) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                cycleId, type, "log".equals(type) ? f.stage_id() : null, parent, userId, at,
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                cycleId, type, stageId, "log".equals(type) ? f.cycle_stage_id() : null, parent, userId, at,
                 blank(f.health_note()), f.soil_moisture(), blank(f.pest_note()), blank(f.environment_note()), blank(f.inputs_used()),
                 incidentStatus, note == null ? "" : note.trim(), photos);
     }

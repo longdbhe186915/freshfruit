@@ -6,6 +6,7 @@
  * Doanh thu, giá vốn, lãi chỉ có khi server trả (chủ shop); nhân viên chỉ thấy số lượng.
  */
 (() => {
+    BO.on(BO.app, { stockQr });
     const id = BO.params().get('id');
     const home = BO.owner ? '/shop-owner/ton-kho' : '/staff/ton-kho';
     const weight = (kg) => (Number(kg) < 1 ? `${BO.num(Number(kg) * 1000)} g` : BO.kg(kg));
@@ -31,7 +32,7 @@
         const lotRow = (l) => {
             const k = kgOf.get(l.id) ?? {}, hand = Number(k.thuc_te_kg ?? 0), giu = Number(k.dang_giu_kg ?? 0);
             const flag = l.bi_khoa ? BO.badge('Đã khóa', 'danger') : l.sap_het_han ? BO.badge('Sắp hết hạn', 'warning') : l.can_huy ? BO.badge('Cần hủy', 'danger') : '';
-            return `<tr><td><a href="/${BO.owner ? 'shop-owner' : 'staff'}/lo?id=${esc(l.id)}">${esc(l.ma_lo)}</a></td><td>${BO.date(l.ngay_thu_hoach)}</td><td>${BO.date(l.han_dung)} ${flag}</td>
+            return `<tr><td><a href="/${BO.owner ? 'shop-owner' : 'staff'}/lo?id=${esc(l.id)}">${esc(l.ma_lo)}</a>${stockTrace(l)}</td><td>${BO.date(l.ngay_thu_hoach)}</td><td>${BO.date(l.han_dung)} ${flag}</td>
                 ${BO.owner ? `<td>${l.gia_nhap_kg == null ? '-' : money(l.gia_nhap_kg)}</td>` : ''}<td>${weight(l.kg_dat)}</td><td>${weight(l.kg_da_ban)}</td><td>${weight(hand)}</td><td>${weight(giu)}</td><td>${weight(hand - giu)}</td></tr>`;
         };
         const variantRow = (v) => {
@@ -48,7 +49,7 @@
                 ${stat('Đã bán', weight(sum((l) => l.kg_da_ban)), 'Hàng đã giao, tính theo kg')}
                 ${stat('Còn bán được', weight(onHand - held), `Thực tế ${weight(onHand)} · Đang giữ ${weight(held)}`)}
             </div>
-            <div class="card"><div class="card-header"><h3>Tồn theo lô</h3></div>
+            <div class="card"><div class="card-header">${lots[0]?.anh_dai_dien ? `<img class="thumb-sm" src="${esc(lots[0].anh_dai_dien)}" alt="${esc(lots[0].ten_san_pham)}">` : ''}<h3>Tồn theo lô</h3></div>
                 ${table(['Lô', 'Ngày nhập', 'Hạn sử dụng', ...(BO.owner ? ['Giá nhập/kg'] : []), 'Nhập ban đầu', 'Đã bán', 'Thực tế', 'Đang giữ', 'Còn bán được'], lots.map(lotRow), 'Chưa có lô.')}</div>
             <div class="card"><div class="card-header"><h3>Biến thể bán</h3>${owner ? `<span class="muted small">Lãi gộp: ${money$(totalProfit)}</span>` : ''}</div>
                 ${table(['Biến thể', 'Giá bán', 'Đã bán', ...(owner ? ['Giá vốn/đơn vị', 'Doanh thu', 'Giá vốn', 'Lãi'] : [])], d.bien_the.map(variantRow), 'Sản phẩm chưa có biến thể.')}

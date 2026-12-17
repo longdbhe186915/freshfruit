@@ -23,6 +23,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CultivationTest {
     @Autowired MockMvc mvc;
 
+    @Test
+    @WithMockUser(roles = "SHOP_OWNER")
+    void shopCannotSetFarmCost() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/quan-tri/lo/1").with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/quan-tri/giong-cay/loai-cay").with(csrf())).andExpect(status().isForbidden());
+    }
+
     private void checkHome(String url) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         assertEquals(url, SecurityConfig.home(auth));
@@ -34,6 +42,7 @@ class CultivationTest {
         checkHome("/farm-owner/mua-vu");
         pages("farm-owner", "field-staff", "mua-vu", "nha-kinh", "giong-cay", "quy-trinh", "su-co", "de-xuat", "lo-thu-hoach");
         mvc.perform(post("/api/quan-tri/mua-vu/1/nhat-ky").with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post("/api/quan-tri/mua-vu/1/giai-doan/1").with(csrf())).andExpect(status().isForbidden());
         forbidden("/field-staff/mua-vu", "/api/giao-hang");
     }
 
@@ -41,8 +50,10 @@ class CultivationTest {
     @WithMockUser(roles = "FIELD_STAFF")
     void nhanVienVuon() throws Exception {
         checkHome("/field-staff/mua-vu");
+        mvc.perform(post("/api/quan-tri/giong-cay/loai-cay").with(csrf())).andExpect(status().isForbidden());
         mvc.perform(get("/farm-owner/lo/1/xem-truoc")).andExpect(status().isForbidden());
-        for (String route : java.util.List.of("mua-vu/duyet-nhieu", "su-co/1/xac-nhan", "mua-vu/1/ket-thuc")) {
+        forbidden("/api/quan-tri/excel-canh-tac/mua-vu", "/api/quan-tri/giong-cay/san-pham");
+        for (String route : java.util.List.of("excel-canh-tac/mua-vu","mua-vu/duyet-nhieu", "su-co/1/xac-nhan", "mua-vu/1/ket-thuc")) {
             mvc.perform(post("/api/quan-tri/" + route).with(csrf())).andExpect(status().isForbidden());
         }
         mvc.perform(get("/field-staff/tinh-trang")).andExpect(status().is3xxRedirection());

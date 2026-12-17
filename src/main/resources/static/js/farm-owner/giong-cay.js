@@ -1,39 +1,46 @@
 'use strict';
 (() => {
-    async function edit(reload, x = {}) {
+    const methods = [['single','Một lần'],['multiple','Nhiều lần']];
+    const status = x => !x.harvest_type ? 'Chờ bổ sung' : Number(x.is_active) ? 'Đang dùng' : 'Đã ngừng';
+    async function edit(x, reload) {
         try {
-            const [types, procedures] = await Promise.all([BO.get('/api/quan-tri/loai-cay'), CT.catalog('quy-trinh-canh-tac')]);
-            const html = `<div class="stack"><div class="form-grid">
-                ${BO.select('plant_type_id', 'Loại cây', types.map(t => [t.id, t.ten]), x.plant_type_id, { attrs: 'required' })}
-                ${BO.input('name', 'Tên giống', { value: x.name, attrs: 'required maxlength="150"' })}
-                ${BO.input('expected_growth_days', 'Số ngày sinh trưởng', { type: 'number', value: x.expected_growth_days, attrs: 'required min="1" step="1"' })}
-                ${BO.input('density', 'Mật độ (cây/m²)', { type: 'number', value: x.density, attrs: 'required min="0.0001" step="0.0001"' })}
-                </div>
-                ${BO.select('procedure_id', 'Quy trình mặc định', [], x.procedure_id, { hint: 'Có thể đổi khi lập mùa vụ.' })}
-                ${BO.field('traits', 'Mô tả giống', '<textarea class="textarea" name="traits" required rows="4" maxlength="1000">' + esc(x.traits || '') + '</textarea>')}</div>`;
-            const form = BO.form(x.id ? 'Sửa giống' : 'Thêm giống', html, async data => {
-                const { plant_type_id, name, expected_growth_days, traits } = data;
-                await BO.send(CT.api(x.id ? 'giong-cay/' + x.id : 'giong-cay'),
-                    { plant_type_id, name, expected_growth_days, traits, suitable_conditions: x.suitable_conditions || '', density: data.density, procedure_id: data.procedure_id || null }, x.id ? 'PUT' : 'POST');
-                toast('Đã lưu giống cây.');
-                reload();
-            });
-            const fields = form.elements;
-            fields.plant_type_id.onchange = () => {
-                const options = procedures.filter(p => p.status_code === 'active' && String(p.plant_type_id) === fields.plant_type_id.value);
-                fields.procedure_id.innerHTML = BO.options(options.map(p => [p.id, p.name]), x.procedure_id, 'Chưa chọn');
+            const all = await CT.catalog('quy-trinh-canh-tac');
+            const choices = purpose => all.filter(p => p.status_code === 'active' && p.procedure_type === purpose)
+                .map(p => [p.id,p.name + ' · ' + p.days + ' ngày']);
+            const locked = Number(x.used) && x.harvest_type;
+            const form = BO.form(x.name, '<div class="stack"><p>' + esc(x.traits || '') + '</p>'
+                + BO.select('harvest_type','Hình thức thu',methods,x.harvest_type,{attrs:locked?'disabled':'required'})
+                + BO.select('procedure_id','Quy trình ban đầu',choices('initial'),x.procedure_id,{attrs:'required'})
+                + '<div data-care>' + BO.select('aftercare_procedure_id','Quy trình chăm sóc sau thu',choices('aftercare'),x.aftercare_procedure_id,{attrs:locked?'disabled':''}) + '</div>'
+                + BO.input('density','Mật độ (cây/m²)',{type:'number',value:x.density,attrs:'required min="0.0001" step="0.0001"'})
+                + BO.input('expected_growth_days','Số ngày sinh trưởng',{type:'number',value:x.expected_growth_days,attrs:'required min="1" step="1"'})
+                + '</div>', async data => {
+                    const harvest_type=locked?x.harvest_type:data.harvest_type;
+                    await CT.act('giong-cay/'+x.id,{harvest_type, density:data.density,expected_growth_days:data.expected_growth_days,
+                        procedure_id:data.procedure_id, aftercare_procedure_id:harvest_type==='multiple'?
+                            (locked?x.aftercare_procedure_id:data.aftercare_procedure_id):null},reload,'PUT');
+                });
+            const fields=form.elements;
+            fields.harvest_type.onchange=()=>{
+                const multiple=fields.harvest_type.value==='multiple';
+                form.querySelector('[data-care]').hidden=!multiple;
+                fields.aftercare_procedure_id.required=multiple;
             };
-            fields.plant_type_id.onchange();
-        } catch (e) { toast(e.message, 'error'); }
+            fields.harvest_type.onchange();
+            fields.procedure_id.onchange=()=>{
+                const step=all.find(p=>String(p.id)===fields.procedure_id.value);
+                if(step) fields.expected_growth_days.value=step.days;
+            };
+        } catch(e) { toast(e.message,'error'); }
     }
-
-    CT.listPage({ path: 'giong-cay', add: ['Thêm giống', edit],
-        cols: [['Tên giống', CT.text('name')], ['Mật độ (cây/m²)', x => esc(x.density || 'Chưa có')], ['Quy trình', x => esc(x.procedure_name || 'Chưa chọn')], ['Số ngày', CT.text('expected_growth_days')],
-            ['Mô tả', CT.text('traits')], ['Đang dùng', x => x.is_active ? 'Có' : 'Không']],
-        acts: (x, reload) => [['Chi tiết', () => BO.modal(x.name,
-            '<h3>Mô tả giống</h3><p>' + esc(x.traits) + (x.suitable_conditions ? '</p><h3>Điều kiện đã lưu</h3><p>' + esc(x.suitable_conditions) : '')
-            + '</p><h3>Quy trình mặc định</h3><p>' + esc(x.procedure_name || 'Chưa chọn') + '</p>')],
-            ...(x.procedure_id ? [['Xem quy trình', () => CT.showProcedure(x.procedure_id)]] : []), ['Sửa', () => edit(reload, x)],
-            [x.is_active ? 'Ngừng' : 'Kích hoạt', () => CT.act(`giong-cay/${x.id}/trang-thai`, { is_active: !x.is_active }, reload, 'PATCH')]]
+    CT.listPage({path:'giong-cay',
+        cols:[['Giống từ shop',x=>'<span class="variety-name">'+(x.photo?'<img class="thumb-sm" loading="lazy" src="'+esc(x.photo)+'" alt="">':'')+esc(x.name)+'</span>'],
+            ['Mã sản phẩm',CT.text('product_id')],['Hình thức thu',x=>methods.find(m=>m[0]===x.harvest_type)?.[1] || '—'],
+            ['Mật độ (cây/m²)',x=>esc(x.density || '—')],['Số ngày',x=>esc(x.expected_growth_days || '—')],
+            ['Ban đầu',x=>esc(x.procedure_name || '—')],['Chăm sóc',x=>esc(x.care_name || '—')],
+            ['Trạng thái',x=>BO.badge(status(x),!x.harvest_type?'warning':Number(x.is_active)?'success':'')]],
+        acts:(x,reload)=>[[x.harvest_type?'Chi tiết và sửa':'Bổ sung',()=>edit(x,reload)],
+            ...(x.harvest_type && !Number(x.in_use)?[[Number(x.is_active)?'Ngừng':'Kích hoạt',()=>CT.act('giong-cay/'+x.id+'/trang-thai',
+                {is_active:!Number(x.is_active)},reload,'PATCH')]]:[])]
     });
 })();

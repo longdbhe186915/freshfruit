@@ -43,7 +43,7 @@ public class BatchService {
                 .filter(s -> ((Number) s.get("id")).longValue() == skuId).findFirst()
                 .orElseThrow(() -> ApiException.invalid("sku_id", "SKU không thuộc sản phẩm của lô."));
         return Map.of("ten_san_pham", lot.get("ten_san_pham"), "sku", sku.get("sku"), "ma_lo", lot.get("ma_lo"), "han_dung", lot.get("han_dung"),
-                "qr_code", lots.publicLabelCode(id));
+                "qr_code", lot.getOrDefault("qr_code", ""));
     }
 
     public void setCost(long id, CostPriceRequest form) {

@@ -76,73 +76,50 @@ public class FarmService {
 
     // ---------- Giống cây ----------
 
-    public long createVariety(GiongCay f) {
-        checkVariety(f, 0);
-        long id = farm.insert("INSERT INTO plant_varieties (plant_type_id, name, traits, expected_growth_days, suitable_conditions, is_active) VALUES (?, ?, ?, ?, ?, 1)",
-                f.plant_type_id(), f.name().trim(), f.traits().trim(), f.expected_growth_days(), text(f.suitable_conditions()));
-        saveSettings(id, f);
-        return id;
+    long genericType() {
+        var types=farm.rows("SELECT id FROM plant_types WHERE name='Trái cây tươi' AND is_active=1");
+        if (types.isEmpty()) throw ApiException.conflict(null,"Thiếu loại mặc định của hệ thống.");
+        return ((Number)types.getFirst().get("id")).longValue();
     }
 
     public void updateVariety(long id, GiongCay f) {
-        requireVariety(id);
-        checkVariety(f, id);
-        if (!farm.rows("SELECT v.id FROM plant_varieties v JOIN crop_cycles c ON c.variety_id = v.id "
-                + "WHERE v.id = ? AND (v.plant_type_id <> ? OR BINARY v.name <> BINARY ?) LIMIT 1 FOR UPDATE",
-                id, f.plant_type_id(), f.name().trim()).isEmpty()) {
-            throw ApiException.conflict("name", "Giống đã lập vụ, không được đổi tên hoặc loại cây.");
-        }
-        farm.update("UPDATE plant_varieties SET plant_type_id = ?, name = ?, traits = ?, expected_growth_days = ?, suitable_conditions = ? WHERE id = ?",
-                f.plant_type_id(), f.name().trim(), f.traits().trim(), f.expected_growth_days(), text(f.suitable_conditions()), id);
-        saveSettings(id, f);
+        var rows=farm.rows("SELECT v.* FROM plant_varieties v JOIN products p ON p.id=v.product_id WHERE v.id=? AND p.shop_id=? FOR UPDATE",id,products.shopId());
+        if (rows.isEmpty()) throw ApiException.notFound("Không có giống liên kết sản phẩm.");
+        var v=rows.getFirst();
+        boolean multiple="multiple".equals(f.harvest_type());
+        if (multiple != (f.aftercare_procedure_id()!=null))
+            throw ApiException.invalid("aftercare_procedure_id","Chỉ giống thu nhiều lần mới cần quy trình chăm sóc.");
+        if (v.get("harvest_type")!=null && (!Objects.equals(v.get("harvest_type"),f.harvest_type())
+                || !Objects.equals(Objects.toString(v.get("aftercare_procedure_id")),Objects.toString(f.aftercare_procedure_id())))
+                && !farm.rows("SELECT id FROM crop_cycles WHERE variety_id=? LIMIT 1 FOR UPDATE",id).isEmpty())
+            throw ApiException.conflict(null,"Giống đã lập vụ, không thể đổi hình thức thu hoặc quy trình chăm sóc.");
+        requirePurpose(f.procedure_id(),"initial");
+        if (multiple) requirePurpose(f.aftercare_procedure_id(),"aftercare");
+        farm.update("UPDATE plant_varieties SET is_active=IF(harvest_type IS NULL,1,is_active),density=?,expected_growth_days=?,"
+                +"harvest_type=?,default_procedure_id=?,aftercare_procedure_id=? WHERE id=?",
+                f.density(), f.expected_growth_days(), f.harvest_type(), f.procedure_id(), f.aftercare_procedure_id(), id);
     }
 
-    private void saveSettings(long id, GiongCay f) {
-        if (f.procedure_id() != null && farm.rows("SELECT id FROM cultivation_procedures WHERE id = ? AND plant_type_id = ? "
-                + "AND status_code = 'active' FOR UPDATE", f.procedure_id(), f.plant_type_id()).isEmpty()) {
-            throw ApiException.invalid("procedure_id", "Quy trình phải đang hoạt động và cùng loại cây.");
-        }
-        long shop = products.shopId();
-        String upsert = "INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description) "
-                + "VALUES (?, ?, ?, ?, ?) AS new_value ON DUPLICATE KEY UPDATE value_text = new_value.value_text";
-        farm.update(upsert, shop, "farm_density_" + id, f.density().toPlainString(), "decimal", "Mật độ cây/m² của giống");
-        if (f.procedure_id() == null) {
-            farm.update("DELETE FROM app_settings WHERE shop_id = ? AND setting_key = ?", shop, "farm_procedure_" + id);
-        } else {
-            farm.update(upsert, shop, "farm_procedure_" + id, f.procedure_id().toString(), "int", "Quy trình mặc định của giống");
-        }
+    private void requirePurpose(long id,String purpose) {
+        if (farm.rows("SELECT id FROM cultivation_procedures WHERE id=? AND status_code='active' AND procedure_type=? FOR UPDATE",id,purpose).isEmpty())
+            throw ApiException.invalid("procedure_id","Kiểm tra lại mục đích và trạng thái quy trình.");
     }
 
     public void setVarietyActive(long id, boolean active) {
-        requireVariety(id);
+        var rows=farm.rows("SELECT harvest_type FROM plant_varieties WHERE id=? FOR UPDATE",id);
+        if (rows.isEmpty()) throw ApiException.notFound("Không có giống cây này.");
+        if (active && rows.getFirst().get("harvest_type")==null)
+            throw ApiException.conflict(null,"Bổ sung dữ liệu giống trước khi kích hoạt.");
+        if (!active && !farm.rows("SELECT id FROM crop_cycles WHERE variety_id=? AND (occupies_greenhouse=1 OR status_code NOT IN ('completed','cancelled')) LIMIT 1 FOR UPDATE",id).isEmpty())
+            throw ApiException.conflict(null,"Giống còn trong kế hoạch, mùa vụ hoặc nhà kính đang sử dụng.");
         farm.update("UPDATE plant_varieties SET is_active = ? WHERE id = ?", active, id);
-    }
-
-    private void requireVariety(long id) {
-        if (!farm.exists("SELECT COUNT(*) FROM plant_varieties WHERE id = ?", id)) {
-            throw ApiException.notFound("Không có giống cây này.");
-        }
-    }
-
-    private void checkVariety(GiongCay f, long exceptId) {
-        requirePlantType(f.plant_type_id());
-        if (farm.exists("SELECT COUNT(*) FROM plant_varieties WHERE plant_type_id = ? AND name = ? AND id <> ?",
-                f.plant_type_id(), f.name().trim(), exceptId)) {
-            throw ApiException.conflict("name", "Giống cây đã có trong loại cây này.");
-        }
-    }
-
-    private void requirePlantType(long id) {
-        if (!farm.exists("SELECT COUNT(*) FROM plant_types WHERE id = ?", id)) {
-            throw ApiException.invalid("plant_type_id", "Loại cây không tồn tại.");
-        }
     }
 
     // ---------- Quy trình ----------
 
     @Transactional(readOnly = true)
     public Map<String, Object> procedure(long id) {
-        var found = farm.rows("SELECT id, plant_type_id, name, version, standards_note, status_code FROM cultivation_procedures WHERE id = ?", id);
+        var found = farm.rows("SELECT id, procedure_type, name, version, standards_note, status_code FROM cultivation_procedures WHERE id = ?", id);
         if (found.isEmpty()) throw ApiException.notFound("Không có quy trình này.");
         var result = new java.util.LinkedHashMap<>(found.get(0));
         result.put("applied", farm.rows("SELECT c.id, g.name AS greenhouse_name, v.name AS variety_name FROM crop_cycles c "
@@ -154,12 +131,12 @@ public class FarmService {
     }
 
     public long createProcedure(QuyTrinh f) {
-        requirePlantType(f.plant_type_id());
-        if (farm.exists("SELECT COUNT(*) FROM cultivation_procedures WHERE plant_type_id = ? AND name = ?", f.plant_type_id(), f.name().trim())) {
+        long type=genericType();
+        if (farm.exists("SELECT COUNT(*) FROM cultivation_procedures WHERE plant_type_id = ? AND name = ?", type, f.name().trim())) {
             throw ApiException.conflict("name", "Quy trình đã tồn tại.");
         }
-        long id = farm.insert("INSERT INTO cultivation_procedures (plant_type_id, name, version, standards_note, status_code) "
-                + "VALUES (?, ?, 1, ?, 'active')", f.plant_type_id(), f.name().trim(), text(f.standards_note()));
+        long id = farm.insert("INSERT INTO cultivation_procedures (plant_type_id, name, version, standards_note, status_code, procedure_type) "
+                + "VALUES (?, ?, 1, ?, 'active', ?)", type, f.name().trim(), text(f.standards_note()), f.procedure_type());
         saveStages(id, f.stages());
         return id;
     }
@@ -170,8 +147,7 @@ public class FarmService {
         if (!farm.rows("SELECT id FROM crop_cycles WHERE procedure_id = ? LIMIT 1 FOR UPDATE", id).isEmpty()) {
             throw ApiException.conflict(null, "Quy trình đã áp dụng cho mùa vụ, không thể sửa hoặc xóa.");
         }
-        if (!farm.rows("SELECT id FROM app_settings WHERE LEFT(setting_key,15) = 'farm_procedure_' AND value_text = ? LIMIT 1 FOR UPDATE",
-                Long.toString(id)).isEmpty()) {
+        if (!farm.rows("SELECT id FROM plant_varieties WHERE default_procedure_id=? OR aftercare_procedure_id=? LIMIT 1 FOR UPDATE", id,id).isEmpty()) {
             throw ApiException.conflict(null, "Hãy gỡ quy trình khỏi giống cây trước.");
         }
         return rows.getFirst();
@@ -185,15 +161,10 @@ public class FarmService {
 
     public void updateProcedure(long id, QuyTrinh f) {
         var current = unusedProcedure(id);
-        requirePlantType(f.plant_type_id());
-        boolean renamed = !Objects.equals(current.get("name"), f.name().trim())
-                || ((Number) current.get("plant_type_id")).longValue() != f.plant_type_id();
-        if (renamed && farm.exists("SELECT COUNT(*) FROM cultivation_procedures WHERE plant_type_id = ? AND name = ?",
-                f.plant_type_id(), f.name().trim())) {
-            throw ApiException.conflict("name", "Quy trình đã tồn tại.");
-        }
-        farm.update("UPDATE cultivation_procedures SET plant_type_id = ?, name = ?, standards_note = ? WHERE id = ?",
-                f.plant_type_id(), f.name().trim(), text(f.standards_note()), id);
+        if (!Objects.equals(current.get("name"),f.name().trim()) && farm.exists("SELECT COUNT(*) FROM cultivation_procedures WHERE name=? AND id<>?",f.name().trim(),id))
+            throw ApiException.conflict("name","Quy trình đã tồn tại.");
+        farm.update("UPDATE cultivation_procedures SET procedure_type=?,name=?,standards_note=? WHERE id=?",
+                f.procedure_type(),f.name().trim(),text(f.standards_note()),id);
         farm.update("DELETE FROM procedure_stages WHERE procedure_id = ?", id);
         saveStages(id, f.stages());
     }

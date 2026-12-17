@@ -23,4 +23,21 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     /** Hệ thống chỉ có một cửa hàng. */
     @Query(value = "SELECT id FROM shops ORDER BY id LIMIT 1", nativeQuery = true)
     long shopId();
+
+    @Query(value="SELECT COUNT(*) FROM plant_varieties WHERE product_id=?1",nativeQuery=true)
+    long varietyCount(long productId);
+
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically=true)
+    @Query(value="""
+            INSERT INTO plant_varieties(plant_type_id,product_id,name,traits,suitable_conditions,is_active)
+            SELECT plant_type_id,id,name,LEFT(COALESCE(description,''),1000),'',0 FROM products WHERE id=?1
+            """,nativeQuery=true)
+    int createGardenVariety(long productId);
+
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically=true)
+    @Query(value="""
+            UPDATE plant_varieties v JOIN products p ON p.id=v.product_id
+            SET v.name=p.name,v.traits=LEFT(COALESCE(p.description,''),1000) WHERE p.id=?1
+            """,nativeQuery=true)
+    int syncGardenVariety(long productId);
 }

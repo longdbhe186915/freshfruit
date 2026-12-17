@@ -61,7 +61,7 @@ public class PaymentRepository {
 
     /**
      * Khách đổi đơn sang COD: link VNPay còn mở của đơn thành `expired`. VNPay vẫn báo "đã trả" sau đó thì
-     * PaymentResult gặp đơn không còn chờ trả (KHONG_HOP_LE): không ghi, cửa hàng đối soát như tiền về muộn.
+     * PaymentResult gặp đơn không còn chờ trả (KHONG_HOP_LE): ghi `success` + `late_payment` như tiền về muộn, không đổi đơn.
      */
     public void dongGiaoDichMo(long orderId) {
         jdbc.sql("UPDATE payment_transactions SET status_code = 'expired' WHERE order_id = ? AND status_code = 'created'")
@@ -80,12 +80,16 @@ public class PaymentRepository {
                 .optional();
     }
 
-    /** Ghi kết quả cuối; trả 0 nếu giao dịch đã có kết quả trước đó. `payload` là chuỗi JSON. */
-    public int ghiKetQua(long id, String trangThai, String ngoaiLe, String payload) {
+    /**
+     * Ghi kết quả cuối; trả 0 nếu giao dịch đã có kết quả trước đó. `payload` là chuỗi JSON.
+     * `chuKy`: 1 khi VNPay báo về và chữ ký đã kiểm đúng; null với giả lập (không có chữ ký). Hoàn tiền và báo cáo
+     * doanh thu chỉ tính tiền đã thu khi `signature_valid = 1`.
+     */
+    public int ghiKetQua(long id, String trangThai, String ngoaiLe, Integer chuKy, String payload) {
         return jdbc.sql("""
-                UPDATE payment_transactions SET status_code = ?, exception_code = ?, payload = ?
+                UPDATE payment_transactions SET status_code = ?, exception_code = ?, signature_valid = ?, payload = ?
                 WHERE id = ? AND status_code IN ('created', 'expired')""")
-                .params(trangThai, ngoaiLe, payload, id).update();
+                .params(trangThai, ngoaiLe, chuKy, payload, id).update();
     }
 
     /** Dữ liệu cho trang kết quả và trang thanh toán VNPay; chỉ đọc. */

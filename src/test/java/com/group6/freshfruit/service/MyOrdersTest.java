@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -82,6 +83,22 @@ class MyOrdersTest {
         assertEquals("PRICE_CHANGED", assertThrows(ApiException.class, () -> checkout.place(stale, EMAIL)).code());
         long id = checkout.place(new PlaceOrderRequest(1L, "cod", "late-order", null, 0, price), EMAIL);
         verify(orders).insertItem(id, 9L, 1, price, price);
+    }
+
+    @Test
+    void datDonKhoaGioTruocRoiMoiDocGioTrongThiBao409() {
+        // Tab kia vừa đặt xong: sau khi chờ khóa giỏ, giỏ đã trống.
+        var cart = mock(CartRepository.class);
+        var checkout = new OrderService(orders, cart, mock(AddressRepository.class), people, mock(VoucherService.class),
+                mock(RewardPointService.class), combos, Clock.systemUTC(), mock(NotificationService.class), complaints, reviews,
+                BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
+        when(cart.items(7L)).thenReturn(List.of());
+        var loi = assertThrows(ApiException.class, () -> checkout.place(new PlaceOrderRequest(1L, "cod", "tab-2"), EMAIL));
+        assertEquals(HttpStatus.CONFLICT, loi.status());
+        assertEquals("Giỏ hàng đang trống.", loi.getMessage());
+        var thuTu = inOrder(cart);
+        thuTu.verify(cart).khoaGio(7L);
+        thuTu.verify(cart).items(7L);
     }
 
     @Test

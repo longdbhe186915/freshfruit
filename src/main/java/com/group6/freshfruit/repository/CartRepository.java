@@ -145,6 +145,11 @@ public class CartRepository {
         return jdbc.sql("SELECT id FROM carts WHERE user_id = ?").param(userId).query(Long.class).optional();
     }
 
+    /** Khóa giỏ tài khoản tới hết transaction (đặt đơn): hai tab cùng đặt từ một giỏ thì tab sau chờ rồi thấy giỏ trống. */
+    public void khoaGio(long userId) {
+        jdbc.sql("SELECT id FROM carts WHERE user_id = ? FOR UPDATE").param(userId).query(Long.class).optional();
+    }
+
     /** Dòng thô để gộp: biến thể hoặc combo, số lượng, giá lúc thêm. */
     public List<Map<String, Object>> lines(long cartId) {
         return jdbc.sql("SELECT variant_id, combo_id, quantity, unit_price_when_added FROM cart_items WHERE cart_id = ? ORDER BY id")

@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.LongSupplier;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,7 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   PaymentService (cổng giả lập). Đơn quá hạn phải có job hủy và nhả hàng (SPEC 2.6), thiếu job thì hàng bị giữ mãi.
  * - Thông báo đơn online: lúc đặt chỉ báo khách hạn trả; shop chỉ được báo "đơn mới" khi đã trả (baoDaThanhToan).
  * - Tiền giảm voucher/điểm ghi vào orders.voucher_discount, points_discount, points_used NGAY LÚC INSERT; đơn và dòng đơn không sửa được sau đó. Tiền giảm được CHIA xuống order_items.net_paid_snapshot (tiền thực trả của dòng); discount_snapshot = 0, nếu ghi giảm vào đó thì v_order_totals trừ hai lần.
- * - Thứ tự khóa khi đặt đơn: voucher -> người dùng (trừ điểm) -> lô hàng. Thêm khóa mới phải giữ thứ tự này để tránh deadlock.
+ * - Thứ tự khóa khi đặt đơn: giỏ của khách -> voucher -> người dùng (trừ điểm) -> lô hàng. Thêm khóa mới phải giữ thứ tự này để tránh deadlock.
  * - Không có ngày giao, khung giờ hay giờ đóng cửa (Long bỏ ngày 15/12/2026): cửa hàng nhận đơn cả ngày, khách không chọn ngày.
  *   Cột orders.delivery_date bắt buộc nên ghi ngày đặt (giờ Việt Nam); slot_id = NULL. Lô hàng lấy theo hạn từ ngày đặt. Phí ship lẻ/lô ở ShippingFee.
  * - Mua lại (muaLai): đơn đã hủy, bị từ chối, giao thất bại, đã giao hoặc hoàn tất; cho lại vào giỏ phần còn bán và còn hàng, báo phần bỏ qua.
@@ -130,6 +131,7 @@ public class OrderService {
     /** Đặt đơn từ giỏ. Gửi lại cùng khóa chống trùng thì trả đơn đã tạo, không tạo thêm. */
     public long place(PlaceOrderRequest form, String email) {
         long userId = user(email);
+        cart.khoaGio(userId); // khóa đầu tiên: giỏ -> voucher -> người dùng -> lô
         var existing = orders.byIdempotencyKey(userId, form.khoa_chong_trung());
         if (existing.isEmpty() && form.voucher_id() != null) {
             vouchers.khoaChoDatHang(form.voucher_id()); // khóa rồi đọc lại: hai lần gửi cùng lúc chỉ một lần tạo đơn
@@ -166,6 +168,12 @@ public class OrderService {
         cart.clear(cart.cartId(userId));
         baoDatDon(orderId, orderNo, userId, hanThanhToan);
         return orderId;
+    }
+
+    /** Id đơn của chính khách đã tạo với khóa chống trùng này; rỗng nếu chưa có hoặc khóa thuộc khách khác. */
+    @Transactional(readOnly = true)
+    public Optional<Long> donTheoKhoa(String khoa, String email) {
+        return orders.byIdempotencyKey(user(email), khoa).map(o -> ((Number) o.get("id")).longValue());
     }
 
     /** Online (có hạn): chỉ báo khách hạn thanh toán; shop chỉ biết khi khách đã trả. COD: vào hàng chờ duyệt ngay. */
@@ -254,7 +262,6 @@ public class OrderService {
      * Món ngừng bán hoặc hết hàng thì bỏ qua; còn ít hơn số cũ thì thêm phần còn lại. Không giữ hàng, không tạo đơn.
      * Trả `{so_dong_da_them, bo_qua: [câu báo]}` để trang đơn hàng báo khách trước khi mở giỏ.
      */
-    @Transactional
     public Map<String, Object> muaLai(long id, String email) {
         long userId = chuDon(id, email);
         String status = orders.status(id).orElseThrow(() -> ApiException.notFound("Không có đơn này."));

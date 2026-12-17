@@ -14,7 +14,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.transaction.annotation.Transactional;
 
-@SpringBootTest
+@SpringBootTest(properties = "freshfruit.vnpay.hash-secret=" + OrderFlowTest.VNPAY_BI_MAT_TEST)
 @Tag("db")
 @Transactional
 class HoanTienGiaLapDbTest {
@@ -45,10 +45,17 @@ class HoanTienGiaLapDbTest {
         insert("INSERT INTO order_items(order_id,variant_id,quantity,unit_price_snapshot,net_paid_snapshot) VALUES(?,?,3,50000,150000)",order,sku);
         return order;
     }
+    /** VNPay báo "đã trả" cho giao dịch `ref`, ký bằng bí mật test (như OrderFlowTest). */
+    Map<String,String> ipnDaTra(String ref){
+        String soTien=CongVnpay.soTienGui(db.sql("SELECT amount FROM payment_transactions WHERE gateway_txn_ref=?").param(ref).query(BigDecimal.class).single());
+        var bao=new TreeMap<String,String>(Map.of("vnp_TxnRef",CongVnpay.txnRef(ref),"vnp_Amount",soTien,"vnp_ResponseCode","00","vnp_TransactionStatus","00"));
+        bao.put("vnp_SecureHash",CongVnpay.ky(bao,OrderFlowTest.VNPAY_BI_MAT_TEST));
+        return bao;
+    }
     String pay(long order){
         String ref=payments.taoLink(order,CUSTOMER).get("ma_giao_dich");
-        assertEquals(PaymentResult.HanhDong.XAC_NHAN_DON,payments.giaLap(ref,"thanh_cong",CUSTOMER));
-        assertEquals(1,n("SELECT COUNT(*) FROM payment_transactions WHERE order_id=? AND status_code='success' AND signature_valid IS NULL",order));
+        assertEquals("00",payments.vnpayBaoKetQua(ipnDaTra(ref)).rspCode());
+        assertEquals(1,n("SELECT COUNT(*) FROM payment_transactions WHERE order_id=? AND status_code='success' AND signature_valid=1",order));
         assertEquals(TOTAL,ledger.order(order).orElseThrow().get("da_thu"));
         return ref;
     }
@@ -56,7 +63,7 @@ class HoanTienGiaLapDbTest {
 
     @Test void simulatedPaymentThenCustomerCancelCanRefundExactlyOnce(){
         long order=pendingOrder();String ref=pay(order);
-        assertEquals(PaymentResult.HanhDong.BO_QUA_DA_XU_LY,payments.giaLap(ref,"thanh_cong",CUSTOMER));
+        assertEquals("02",payments.vnpayBaoKetQua(ipnDaTra(ref)).rspCode()); // báo lại: không xử lý lần hai
         assertEquals(TOTAL,ledger.order(order).orElseThrow().get("da_thu"));
         assertFalse(eligible(order));
         orders.cancel(order,"Đặt nhầm",CUSTOMER);

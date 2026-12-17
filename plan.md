@@ -1,5 +1,17 @@
 # plan.md — Việc đang làm
 
+## Long: sửa lỗi review F4/F5 giỏ hàng, đặt đơn, thanh toán (17/12/2026)
+- [x] VNPay báo đã trả khi đơn đã qua bước chờ trả (vd khách đổi sang COD): ghi giao dịch `success` + `late_payment`, không đổi đơn (`PaymentService.xuLy`). Trước đây không ghi gì nên mất dấu tiền.
+- [x] IPN/trang trả về VNPay đã kiểm chữ ký ghi `signature_valid = 1` (`PaymentRepository.ghiKetQua`); giả lập để NULL. Hoàn tiền và báo cáo doanh thu nay tính tiền VNPay thật. `HoanTienGiaLapDbTest` chuyển sang IPN có chữ ký như `OrderFlowTest`.
+- [x] Mỗi dòng giỏ tối đa 99: `@Max(99)` ở `CartItemRequest`, `AddComboToCartRequest`; `CartService.checkMax` ở thêm, thêm combo, đổi số lượng, đổi gói (409).
+- [x] Chỉ vai CUSTOMER gọi `/api/dat-hang/**`, `/api/don-hang/**`, `/api/thanh-toan/**` (sau luật VNPay công khai, `SecurityConfig`).
+- [x] Gửi lại cùng khóa chống trùng chạy song song: `OrderController.place` bắt `DuplicateKeyException` ngoài transaction, trả đơn của chính khách (`OrderService.donTheoKhoa`); khóa của người khác giữ 409.
+- [x] Đặt đơn khóa giỏ trước (`CartRepository.khoaGio`, thứ tự giỏ → voucher → người dùng → lô): hai tab cùng đặt thì tab sau thấy giỏ trống. Bỏ `@Transactional` thừa ở `muaLai`.
+- [x] SPEC feat-dat-hang sửa chữ cho khớp code (giỏ chặn vượt tồn, chia phần lẻ, lý do quá hạn, ngày giao, phí ship, tên class, thứ tự khóa, mục 6, mục 7).
+- [x] Test qua: PaymentServiceTest, PaymentResultTest, HoanTienGiaLapDbTest, CartStockTest, CartMergeTest, CartDoiGoiTest, MyOrdersTest, OrderApiPermissionTest, OrderPlaceRetryTest (mới), OrderMultiLotTest, LoginCartMergeTest, QuyenApiThanhToanTest, Refund*, KhieuNaiLuongTest.
+- [ ] `OrderFlowTest` còn hỏng ở `delivery.start()` (code giao hàng, Ngọc); phần giỏ, đặt đơn, gửi lại cùng khóa qua. `RevenueReportDbTest` hỏng sẵn vì dữ liệu Railway và tiền COD cứng trong test, không do F4/F5.
+- [ ] Bỏ qua: lỗi trigger vẫn báo câu chung vì `ApiExceptionHandler` dùng chung cả dự án. Chưa test đồng thời thật trên DB, chưa thử trình duyệt, chưa chạy `/ponytail-review branch`.
+
 ## Gộp PR #50 từ origin/develop vào Hieu (17/12/2026, Hiếu)
 - [x] Gộp `89f9998` vào `3d02457`. Giữ lịch sử plan của hai bên, đặt mục Sắp diễn ra sau Sản phẩm khuyến mãi trên trang chủ mới. Giữ nguyên controller của Hiếu và nhận các route đánh giá từ develop.
 - [x] Giữ 8 file giao diện và test giỏ hàng, thanh toán, voucher từ Hieu vì PR #50 đưa chúng về bản `35f006d`. Chạy lại test cũ phát hiện và xác nhận đã khắc phục 4 lỗi về vượt tồn, trần COD, đổi phương thức và giới hạn điểm.

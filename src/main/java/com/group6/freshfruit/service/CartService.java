@@ -83,6 +83,7 @@ public class CartService {
         var price = cart.sellingPrice(form.sku_id()).orElseThrow(() -> ApiException.conflict("sku_id", "Sản phẩm đã ngừng bán hoặc chưa có giá."));
         long cartId = taoHoacLayGio(email, guestToken);
         int total = cart.quantityOf(cartId, form.sku_id()) + form.so_luong();
+        checkMax(total);
         checkStock(form.sku_id(), total);
         cart.upsert(cartId, form.sku_id(), total, price);
     }
@@ -96,10 +97,12 @@ public class CartService {
         }
         long cartId = taoHoacLayGio(email, guestToken);
         int total = cart.comboQuantityOf(cartId, form.combo_id()) + form.so_luong();
+        checkMax(total);
         cart.upsertCombo(cartId, form.combo_id(), total, combo.gia());
     }
 
     public void setQuantity(long itemId, CartItemRequest form, String email, String guestToken) {
+        checkMax(form.so_luong());
         long cartId = gioDangCo(email, guestToken);
         var dong = cart.itemsOfCart(cartId);
         var item = dong.stream().filter(i -> ((Number) i.get("id")).longValue() == itemId).findFirst()
@@ -154,9 +157,10 @@ public class CartService {
         var g = goiY(item, dong, cart.bienTheCungSanPham(List.of(so(item.get("sku_id")))),
                 ShippingFee.tongKgTuHang(cart.khoiLuongGio(cartId)), skuMoi)
                 .orElseThrow(() -> ApiException.conflict("sku_id", "Ưu đãi đổi gói đã thay đổi, giỏ hàng vừa được cập nhật lại."));
-        int soLuong = ((Number) item.get("so_luong")).intValue();
+        int tong = daCo(dong, skuMoi) + ((Number) item.get("so_luong")).intValue();
+        checkMax(tong);
         cart.remove(cartId, so(item.get("id")));
-        cart.upsert(cartId, skuMoi, daCo(dong, skuMoi) + soLuong, g.bienThe().gia());
+        cart.upsert(cartId, skuMoi, tong, g.bienThe().gia());
     }
 
     /** Gói nên đổi cho một dòng SKU: `skuMoi` null thì chọn gói lợi nhất, có thì chỉ xét gói đó. */
@@ -254,6 +258,13 @@ public class CartService {
     private long gioDangCo(String email, String guestToken) {
         var id = email != null ? cart.userCartId(user(email)) : gioTam(guestToken);
         return id.orElseThrow(() -> ApiException.notFound("Giỏ hàng đang trống."));
+    }
+
+    /** Mỗi dòng giỏ tối đa 99 (như gộp giỏ ở CartMerge). */
+    private static void checkMax(int quantity) {
+        if (quantity > CartMerge.TOI_DA) {
+            throw ApiException.conflict("so_luong", "Mỗi sản phẩm trong giỏ tối đa " + CartMerge.TOI_DA + ", hãy giảm số lượng.");
+        }
     }
 
     private void checkStock(long skuId, int quantity) {

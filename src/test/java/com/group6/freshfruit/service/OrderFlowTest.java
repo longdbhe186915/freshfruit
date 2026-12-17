@@ -177,6 +177,10 @@ class OrderFlowTest {
 
         long order = orders.place(new PlaceOrderRequest(addr, "cod", "k-" + suffix), customer);
         assertEquals(order, orders.place(new PlaceOrderRequest(addr, "cod", "k-" + suffix), customer), "cùng khóa thì cùng đơn");
+        assertEquals(order, orders.donTheoKhoa("k-" + suffix, customer).orElseThrow());
+        assertEquals(1L, jdbc.sql("SELECT COUNT(*) FROM orders WHERE idempotency_key = ?").param("k-" + suffix).query(Long.class).single());
+        assertEquals(1L, jdbc.sql("SELECT COUNT(*) FROM stock_documents WHERE order_id = ? AND doc_type_code = 'reserve'").param(order).query(Long.class).single(),
+                "gửi lại không giữ thêm hàng");
         assertEquals("pending_confirm", orders.detail(order).get("trang_thai"));
         assertEquals(0, new BigDecimal("150000").compareTo(jdbc.sql(
                 "SELECT SUM(net_paid_snapshot) FROM order_items WHERE order_id = ?")

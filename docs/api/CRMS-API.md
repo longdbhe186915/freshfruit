@@ -217,12 +217,8 @@ Bộ chọn địa chỉ trong hồ sơ và thanh toán
 
 ## Giảm giá theo quy cách
 
-Xem [API khuyến mãi theo quy cách](product-promotions.md) để biết cách trang chủ hiển thị lịch sắp diễn ra và cách kiểm tra hàng đủ bán trước khi đặt hoặc sửa lịch.
+Xem [API khuyến mãi chung](product-promotions.md). Shop Owner dùng GET và POST `/api/quan-tri/khuyen-mai`, PUT và DELETE `/{id}`, PATCH `/{id}/thoi-gian`, POST `/{id}/ket-thuc` dưới cùng đường dẫn. Mỗi sự kiện chứa nhiều biến thể, không cho phép giao thời gian theo sản phẩm. Voucher và Chiến dịch có màn riêng.
 
-- Shop Owner mở `GET /shop-owner/khuyen-mai` để xem sản phẩm từ `GET /api/quan-tri/san-pham`, quy cách và lịch giảm từ `GET /api/quan-tri/bien-the`. Trang `GET /shop-owner/voucher` quản lý mã giảm giá qua các API voucher hiện có.
-- Chỉ Shop Owner được ghi lịch, có CSRF. `GET /api/quan-tri/bien-the` giữ `gia` gốc và trả `khuyen_mai` của từng SKU cho chủ shop. Gửi lại `phien_ban` khi thao tác trên SKU đã có lịch.
-- `PUT /api/quan-tri/bien-the/{id}/khuyen-mai` tạo lịch hoặc sửa trước giờ bắt đầu. Tên bắt buộc, giảm theo đồng, giờ Việt Nam. Lịch đã kết thúc được lưu lại khi đặt lịch mới.
-- `DELETE /api/quan-tri/bien-the/{id}/khuyen-mai?phien_ban=...` chỉ xóa lịch chưa bắt đầu. `POST /api/quan-tri/bien-the/{id}/khuyen-mai/ket-thuc` nhận `{phien_ban}` để kết thúc sớm lịch đang chạy. Sai trạng thái hoặc phiên bản trả 409.
 - `GET /api/trang-chu` có thêm `khuyen_mai` gồm các sản phẩm có quy cách đang giảm. Trên trang chủ, danh sách và chi tiết, `gia` là giá hiện tại. Mỗi biến thể đang giảm có `gia_goc` và `ket_thuc_khuyen_mai` (ISO UTC). Giỏ dùng `gia_hien_tai` và cùng hai trường này khi có giảm.
 - `POST /api/gio-hang/chap-nhan-gia-moi` cập nhật giá lúc thêm theo giá đang áp dụng. Khi hết hạn, khách thấy giá mới cùng thông báo. `POST /api/don-hang` có thể gửi thêm `tam_tinh` là tiền hàng khách đang thấy trước voucher và điểm. Nếu khác giá máy chủ tính lại, trả 409 `PRICE_CHANGED` để cập nhật tổng trước khi gửi lại. Giá ghi đơn luôn do máy chủ tính.
 
@@ -233,15 +229,16 @@ Xem [API khuyến mãi theo quy cách](product-promotions.md) để biết cách
 | GET `/api/voucher` ★                             | Voucher đang phát phù hợp hạng hiện tại (đăng nhập) |
 | GET `/api/voucher/cong-khai`                     | Voucher áp dụng mọi hạng cho khách chưa đăng nhập |
 | POST `/api/voucher/{id}/luu`                     | Endpoint lưu thủ công còn tương thích; không cần lưu voucher công khai |
-| GET `/api/ho-so/voucher` ★                       | Voucher công khai phù hợp hạng + voucher riêng/bồi thường (có `status_code`); không cần lưu |
+| GET `/api/ho-so/voucher` ★                       | Voucher công khai phù hợp hạng + voucher riêng/bồi thường; không cần lưu. `status_code` tính theo giờ hiện tại (`active`, `scheduled`, `paused`, `ended`), `con_luot_cua_toi` = khách chưa dùng hết số lần cho phép mỗi khách |
 | GET `/api/ho-so/diem` ★                          | Số dư điểm                                       |
 | GET `/api/ho-so/diem/lich-su`                    | Lịch sử cộng/trừ/hoàn điểm                       |
-| GET `/api/quan-tri/voucher`                      | Danh sách, lọc, tìm voucher                      |
-| GET `/api/quan-tri/voucher/{id}`                 | Chi tiết voucher                                 |
+| GET `/api/quan-tri/voucher`                      | Danh sách, lọc, tìm voucher; mỗi voucher có `so_lan_toi_da_moi_khach`, `ly_do_boi_thuong` (NULL nếu không có), `voucher_rieng` = có người nhận (`recipient_user_id`) |
+| GET `/api/quan-tri/voucher/{id}`                 | Chi tiết voucher, cùng các trường như danh sách |
 | POST `/api/quan-tri/voucher`                     | Tạo voucher (kể cả voucher riêng), tùy chọn `hang_duoc_dung`; response/list/detail trả danh sách đã chọn và cờ bồi thường |
-| PATCH `/api/quan-tri/voucher/{id}`                 | Sửa voucher; thiếu hoặc `[]` = mọi hạng, đủ bốn mã cũng = mọi hạng; voucher bồi thường không nhận cấu hình hạng |
+| PATCH `/api/quan-tri/voucher/{id}`                 | Sửa voucher; thiếu hoặc `[]` = mọi hạng, đủ bốn mã cũng = mọi hạng; voucher bồi thường không nhận cấu hình hạng; `so_lan_toi_da_moi_khach?` (1 đến 1.000.000) sửa lượt dùng tối đa mỗi khách; voucher riêng chỉ nhận `so_luong` = 1 |
 | PATCH `/api/quan-tri/voucher/{id}/trang-thai`    | Bật / tạm dừng / kết thúc                        |
 | GET `/api/quan-tri/voucher/{id}/thong-ke`        | Thống kê lượt lưu, dùng, tổng giảm               |
+| POST `/api/quan-tri/voucher/boi-thuong`           | Cấp voucher bồi thường riêng (số lượng 1) vào kho của khách; `ly_do?` được lưu và trả lại ở `ly_do_boi_thuong` |
 | GET `/api/quan-tri/quy-tac-diem`                 | Xem quy tắc tích điểm                            |
 | PUT `/api/quan-tri/quy-tac-diem`                 | Lưu quy tắc tích điểm                            |
 | GET `/api/quan-tri/diem/khach`                   | Danh sách khách hoạt động và số dư, tìm kiếm, phân trang (`tuKhoa`, `trang`, `kichThuoc`; tối đa 100 dòng/trang) |
@@ -414,7 +411,7 @@ Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng 
 | POST `/api/voucher/{id}/luu` | khách | Endpoint lưu thủ công còn tương thích; voucher công khai không cần lưu để hiện trong kho/checkout |
 | POST `/api/dat-hang/tinh-tam`, `/api/don-hang` | khách | Server kiểm tra lại hạng voucher trước khi tính tiền/đặt đơn |
 | POST `/api/quan-tri/voucher` | Shop Owner | Body có thể thêm `hang_duoc_dung: ["silver","gold"]`; thiếu, `[]` hoặc đủ bốn mã = mọi hạng; response có `hang_duoc_dung` và `voucher_boi_thuong` |
-| PATCH `/api/quan-tri/voucher/{id}` | Shop Owner | `hang_duoc_dung` thiếu = giữ cấu hình; `[]` hoặc đủ bốn mã = mọi hạng; voucher bồi thường không thể giới hạn theo hạng |
+| PATCH `/api/quan-tri/voucher/{id}` | Shop Owner | `hang_duoc_dung` thiếu = giữ cấu hình; `[]` hoặc đủ bốn mã = mọi hạng; voucher bồi thường không thể giới hạn theo hạng; `so_lan_toi_da_moi_khach` thiếu = giữ nguyên |
 | GET/POST `/api/ho-so/dia-chi`, PATCH/DELETE `/{id}`, PATCH `/{id}/mac-dinh` | khách | Body thêm/sửa: `{ten_nguoi_nhan, sdt, dia_chi, vung_id}` |
 | GET `/api/gio-hang` | khách | `{dong, can_hoi_gop, so_dong_gio_tam}`; mỗi dòng `{id, sku_id, combo_id, ten, so_luong, gia_luc_them, gia_hien_tai, con_ban, ton_kha_dung}` |
 | POST `/api/gio-hang/dong` | khách | `{sku_id, so_luong}` cộng dồn; lỗi 409 nếu ngừng bán hoặc vượt tồn |

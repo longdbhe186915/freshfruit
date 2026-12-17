@@ -132,17 +132,17 @@
                 readJson('/api/quan-tri/van-don'),
                 readJson('/api/quan-tri/hang-doi-xuat')
             ]);
-            if (request !== loadRequest) return;
+            if (request !== loadRequest) return false;
             staff = people;
             rows = [...queue.map(o => ({ ...o, id: `order-${o.don_id}`, cho_xuat: true,
                 trang_thai: 'cho_xuat', nguoi_nhan: o.nguoi_nhan || o.khach })), ...shipments].sort(newestFirst);
         } catch (err) {
-            if (request !== loadRequest) return;
+            if (request !== loadRequest) return false;
             $('#ngocStats').innerHTML = '';
             $('#ngocStages').innerHTML = '';
             $('#ngocContent').innerHTML = `<div class="card empty-state"><p role="alert">${esc(err.message || 'Không tải được danh sách vận đơn.')}</p>
                 <button class="btn btn-outline mt-16" type="button" data-retry-shipments>Thử lại</button></div>`;
-            return;
+            return false;
         }
         renderStats();
         renderStages();
@@ -154,6 +154,7 @@
             if (order) await pickOrder(order);
             else toast('Đơn không còn trong hàng đợi xuất kho. Kiểm tra trong danh sách vận đơn.', 'warning');
         }
+        return true;
     }
 
     async function pickOrder(order) {
@@ -172,32 +173,48 @@
                 <p id="exportError" class="notice notice-danger mt-16" role="alert" hidden></p>
                 <div class="modal-footer modal-footer-flat"><button class="btn btn-outline" type="button" data-modal-close>Hủy</button><button class="btn btn-primary" type="submit" id="exportSubmit">Xác nhận xuất kho</button></div></form>`;
             let sending = false;
+            let completed = false;
+            const finishExport = (message, shipment) => {
+                completed = true;
+                if (request === pickRequest) closeModalFrom($('#exportSubmit'));
+                stage = !shipment || ['created', 'assigned'].includes(shipment.trang_thai) ? 'ban_giao' : 'all';
+                searchQuery = '';
+                $('#shipSearch').value = '';
+                $('#shipStatus').value = '';
+                toast(message);
+            };
             $('#ngocExportForm').addEventListener('submit', async e => {
                 e.preventDefault();
-                if (sending) return;
+                if (sending || completed) return;
                 sending = true;
                 const button = $('#exportSubmit');
+                const error = $('#exportError');
                 button.disabled = true;
-                button.textContent = 'Đang xuất kho...';
-                $('#exportError').hidden = true;
+                button.textContent = '\u0110ang xu\u1ea5t kho...';
+                error.hidden = true;
+                let refreshed = false;
                 try {
                     const result = await postJson(`/api/quan-tri/don-hang/${encodeURIComponent(order.don_id)}/xuat-kho`, {});
-                    if (!Number.isSafeInteger(Number(result?.van_don_id)) || Number(result.van_don_id) <= 0) throw new Error('Chưa nhận được mã vận đơn. Hãy làm mới danh sách trước khi thử lại.');
-                    closeModalFrom(button);
-                    stage = 'ban_giao';
-                    searchQuery = '';
-                    $('#shipSearch').value = '';
-                    $('#shipStatus').value = '';
-                    toast('Đã xuất kho và tạo vận đơn. Chọn nhân viên giao, sau đó xác nhận bàn giao.');
+                    if (!Number.isSafeInteger(Number(result?.van_don_id)) || Number(result.van_don_id) <= 0) throw new Error('Ch\u01b0a nh\u1eadn \u0111\u01b0\u1ee3c m\u00e3 v\u1eadn \u0111\u01a1n. H\u00e3y l\u00e0m m\u1edbi danh s\u00e1ch tr\u01b0\u1edbc khi th\u1eed l\u1ea1i.');
+                    finishExport('\u0110\u00e3 xu\u1ea5t kho v\u00e0 t\u1ea1o v\u1eadn \u0111\u01a1n. Ch\u1ecdn nh\u00e2n vi\u00ean giao, sau \u0111\u00f3 x\u00e1c nh\u1eadn b\u00e0n giao.');
                 } catch (err) {
-                    $('#exportError').textContent = err.message || 'Không xuất kho được.';
-                    $('#exportError').hidden = false;
+                    // A lost response or another operator may have completed export; verify before allowing retry.
+                    refreshed = await load();
+                    const shipment = refreshed && rows.find(s => !s.cho_xuat && String(s.don_id) === String(order.don_id));
+                    if (shipment) {
+                        finishExport('\u0110\u01a1n \u0111\u00e3 xu\u1ea5t kho v\u00e0 c\u00f3 v\u1eadn \u0111\u01a1n. Danh s\u00e1ch \u0111\u00e3 \u0111\u01b0\u1ee3c c\u1eadp nh\u1eadt.', shipment);
+                        renderStages();
+                        renderTable();
+                    } else {
+                        error.textContent = err.message || 'Kh\u00f4ng xu\u1ea5t kho \u0111\u01b0\u1ee3c.';
+                        error.hidden = false;
+                    }
                 } finally {
-                    sending = false;
-                    button.disabled = false;
-                    button.textContent = 'Xác nhận xuất kho';
+                    sending = completed;
+                    button.disabled = completed;
+                    button.textContent = completed ? '\u0110\u00e3 xu\u1ea5t kho' : 'X\u00e1c nh\u1eadn xu\u1ea5t kho';
                 }
-                await load();
+                if (!refreshed) await load();
             });
         } catch (err) {
             if (request !== pickRequest || $('#ngocTitle').textContent !== 'Kiểm tra xuất kho') return;

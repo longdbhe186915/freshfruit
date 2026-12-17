@@ -38,6 +38,12 @@
             </div>
             <div class="header-actions">
                 <a th:unless="${signedIn}" th:href="@{/dang-nhap}" class="header-btn header-auth-btn">Đăng nhập</a>
+                <a th:if="${signedIn}" th:href="@{${notificationUrl}}" class="header-btn header-notifications"
+                   title="Thông báo" th:attr="aria-current=${active == 'notifications'} ? 'page' : null">
+                    <th:block th:replace="~{shared/icons :: icon('bell')}"></th:block>
+                    <span class="sr-only">Thông báo</span>
+                    <span class="notification-count" data-noti-count aria-live="polite" hidden>0</span>
+                </a>
                 <div class="dropdown header-account" th:if="${signedIn}" data-dropdown>
                     <button class="header-btn header-account-btn" type="button"
                             data-dropdown-toggle aria-haspopup="true" aria-expanded="false">Tài khoản <span class="badge badge-success header-signed-badge">Đã đăng nhập</span></button>
@@ -47,7 +53,6 @@
                         <a th:href="@{/don-hang-cua-toi}" role="menuitem">Đơn hàng của tôi</a>
                         <a th:href="@{/kho-voucher}" role="menuitem">Kho voucher</a>
                         <a th:href="@{/diem-thuong}" role="menuitem">Điểm thưởng</a>
-                        <a th:href="@{${notificationUrl}}" role="menuitem">Thông báo <span class="badge badge-warning" data-noti-count hidden>0</span></a>
                         <form class="contents" th:action="@{/dang-xuat}" method="post">
                             <button type="submit" role="menuitem">Đăng xuất</button>
                         </form>

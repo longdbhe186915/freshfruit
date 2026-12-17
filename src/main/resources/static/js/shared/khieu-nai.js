@@ -1,6 +1,7 @@
 'use strict';
 /* Màn khách/chủ shop dùng API khiếu nại thật; mọi thao tác ghi qua CSRF. */
 (() => {
+    const icon = (name) => `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/images/ui/admin-icons.svg#${name}"></use></svg>`;
     const shop = document.body.dataset.admin === 'true';
     const base = shop ? '/api/quan-tri/khieu-nai' : '/api/khieu-nai';
     const selected = new URLSearchParams(location.search).get('id');
@@ -9,7 +10,12 @@
     const REASONS = {damaged:'Hàng hỏng', spoiled:'Hàng thối', wrong_item:'Sai sản phẩm', missing:'Thiếu hàng', other:'Lý do khác'};
     const EVENTS = {submitted:'Gửi khiếu nại', supplement:'Khách bổ sung', response:'Phản hồi cửa hàng', withdrawn:'Khách rút khiếu nại', rejected:'Từ chối', compensation:'Bồi thường', resolved:'Đã giải quyết'};
     const OPEN = ['submitted','reviewing','awaiting_customer'];
-    const time = value => value ? new Date(value).toLocaleString('vi-VN', {timeZone:'Asia/Ho_Chi_Minh'}) : '—';
+    const time = value => {
+        if (!value) return '—';
+        const d = new Date(value);
+        if (Number.isNaN(d.getTime())) return '—';
+        return `${d.toLocaleTimeString('vi-VN', {timeZone:'Asia/Ho_Chi_Minh', hour12:false})} · ${d.toLocaleDateString('vi-VN', {timeZone:'Asia/Ho_Chi_Minh'})}`;
+    };
     const flag = value => value === true || Number(value) === 1;
     const badge = state => `<span class="badge badge-${state === 'resolved' ? 'success' : ['withdrawn','rejected'].includes(state) ? 'danger' : 'info'}">${esc(STATES[state] || state)}</span>`;
     let rows = [];
@@ -38,10 +44,27 @@
         const query = $('#claimSearch').value.trim().toLocaleLowerCase('vi');
         const state = $('#claimState').value;
         const visible = rows.filter(c => (!state || c.trang_thai === state) && `${c.id} ${c.ma_don} ${c.mo_ta} ${c.khach || ''}`.toLocaleLowerCase('vi').includes(query));
-        $('#ngocStats').innerHTML = `<div class="card stat-card"><div><div class="value">${rows.length}</div><div class="label">Tổng khiếu nại</div></div></div><div class="card stat-card"><div><div class="value">${rows.filter(c => OPEN.includes(c.trang_thai)).length}</div><div class="label">Đang xem xét</div></div></div><div class="card stat-card"><div><div class="value">${rows.filter(c => c.trang_thai === 'compensating').length}</div><div class="label">Đang bồi thường</div></div></div><div class="card stat-card"><div><div class="value">${rows.filter(c => c.trang_thai === 'resolved').length}</div><div class="label">Đã giải quyết</div></div></div>`;
+        const openCount = rows.filter(c => OPEN.includes(c.trang_thai)).length;
+        const compCount = rows.filter(c => c.trang_thai === 'compensating').length;
+        const resCount = rows.filter(c => c.trang_thai === 'resolved').length;
+        $('#ngocStats').innerHTML = `
+            <div class="card stat-card cm-stat is-blue"><div class="cm-stat-copy"><div class="value">${rows.length}</div><div class="label">Tổng khiếu nại</div><div class="cm-stat-sub">${rows.length} khiếu nại</div></div><span class="cm-stat-chip" aria-hidden="true">${icon('clipboard')}</span></div>
+            <div class="card stat-card cm-stat is-amber"><div class="cm-stat-copy"><div class="value">${openCount}</div><div class="label">Đang xem xét</div><div class="cm-stat-sub">${openCount} đang xử lý</div></div><span class="cm-stat-chip" aria-hidden="true">${icon('refresh')}</span></div>
+            <div class="card stat-card cm-stat is-indigo"><div class="cm-stat-copy"><div class="value">${compCount}</div><div class="label">Đang bồi thường</div><div class="cm-stat-sub">${compCount} đơn</div></div><span class="cm-stat-chip" aria-hidden="true">${icon('coins')}</span></div>
+            <div class="card stat-card cm-stat is-green"><div class="cm-stat-copy"><div class="value">${resCount}</div><div class="label">Đã giải quyết</div><div class="cm-stat-sub">${resCount} đã giải quyết</div></div><span class="cm-stat-chip" aria-hidden="true">${icon('award')}</span></div>`;
         const countEl = $('#claimCount');
         if (countEl) countEl.textContent = `${visible.length} / ${rows.length} khiếu nại`;
-        $('#ngocContent').innerHTML = visible.length ? `<div class="card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Khiếu nại / Đơn</th>${shop ? '<th>Khách hàng</th>' : ''}<th>Nội dung</th><th>Trạng thái</th><th>Ngày gửi</th><th>Thao tác</th></tr></thead><tbody>${visible.map(c => `<tr><td>#${esc(c.id)}<div class="small muted">${esc(c.ma_don)}</div></td>${shop ? `<td>${esc(c.khach)}</td>` : ''}<td>${esc(REASONS[c.ly_do] || c.ly_do)}<div class="small muted">${esc(c.mo_ta.slice(0,140))}</div></td><td>${badge(c.trang_thai)}</td><td>${esc(time(c.tao_luc))}</td><td class="cell-actions"><a class="btn btn-outline btn-sm" href="?id=${encodeURIComponent(c.id)}">Xem chi tiết</a></td></tr>`).join('')}</tbody></table></div></div>` : '<div class="card empty-state">Chưa có khiếu nại phù hợp.</div>';
+        $('#ngocContent').innerHTML = visible.length ? `<div class="card cm-table-card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Khiếu nại / Đơn</th>${shop ? '<th>Khách hàng</th>' : ''}<th>Nội dung</th><th>Trạng thái</th><th>Ngày gửi</th><th class="ta-right">Thao tác</th></tr></thead><tbody>${visible.map(c => {
+            const photoCount = Array.isArray(c.anh) ? c.anh.length : 0;
+            return `<tr>
+                <td><div class="cm-cell-code"><strong>#${esc(c.id)}</strong><span class="small muted cm-inline-meta">${icon('clipboard')}${esc(c.ma_don)}</span></div></td>
+                ${shop ? `<td><strong>${esc(c.khach)}</strong></td>` : ''}
+                <td><strong>${esc(REASONS[c.ly_do] || c.ly_do)}</strong><div class="small muted cm-desc-line">${esc(c.mo_ta.slice(0,140))}${photoCount ? ` · ${photoCount} hình ảnh minh chứng` : ''}</div></td>
+                <td>${badge(c.trang_thai)}</td>
+                <td class="nowrap small muted">${esc(time(c.tao_luc))}</td>
+                <td class="ta-right"><a class="btn btn-outline btn-sm" href="?id=${encodeURIComponent(c.id)}">Xem chi tiết</a></td>
+            </tr>`;
+        }).join('')}</tbody></table></div></div>` : '<div class="card empty-state">Chưa có khiếu nại phù hợp.</div>';
     }
     function detail(data) {
         const c = data.khieu_nai;
@@ -57,9 +80,33 @@
             if (OPEN.includes(c.trang_thai)) actions += `<button class="btn btn-outline" type="button" data-claim-action="rut" data-id="${c.id}">Rút khiếu nại</button>`;
         }
         const proof = c.bang_chung_hoan && safeUrl(c.bang_chung_hoan);
-        $('#ngocContent').innerHTML = `<section class="card"><div class="card-body"><div class="row row-between"><h2>Đơn ${esc(c.ma_don)}</h2>${badge(c.trang_thai)}</div>${shop ? `<p>Khách hàng: ${esc(c.khach)}</p>` : ''}<p>${esc(REASONS[c.ly_do] || c.ly_do)} · ${esc(time(c.tao_luc))}</p><p class="ngoc-note">${esc(c.mo_ta)}</p><div class="row row-wrap">${images(c.anh)}</div>${c.so_tien_hoan != null ? `<p class="mt-16">Tiền hàng hoàn được duyệt: <strong>${money(c.so_tien_hoan)}</strong>${c.boi_thuong_luc ? ' · Đã xác nhận chuyển khoản' : ' · Chờ chuyển khoản'}</p>` : ''}${c.ket_qua ? `<p class="ngoc-note mt-16">Kết quả: ${esc(c.ket_qua)}</p>` : ''}${proof ? `<p><a href="${proof}" target="_blank" rel="noopener noreferrer">Xem chứng từ bồi thường</a></p>` : ''}<div class="row row-wrap mt-16">${actions}</div></div></section>
-            <section class="card mt-24"><div class="card-header"><h2>Hàng bị khiếu nại</h2></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Sản phẩm / Combo</th><th>SKU</th><th>Số khiếu nại / đã mua</th></tr></thead><tbody>${data.dong.map(d => `<tr><td>${esc(d.ten)}</td><td>${flag(d.la_combo) ? 'Combo' : esc(d.sku)}</td><td>${esc(d.so_luong)} / ${esc(d.da_mua)}</td></tr>`).join('')}</tbody></table></div></section>
-            <section class="mt-24"><h2>Lịch sử xử lý</h2>${data.lich_su.map(e => `<article class="card mt-16"><div class="card-body"><strong>${esc(EVENTS[e.loai] || e.loai)}</strong><p class="small muted">${esc(e.nguoi_gui)} · ${esc(time(e.luc))}</p><p class="ngoc-note">${esc(e.noi_dung)}</p><div class="row row-wrap">${images(e.anh)}</div></div></article>`).join('') || '<div class="card empty-state">Chưa có lịch sử.</div>'}</section>`;
+        $('#ngocContent').innerHTML = `<div class="cm-detail-grid">
+            <div class="cm-detail-main">
+                <section class="card">
+                    <div class="card-header"><h2 class="dd-card-title">${icon('message')}<span>Đơn ${esc(c.ma_don)}</span></h2>${badge(c.trang_thai)}</div>
+                    <div class="card-body">
+                        ${shop ? `<p class="m-0 mb-16"><strong>Khách hàng:</strong> ${esc(c.khach)}</p>` : ''}
+                        <p class="small muted m-0">${esc(REASONS[c.ly_do] || c.ly_do)} · ${esc(time(c.tao_luc))}</p>
+                        <p class="ngoc-note mt-16">${esc(c.mo_ta)}</p>
+                        ${(c.anh || []).length ? `<div class="row row-wrap mt-16">${images(c.anh)}</div>` : ''}
+                        ${c.so_tien_hoan != null ? `<div class="notice notice-info mt-16">Tiền hàng hoàn được duyệt: <strong>${money(c.so_tien_hoan)}</strong>${c.boi_thuong_luc ? ' · Đã xác nhận chuyển khoản' : ' · Chờ chuyển khoản'}</div>` : ''}
+                        ${c.ket_qua ? `<p class="ngoc-note mt-16"><strong>Kết quả:</strong> ${esc(c.ket_qua)}</p>` : ''}
+                        ${proof ? `<p class="mt-16"><a class="btn btn-outline btn-sm" href="${proof}" target="_blank" rel="noopener noreferrer">Xem chứng từ bồi thường</a></p>` : ''}
+                        ${actions ? `<div class="row row-wrap mt-16">${actions}</div>` : ''}
+                    </div>
+                </section>
+                <section class="card">
+                    <div class="card-header"><h2 class="dd-card-title">${icon('box')}<span>Hàng bị khiếu nại</span></h2><span class="badge">${data.dong.length} dòng</span></div>
+                    <div class="table-wrap"><table class="data-table"><thead><tr><th>Sản phẩm / Combo</th><th>SKU</th><th class="ta-right">Số khiếu nại / đã mua</th></tr></thead><tbody>${data.dong.map(d => `<tr><td><strong>${esc(d.ten)}</strong></td><td class="small muted">${flag(d.la_combo) ? 'Combo' : esc(d.sku)}</td><td class="ta-right">${esc(d.so_luong)} / ${esc(d.da_mua)}</td></tr>`).join('')}</tbody></table></div>
+                </section>
+            </div>
+            <aside class="cm-detail-side">
+                <section class="card">
+                    <div class="card-header"><h2 class="dd-card-title">${icon('clipboard')}<span>Lịch sử xử lý</span></h2><span class="badge">${data.lich_su.length}</span></div>
+                    <div class="card-body cm-timeline">${data.lich_su.map(e => `<article class="cm-event"><strong>${esc(EVENTS[e.loai] || e.loai)}</strong><p class="small muted m-0">${esc(e.nguoi_gui)} · ${esc(time(e.luc))}</p><p class="ngoc-note m-0">${esc(e.noi_dung)}</p>${(e.anh || []).length ? `<div class="row row-wrap">${images(e.anh)}</div>` : ''}</article>`).join('') || '<div class="empty-state">Chưa có lịch sử.</div>'}</div>
+                </section>
+            </aside>
+        </div>`;
     }
     async function load() {
         $('#ngocContent').innerHTML = '<div class="card empty-state" role="status">Đang tải khiếu nại...</div>';
@@ -177,8 +224,8 @@
         $('#ngocToolbar').hidden = true; $('#ngocStats').hidden = true;
         $('#ngocActions').innerHTML = `<a class="btn btn-outline" href="${esc(location.pathname)}">Quay lại danh sách</a>`;
     } else {
-        $('#ngocActions').innerHTML = shop ? '' : '<button class="btn btn-primary" type="button" data-claim-create>Tạo khiếu nại</button>';
-        $('#ngocToolbar').innerHTML = `<div class="search"><input class="input" type="search" id="claimSearch" aria-label="Tìm khiếu nại" placeholder="Tìm mã đơn hoặc nội dung..."></div><select class="select" id="claimState" aria-label="Lọc trạng thái"><option value="">Mọi trạng thái</option>${Object.entries(STATES).map(([key,label]) => `<option value="${key}">${label}</option>`).join('')}</select><span class="spacer"></span><span class="muted small" id="claimCount"></span>`;
+        $('#ngocActions').innerHTML = shop ? '' : '<button class="btn btn-primary" type="button" data-claim-create>Tạo khiếu nại mới</button>';
+        $('#ngocToolbar').innerHTML = `<div class="search cm-search">${icon('search')}<input class="input" type="search" id="claimSearch" aria-label="Tìm khiếu nại" placeholder="Tìm mã đơn hoặc nội dung..."></div><select class="select" id="claimState" aria-label="Lọc trạng thái"><option value="">Mọi trạng thái</option>${Object.entries(STATES).map(([key,label]) => `<option value="${key}">${label}</option>`).join('')}</select><span class="spacer"></span><span class="muted small" id="claimCount"></span>`;
         $('#claimSearch').addEventListener('input',list); $('#claimState').addEventListener('change',list);
     }
     load().then(async loaded => {

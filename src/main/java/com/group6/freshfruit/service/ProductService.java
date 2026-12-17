@@ -64,7 +64,16 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public List<ProductDto> list() {
-        return products.findAllByOrderByIdDesc().stream().map(this::toDto).toList();
+        var rows = products.findAllByOrderByIdDesc();
+        if (rows.isEmpty()) return List.of();
+        var ids = rows.stream().map(Product::getId).toList();
+        var imagesByProduct = images.findByProductIdInOrderByProductIdAscIdAsc(ids).stream()
+                .collect(Collectors.groupingBy(ProductImage::getProductId));
+        var sellingCounts = variants.sellingCounts(ids).stream().collect(Collectors.toMap(
+                ProductVariantRepository.SellingCountRow::getProductId,
+                ProductVariantRepository.SellingCountRow::getSellingCount));
+        return rows.stream().map(p -> toDto(p, imagesByProduct.getOrDefault(p.getId(), List.of()),
+                sellingCounts.getOrDefault(p.getId(), 0L))).toList();
     }
 
     @Transactional(readOnly = true)
@@ -327,10 +336,14 @@ public class ProductService {
 
     /** Đổi entity sang JSON mà màn hình cần. */
     private ProductDto toDto(Product p) {
-        var list = images.findByProductIdOrderById(p.getId());
+        return toDto(p, images.findByProductIdOrderById(p.getId()),
+                variants.countByProduct_IdAndStatusCode(p.getId(), "on_sale"));
+    }
+
+    private ProductDto toDto(Product p, List<ProductImage> list, long sellingCount) {
         return new ProductDto(p.getId(), p.getName(), p.getDescription(), p.getCategory().getId(),
                 p.getCategory().getName(), p.getPlantTypeId(), p.isOnSale(), DemoProductImages.resolve(p.getName(), primaryImage(list)),
-                variants.countByProduct_IdAndStatusCode(p.getId(), "on_sale"), Set.copyOf(p.getSeasons()),
+                sellingCount, Set.copyOf(p.getSeasons()),
                 list.stream().map(i -> new ImageDto(i.getId(), DemoProductImages.resolve(p.getName(), i.getUrl()), i.isPrimaryImage())).toList());
     }
 }

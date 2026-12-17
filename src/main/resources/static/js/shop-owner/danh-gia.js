@@ -20,6 +20,15 @@
         return `${parts.hour}:${parts.minute} ${parts.day}/${parts.month}/${parts.year}`;
     }
 
+    const icon = (name) => `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/images/ui/admin-icons.svg#${name}"></use></svg>`;
+
+    function initials(name) {
+        const parts = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+        if (!parts.length) return 'KH';
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
     function escapeHtml(s) {
         if (typeof esc === 'function') return esc(s);
         return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -29,21 +38,21 @@
         const hidden = Boolean(r.bi_an);
         const statusHtml = hidden
             ? `<span class="badge badge-danger">Đã ẩn</span>
-               ${r.ly_do_an ? `<div class="small muted mt-8">Lý do: ${escapeHtml(r.ly_do_an)}</div>` : ''}
+               ${r.ly_do_an ? `<div class="small muted review-mod-note">Lý do: ${escapeHtml(r.ly_do_an)}</div>` : ''}
                ${r.nguoi_kiem_duyet ? `<div class="small muted">${escapeHtml(r.nguoi_kiem_duyet)}${r.kiem_duyet_luc ? ' · ' + escapeHtml(formatTimeVn(r.kiem_duyet_luc)) : ''}</div>` : ''}`
             : `<span class="badge badge-success">Đang hiển thị</span>
-               ${r.nguoi_kiem_duyet && r.kiem_duyet_luc ? `<div class="small muted mt-8">Hiện lại: ${escapeHtml(r.nguoi_kiem_duyet)} · ${escapeHtml(formatTimeVn(r.kiem_duyet_luc))}</div>` : ''}`;
+               ${r.nguoi_kiem_duyet && r.kiem_duyet_luc ? `<div class="small muted review-mod-note">Hiện lại: ${escapeHtml(r.nguoi_kiem_duyet)} · ${escapeHtml(formatTimeVn(r.kiem_duyet_luc))}</div>` : ''}`;
         const actionHtml = hidden
             ? BO.button('unhide', 'Hiện lại', r.id, 'primary')
             : BO.button('hide', 'Ẩn', r.id, 'outline');
 
         return `<tr>
             <td><strong>${escapeHtml(r.ten_san_pham)}</strong></td>
-            <td>${escapeHtml(r.ma_don)}</td>
-            <td>${escapeHtml(r.khach_hang)}</td>
-            <td><strong>${Number(r.so_sao)} / 5</strong></td>
+            <td><span class="review-order-code">${escapeHtml(r.ma_don)}</span></td>
+            <td><div class="review-customer-cell"><span class="delivery-avatar" aria-hidden="true">${escapeHtml(initials(r.khach_hang))}</span><span>${escapeHtml(r.khach_hang)}</span></div></td>
+            <td><span class="review-rating-pill">${icon('star')}<strong>${Number(r.so_sao)} / 5</strong></span></td>
             <td>${r.noi_dung ? `<span class="review-content">${escapeHtml(r.noi_dung)}</span>` : '<span class="muted">Không có nhận xét</span>'}</td>
-            <td class="small muted">${escapeHtml(formatTimeVn(r.tao_luc))}</td>
+            <td class="small muted review-time-col">${escapeHtml(formatTimeVn(r.tao_luc))}</td>
             <td>${statusHtml}</td>
             <td>${actionHtml}</td>
         </tr>`;
@@ -52,20 +61,34 @@
     function initShopReviews() {
         if (typeof BO === 'undefined' || !BO.app) return;
         const host = BO.app;
+        host.closest?.('.admin-content')?.classList?.add('review-admin-page');
         let status = BO.params().get('trangThai') || '';
         let page = Number(BO.params().get('trang')) || 1;
         let seq = 0;
 
-        host.innerHTML = `<div class="toolbar">
-                <select class="select" name="trangThai" aria-label="Lọc trạng thái">
-                    <option value="">Tất cả trạng thái</option>
-                    <option value="hien">Đang hiển thị</option>
-                    <option value="an">Đã ẩn</option>
-                </select>
-                <span class="spacer"></span>
-                <span class="muted small" data-count></span>
+        if (BO.actions) {
+            BO.actions.innerHTML = `<button class="btn btn-outline" type="button" data-review-reload>${icon('refresh')}Tải lại</button>`;
+        }
+
+        const TABS = [
+            ['', 'Tất cả trạng thái'],
+            ['hien', 'Đang hiển thị'],
+            ['an', 'Đã ẩn']
+        ];
+
+        host.innerHTML = `<div class="review-tabs" role="tablist" aria-label="Trạng thái đánh giá">
+                ${TABS.map(([val, text]) => `<button type="button" class="${val === status ? 'active' : ''}" data-status-tab="${val}" aria-selected="${val === status}">${text}</button>`).join('')}
             </div>
-            <div class="card">
+            <div class="card review-panel">
+                <div class="toolbar">
+                    <select class="select" name="trangThai" aria-label="Lọc trạng thái">
+                        <option value="">Tất cả trạng thái</option>
+                        <option value="hien">Đang hiển thị</option>
+                        <option value="an">Đã ẩn</option>
+                    </select>
+                    <span class="spacer"></span>
+                    <span class="muted small" data-count></span>
+                </div>
                 <div class="table-wrap">
                     <table class="data-table">
                         <thead><tr>
@@ -88,11 +111,21 @@
         const bodyEl = host.querySelector('tbody');
         const pagerEl = host.querySelector('.pagination');
         const countEl = host.querySelector('[data-count]');
+        const tabEls = Array.from(host.querySelectorAll('[data-status-tab]'));
         filterEl.value = status;
+
+        function syncFilterUi() {
+            filterEl.value = status;
+            tabEls.forEach((btn) => {
+                const active = btn.dataset.statusTab === status;
+                btn.classList.toggle('active', active);
+                btn.setAttribute('aria-selected', String(active));
+            });
+        }
 
         async function load() {
             const cur = ++seq;
-            bodyEl.innerHTML = '<tr><td colspan="8" class="empty-state">Đang tải...</td></tr>';
+            bodyEl.innerHTML = '<tr><td colspan="8" class="empty-state">Đang tải đánh giá...</td></tr>';
             pagerEl.innerHTML = '';
             countEl.textContent = '';
             try {
@@ -105,7 +138,7 @@
                 const total = Number(meta.tong || 0);
                 const totalPages = Number(meta.tong_trang || 0);
                 page = Number(meta.trang || page);
-                countEl.textContent = `${total} đánh giá`;
+                countEl.textContent = totalPages > 1 ? `${total} đánh giá · Trang ${page}/${totalPages}` : `${total} đánh giá`;
                 bodyEl.innerHTML = items.length
                     ? items.map(renderReviewRow).join('')
                     : '<tr><td colspan="8" class="empty-state">Không có đánh giá phù hợp.</td></tr>';
@@ -116,16 +149,26 @@
                 });
             } catch (err) {
                 if (cur !== seq) return;
-                bodyEl.innerHTML = `<tr><td colspan="8" class="empty-state"><p role="alert">${escapeHtml(err.message)}</p><button class="btn btn-outline" type="button" data-retry>Thử lại</button></td></tr>`;
+                bodyEl.innerHTML = `<tr><td colspan="8" class="empty-state"><p class="text-danger" role="alert">${escapeHtml(err.message)}</p><button class="btn btn-outline mt-16" type="button" data-retry>Thử lại</button></td></tr>`;
             }
         }
 
-        filterEl.addEventListener('change', () => {
-            status = filterEl.value;
+        function applyStatus(nextStatus) {
+            status = nextStatus;
             page = 1;
+            syncFilterUi();
             BO.setParam('trangThai', status);
             BO.setParam('trang', '');
             load();
+        }
+
+        filterEl.addEventListener('change', () => applyStatus(filterEl.value));
+        host.addEventListener('click', (e) => {
+            const tab = e.target.closest('[data-status-tab]');
+            if (tab) applyStatus(tab.dataset.statusTab);
+        });
+        BO.actions?.addEventListener('click', (e) => {
+            if (e.target.closest('[data-review-reload]')) load();
         });
         bodyEl.addEventListener('click', (e) => {
             if (e.target.closest('[data-retry]')) load();

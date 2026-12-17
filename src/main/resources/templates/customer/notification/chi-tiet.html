@@ -1,18 +1,11 @@
 <!DOCTYPE html>
-<!--/*
-  LUỒNG: GET /thong-bao/chi-tiet
-    -> SampleUiController (chỉ trả view, chưa có service / repository)
-    -> templates/customer/notification/chi-tiet.html
-    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="notification-detail"
-  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
-*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Chi tiết thông báo')}"></head>
 <body data-page="notification-detail">
-<header th:replace="~{layout/customer :: header('')}"></header>
-<main class="container">
-    <p class="mt-24"><a th:href="@{/thong-bao}" class="btn btn-ghost">Quay lại thông báo</a></p>
-    <section id="notificationDetail" class="mt-16" aria-live="polite"><p class="card empty-state">Đang tải thông báo...</p></section>
+<header th:replace="~{layout/customer :: header('notifications')}"></header>
+<main class="container customer-notices notice-detail">
+    <a th:href="@{/thong-bao}" class="notice-back"><th:block th:replace="~{shared/icons :: icon('chevron')}"></th:block>Thông báo</a>
+    <section id="notificationDetail" aria-live="polite"><p class="card empty-state">Đang tải thông báo...</p></section>
 </main>
 <footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>

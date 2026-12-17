@@ -3,6 +3,7 @@ package com.group6.freshfruit.service;
 import com.group6.freshfruit.config.ApiException;
 import com.group6.freshfruit.dto.PriceHistoryDto;
 import com.group6.freshfruit.dto.Promotion;
+import com.group6.freshfruit.dto.PromotionRequest;
 import com.group6.freshfruit.dto.WeightUnitDto;
 import com.group6.freshfruit.dto.ProductVariantDto;
 import com.group6.freshfruit.entity.ProductVariant;
@@ -15,10 +16,13 @@ import com.group6.freshfruit.repository.VariantPriceRepository;
 import com.group6.freshfruit.repository.ProductVariantRepository;
 import com.group6.freshfruit.repository.WeightUnitRepository;
 import com.group6.freshfruit.util.PromotionPricing;
+import com.group6.freshfruit.util.TimeUtil;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,7 +47,8 @@ public class ProductVariantService {
     private final PromotionPricing pricing;
 
     ProductVariantService(ProductVariantRepository variants, VariantPriceRepository prices, ProductRepository products,
-                   WeightUnitRepository units, CartRepository cart, CostCeilingRepository ceilings, UserRepository people, PromotionPricing pricing) {
+                   WeightUnitRepository units, CartRepository cart, CostCeilingRepository ceilings, UserRepository people,
+                   PromotionPricing pricing) {
         this.pricing = pricing;
         this.ceilings = ceilings;
         this.people = people;
@@ -55,8 +60,9 @@ public class ProductVariantService {
     }
 
     @Transactional(readOnly = true)
-    public List<ProductVariantDto> list(Long productId) {
-        var rows = productId == null ? variants.findAll(Sort.by("id")) : variants.findByProduct_IdOrderById(productId);
+    public List<ProductVariantDto> list(Long productId, boolean owner, String email) {
+        long shop = requireShop(email);
+        var rows = variants.forShop(shop, productId);
         if (rows.isEmpty()) return List.of();
         var ids = rows.stream().map(ProductVariant::getId).toList();
         var available = cart.availableByVariantIds(ids);
@@ -65,13 +71,22 @@ public class ProductVariantService {
                 ProductVariantRepository.UsageRow::getUsageCount));
         var priceRows = prices.currentPrices(ids).stream()
                 .collect(Collectors.toMap(VariantPriceRepository.CurrentPriceRow::getVariantId, row -> row));
-        var ceilingOf = ceilings.byVariant(people.shopId());
-        return rows.stream()
-                .map(v -> new ProductVariantDto(v.getId(), v.getSku(), v.getQuantity(), v.getUnit().getCode(),
-                        priceRows.containsKey(v.getId()) ? priceRows.get(v.getId()).getPrice() : null, v.isOnSale(), BigDecimal.valueOf(available.getOrDefault(v.getId(), 0L)),
-                        usage.getOrDefault(v.getId(), 0L) > 0, v.getProduct().getId(), v.getProduct().getName(), ceilingOf.get(v.getId()),
-                        priceRows.containsKey(v.getId()) ? pricing.schedule(priceRows.get(v.getId()).getPromotion()) : null))
-                .toList();
+        var ceilingOf = ceilings.byVariant(shop);
+        var today = LocalDate.ofInstant(pricing.now(), TimeUtil.VN);
+        var threshold = owner ? today.plusDays(variants.expiryWarningDays(shop)) : today;
+        Map<Long, List<ProductVariantRepository.SellableLot>> lots = owner
+                ? variants.sellableLots(ids, today).stream()
+                        .collect(Collectors.groupingBy(ProductVariantRepository.SellableLot::getVariantId))
+                : Map.of();
+        return rows.stream().map(v -> {
+            var price = priceRows.get(v.getId());
+            var expiry = StorefrontStock.variant(lots.getOrDefault(v.getId(), List.of())).expiry();
+            return new ProductVariantDto(v.getId(), v.getSku(), v.getQuantity(), v.getUnit().getCode(),
+                    price == null ? null : price.getPrice(), v.isOnSale(), BigDecimal.valueOf(available.getOrDefault(v.getId(), 0L)),
+                    usage.getOrDefault(v.getId(), 0L) > 0, v.getProduct().getId(), v.getProduct().getName(), ceilingOf.get(v.getId()),
+                    !owner || price == null ? null : pricing.schedule(price.getPromotion()), expiry,
+                    expiry != null && !expiry.isAfter(threshold));
+        }).toList();
     }
 
     @Transactional(readOnly = true)
@@ -108,22 +123,62 @@ public class ProductVariantService {
         if (price != null) prices.add(id, price, email);
     }
 
-    public void setPromotion(long id, Promotion form) {
-        long shop = requireShop(id);
-        var base = prices.currentPrice(id).orElseThrow(() -> ApiException.conflict("gia", "Quy cách chưa có giá bán."));
-        form.validate(base, pricing.now());
-        prices.savePromotion(shop, id, pricing.encode(form));
+    public void setPromotion(long id, PromotionRequest form, String email) {
+        long shop = requireShop(email);
+        var row = lockVariant(shop, id);
+        var previous = pricing.schedule(row.getPromotion());
+        if (!Objects.equals(previous == null ? null : previous.phien_ban(), form.phien_ban())) throw changed();
+        var now = pricing.now();
+        if (previous != null && previous.active(now))
+            throw ApiException.conflict(null, "Khuyến mãi đã bắt đầu. Chỉ có thể kết thúc sớm.");
+        if (row.getPrice() == null) throw ApiException.conflict("gia", "Quy cách chưa có giá bán.");
+        boolean replaceEnded = previous != null && !now.isBefore(previous.end());
+        Long previousId = previous == null || replaceEnded ? null : previous.chien_dich_id();
+        var sale = form.schedule(previousId);
+        sale.validate(row.getPrice(), now);
+        var lots = variants.sellableLots(List.of(id), LocalDate.ofInstant(now, TimeUtil.VN));
+        if (StorefrontStock.variant(lots).quantity() < 1)
+            throw ApiException.conflict(null, "Quy cách này không còn hàng đủ bán. Vui lòng tải lại danh sách.");
+        if (replaceEnded && prices.archivePromotion(shop, id) != 1) throw changed();
+        savePromotion(shop, id, sale);
     }
 
-    public void removePromotion(long id) {
-        prices.removePromotion(requireShop(id), id);
+    public void removePromotion(long id, String version, String email) {
+        long shop = requireShop(email);
+        var sale = requirePromotion(shop, id, version);
+        if (!pricing.now().isBefore(sale.start()))
+            throw ApiException.conflict(null, "Không thể xóa lịch đã bắt đầu. Tải lại để kết thúc sớm nếu còn hiệu lực.");
+        if (prices.removePromotion(shop, id) != 1) throw changed();
     }
 
-    private long requireShop(long id) {
-        long shop = people.shopId();
-        if (!Long.valueOf(shop).equals(find(id).getProduct().getShopId()))
-            throw ApiException.notFound("Không có biến thể này.");
-        return shop;
+    public void endPromotion(long id, String version, String email) {
+        long shop = requireShop(email);
+        var sale = requirePromotion(shop, id, version);
+        savePromotion(shop, id, sale.endEarly(pricing.now()));
+    }
+
+    private long requireShop(String email) {
+        return people.shopIdOf(email).orElseThrow(() -> ApiException.notFound("Không xác định được cửa hàng."));
+    }
+
+    private VariantPriceRepository.CurrentPriceRow lockVariant(long shop, long id) {
+        return prices.lockPromotion(shop, id).orElseThrow(() -> ApiException.notFound("Không có biến thể này."));
+    }
+
+    private Promotion requirePromotion(long shop, long id, String version) {
+        var sale = pricing.schedule(lockVariant(shop, id).getPromotion());
+        if (sale == null || !sale.phien_ban().equals(version)) throw changed();
+        return sale;
+    }
+
+    private void savePromotion(long shop, long id, Promotion sale) {
+        String json = pricing.encode(sale);
+        if (json.length() > 1000) throw ApiException.invalid("ten", "Tên quá dài để lưu lịch. Vui lòng rút gọn.");
+        if (prices.savePromotion(shop, id, json) == 0) throw changed();
+    }
+
+    private static ApiException changed() {
+        return ApiException.conflict(null, "Lịch khuyến mãi đã thay đổi. Vui lòng tải lại danh sách.");
     }
 
     public void setSelling(Long id, boolean selling) {

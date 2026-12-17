@@ -213,9 +213,12 @@ Bộ chọn địa chỉ trong hồ sơ và thanh toán
 
 ## Giảm giá theo quy cách
 
+Xem [API khuyến mãi theo quy cách](product-promotions.md) để biết cách trang chủ hiển thị lịch sắp diễn ra và cách kiểm tra hàng đủ bán trước khi đặt hoặc sửa lịch.
+
 - Shop Owner mở `GET /shop-owner/khuyen-mai` để xem sản phẩm từ `GET /api/quan-tri/san-pham`, quy cách và lịch giảm từ `GET /api/quan-tri/bien-the`. Trang `GET /shop-owner/voucher` quản lý mã giảm giá qua các API voucher hiện có.
-- Chỉ Shop Owner được ghi lịch trên màn `/shop-owner/khuyen-mai`, có CSRF. `GET /api/quan-tri/bien-the` giữ `gia` gốc và có thêm `khuyen_mai` gồm `so_tien_giam`, `bat_dau`, `ket_thuc` hoặc null.
-- `PUT /api/quan-tri/bien-the/{id}/khuyen-mai` đặt hoặc thay lịch của SKU. Gửi `{so_tien_giam, bat_dau, ket_thuc}` với số nguyên đồng dương không vượt giá gốc, thời gian địa phương Việt Nam dạng `yyyy-MM-ddTHH:mm`. Lịch có hiệu lực từ đầu đến trước mốc kết thúc. `DELETE` cùng URL gỡ lịch. Trả `{ok:true}`, 400 nếu tiền hoặc thời gian sai, 404 nếu SKU ngoài shop, 409 nếu chưa có giá bán.
+- Chỉ Shop Owner được ghi lịch, có CSRF. `GET /api/quan-tri/bien-the` giữ `gia` gốc và trả `khuyen_mai` của từng SKU cho chủ shop. Gửi lại `phien_ban` khi thao tác trên SKU đã có lịch.
+- `PUT /api/quan-tri/bien-the/{id}/khuyen-mai` tạo lịch hoặc sửa trước giờ bắt đầu. Tên bắt buộc, giảm theo đồng, giờ Việt Nam. Lịch đã kết thúc được lưu lại khi đặt lịch mới.
+- `DELETE /api/quan-tri/bien-the/{id}/khuyen-mai?phien_ban=...` chỉ xóa lịch chưa bắt đầu. `POST /api/quan-tri/bien-the/{id}/khuyen-mai/ket-thuc` nhận `{phien_ban}` để kết thúc sớm lịch đang chạy. Sai trạng thái hoặc phiên bản trả 409.
 - `GET /api/trang-chu` có thêm `khuyen_mai` gồm các sản phẩm có quy cách đang giảm. Trên trang chủ, danh sách và chi tiết, `gia` là giá hiện tại. Mỗi biến thể đang giảm có `gia_goc` và `ket_thuc_khuyen_mai` (ISO UTC). Giỏ dùng `gia_hien_tai` và cùng hai trường này khi có giảm.
 - `POST /api/gio-hang/chap-nhan-gia-moi` cập nhật giá lúc thêm theo giá đang áp dụng. Khi hết hạn, khách thấy giá mới cùng thông báo. `POST /api/don-hang` có thể gửi thêm `tam_tinh` là tiền hàng khách đang thấy trước voucher và điểm. Nếu khác giá máy chủ tính lại, trả 409 `PRICE_CHANGED` để cập nhật tổng trước khi gửi lại. Giá ghi đơn luôn do máy chủ tính.
 

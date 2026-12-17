@@ -10,7 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.domain.Sort;
+import java.time.Instant;
+import java.util.Optional;
 
 class CatalogListBatchTest {
     @Test void productListPreservesOrderImagesSeasonsAndSellingCountsWithoutPerProductQueries() {
@@ -39,15 +40,17 @@ class CatalogListBatchTest {
         var cart=mock(CartRepository.class);var ceilings=mock(CostCeilingRepository.class);var users=mock(UserRepository.class);
         var pricing=mock(PromotionPricing.class);
         var first=variant(2L);var second=variant(8L);
-        when(variants.findAll(Sort.by("id"))).thenReturn(List.of(first,second));
+        when(variants.forShop(1L,null)).thenReturn(List.of(first,second));
+        when(users.shopIdOf("owner@test")).thenReturn(Optional.of(1L));
+        when(pricing.now()).thenReturn(Instant.parse("2026-12-17T05:00:00Z"));
         when(cart.availableByVariantIds(List.of(2L,8L))).thenReturn(Map.of(2L,17L,8L,0L));
         var usage=mock(ProductVariantRepository.UsageRow.class);when(usage.getVariantId()).thenReturn(2L);when(usage.getUsageCount()).thenReturn(4L);
         when(variants.usageCounts(List.of(2L,8L))).thenReturn(List.of(usage));
         var price=mock(VariantPriceRepository.CurrentPriceRow.class);when(price.getVariantId()).thenReturn(2L);when(price.getPrice()).thenReturn(new BigDecimal("150000.00"));
         when(prices.currentPrices(List.of(2L,8L))).thenReturn(List.of(price));
-        when(users.shopId()).thenReturn(1L);when(ceilings.byVariant(1L)).thenReturn(Map.of(2L,new BigDecimal("110000")));
+        when(ceilings.byVariant(1L)).thenReturn(Map.of(2L,new BigDecimal("110000")));
         var service=new ProductVariantService(variants,prices,null,null,cart,ceilings,users,pricing);
-        var rows=service.list(null);
+        var rows=service.list(null,true,"owner@test");
         assertEquals(List.of(2L,8L),rows.stream().map(r->r.id()).toList());
         assertEquals(new BigDecimal("150000.00"),rows.getFirst().gia());assertNull(rows.getLast().gia());
         assertEquals(BigDecimal.valueOf(17),rows.getFirst().ton());assertEquals(BigDecimal.ZERO,rows.getLast().ton());
@@ -61,7 +64,8 @@ class CatalogListBatchTest {
         assertTrue(new ProductService(products,images,null,null,variants,null,null).list().isEmpty());
         verifyNoInteractions(images,variants);
         var cart=mock(CartRepository.class);var prices=mock(VariantPriceRepository.class);
-        assertTrue(new ProductVariantService(variants,prices,null,null,cart,null,null,null).list(null).isEmpty());
+        var users=mock(UserRepository.class);when(users.shopIdOf("owner@test")).thenReturn(Optional.of(1L));
+        assertTrue(new ProductVariantService(variants,prices,null,null,cart,null,users,null).list(null,true,"owner@test").isEmpty());
         verifyNoInteractions(cart,prices);
     }
     private Product product(long id,String name) {

@@ -1,5 +1,39 @@
 # plan.md — Việc đang làm
 
+## Gộp PR #50 từ origin/develop vào Hieu (17/12/2026, Hiếu)
+- [x] Gộp `89f9998` vào `3d02457`. Giữ lịch sử plan của hai bên, đặt mục Sắp diễn ra sau Sản phẩm khuyến mãi trên trang chủ mới. Giữ nguyên controller của Hiếu và nhận các route đánh giá từ develop.
+- [x] Giữ 8 file giao diện và test giỏ hàng, thanh toán, voucher từ Hieu vì PR #50 đưa chúng về bản `35f006d`. Chạy lại test cũ phát hiện và xác nhận đã khắc phục 4 lỗi về vượt tồn, trần COD, đổi phương thức và giới hạn điểm.
+- [x] Rà soát ponytail-review branch, kiểm tra route và ID trang chủ. Maven verify JDK 25 ngoài nhóm db qua 432 test. Node qua 130 test tại Asia/Ho_Chi_Minh và America/Los_Angeles. Chưa thử DB thật hoặc trình duyệt.
+
+## Gộp origin/develop vào Hieu (17/12/2026, Hiếu)
+- [x] Gộp `origin/develop` (`db21813`) vào `Hieu` (`0c8559e`). Giữ lịch sử hai nhánh trong plan và giữ tự cập nhật giá trong khuyen-mai.js. Hai controller của Hiếu giữ nguyên. Danh sách và thao tác lưu khuyến mãi cùng loại lô tạm dừng bán theo develop.
+- [x] Rà soát ponytail-review branch. Maven verify với JDK 25 loại nhóm db qua 413 test, Node qua 113 test ở cả múi giờ máy và America/Los_Angeles. Chưa thử trên DB thật hoặc trình duyệt. Truy vấn tồn kho mới cần cột `lots.sales_paused` theo hướng dẫn import của nhóm.
+
+## Tồn kho khi đặt khuyến mãi trên Hieu (17/12/2026, Hiếu)
+- [x] Dùng cùng điều kiện lô đủ bán cho danh sách và lúc lưu. Chặn tạo, sửa khi không có hàng, vẫn cho xóa lịch tương lai hoặc kết thúc lịch đang chạy.
+- [x] Bỏ chọn sự kiện khỏi form và yêu cầu lưu. Giữ dữ liệu các lịch cũ và màn Chiến dịch riêng.
+- [x] Rà soát ponytail-review branch. Maven verify loại nhóm DB qua 375 test, kiểm tra riêng phạm vi shop trên MySQL bằng SELECT qua 1 test và Node qua 93 test. Chưa thử ghi trên MySQL hoặc mở trình duyệt thật.
+
+## Tên và quyền gỡ khuyến mãi theo quy cách (17/12/2026, Hiếu)
+- [x] Đối chiếu màn Shop Owner, quyền ghi, giá theo SKU và schema hiện có. Chốt giảm theo đồng, thêm tên, chỉ xóa trước giờ bắt đầu, lịch đang chạy chỉ được kết thúc sớm và giữ lịch sử.
+- [x] Soạn [đặc tả](.sdd/specs/feat-product-promotions/SPEC.md) và [API](docs/api/product-promotions.md). Theo yêu cầu của Hiếu, triển khai trực tiếp trên `Hieu` theo [kế hoạch](.sdd/specs/feat-product-promotions/PLAN.md), giữ nguyên schema.
+- [x] Thêm tên và tìm kiếm, nút xác nhận theo thời gian, kiểm tra shop của tài khoản, khóa và đối chiếu phiên bản lịch. Khi tạo lịch kế tiếp, giữ bản cũ trong `app_settings`. Không đổi giá đã ghi vào đơn.
+- [x] Rà soát ponytail-review branch. JDK 25 chạy `mvn -o verify -DexcludedGroups=db` qua 373 test. Chạy riêng `PromotionScopeDbTest` trên MySQL chỉ SELECT và 92 test Node đều qua. Chưa kiểm thử ghi vào MySQL hoặc thao tác trên trình duyệt thật.
+
+## Triển khai ba thay đổi khuyến mãi trên Hieu (17/12/2026)
+- [x] Trang chủ hiển thị quy cách sắp giảm, giá dự kiến và giờ bắt đầu. Đến giờ tải lại giá từ máy chủ.
+- [x] Khuyến mãi của Shop Owner hiển thị hạn gần nhất, xếp trước và lọc hàng cận hạn, chọn sự kiện tùy ý. Đã kiểm tra lô đủ bán, quyền và lịch cũ.
+- [x] Rà soát ponytail-review branch. Qua 369 test Java với Maven verify loại nhóm db và 92 test JavaScript. Chưa kiểm tra với MySQL hoặc trình duyệt thật. Giữ nguyên luồng voucher, đơn hàng, kho và schema.
+
+## Mở rộng khuyến mãi theo quy cách (17/12/2026, Hiếu)
+- [x] Bổ sung vào bản nháp ngày giờ bắt đầu ở trang chủ Customer. Shop Owner thấy hạn gần nhất của từng quy cách, hàng cận hạn xếp trước khi phân trang và sự kiện có sẵn để chọn hoặc bỏ trống.
+- [x] Đối chiếu giá theo SKU, trang chủ, đơn hàng, lô, voucher và thông báo trên develop tại 35f006d.
+- [x] Soạn đặc tả và API cho phần độc lập gồm tạm dừng, tiếp tục và báo trước ưu đãi. Kiểm tra lịch cũ, biên thời gian và quyền truy cập.
+- [x] Hiếu chọn giữ nguyên DB. Khi có giới hạn suất, báo lượng còn được mua và yêu cầu khách chỉnh số lượng.
+- [x] Hiếu chọn tạm dừng, tiếp tục và mục Sắp diễn ra có nút Nhắc tôi theo từng ưu đãi. Chỉ nhắc người đã bấm. Tách giới hạn suất, lịch sử, thống kê và giữ đích danh lô khỏi đợt này.
+- [x] Rà soát theo mẫu đặc tả và ponytail-review branch. Đối chiếu quyền, ràng buộc giá, thời gian, tương thích lịch cũ, người nhận, chống trùng, điều kiện đủ bán của lô và lựa chọn sự kiện. Các câu hỏi cần Long, Tấn xác nhận chỉ thuộc đợt sau.
+- [ ] Bản nháp tổng thể còn chờ duyệt. Phạm vi đã làm trực tiếp theo yêu cầu trên Hieu ghi ở mục trên. Tạm dừng, tiếp tục và Nhắc tôi vẫn là đề xuất.
+
 ## Chức năng đánh giá sản phẩm (16/12/2026)
 - [x] Chuẩn bị migration SQL và công cụ kiểm tra/áp dụng idempotent (`tools/db/20261216-reviews-order-product.sql`, `tools/db/UpdateReviewsSchema.java`) tái sử dụng bảng `reviews`: thêm `order_id`, `product_id`, `moderated_at`, backfill an toàn từ `order_items`/`product_variants`, kiểm tra dữ liệu trùng/không tương thích trước khi đặt `UNIQUE (order_id, product_id)` và index; chưa chạy lên DB Railway dùng chung theo yêu cầu, không dùng JPA `ddl-auto=update`.
 - [x] Backend (`CreateReviewRequest`, `ReviewRepository`, `ReviewService`, `ReviewController`, `OrderRepository`, `OrderService`, `SecurityConfig`, `ManagementPageController`): khách đánh giá đơn `completed` với dòng mua lẻ (chặn combo, sai chủ đơn, sao ngoài 1..5 hoặc không nguyên, nội dung > 500 ký tự sau trim, trùng `(order_id, product_id)` kể cả khác biến thể trong cùng đơn và khi đã bị Shop ẩn); API công khai phân trang 10 dòng/trang không lộ email/SĐT; API quản trị chỉ `SHOP_OWNER` phân trang/lọc và ẩn (cần lý do)/hiện lại có CSRF.
@@ -15,6 +49,7 @@
 ## Bổ sung lots.sales_paused theo xác nhận người dùng (16/12/2026)
 - [x] Người dùng xác nhận "bổ sung đi"; kiểm tra cột chưa có rồi chạy tools/db/UpdateLotSalesPaused.java --apply. Railway hiện có lots.sales_paused TINYINT(1) NOT NULL DEFAULT 0. Đối chiếu trước/sau: users=23, products=35, lots=0, orders=0, không đổi số dòng và không tạo/xóa dữ liệu nghiệp vụ.
 - [x] Kiểm tra trực tiếp build hiện tại trên loopback cổng 8081, tắt demo/lịch chạy: /api/trang-chu HTTP 200 trả danh_muc/san_pham/khuyen_mai, /api/san-pham HTTP 200 trả []; không còn lỗi thiếu cột/409. Cấu hình local vẫn demo-accounts=false, không đọc/in bí mật. Đã cập nhật tình trạng migration trong hướng dẫn import. Chưa thao tác bật bán/nhập kho hay đặt đơn thật; không chạy lại toàn bộ test DB.
+
 ## Sửa voucher công khai không hiện trong checkout (17/12/2026)
 - [x] Bổ sung `status_code` vào response voucher công khai để checkout nhận diện voucher active; `SalesListRepositoryTest` 2/2 qua và API live trả `CVX12332` active, đủ điều kiện checkout với giỏ 28.000đ.
 
@@ -796,3 +831,7 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 
 ## Publish current branch (17/12/2026)
 - [x] User requested publishing all current code to future/ngoc. Reviewed current inventory batching, receipt/export recovery and existing UI/dashboard changes. Remote branch matches local HEAD before publish. Current104 Node tests and changed-JS syntax checks passed; latest Java verification425 tests passed excluding db. Conflict/added-secret scan clean. No local credentials or DB backups staged; no shared DB writes or schema changes. Full DB suite and full visual regression not run.
+
+## Merge develop updates with current structure preserved (17/12/2026)
+- [x] Merged origin/develop e36d7cf into future/ngoc. Combined shop-scoped promotion functionality with current batch availability/usage and eager unit loading. Current CSS/layout (9 files) are byte-identical;203 of213 existing UI files unchanged, only the10 previously described develop UI files updated. No unexpected changes outside incoming files and the adapted catalog regression. Backup branch backup/ngoc-before-develop-20261217-143249 and626-file SHA256 manifest saved before merge.
+- [x] Adapted catalog batching/empty regressions to authenticated variant-list signature. Offline Maven verify excluding db:435 passed; all133 Node tests passed. Read-only authenticated Edge checks on inventory, promotions, delivery, homepage, cart, checkout and voucher:all200, no JS errors/desktop overflow. Product API0.534s; variant API0.853s. Added-secret/conflict checks pass. No schema/data writes, full DB suite, mobile visual regression or push in this task.

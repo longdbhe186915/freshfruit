@@ -42,6 +42,13 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
             """, nativeQuery = true)
     List<UsageRow> usageCounts(@Param("ids") List<Long> variantIds);
 
+    @Query(value = "SELECT COALESCE(fn_setting_int(:shop, 'expiry_warning_days'), 2)", nativeQuery = true)
+    int expiryWarningDays(@Param("shop") long shop);
+
+    @Query("SELECT v FROM ProductVariant v JOIN FETCH v.product p JOIN FETCH v.unit WHERE p.shopId = :shop "
+            + "AND (:productId IS NULL OR p.id = :productId) ORDER BY v.id")
+    List<ProductVariant> forShop(@Param("shop") long shop, @Param("productId") Long productId);
+
     /** Lấy biến thể đang bán của toàn bộ danh sách sản phẩm trong một lượt. */
     @Query("SELECT v FROM ProductVariant v JOIN FETCH v.unit "
             + "WHERE v.product.id IN :productIds AND v.statusCode = 'on_sale' ORDER BY v.id")

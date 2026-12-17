@@ -318,6 +318,7 @@ San pham ban
 - `name varchar(200)`
 - `description text`
 - `status_code varchar(50)` lookup:product_status
+- `supplier_id bigint unsigned?` → suppliers.id; NULL = chưa gắn nhà cung cấp (chưa nhập hàng được). Bổ sung 17/12/2026, migration `tools/db/20261217-product-supplier.sql`
 - Duy nhất: (category_id,name)
 
 ### product_images

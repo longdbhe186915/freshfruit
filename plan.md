@@ -5,6 +5,29 @@
 - [x] Không tích `earn` nếu đơn đã có khoản hoàn tiền hoàn tất; cập nhật giao diện điểm và tài liệu. Unit Java 37/37, JS 9/9, cú pháp JS và `git diff --check` đạt.
 - [x] Sửa fixture `complaintCase` trong `RefundServiceTest` để truyền `RewardPointService` mới vào constructor; `mvn -o -Dtest=RefundServiceTest test` biên dịch 99 test source và chạy 7/7 test thành công.
 - [ ] `RefundFlowTest` chưa chạy được trên `crms_new2`: DB local thiếu lookup `shipments.returning` và event `compensation`; không tự sửa lookup/schema DB.
+## Sửa các lỗi nghiệp vụ voucher còn lại (17/12/2026, Khánh)
+- [x] Kho voucher hiện ngày hết hạn theo giờ Việt Nam (`kho-voucher.js`), không cắt ngày UTC.
+- [x] Chủ shop xem và sửa được `so_lan_toi_da_moi_khach` (DTO, PATCH, form sửa); `setMaxUsesPerCustomer` ghi đè khi đã có.
+- [x] Lưu lý do cấp voucher bồi thường vào `app_settings` (`voucher_compensation_reason_{id}`), trả `ly_do_boi_thuong` và hiện trên màn chủ shop.
+- [x] Voucher riêng xác định bằng `vouchers.recipient_user_id` (ghi khi tạo); voucher bồi thường cũ chưa có cột này vẫn nhận người nhận từ `customer_vouchers`. Voucher công khai đã có người lưu không còn hiện "Riêng"; voucher công khai số lượng 1 không bị người lưu đầu tiên chiếm. Không sửa voucher riêng sang số lượng khác 1. DB hiện không có voucher riêng cũ cần chuyển dữ liệu.
+- [x] Test: VoucherRepositoryDbTest 8, ShopVoucherServiceTest 21 (thêm 2), JS 114. `mvn verify` 516 test, chỉ còn 13 lỗi có sẵn ở 5 lớp hoàn tiền/báo cáo/tồn kho. Đã ghi `docs/api/CRMS-API.md`.
+
+## Sửa voucher phía khách: trạng thái theo giờ và lượt mỗi khách (17/12/2026, Khánh)
+- [x] `VoucherRepository.congKhai`, `khoCuaKhach` trả `status_code` tính theo giờ (cùng thứ tự với `ShopVoucherDto.tu`): voucher đặt lịch đã tới giờ hiện là `active`, voucher quá hạn hiện là `ended`.
+- [x] Hai truy vấn trên trả thêm `con_luot_cua_toi` (khách chưa dùng hết `so_lan_toi_da_moi_khach`).
+- [x] `kho-voucher.js`, `thanh-toan.js`: chỉ coi là dùng được khi `con_luot_cua_toi`; kho ghi rõ "Bạn đã dùng hết lượt".
+- [x] Mở rộng `VoucherRepositoryDbTest` (5 test, 3 test mới fail trên code cũ); test voucher Java 46/46, JS 114/114. Ghi `docs/api/CRMS-API.md`.
+
+## Dọn sau review voucher (17/12/2026, Khánh)
+- [x] Gom điều kiện `counts_voucher_usage` (9 chỗ) thành hằng `VoucherRepository.TINH_LUOT`. Không đổi kết quả SQL.
+- [x] Sửa dòng giải thích trong modal thống kê (`static/js/shop-owner/voucher.js`): không tính đơn hủy, bị từ chối, giao thất bại.
+
+## Sửa lỗi voucher: lịch phát và đơn hủy (17/12/2026, Khánh)
+- [x] Voucher `scheduled` đã tới giờ bắt đầu: khách thấy, lưu và dùng được (VoucherRepository.congKhai, apDungDuoc). Không thêm job, không sửa schema.
+- [x] Lượt đã dùng và tổng giảm chỉ đếm đơn có cờ `counts_voucher_usage` (giống view `v_voucher_usage`): đơn hủy, bị từ chối, giao thất bại trả lại lượt.
+- [x] Test DB `VoucherRepositoryDbTest` (tự hoàn tác) cho cả hai lỗi, đã xác nhận fail khi bỏ phần sửa. `mvn verify`: 509 test, 13 lỗi ở 5 lớp (StockCostReconciliationDbTest, HoanTienGiaLapDbTest, RefundFlowTest, RevenueReportDbTest, StorefrontProductDbTest) có sẵn trên develop do dữ liệu/cấu hình DB máy Khánh, không liên quan voucher.
+- [x] Chạy `/ponytail-review branch`: Ship, 2 góp ý nhỏ đã xử lý ở mục trên.
+
 ## Thông báo khách hàng và chọn nhanh khuyến mãi trên Hieu (17/12/2026, Hiếu)
 - [x] Đưa chuông và số chưa đọc sang trái Tài khoản. Thu gọn danh sách và chi tiết trên giao diện khách, giữ thao tác đọc và các liên kết liên quan.
 - [x] Thêm chọn tất cả biến thể đủ điều kiện hoặc chỉ các biến thể đang hiện. Giữ giảm riêng và lọc lại khi đổi giờ.

@@ -14,7 +14,8 @@
             <td>${BO.num(c.thu_tu)}</td>
             <td class="cell-actions">${BO.button('edit', 'Sửa', c.id)}
                 ${BO.button('toggle', c.hien_thi ? 'Ẩn' : 'Hiện', c.id)}
-                ${BO.button('up', 'Lên', c.id)}${BO.button('down', 'Xuống', c.id)}</td></tr>`
+                ${BO.button('up', 'Lên', c.id)}${BO.button('down', 'Xuống', c.id)}
+                ${c.so_san_pham === 0 ? BO.button('remove', 'Xóa', c.id, 'danger') : ''}</td></tr>`
     });
 
     function edit(c) {
@@ -50,6 +51,11 @@
             await BO.send(`/api/quan-tri/danh-muc/${id}`, { hien_thi: !table.find(id).hien_thi }, 'PATCH');
             table.reload();
         },
+        remove: (id) => BO.confirm('Xóa danh mục', `Xóa danh mục "${table.find(id).ten}"? Không hoàn tác được.`, 'Xóa', async () => {
+            await BO.send(`/api/quan-tri/danh-muc/${id}`, undefined, 'DELETE');
+            toast('Đã xóa danh mục.');
+            table.reload();
+        }),
         up: (id) => move(id, -1),
         down: (id) => move(id, 1)
     });

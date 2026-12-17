@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.group6.freshfruit.dto.AddComboToCartRequest;
 import com.group6.freshfruit.dto.AddSupplierRequest;
+import com.group6.freshfruit.dto.SupplierProductsRequest;
 import com.group6.freshfruit.dto.AddressRequest;
 import com.group6.freshfruit.dto.ApproveRefundRequest;
 import com.group6.freshfruit.dto.CartItemRequest;
@@ -138,6 +139,7 @@ class RevenueReportDbTest {
         em.flush();
 
         // Giá nhập 80.000đ/kg -> 500g = 40.000đ, 1kg = 80.000đ.
+        suppliers.setProducts(supplier, new SupplierProductsRequest(List.of(product)));
         Long receipt = receipts.create(new PurchaseReceiptRequest(supplier, List.of(
                 new PurchaseReceiptLineRequest(product, new BigDecimal("30"), new BigDecimal("80000"), todayVn.minusDays(1), todayVn.plusDays(10)))), staff);
         long lineId = ((Number) ((List<Map<String, Object>>) receipts.get(receipt).get("dong")).get(0).get("id")).longValue();

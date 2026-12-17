@@ -26,12 +26,17 @@
                 <td>${esc(p.ten)}</td><td>${esc(p.ten_danh_muc)}</td>
                 <td>${p.dang_ban ? BO.badge('Đang bán', 'success') : BO.badge('Đã tắt bán', 'warning')}</td>
                 <td class="cell-actions"><a class="btn btn-outline btn-sm" href="?xem=${esc(p.id)}">Chi tiết</a>${BO.button('edit', 'Sửa', p.id)}
-                    ${BO.button('toggle', p.dang_ban ? 'Tắt bán' : 'Bật bán', p.id)}</td></tr>`
+                    ${BO.button('toggle', p.dang_ban ? 'Tắt bán' : 'Bật bán', p.id)}${BO.button('remove', 'Xóa', p.id, 'danger')}</td></tr>`
         });
         BO.actions.innerHTML = '<button class="btn btn-primary" type="button">Thêm sản phẩm</button>';
         BO.actions.onclick = (e) => { if (e.target.closest('button')) edit(); };
         BO.on(BO.app, {
             edit: async (id) => edit(await BO.get(`/api/quan-tri/san-pham/${id}`)),
+            remove: (id) => BO.confirm('Xóa sản phẩm', `Xóa sản phẩm "${table.find(id).ten}"? Chỉ xóa được khi chưa có biến thể. Không hoàn tác được.`, 'Xóa', async () => {
+                await BO.send(`/api/quan-tri/san-pham/${id}`, undefined, 'DELETE');
+                toast('Đã xóa sản phẩm.');
+                table.reload();
+            }),
             toggle: async (id) => {
                 const p = table.find(id), on = !p.dang_ban;
                 if (on && missing(p).length) throw new Error(`Chưa bật bán được vì thiếu ${missing(p).join(' và ')}.`);
@@ -44,7 +49,7 @@
 
     function edit(p) {
         const checks = seasons.map((s) => `<label><input type="checkbox" name="mua" value="${esc(s.ma)}" ${p?.mua?.includes(s.ma) ? 'checked' : ''}> ${esc(s.ten)}</label>`).join(' ');
-        BO.form(p ? 'Sửa sản phẩm' : 'Thêm sản phẩm',
+        const f = BO.form(p ? 'Sửa sản phẩm' : 'Thêm sản phẩm',
             `<div class="form-grid">
              ${BO.input('ten', 'Tên sản phẩm', { value: p?.ten, attrs: 'required maxlength="150"', cls: 'full' })}
              ${BO.select('danh_muc_id', 'Danh mục', categories.filter((c) => c.hien_thi || c.id === p?.danh_muc_id).map((c) => [c.id, c.ten]), p?.danh_muc_id, { attrs: 'required' })}
@@ -56,8 +61,8 @@
                  p?.anh_dai_dien ? 'Chọn ảnh mới để thay ảnh hiện tại.' : 'Mỗi sản phẩm một ảnh.', 'full')}</div>`,
             async (v, form) => {
                 const body = { ten: v.ten, mo_ta: v.mo_ta, danh_muc_id: Number(v.danh_muc_id), mua: new FormData(form).getAll('mua') };
-                const same = table.all().some((x) => x.id !== p?.id && x.danh_muc_id === body.danh_muc_id && x.ten.trim().toLowerCase() === v.ten.toLowerCase());
-                if (same) throw Object.assign(new Error('Danh mục này đã có sản phẩm cùng tên.'), { status: 409, data: { field: 'ten' } });
+                const same = table.all().some((x) => x.id !== p?.id && x.ten.trim().toLowerCase() === v.ten.toLowerCase());
+                if (same) throw Object.assign(new Error('Đã có sản phẩm cùng tên.'), { status: 409, data: { field: 'ten' } });
                 const saved = await BO.send(p ? `/api/quan-tri/san-pham/${p.id}` : '/api/quan-tri/san-pham', body, p ? 'PUT' : 'POST');
                 // Sản phẩm phải có id mới tải ảnh được. Ảnh lỗi không hoàn tác việc lưu: báo rõ và để người dùng sửa lại.
                 const file = new FormData(form).get('anh');
@@ -70,6 +75,10 @@
                 toast(failed ? 'Đã lưu sản phẩm nhưng ảnh tải lên lỗi. Mở Sửa để thử lại.' : 'Đã lưu sản phẩm.', failed ? 'error' : 'success');
                 table.reload();
             });
+        BO.liveCheck(f, ['ten'], (v) => {
+            const ten = v.ten.trim().toLowerCase();
+            return ten && table.all().some((x) => x.id !== p?.id && x.ten.trim().toLowerCase() === ten) ? { field: 'ten', message: 'Đã có sản phẩm cùng tên.' } : null;
+        });
     }
 
     // Màn chi tiết ?xem=<id>: gom thông tin sản phẩm, ảnh, biến thể, tồn theo lô và lịch sử giá từ các API có sẵn.

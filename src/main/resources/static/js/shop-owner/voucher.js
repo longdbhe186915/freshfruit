@@ -51,10 +51,10 @@
         ],
         row: (v) => `<tr>
             <td><strong>${esc(v.ma)}</strong>${v.voucher_rieng ? ' ' + BO.badge('Riêng', 'info') : ''}</td>
-            <td>${esc(v.ten)}<br>${nhanHang(v)}${v.nguoi_nhan ? `<br><span class="small muted">cho ${esc(v.nguoi_nhan)}</span>` : ''}</td>
+            <td>${esc(v.ten)}<br>${nhanHang(v)}${v.nguoi_nhan ? `<br><span class="small muted">cho ${esc(v.nguoi_nhan)}</span>` : ''}${v.ly_do_boi_thuong ? `<br><span class="small muted">Lý do: ${esc(v.ly_do_boi_thuong)}</span>` : ''}</td>
             <td>${giam(v)}</td>
             <td>${v.don_toi_thieu ? money(v.don_toi_thieu) : '—'}</td>
-            <td>${BO.num(v.da_dung)} / ${BO.num(v.so_luong)}</td>
+            <td>${BO.num(v.da_dung)} / ${BO.num(v.so_luong)}<br><span class="small muted">tối đa ${BO.num(v.so_lan_toi_da_moi_khach)} lượt/khách</span></td>
             <td>${BO.date(v.ket_thuc)}</td>
             <td>${nhan(v.trang_thai)}</td>
             <td class="cell-actions">
@@ -110,9 +110,11 @@
              ${tao ? BO.input('so_luong', 'Số lượng phát hành', { type: 'number', value: 1, attrs: 'min="1" step="1" required',
                         hint: 'Voucher riêng cho một khách luôn có số lượng 1.' })
                    : BO.input('so_luong', 'Số lượng phát hành', { type: 'number', value: v.so_luong,
-                        attrs: `min="${v.da_dung}" step="1"`, hint: `Đã dùng ${BO.num(v.da_dung)} lượt, không đặt thấp hơn.` })}
-             ${tao ? BO.input('so_lan_toi_da_moi_khach', 'Lượt dùng tối đa mỗi khách', { type: 'number', value: 1,
-                        attrs: 'min="1" max="1000000" step="1" required' }) : ''}
+                        attrs: v.voucher_rieng ? 'readonly' : `min="${v.da_dung}" step="1"`,
+                        hint: v.voucher_rieng ? 'Voucher riêng luôn có số lượng 1.'
+                            : `Đã dùng ${BO.num(v.da_dung)} lượt, không đặt thấp hơn.` })}
+             ${BO.input('so_lan_toi_da_moi_khach', 'Lượt dùng tối đa mỗi khách', { type: 'number',
+                        value: v?.so_lan_toi_da_moi_khach ?? 1, attrs: 'min="1" max="1000000" step="1" required' })}
              ${tao ? BO.input('bat_dau', 'Bắt đầu', { type: 'datetime-local', value: today() + 'T00:00', attrs: 'required' })
                    : BO.field('bat_dau', 'Bắt đầu', `<input class="input" id="f-bat_dau" value="${esc(forInput(v.bat_dau))}" readonly>`)}
              ${BO.input('ket_thuc', 'Kết thúc', { type: 'datetime-local', value: forInput(v?.ket_thuc), attrs: 'required' })}
@@ -126,6 +128,7 @@
                     so_luong: Number(values.so_luong),
                     don_toi_thieu: values.don_toi_thieu === '' ? null : Number(values.don_toi_thieu),
                     tran_giam: values.tran_giam === '' ? null : Number(values.tran_giam),
+                    so_lan_toi_da_moi_khach: Number(values.so_lan_toi_da_moi_khach),
                     ket_thuc: values.ket_thuc
                 };
                 if (tao) {
@@ -135,7 +138,6 @@
                         ma: values.ma.trim().toUpperCase(),
                         loai: values.loai,
                         gia_tri: Number(values.gia_tri),
-                        so_lan_toi_da_moi_khach: Number(values.so_lan_toi_da_moi_khach),
                         bat_dau: values.bat_dau
                     });
                 } else {
@@ -166,7 +168,7 @@
                 <div class="card stat-card"><div><div class="value">${BO.num(s.con_lai)}</div><div class="label">Lượt còn lại</div></div></div>
                 <div class="card stat-card"><div><div class="value">${money(s.tong_giam)}</div><div class="label">Tổng giá trị đã giảm</div></div></div>
             </div>
-            <p class="small muted mt-16">Đã dùng đếm từ đơn hàng ghi mã này; tổng giảm là tổng tiền giảm thực tế trên các đơn đó.</p>
+            <p class="small muted mt-16">Đã dùng đếm từ đơn còn hiệu lực có ghi mã này (không tính đơn đã hủy, bị từ chối, giao thất bại); tổng giảm tính trên các đơn đó.</p>
             <div class="modal-footer"><button class="btn btn-outline" type="button" data-modal-close>Đóng</button></div>`);
     }
 

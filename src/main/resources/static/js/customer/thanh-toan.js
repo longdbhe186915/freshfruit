@@ -93,7 +93,7 @@
     function drawVouchers() {
         const subtotal = items.reduce((s, l) => s + Number(l.gia_hien_tai) * l.so_luong, 0);
         const usable = wallets.filter((v) => v.status_code === 'active' && v.da_dung < v.total_quantity
-            && subtotal >= Number(v.min_order_value));
+            && Boolean(v.con_luot_cua_toi) && subtotal >= Number(v.min_order_value));
         $('#ckVoucher').innerHTML = '<option value="">Không dùng voucher</option>' + usable.map((v) => {
             const giam = v.discount_type_code === 'percent'
                 ? `giảm ${Number(v.discount_value)}%${v.max_discount ? ' (tối đa ' + money(v.max_discount) + ')' : ''}`

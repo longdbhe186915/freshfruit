@@ -1,61 +1,40 @@
-# Khuyến mãi theo quy cách
+# Khuyến mãi của Shop Owner
 
-[Đặc tả](../../.sdd/specs/feat-product-promotions/SPEC.md) · [Danh mục API](CRMS-API.md#giảm-giá-theo-quy-cách)
+Trang `/shop-owner/khuyen-mai` dùng API `/api/quan-tri/khuyen-mai`. Chỉ SHOP_OWNER được truy cập. Mọi yêu cầu ghi cần CSRF. Thời gian là giờ Việt Nam, mốc kết thúc không tính vào lịch.
 
-## Hành vi hiện tại trên nhánh Hieu
-
-- `GET /shop-owner/khuyen-mai` mở màn quản lý của `SHOP_OWNER`. Giao diện lấy sản phẩm từ `GET /api/quan-tri/san-pham` và quy cách từ `GET /api/quan-tri/bien-the`. API quy cách dùng chung với nhân viên. Chủ shop nhận thêm `han_gan_nhat` và `sap_het_han` để ưu tiên hàng cận hạn.
-- Mỗi quy cách có `gia` gốc và `khuyen_mai` bằng null hoặc lịch gồm `so_tien_giam`, `bat_dau`, `ket_thuc` và các trường bên dưới. Giờ nhập theo Việt Nam, định dạng `yyyy-MM-ddTHH:mm`. Giá giảm áp dụng từ giờ bắt đầu đến trước giờ kết thúc.
-- Chỉ tạo hoặc sửa lịch khi có hàng đủ bán. `han_gan_nhat` trống nghĩa là không có lô đạt, còn hạn và đủ ít nhất một đơn vị của quy cách đang bán. Máy chủ kiểm tra lại khi lưu. Không yêu cầu tồn khi xóa hoặc kết thúc sớm.
-- `GET /api/trang-chu` trả `khuyen_mai` và `khuyen_mai_sap_dien_ra`. Mỗi dòng sắp giảm có `san_pham_id`, `sku_id`, `ten` sản phẩm, `anh`, `quy_cach`, `gia`, `gia_du_kien`, `bat_dau`, `ket_thuc`. Hai mốc này là ISO UTC. Không công khai hạn lô trong danh sách này.
-
-## Quản lý lịch của Shop Owner
-
-Giữ nguyên đường dẫn theo ID quy cách. Mọi thao tác ghi yêu cầu `SHOP_OWNER` và CSRF. Chỉ thay đổi dữ liệu lịch của shop. Không đổi API giá công khai, giỏ hàng, đơn hàng hoặc voucher.
-
-### Đọc lịch
-
-Trong `GET /api/quan-tri/bien-the`, chỉ chủ shop nhận thông tin `khuyen_mai` khi có lịch.
-
-| Trường | Ý nghĩa |
+| Phương thức và đường dẫn tương đối | Nội dung |
 |---|---|
-| `ten` | Tên khuyến mãi. Lịch cũ thiếu tên dùng `Khuyến mãi · <SKU>` khi hiển thị. |
-| `phien_ban` | Chuỗi do máy chủ cấp, thay đổi sau mỗi lần ghi. Dùng để phát hiện form cũ. |
-| `ket_thuc_du_kien` | Mốc kết thúc gốc nếu kết thúc sớm, còn lại null. `ket_thuc` luôn là mốc thực tế để tính giá. |
+| GET | Trả `bien_the` của shop kèm giá gốc, giá đang bán, hạn dùng và `su_kien` gồm lịch mới và cũ. |
+| POST | Tạo một sự kiện cho nhiều SKU, trả `{id}`. |
+| PUT /{id} | Sửa sự kiện chưa bắt đầu, gửi như POST kèm `phien_ban`. |
+| PATCH /{id}/thoi-gian | Gửi `{bat_dau,ket_thuc,phien_ban}` cho lịch đang chạy. Cả hai mốc được sửa nếu lịch vẫn đang chạy. |
+| DELETE /{id}?phien_ban=... | Chỉ xóa lịch chưa bắt đầu. |
+| POST /{id}/ket-thuc | Gửi `{phien_ban}` để kết thúc sớm, giữ mốc dự kiến. |
 
-### Tạo và sửa
-
-`PUT /api/quan-tri/bien-the/{id}/khuyen-mai`
+Ví dụ tạo sự kiện
 
 ```json
 {
-  "ten": "Cuối tuần · Nho 500 g",
+  "ten": "Tết",
+  "bat_dau": "2027-02-05T08:00",
+  "ket_thuc": "2027-02-12T22:00",
   "so_tien_giam": 5000,
-  "bat_dau": "2026-12-19T09:00",
-  "ket_thuc": "2026-12-19T12:00",
-  "phien_ban": null
+  "bien_the": [{"id": 11}, {"id": 17, "so_tien_giam": 8000}]
 }
 ```
 
-- Gửi `phien_ban` null hoặc bỏ qua khi SKU chưa có lịch. Nếu đã có lịch, gửi phiên bản vừa đọc. Chỉ sửa trước giờ bắt đầu. Lịch đang chạy không được thay thế. Nếu lịch đã kết thúc, tạo lịch kế tiếp và lưu bản cũ trong cùng transaction.
-- `ten` bắt buộc, 1–100 ký tự sau khi cắt khoảng trắng đầu cuối. `so_tien_giam` là số nguyên đồng từ 1 đến giá gốc. Mốc kết thúc phải sau mốc bắt đầu và sau hiện tại. Không nhận giá sau giảm hay mốc kết thúc dự kiến từ giao diện để tính giá.
+Mức giảm riêng thay mức chung cho biến thể đó. Lấy giá gốc trừ mức giảm, không cộng dồn. Tên dịp có sẵn hoặc tự nhập, không liên kết chiến dịch. Khi tạo hoặc sửa danh sách, mỗi biến thể cần giá bán, hàng đủ bán và danh mục hiển thị. Bỏ qua chính sự kiện đang sửa khi kiểm tra trùng thời gian theo sản phẩm. Hai khoảng liền nhau được phép.
 
-### Xóa và kết thúc sớm
+Trả 400 khi tên, thời gian, danh sách hoặc tiền sai. Trả 403 khi thiếu quyền hoặc CSRF, 404 khi không thuộc shop, 409 khi thiếu hàng hoặc giá, trùng lịch, sai phiên bản hoặc trạng thái. Mọi thay đổi của một sự kiện cùng transaction. Lỗi nghiệp vụ có errorCode, message, requestId và field nếu có.
 
-| Yêu cầu sau xác nhận | Điều kiện và kết quả |
-|---|---|
-| `DELETE /api/quan-tri/bien-the/{id}/khuyen-mai?phien_ban=...` | Chỉ xóa lịch chưa bắt đầu. Nếu vừa đến giờ bắt đầu, trả 409 và hướng dẫn kết thúc sớm. |
-| `POST /api/quan-tri/bien-the/{id}/khuyen-mai/ket-thuc` với JSON `{"phien_ban":"..."}` | Chỉ áp dụng với lịch đang chạy. Ghi giờ máy chủ làm mốc kết thúc thực tế và giữ lại mốc dự kiến. Không thay đổi đơn đã chốt. |
+## Dữ liệu trả về
 
-### Phản hồi
+- `bien_the` có `id`, `san_pham_id`, `ten`, `sku`, `quy_cach`, `gia_goc`, `gia_dang_ban`, `han_gan_nhat`, `sap_het_han`. Hạn trống khi không đủ điều kiện tạo lịch. Giá đang bán tính tại thời điểm đọc.
+- `su_kien` có `id`, `ten`, `bat_dau`, `ket_thuc`, `ket_thuc_du_kien`, `so_tien_giam`, `phien_ban` và các dòng `bien_the` gồm ID và số tiền giảm thực tế. Kết thúc sớm giữ mốc ban đầu trong `ket_thuc_du_kien`. Khi ghi thành công, tải lại để lấy phiên bản mới.
+- `GET /api/trang-chu` giữ `khuyen_mai` và `khuyen_mai_sap_dien_ra`. Mỗi dòng sắp giảm có `san_pham_id`, `sku_id`, `ten` sản phẩm, `anh`, `quy_cach`, `gia`, `gia_du_kien`, `bat_dau`, `ket_thuc`. Hai mốc công khai là ISO UTC. Giỏ và thanh toán dùng cùng lịch với Shop Owner.
 
-Ghi thành công trả 200 `{"ok":true}`. Tải lại danh sách để lấy lịch và phiên bản mới. Khi hủy, giao diện không gửi yêu cầu.
+## Tương thích lịch đơn
 
-| HTTP | Tình huống |
-|---|---|
-| 400 | Tên, tiền, thời gian sai định dạng hoặc dữ liệu vượt sức chứa bản ghi. |
-| 403 | Thiếu quyền ghi hoặc CSRF không hợp lệ. |
-| 404 | SKU không tồn tại trong shop. |
-| 409 | Thiếu giá bán, không còn hàng đủ bán khi tạo hoặc sửa, thao tác sai trạng thái, phiên bản thiếu khi đã có lịch hoặc không còn khớp. Tải lại trước khi thử lại. |
+Trong `GET /api/quan-tri/bien-the`, chỉ chủ shop nhận thông tin `khuyen_mai`. Ưu tiên lịch đang chạy, rồi lịch sắp tới gần nhất, cuối cùng là lịch đã hết hạn gần nhất. Dùng API sự kiện để đọc đủ các lịch.
 
-Lỗi nghiệp vụ trả `errorCode`, `message`, `requestId` và `field` nếu có. Khi có lỗi lưu trữ, rollback và báo lỗi theo cơ chế xử lý chung, không trả SQL hay stack trace.
+API cũ `/api/quan-tri/bien-the/{id}/khuyen-mai` chỉ thao tác lịch đơn. PUT nhận tên, giờ, số tiền và phiên bản lịch đơn nếu có. DELETE kèm `?phien_ban=...` chỉ xóa trước giờ bắt đầu. POST `/ket-thuc` nhận `{phien_ban}` để kết thúc sớm. Khi ghi vẫn kiểm tra trùng theo sản phẩm.

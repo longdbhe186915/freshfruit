@@ -615,3 +615,55 @@
     .dash-stat { transition: none; }
     .dash-stat:hover { transform: none; }
 }
+
+/* Khuyến mãi theo sự kiện */
+[data-page="owner-khuyen-mai"] .cell-actions { flex-wrap: wrap; }
+[data-page="owner-khuyen-mai"] summary { cursor: pointer; color: var(--color-primary-dark); font-weight: 600; }
+[data-page="owner-khuyen-mai"] .data-table td:first-child { min-width: 140px; overflow-wrap: anywhere; }
+[data-page="owner-khuyen-mai"] .data-table td:nth-child(2) { white-space: nowrap; }
+[data-page="owner-khuyen-mai"] .data-table .badge { margin-top: 8px; }
+.promo-line, .promo-choice {
+    display: grid; align-items: center; gap: 12px; padding: 10px 0; font-size: 14px;
+    grid-template-columns: minmax(128px, 1fr) repeat(3, minmax(86px, auto));
+}
+.promo-line + .promo-line, .promo-choice + .promo-choice { border-top: 1px solid var(--color-border); }
+.promo-line span, .promo-choice span, .promo-choice small, .promo-choice .field label {
+    display: block; color: var(--color-muted); font-size: 12px; font-weight: 500; margin-bottom: 3px;
+}
+.promo-line > div:nth-child(3), .promo-choice strong { color: var(--color-primary-dark); }
+.modal:has(.promo-fruits) { max-width: 940px; }
+.modal:has(.promo-fruits) .modal-footer {
+    position: sticky; bottom: 0; background: var(--color-bg); z-index: 1;
+}
+.promo-count { align-self: center; color: var(--color-primary-dark); font-weight: 600; }
+.promo-fruits { margin: 20px 0 8px; padding: 0; border: none; min-width: 0; }
+.promo-fruits legend { padding: 0; margin-bottom: 10px; font-weight: 600; }
+.promo-fruits .check-row { gap: 8px; }
+.promo-fruits .promo-all { margin-bottom: 10px; font-weight: 600; }
+.promo-subset { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--color-primary-dark); }
+.promo-subset input { accent-color: var(--color-primary); }
+.promo-fruits label {
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; cursor: pointer;
+    font-size: 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+}
+.promo-fruits label:has(:checked) {
+    color: var(--color-primary-dark); background: var(--color-primary-light); border-color: var(--color-primary);
+}
+.promo-fruits input, .promo-choice input[type="checkbox"] { accent-color: var(--color-primary); margin: 0; }
+.promo-product { margin-top: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.promo-product h4 { padding: 10px 14px; margin: 0; background: var(--color-bg-soft); }
+.promo-choice { padding: 10px 14px; grid-template-columns: minmax(165px, 1.5fr) 1fr 1fr minmax(110px, 1fr) 1fr; }
+.promo-choice > label { cursor: pointer; font-weight: 600; }
+.promo-choice small { margin: 4px 0 0 18px; }
+.promo-choice .input:disabled { background: var(--color-bg-soft); }
+@media (max-width: 900px) {
+    .promo-choice { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .promo-choice > label { grid-column: 1 / -1; }
+    .promo-line { grid-template-columns: 1fr 1fr; min-width: 224px; }
+}
+@media (max-width: 600px) {
+    [data-page="owner-khuyen-mai"] .page-head { flex-wrap: wrap; gap: 8px; }
+    [data-page="owner-khuyen-mai"] .modal-backdrop { padding: 8px; }
+    .modal:has(.promo-fruits) .modal-body { padding: 14px; }
+    .modal:has(.promo-fruits) .field { min-width: 0; }
+}

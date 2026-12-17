@@ -60,6 +60,7 @@ class ProductVariantPromotionTest {
         when(row.getVariantId()).thenReturn(9L);
         when(row.getPrice()).thenReturn(BigDecimal.valueOf(50000));
         when(people.shopIdOf(OWNER)).thenReturn(Optional.of(1L));
+        when(prices.lockShop(OWNER)).thenReturn(Optional.of(1L));
     }
 
     @Test
@@ -226,12 +227,25 @@ class ProductVariantPromotionTest {
     }
 
     @Test
+    void legacyEndpointCannotOverlapAnEventOnAnotherVariantOfTheProduct() {
+        var other = mock(VariantPriceRepository.ScheduleRow.class);
+        when(row.getProductId()).thenReturn(3L);
+        when(other.getProductId()).thenReturn(3L);
+        when(other.getSettingKey()).thenReturn("promotion_event_test_8");
+        when(other.getPromotion()).thenReturn(pricing.encode(new Promotion(BigDecimal.ONE, start, start.plusHours(1))));
+        when(prices.schedules(1L)).thenReturn(List.of(other));
+        conflict(() -> service.setPromotion(9L, offer, OWNER));
+        verify(prices, never()).savePromotion(anyLong(), anyLong(), anyString());
+    }
+
+    @Test
     void cannotChangeAnotherShopsSchedule() {
-        when(people.shopIdOf(OWNER)).thenReturn(Optional.of(2L));
+        when(prices.lockShop(OWNER)).thenReturn(Optional.of(2L));
         assertEquals(HttpStatus.NOT_FOUND, assertThrows(ApiException.class, () -> service.setPromotion(9L, offer, OWNER)).status());
         assertThrows(ApiException.class, () -> service.removePromotion(9L, "v1", OWNER));
         assertThrows(ApiException.class, () -> service.endPromotion(9L, "v1", OWNER));
         verify(prices, times(3)).lockPromotion(2L, 9L);
+        verify(prices, times(3)).lockShop(OWNER);
         verifyNoMoreInteractions(prices);
     }
 }

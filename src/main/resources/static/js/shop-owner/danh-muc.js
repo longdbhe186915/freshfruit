@@ -13,7 +13,7 @@
             <td>${c.hien_thi ? BO.badge('Đang hiện', 'success') : BO.badge('Đang ẩn', 'warning')}</td>
             <td>${BO.num(c.thu_tu)}</td>
             <td class="cell-actions">${BO.button('edit', 'Sửa', c.id)}
-                ${BO.button('toggle', c.hien_thi ? 'Ẩn' : 'Hiện', c.id)}
+                ${c.hien_thi ? '' : BO.button('toggle', 'Hiện', c.id)}
                 ${BO.button('up', 'Lên', c.id)}${BO.button('down', 'Xuống', c.id)}
                 ${c.so_san_pham === 0 ? BO.button('remove', 'Xóa', c.id, 'danger') : ''}</td></tr>`
     });

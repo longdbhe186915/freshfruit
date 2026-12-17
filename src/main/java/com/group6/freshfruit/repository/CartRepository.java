@@ -145,6 +145,16 @@ public class CartRepository {
         return jdbc.sql("SELECT id FROM carts WHERE user_id = ?").param(userId).query(Long.class).optional();
     }
 
+    /**
+     * Khóa giỏ tài khoản tới hết transaction (đặt đơn): hai tab cùng đặt từ một giỏ thì tab sau chờ rồi thấy giỏ trống.
+     * Khóa giỏ đi đầu để giữ thứ tự khóa; READ_COMMITTED (xem place) lo việc đọc dữ liệu mới.
+     * Tìm theo email để khỏi đọc users trước; `OF c` chỉ khóa giỏ, không khóa dòng users.
+     */
+    public void khoaGio(String email) {
+        jdbc.sql("SELECT c.id FROM carts c JOIN users u ON u.id = c.user_id WHERE u.email = ? FOR UPDATE OF c")
+                .param(email).query(Long.class).optional();
+    }
+
     /** Dòng thô để gộp: biến thể hoặc combo, số lượng, giá lúc thêm. */
     public List<Map<String, Object>> lines(long cartId) {
         return jdbc.sql("SELECT variant_id, combo_id, quantity, unit_price_when_added FROM cart_items WHERE cart_id = ? ORDER BY id")
@@ -184,6 +194,48 @@ public class CartRepository {
 
     public long available(long variantId) {
         return jdbc.sql("SELECT " + CON_BAN + " FROM product_variants v WHERE v.id = ?").param(variantId).query(Long.class).single();
+    }
+
+    /**
+     * Mọi biến thể đang bán có giá của các sản phẩm chứa `skuIds` (dùng gợi ý đổi gói ở trang giỏ):
+     * san_pham_id, sku_id, so_luong_quy_cach, don_vi, he_so_kg, gia (đã tính khuyến mãi), gia_goc (null nếu không khuyến mãi), ton_kha_dung.
+     */
+    public List<Map<String, Object>> bienTheCungSanPham(List<Long> skuIds) {
+        if (skuIds.isEmpty()) return List.of();
+        var rows = jdbc.sql("""
+                SELECT v.product_id AS san_pham_id, v.id AS sku_id, v.quantity AS so_luong_quy_cach, u.code AS don_vi,
+                       u.factor_to_kg AS he_so_kg, cp.price AS gia, promo.value_text AS promotion,
+                """ + CON_BAN + """
+                 AS ton_kha_dung
+                FROM product_variants v JOIN products p ON p.id = v.product_id
+                JOIN weight_units u ON u.id = v.weight_unit_id
+                JOIN v_current_prices cp ON cp.variant_id = v.id
+                """ + VariantPriceRepository.PROMOTION_JOIN + """
+                WHERE v.product_id IN (SELECT product_id FROM product_variants WHERE id IN (:ids))
+                  AND v.status_code = 'on_sale' AND p.status_code = 'on_sale'""")
+                .param("ids", skuIds).query().listOfRows();
+        var now = pricing.now();
+        for (var r : rows) {
+            var price = pricing.quote((BigDecimal) r.get("gia"), (String) r.remove("promotion"), now);
+            r.put("gia", price.amount());
+            r.put("gia_goc", price.original());
+        }
+        return rows;
+    }
+
+    /** Khối lượng các dòng của giỏ, cùng dạng OrderRepository.khoiLuongGio() nhưng theo `cartId` (giỏ tạm cũng dùng được). */
+    public List<Map<String, Object>> khoiLuongGio(long cartId) {
+        return jdbc.sql("""
+                SELECT ci.quantity AS so_luong_gio, 1 AS so_luong_moi_phan, v.quantity AS quy_cach, u.factor_to_kg AS he_so_kg
+                FROM cart_items ci JOIN product_variants v ON v.id = ci.variant_id
+                JOIN weight_units u ON u.id = v.weight_unit_id
+                WHERE ci.cart_id = ?
+                UNION ALL
+                SELECT ci.quantity, cb.quantity, v.quantity, u.factor_to_kg
+                FROM cart_items ci JOIN combo_items cb ON cb.combo_id = ci.combo_id
+                JOIN product_variants v ON v.id = cb.variant_id
+                JOIN weight_units u ON u.id = v.weight_unit_id
+                WHERE ci.cart_id = ?""").params(cartId, cartId).query().listOfRows();
     }
 
     /** Số lượng hiện có của biến thể trong giỏ, 0 nếu chưa có. */

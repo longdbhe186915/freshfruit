@@ -49,7 +49,8 @@
     --sidebar-w: 248px;
 }
 * { box-sizing: border-box; }
-html { scroll-padding-top: 96px; scroll-behavior: smooth; }
+/* Luôn chừa chỗ thanh cuộn: trang ngắn (không có thanh cuộn) và trang dài không lệch nhau khi chuyển trang. */
+html { scroll-padding-top: 96px; scroll-behavior: smooth; scrollbar-gutter: stable; }
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
 }
@@ -89,12 +90,14 @@ fieldset.field { border: 0; margin: 0; padding: 0; }
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     padding: 10px 18px; border-radius: var(--radius-sm); border: 1px solid transparent;
     font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
-    transition: background .15s, color .15s, border-color .15s, transform .05s;
+    transition: background .2s ease, color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .15s ease;
     white-space: nowrap;
 }
-.btn:active { transform: translateY(1px); }
+/* Bấm nút: thu nhẹ rồi trả về, thay cho cú nhích 1px. Nút bị khóa thì không nhún. */
+.btn:active:not(:disabled) { transform: scale(.97); }
 .btn-primary { background: var(--color-primary); color: #fff; }
 .btn-primary:hover { background: var(--color-primary-dark); }
+.btn-primary:hover:not(:disabled) { box-shadow: var(--shadow); }
 .btn-outline { background: #fff; color: var(--color-primary); border-color: var(--color-primary); }
 .btn-outline:hover { background: var(--color-primary-light); }
 .btn-ghost { background: transparent; color: var(--color-text); }
@@ -418,8 +421,9 @@ body:has(> .site-header) { background: var(--color-surface); }
     background: var(--color-bg); color: var(--color-text);
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap;
-    transition: border-color .15s, background .15s, color .15s;
+    transition: border-color .2s ease, background .2s ease, color .2s ease, transform .15s ease;
 }
+.site-header .header-btn:active { transform: scale(.97); }
 .site-header .header-btn:hover {
     border-color: var(--color-primary); background: var(--color-primary-light); color: var(--color-primary-dark);
 }
@@ -439,6 +443,19 @@ body:has(> .site-header) { background: var(--color-surface); }
     position: static; min-width: 20px; height: 20px; padding: 0 6px;
     border-radius: 999px; background: var(--color-primary); color: #fff;
     font-size: 12px; font-weight: 700; display: inline-grid; place-items: center;
+}
+/* Số trên nút Giỏ hàng chỉ hiện sau khi JS đọc giỏ: giữ sẵn bề rộng cho nút để header không giật lúc tải trang. */
+.site-header .header-cart-btn { min-width: 124px; }
+@media (max-width: 440px) {
+    .site-header .header-cart-btn { min-width: 92px; }
+}
+/* Vừa thêm vào giỏ: số trên nút Giỏ hàng nảy một nhịp (cua-hang.js gắn is-bump). */
+.site-header .cart-count.is-bump { animation: cartBump .45s cubic-bezier(.22, 1, .36, 1); }
+@keyframes cartBump { 35% { transform: scale(1.35); } }
+@media (prefers-reduced-motion: reduce) {
+    .btn, .site-header .header-btn { transition-duration: .01ms; }
+    .btn:active:not(:disabled), .site-header .header-btn:active { transform: none; }
+    .site-header .cart-count.is-bump { animation: none; }
 }
 .site-header .header-account .dropdown-menu { min-width: 210px; z-index: 60; }
 .site-header .header-account .dropdown-menu a,
@@ -744,6 +761,12 @@ body:has(main.ord-page) { background: var(--color-bg-soft); }
 .ord-page .ord-claim-item { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--color-surface); border: 1px solid var(--color-border); }
 .ord-page .ord-claim-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .ord-page .summary-row.total { font-size: 16px; }
+/* Khối "Giao tới" và tổng tiền trong thẻ (trang đặt thành công, chi tiết đơn): cỡ chữ như cột Sản phẩm,
+   nhãn giữ một dòng bên trái, giá trị canh phải và xuống dòng trong cột của nó. */
+.ord-page .ord-card-body > .summary-list { gap: 10px; font-size: 14px; }
+.ord-page .ord-card-body > .summary-list + .summary-list { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--color-border); }
+.ord-page .ord-card-body > .summary-list .summary-row > :first-child { flex: none; }
+.ord-page .ord-card-body > .summary-list .summary-row > :last-child { min-width: 0; text-align: right; overflow-wrap: anywhere; }
 
 .ord-page .ord-alert { padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--color-border); font-size: 14px; margin-bottom: 16px; }
 .ord-page .ord-alert ul { margin: 0; padding-left: 18px; }
@@ -776,6 +799,9 @@ body:has(main.ord-page) { background: var(--color-bg-soft); }
 .ord-page .cart-line .qty-input { grid-column: 3; }
 .ord-page .cart-total { grid-column: 4; }
 .ord-page .cart-remove { grid-column: 5; justify-self: end; }
+/* Gợi ý đổi sang gói nặng hơn mà không đắt hơn: một hàng dưới tên, dài tới hết dòng. */
+.ord-page .cart-swap { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--color-primary-light); color: var(--color-primary-dark); font-size: 14px; }
+.ord-page .cart-swap span { flex: 1 1 240px; }
 .ord-page .cart-remove { border: 0; background: none; padding: 6px 0; color: var(--color-muted); font: inherit; font-size: 13px; cursor: pointer; }
 .ord-page .cart-remove:hover { color: var(--color-danger); }
 .ord-page .qty-input-sm button { width: 30px; height: 32px; }
@@ -872,6 +898,7 @@ body:has(main.ord-page) { background: var(--color-bg-soft); }
     .ord-page .cart-line .qty-input { grid-area: qty; justify-self: start; }
     .ord-page .cart-total { grid-area: total; }
     .ord-page .cart-remove { grid-area: remove; justify-self: end; }
+    .ord-page .cart-swap { grid-column: 1 / -1; }
     .ord-page .ord-choices-2, .ord-page .ord-form-grid { grid-template-columns: 1fr; }
     .ord-page .ord-search { width: 100%; }
     .ord-page .ord-item-row { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px 12px; padding: 14px; }

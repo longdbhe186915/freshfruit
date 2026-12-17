@@ -12,7 +12,7 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/customer :: head('Thanh toán')}"></head>
 <body data-page="ord-checkout">
-<header th:replace="~{layout/customer :: header('shop')}"></header>
+<header th:replace="~{layout/customer :: header('cart')}"></header>
 
 <main class="container ord-page">
     <div class="ord-head">
@@ -82,7 +82,6 @@
                     <div class="ord-row ord-row-discount" id="ckPointsRow" hidden><span>Điểm thưởng</span><span id="ckPointsDiscount">0 đ</span></div>
                     <div class="ord-row ord-row-total"><span>Tổng thanh toán</span><strong id="ckTotal">0 đ</strong></div>
                 </div>
-                <p class="ord-hint" id="ckFreeHint" hidden></p>
                 <button type="submit" class="btn btn-primary btn-block" id="placeOrder">Đặt hàng</button>
             </div>
         </aside>

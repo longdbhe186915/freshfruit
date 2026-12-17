@@ -4,7 +4,7 @@ Status: Draft (sửa 15/12/2026: ngày giao, phí ship lẻ/lô, đơn của tô
 
 ## 1. Bối cảnh
 
-Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đơn phải đăng nhập; giỏ khách được chuyển hoặc gộp vào giỏ tài khoản. Khách chọn địa chỉ, voucher, điểm và trả COD hoặc online; **ngày giao** do hệ thống chọn là ngày sớm nhất còn nhận đơn (giao trong ngày, không chọn giờ). Thanh toán online qua **VNPay** (sandbox khi dev); kết quả từ IPN và ReturnUrl đều đi qua một hàm xử lý duy nhất, có kiểm chữ ký. Chủ shop duyệt hoặc từ chối đơn. Đặt đơn giữ tồn theo lô có hạn dùng gần nhất.
+Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đơn phải đăng nhập; giỏ khách được chuyển hoặc gộp vào giỏ tài khoản. Khách chọn địa chỉ, voucher, điểm và trả COD hoặc online; khách **không chọn ngày giao** hay khung giờ, cửa hàng sắp xếp giao sau khi duyệt (mục 2.4). Thanh toán online qua **VNPay** (sandbox khi dev); kết quả từ IPN và ReturnUrl đều đi qua một hàm xử lý duy nhất, có kiểm chữ ký. Chủ shop duyệt hoặc từ chối đơn. Đặt đơn giữ tồn theo lô có hạn dùng gần nhất.
 
 ## 2. Acceptance Criteria
 
@@ -12,9 +12,13 @@ Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đ
 - WHEN khách thêm SKU hoặc combo vào giỏ THE SYSTEM SHALL lưu `cart_items` với `unit_price_when_added` = giá hiện hành, cộng dồn nếu đã có (tối đa 99).
 - IF SKU ngừng bán hoặc chưa có giá THEN THE SYSTEM SHALL trả HTTP 409.
 - WHEN mở giỏ THE SYSTEM SHALL trả giá lúc thêm, giá hiện tại, tồn khả dụng và báo dòng đổi giá hoặc ngừng bán; WHEN khách chấp nhận giá mới THE SYSTEM SHALL cập nhật `unit_price_when_added` về giá hiện tại.
-- THE SYSTEM SHALL chỉ cảnh báo khi số lượng trong giỏ vượt tồn khả dụng; giỏ không giữ hàng. Tồn được kiểm lại và giữ lúc đặt đơn.
+- IF thêm vào giỏ hoặc đổi số lượng làm dòng vượt tồn khả dụng THEN THE SYSTEM SHALL trả HTTP 409 ("Sản phẩm tạm hết hàng." hoặc "Chỉ còn N sản phẩm trong kho.") và không ghi giỏ (`CartService.checkStock`). Giỏ không giữ hàng; tồn được kiểm lại và giữ lúc đặt đơn.
 - WHEN khách gõ số lượng hoặc bấm +/- THE SYSTEM SHALL nhận số nguyên 1–99; số khác thì báo và trả về số cũ.
 - WHEN khách bấm xóa một dòng THE SYSTEM SHALL hỏi xác nhận trước khi xóa.
+- WHEN mở giỏ mà một dòng SKU có biến thể khác cùng sản phẩm nặng hơn, đơn giá không cao hơn (vd đang khuyến mãi gói 12 kg 200.000 đ, gói 10 kg 210.000 đ), đủ tồn và tổng tiền sau đổi (tính cả phụ phí lô, mục 2.8) không cao hơn THE SYSTEM SHALL hỏi "Có sản phẩm cùng loại gói 12 kg đang giảm còn 200.000 đ. Quý khách có muốn mua thêm hay đổi sang gói 12 kg không?" (không khuyến mãi thì "chỉ 200.000 đ"), chọn gói nặng nhất, với 3 lựa chọn Mua thêm, Đổi, Từ chối (thêm 17/12, Long theo góp ý leader).
+- WHEN khách bấm "Mua thêm" THE SYSTEM SHALL thêm 1 gói mới vào giỏ như thêm hàng thường, giữ nguyên dòng cũ.
+- WHEN khách bấm "Đổi" THE SYSTEM SHALL xét lại điều kiện trên rồi bỏ dòng cũ, cộng cùng số gói vào dòng gói mới theo giá hiện hành; IF không còn lợi (hết khuyến mãi, hết tồn) THEN THE SYSTEM SHALL trả 409 và trang giỏ tải lại. WHEN khách bấm "Từ chối" THE SYSTEM SHALL giữ nguyên giỏ và ẩn câu hỏi của dòng đó tới hết phiên.
+- Mỗi biến thể là một dòng giỏ riêng (gói 10 kg và gói 12 kg là hai dòng); thêm lại biến thể đã có thì cộng số lượng vào dòng đó.
 
 ### 2.2 Giỏ khách và gộp giỏ
 - WHEN khách chưa đăng nhập thêm hàng THE SYSTEM SHALL tạo giỏ theo `carts.guest_token` (cookie `ff_guest`, hạn 7 ngày, `HttpOnly`).
@@ -29,15 +33,16 @@ Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đ
 - Cửa hàng nhận đơn mọi lúc: không còn giờ mở, đóng cửa, không còn mã `STORE_CLOSED`, không còn trang "Giờ mở cửa" của chủ shop. `app_settings.store_open_time`, `store_close_time` không còn đọc.
 
 ### 2.4 Tính tạm và đặt đơn
-- WHEN khách tính tạm THE SYSTEM SHALL trả tạm tính, phí ship (mục 2.8) kèm `loai_don`, `phi_co_ban`, `phu_phi_lo`, `con_thieu_de_mien_phi`, `giai_thich`, giảm voucher, giảm điểm và tổng, không ghi gì. Trang thanh toán gọi lại mỗi khi khách đổi địa chỉ, voucher, điểm hoặc giỏ.
+- WHEN khách tính tạm THE SYSTEM SHALL trả tạm tính, phí ship (mục 2.8) kèm `loai_don`, `phi_co_ban`, `phu_phi_lo`, `giai_thich`, giảm voucher, giảm điểm và tổng, không ghi gì. Trang thanh toán gọi lại mỗi khi khách đổi địa chỉ, voucher, điểm hoặc giỏ.
 - WHEN khách đặt đơn với giỏ khác rỗng, địa chỉ của mình THE SYSTEM SHALL trong một transaction: tạo đơn, ghi dòng đơn, trừ điểm, ghi phiếu `reserve` theo lô hạn gần nhất, xóa giỏ.
 - THE SYSTEM SHALL ghi đơn COD ở `pending_confirm`; đơn online ở `pending_payment` với `payment_due_at` = giờ đặt + `freshfruit.thanh-toan.han-phut` (mặc định 5 phút; không còn đọc `app_settings.order_hold_minutes`).
 - THE SYSTEM SHALL tính lại phí ship theo giỏ lúc đặt và ghi vào `orders.ship_fee_snapshot`.
-- THE SYSTEM SHALL chia tổng giảm (voucher + điểm) xuống từng dòng theo tỷ lệ thành tiền, phần lẻ dồn dòng cuối; ghi vào `order_items.net_paid_snapshot` = thành tiền − phần được chia, `discount_snapshot` = 0. Tổng `net_paid_snapshot` các dòng = tạm tính − giảm voucher − giảm điểm.
+- THE SYSTEM SHALL chia tổng giảm (voucher + điểm) xuống từng dòng theo tỷ lệ thành tiền (làm tròn xuống tới đồng), phần lẻ còn lại rải lần lượt từ dòng đầu vào dòng còn chỗ (`OrderService.chiaGiam`); ghi vào `order_items.net_paid_snapshot` = thành tiền − phần được chia, `discount_snapshot` = 0. Tổng `net_paid_snapshot` các dòng = tạm tính − giảm voucher − giảm điểm.
 - **Ngày giao** (bỏ 15/12, Long): khách không chọn và trang không hiện ngày giao; cửa hàng sắp xếp giao sau khi duyệt. `orders.delivery_date` (NOT NULL) ghi ngày đặt theo giờ Việt Nam, `slot_id` = NULL; không còn sức chứa ngày, không còn `DELIVERY_DATE_FULL`. Lô xuất theo FEFO, chỉ lấy lô còn hạn tới ngày đặt.
 - IF tồn khả dụng không đủ cho một dòng THEN THE SYSTEM SHALL không tạo đơn và báo tên sản phẩm (HTTP 409).
 - WHEN gửi lại cùng `khoa_chong_trung` THE SYSTEM SHALL trả đơn đã tạo, không tạo thêm.
-- THE SYSTEM SHALL khóa theo thứ tự voucher → người dùng (điểm) → lô hàng để hai đơn cùng lúc không dùng lố lượt voucher, điểm hay tồn.
+- THE SYSTEM SHALL khóa theo thứ tự giỏ của khách → voucher → người dùng (điểm) → lô hàng để hai đơn cùng lúc không dùng lố lượt voucher, điểm hay tồn, và hai tab cùng đặt từ một giỏ thì tab sau thấy giỏ trống (409 "Giỏ hàng đang trống."). Khóa giỏ đi đầu để giữ thứ tự khóa; READ_COMMITTED (xem place) lo việc đọc dữ liệu mới.
+- THE SYSTEM SHALL chạy đặt đơn ở mức cô lập READ COMMITTED (`OrderService.place`): kết nối mặc định là REPEATABLE READ, đọc theo ảnh chụp ở câu đọc đầu nên sau khi chờ khóa voucher, hai khách khác nhau vẫn thấy lượt cũ và cùng lấy lượt voucher cuối.
 
 ### 2.5 Thanh toán online qua VNPay
 - WHEN khách bấm thanh toán cho đơn `pending_payment` còn hạn THE SYSTEM SHALL tạo `payment_transactions` (`gateway_code` = `vnpay`, mã tự sinh, `status` = `created`, `amount` = tổng đơn, `expires_at` = `payment_due_at`) và mở trang "Thanh toán VNPay".
@@ -52,7 +57,7 @@ Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đ
 - WHILE đơn `pending_payment` còn hạn THE SYSTEM SHALL hiện đếm ngược tới `payment_due_at` ở trang thanh toán VNPay, trang kết quả, danh sách và chi tiết "Đơn của tôi". Đếm ngược chạy ở trình duyệt; server vẫn quyết định hết hạn.
 
 ### 2.6 Hủy đơn quá hạn
-- WHEN đơn online quá `payment_due_at` vẫn `pending_payment` THE SYSTEM SHALL (job mỗi phút) chuyển `cancelled` với lý do "Đơn đã quá hạn thanh toán, vui lòng đặt lại.", nhả hàng, hoàn điểm, `payment_status` = `expired`, và báo khách cùng câu đó. Không báo shop.
+- WHEN đơn online quá `payment_due_at` vẫn `pending_payment` THE SYSTEM SHALL (job mỗi phút) chuyển `cancelled` với lý do "Thanh toán quá hạn" (`OrderRepository.LY_DO_QUA_HAN`), nhả hàng, hoàn điểm, `payment_status` = `expired`, và báo khách cùng câu đó. Không báo shop.
 - WHEN khách mở danh sách hoặc chi tiết đơn THE SYSTEM SHALL hủy ngay (như job) các đơn online quá hạn của khách, để không còn đơn "Chờ thanh toán" không trả được; trang đang mở mà hết giờ thì tự tải lại.
 
 ### 2.7 Đơn của tôi và duyệt đơn
@@ -63,15 +68,16 @@ Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đ
 - WHILE đơn online `pending_payment` còn hạn THE SYSTEM SHALL hiện nút "Tiếp tục thanh toán" kèm đếm ngược ở cả danh sách và chi tiết; hết hạn thì ẩn nút.
 - WHEN khách hủy đơn `pending_payment` hoặc `pending_confirm` THE SYSTEM SHALL chuyển `cancelled`, ghi lý do, nhả hàng, hoàn điểm. IF đơn đã `confirmed` trở đi THEN THE SYSTEM SHALL từ chối (HTTP 409).
 - WHEN chủ shop duyệt đơn `pending_confirm` THE SYSTEM SHALL chuyển `confirmed`. WHEN từ chối THE SYSTEM SHALL bắt buộc lý do, chuyển `rejected`, nhả hàng, hoàn điểm.
+- THE SYSTEM SHALL chỉ tính vào lượt dùng voucher (tổng lượt và lượt mỗi khách) các đơn có trạng thái mang cờ `counts_voucher_usage` = true trong `lookup_values.meta` (`fn_meta_flag`, hằng `VoucherRepository.TINH_LUOT`). Code đếm lượt là của develop (voucher, Khánh); F4/F5 chỉ gọi `VoucherService.kiemTra`, `khoaChoDatHang`. Theo DB local: tính lượt `pending_payment`, `pending_confirm`, `confirmed`, `picking`, `shipped_out`, `delivering`, `delivered`, `completed`; không tính `cancelled`, `rejected`, `delivery_failed`, nên khách dùng lại được voucher của các đơn này.
 - WHEN khách xác nhận đã nhận đơn `delivered` THE SYSTEM SHALL chuyển `completed` và tích điểm một lần cho đơn.
 - THE SYSTEM SHALL chỉ cho khách xem và thao tác đơn của chính mình (HTTP 404 với đơn của người khác).
 
 ### 2.8 Phí giao hàng
-- THE SYSTEM SHALL coi đơn là **đơn lô** (`loai_don` = `lo`) khi tổng khối lượng hàng trong đơn ≥ `freshfruit.ship.nguong-lo-kg` (10 kg, trong `application.yml`); còn lại là **đơn lẻ** (`le`). Khối lượng một dòng = số lượng × `product_variants.quantity` × `weight_units.factor_to_kg` (g quy về kg); dòng combo tính theo các biến thể thành phần × số lượng combo.
-- THE SYSTEM SHALL tính `phi_co_ban` = 0 nếu tạm tính ≥ ngưỡng miễn phí, ngược lại = `ship_fee` của vùng (đọc `v_zone_effective`). Ngưỡng miễn phí = `free_ship_threshold` của vùng; vùng không có thì dùng `app_settings.free_ship_threshold`.
-- THE SYSTEM SHALL tính `phu_phi_lo` = `freshfruit.ship.phu-phi-lo` (20.000 đ, trong `application.yml`) nếu là đơn lô, ngược lại 0. Phụ phí lô không được miễn.
-- THE SYSTEM SHALL lấy phí ship = `phi_co_ban` + `phu_phi_lo`; `con_thieu_de_mien_phi` = ngưỡng − tạm tính khi `phi_co_ban` > 0, ngược lại 0.
-- THE SYSTEM SHALL trả `giai_thich` một câu, ví dụ "Đơn lẻ: phí 20.000 đ, miễn phí từ 300.000 đ (còn thiếu 45.000 đ)" hoặc "Đơn trên 10 kg: phí vùng 20.000 đ + phụ phí hàng lô 20.000 đ".
+- THE SYSTEM SHALL coi đơn là **đơn lô** (`loai_don` = `lo`) khi tổng khối lượng hàng trong đơn ≥ `freshfruit.ship.nguong-lo-kg` (30 kg, trong `application.yml`); còn lại là **đơn lẻ** (`le`). Khối lượng một dòng = số lượng × `product_variants.quantity` × `weight_units.factor_to_kg` (g quy về kg); dòng combo tính theo các biến thể thành phần × số lượng combo.
+- THE SYSTEM SHALL tính `phi_co_ban` = 15.000 đ cố định cho mọi đơn, mọi vùng (`ShippingFee.PHI_CO_DINH`; 17/12, Long). Không có miễn phí giao hàng: `ship_fee`, `free_ship_threshold` của vùng và `app_settings.free_ship_threshold` không còn đọc, để khuyến mãi không làm đơn đắt hơn vì tụt dưới ngưỡng.
+- THE SYSTEM SHALL tính `phu_phi_lo` = `freshfruit.ship.phu-phi-lo` (20.000 đ, trong `application.yml`) nếu là đơn lô, ngược lại 0.
+- THE SYSTEM SHALL lấy phí ship = `phi_co_ban` + `phu_phi_lo`.
+- THE SYSTEM SHALL trả `giai_thich` một câu, ví dụ "Đơn lẻ: phí giao hàng 15.000 đ." hoặc "Đơn từ 30 kg: phí giao hàng 15.000 đ + phụ phí hàng lô 20.000 đ".
 - Phụ phí và ngưỡng kg để trong `application.yml` vì `app_settings` chưa có key; không INSERT vào DB.
 
 ### 2.9 Thông báo đơn hàng
@@ -85,30 +91,32 @@ Ghi ở `docs/api/CRMS-API.md`, mục "Giỏ hàng, đặt hàng, thanh toán". 
 
 ## 4. Dữ liệu
 
-- Ghi: `carts`, `cart_items`, `orders` (`slot_id` = NULL cho đơn mới, `ship_fee_snapshot`), `order_items`, `payment_transactions`, `stock_documents` (`reserve`, `release`), `stock_document_lines`. Đọc: `v_current_prices`, `v_zone_effective`, `product_variants`, `weight_units`, `combo_items` (khối lượng), `app_settings` (`free_ship_threshold`; `order_hold_minutes` không còn đọc, hạn trả lấy từ `freshfruit.thanh-toan.han-phut`), `v_stock_by_lot_variant`, `v_order_totals`.
+- Ghi: `carts`, `cart_items`, `orders` (`slot_id` = NULL cho đơn mới, `ship_fee_snapshot`), `order_items`, `payment_transactions`, `stock_documents` (`reserve`, `release`), `stock_document_lines`. Đọc: `v_current_prices`, `v_zone_effective`, `product_variants`, `weight_units`, `combo_items` (khối lượng). Không còn đọc `app_settings.free_ship_threshold` (mục 2.8) và `order_hold_minutes` (hạn trả lấy từ `freshfruit.thanh-toan.han-phut`). Đọc tiếp: `v_stock_by_lot_variant`, `v_order_totals`.
 - `order_status_history` do trigger tự ghi. Không đổi schema.
 - DB `crms_swp` không có trigger chặn cạnh chuyển trạng thái. Mỗi hàm đổi trạng thái tự cố định trạng thái đi và đến: `UPDATE orders SET status_code = ?, status_reason = ?, status_changed_by = ? WHERE id = ? AND status_code = ?`; 0 dòng thì trả 409.
 - `orders` và `order_items` không sửa được sau khi ghi (trigger): mọi số tiền phải đúng ngay lúc INSERT.
-- Cấu hình trong `application.yml` (chưa có key `app_settings`): `freshfruit.ship.nguong-lo-kg` = 10, `freshfruit.ship.phu-phi-lo` = 20000.
+- Cấu hình trong `application.yml` (chưa có key `app_settings`): `freshfruit.ship.nguong-lo-kg` = 30, `freshfruit.ship.phu-phi-lo` = 20000.
 
 ## 5. Gọi sang người khác
 
-- Hiếu: sau khi đăng nhập thành công gọi `GioHangService.sauDangNhap(guestToken, userId, tuThanhToan)`; giữ đích đến `/thanh-toan` qua các bước đăng ký và OTP. Chưa làm (15/12).
-- Khánh: `VoucherService.kiemTra`, `khoaChoDatHang`; `DiemThuongService.tinhDiem`, `truDiemKhiDat`, `hoanDiemKhiHuy`, `tichDiemChoDon`.
+- Hiếu: sau khi đăng nhập thành công gọi `CartService.sauDangNhap(guestToken, userId, tuThanhToan)`: đã làm, `SecurityConfig.dangNhapThanhCong` gọi. Giữ đích đến `/thanh-toan` qua các bước đăng ký và OTP: xem Q1.
+- Khánh: `VoucherService.kiemTra`, `khoaChoDatHang`; `RewardPointService.tinhDiem`, `truDiemKhiDat`, `hoanDiemKhiHuy`, `tichDiemChoDon`.
 - Tấn: `GET /api/ho-so/tuy-chon-giao-hang` vẫn trả `khung_gio`, `dung_khung_gio`; không sửa endpoint này, trang thanh toán bỏ qua các trường đó.
-- Phiếu `reserve`, `release` đang ghi trực tiếp trong `DonHangRepository` thay cho hàm của Tấn (xem Q4).
+- Phiếu `reserve`, `release` đang ghi trực tiếp trong `OrderRepository` thay cho hàm của Tấn (xem Q4).
 
 ## 6. Trường hợp biên
 
 - Bấm đặt hai lần: cùng khóa nên chỉ một đơn.
 - Hai khách cùng đặt món cuối: đơn sau chờ khóa lô rồi bị từ chối (409 hết tồn).
+- Voucher mỗi khách 1 lượt, khách hủy đơn, shop từ chối hoặc giao thất bại rồi đặt lại: dùng lại được, vì trạng thái đó có `counts_voucher_usage` = false. Đơn vẫn giữ `voucher_id` và `voucher_discount` (đơn không sửa được), chỉ câu đếm bỏ qua nó. Đổi cờ trong `lookup_values` là đổi hành vi, không cần sửa code.
 - Đơn cũ đặt trước khi bỏ khung giờ vẫn có `slot_id`, `delivery_date` theo ngày khách chọn: giữ nguyên, các màn giao hàng của nhóm vẫn đọc được.
 - Khách vừa trả tiền đúng lúc trang hủy đơn quá hạn: UPDATE có điều kiện nên chỉ một bên thắng, như job.
-- Giỏ đổi giữa lúc tính tạm và đặt (vd thêm hàng làm đơn vượt 10 kg): phí lúc đặt tính theo giỏ lúc đặt. Nút Đặt hàng gọi tính tạm trước để số khách thấy khớp số được ghi.
+- Giỏ đổi giữa lúc tính tạm và đặt (vd thêm hàng làm đơn vượt 30 kg): phí lúc đặt tính theo giỏ lúc đặt. Nút Đặt hàng gọi tính tạm trước để số khách thấy khớp số được ghi.
 - Giá đổi giữa lúc xem giỏ và đặt: đơn chốt giá hiện hành lúc đặt.
 - Hai người cùng duyệt một đơn: người sau nhận 409.
 - Khách trả tiền đúng lúc job hủy đơn: bên nào khóa đơn trước thắng; bên sau thấy trạng thái đã đổi (thanh toán sau thì ghi `paid_after_cancel`).
-- Cổng báo thành công khi đơn đã qua bước chờ thanh toán bằng đường khác (vd `pending_confirm`, `confirmed`): tạm thời trả 409, không ghi giao dịch, không đổi đơn (`PaymentResult.HanhDong.KHONG_HOP_LE`). Gần như không xảy ra vì mỗi đơn chỉ có một link `created` còn hạn. Cần chốt trước khi nối cổng thật.
+- Cổng báo thành công khi đơn đã qua bước chờ thanh toán bằng đường khác (vd khách đã trả VNPay rồi bấm "Đổi sang COD", đơn đã `pending_confirm`): ghi giao dịch `success` + `exception_code` = `late_payment` như tiền về muộn, không đổi đơn, IPN trả `00` (`PaymentResult.HanhDong.KHONG_HOP_LE`). Shop đối soát ngoài hệ thống.
+- IPN và trang trả về VNPay đã kiểm chữ ký đúng ghi `payment_transactions.signature_valid` = 1 (mọi kết quả, kể cả `late_payment`, `paid_after_cancel`, `failed`); giả lập thất bại (`giaLap`, không có chữ ký) để NULL; chữ ký sai không ghi gì (RspCode `97`). Vì vậy hoàn tiền và báo cáo doanh thu tính tiền đã thu của giao dịch VNPay thật (`success`, không có `exception_code`, `signature_valid` = 1).
 - Đơn khách đã tự hủy rồi cổng báo thất bại: không báo "thanh toán lại".
 - Đếm ngược trên trình duyệt về 0 trước khi job chạy: nút "Tiếp tục thanh toán" ẩn; nếu khách vẫn gọi API thì server từ chối vì hết hạn.
 - Job hủy đơn quá hạn không có người dùng, mà `stock_documents.created_by` bắt buộc: phiếu `release` ghi `created_by` = khách của đơn (giống phiếu `reserve` lúc đặt); `orders.status_changed_by` = NULL (hệ thống).
@@ -118,14 +126,16 @@ Ghi ở `docs/api/CRMS-API.md`, mục "Giỏ hàng, đặt hàng, thanh toán". 
 
 ## 7. Ngoài phạm vi
 
-Cổng thanh toán thật (chữ ký, IPN công khai), hoàn tiền và `refunded_outside`, ẩn COD khi giao thất bại nhiều lần, `delivery_failed` (phía giao hàng), mua lại đơn cũ, phân trang "Đơn của tôi", màn chủ shop xử lý giao dịch ngoại lệ (bỏ 15/12; giao dịch vẫn ghi `late_payment`, `paid_after_cancel`, shop xử lý ngoài hệ thống). Làm nếu còn thời gian: job tự hoàn tất đơn sau `auto_complete_after_hours`.
+Đã làm, không còn ngoài phạm vi: cổng VNPay thật (ký HMAC-SHA512, IPN và trang trả về công khai, kiểm chữ ký; mục 2.5) và hoàn tiền thủ công (chủ shop duyệt, chuyển khoản ngoài hệ thống rồi nhập chứng từ, đơn thành `refunded_outside`; `RefundService`, `/api/quan-tri/hoan-tien`, không mô tả trong spec này).
+
+Ngoài phạm vi: ẩn COD khi giao thất bại nhiều lần, `delivery_failed` (phía giao hàng), phân trang "Đơn của tôi", màn chủ shop xử lý giao dịch ngoại lệ (bỏ 15/12; giao dịch vẫn ghi `late_payment`, `paid_after_cancel`, shop xử lý ngoài hệ thống). Làm nếu còn thời gian: job tự hoàn tất đơn sau `auto_complete_after_hours`.
 
 ## 8. Câu hỏi còn mở
 
 - Q1: Hiếu đồng ý điểm gọi `sauDangNhap` và cách giữ đích đến qua đăng ký, OTP? Người trả lời: Hiếu.
-- Q2: Đã trả lời. `DiemThuongService.tichDiemChoDon` chống tích trùng theo đơn (mỗi đơn một dòng `earn`).
+- Q2: Đã trả lời. `RewardPointService.tichDiemChoDon` chống tích trùng theo đơn (mỗi đơn một dòng `earn`).
 - Q3: Đã trả lời. `GiaoHangService` đặt `payment_status` = `paid` cho đơn COD khi giao thành công (`DonHangLuongTest`).
-- Q4: Giữ việc ghi phiếu `reserve`, `release` trong `DonHangRepository` như hiện tại, hay chuyển sang hàm của kho? Người trả lời: Tấn.
+- Q4: Giữ việc ghi phiếu `reserve`, `release` trong `OrderRepository` như hiện tại, hay chuyển sang hàm của kho? Người trả lời: Tấn.
 - Q5: Đã chốt 15/12/2026: dùng VNPay thật, giao diện ghi "Thanh toán VNPay". Chữ "FreshFruit Pay" không còn ở màn của Long. Cần Tấn, Khánh, Hiếu xem lại chữ ở `static/js/shared/don-hang-ui.js` và các màn shop-owner của mình nếu còn ghi "mô phỏng".
 - Q6: `STATUS` trong `static/js/demo/cua-hang.js` (Ngọc, Hiếu): `pending_confirm` trùng màu với `pending_payment`, thiếu `delivery_failed`. Người trả lời: Ngọc.
 - Q7: API vận đơn của Ngọc còn lọc theo khung giờ; đơn mới không còn khung giờ. Người trả lời: Ngọc.

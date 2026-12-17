@@ -83,7 +83,7 @@ class PaymentServiceTest {
 
     private void giaoDich(long userId, String gd, String trangThaiDon, LocalDateTime han) {
         when(repo.khoaGiaoDich(MA)).thenReturn(Optional.of(new GiaoDich(3L, 5L, userId, gd, trangThaiDon, han, TIEN)));
-        when(repo.ghiKetQua(eq(3L), anyString(), any(), anyString())).thenReturn(1);
+        when(repo.ghiKetQua(eq(3L), anyString(), any(), any(), anyString())).thenReturn(1);
     }
 
     private void giaoDich(long userId, String gd, String trangThaiDon) {
@@ -115,7 +115,7 @@ class PaymentServiceTest {
     }
 
     private void khongGhiGi() {
-        verify(repo, never()).ghiKetQua(anyLong(), anyString(), any(), anyString());
+        verify(repo, never()).ghiKetQua(anyLong(), anyString(), any(), any(), anyString());
         verify(orders, never()).xacNhanDaThanhToan(anyLong());
     }
 
@@ -224,8 +224,8 @@ class PaymentServiceTest {
         var kq = service.vnpayBaoKetQua(vnpayBao("00"));
         assertEquals("00", kq.rspCode());
         assertEquals(MA, kq.ma());
-        verify(repo).ghiKetQua(eq(3L), eq("success"), isNull(), contains("\"vnp_TransactionNo\": \"14000000\""));
-        verify(repo, never()).ghiKetQua(anyLong(), anyString(), any(), contains("vnp_SecureHash"));
+        verify(repo).ghiKetQua(eq(3L), eq("success"), isNull(), eq(1), contains("\"vnp_TransactionNo\": \"14000000\""));
+        verify(repo, never()).ghiKetQua(anyLong(), anyString(), any(), any(), contains("vnp_SecureHash"));
         verify(orders).xacNhanDaThanhToan(5L);
         verify(donHang).baoDaThanhToan(5L, 7L);
     }
@@ -234,7 +234,7 @@ class PaymentServiceTest {
     void vnpayThatBaiChiDanhDauGiaoDich() {
         giaoDich(7L, "created", "pending_payment");
         assertEquals("00", service.vnpayBaoKetQua(vnpayBao("24")).rspCode());
-        verify(repo).ghiKetQua(eq(3L), eq("failed"), isNull(), anyString());
+        verify(repo).ghiKetQua(eq(3L), eq("failed"), isNull(), eq(1), anyString());
         verify(orders, never()).xacNhanDaThanhToan(anyLong());
         verify(donHang).baoThanhToanThatBai(5L, 7L, HAN);
         verify(donHang, never()).baoDaThanhToan(anyLong(), anyLong());
@@ -266,7 +266,7 @@ class PaymentServiceTest {
     void donDaHuyGhiPaidAfterCancelKhongMoLaiDon() {
         giaoDich(7L, "created", "cancelled");
         assertEquals("00", service.vnpayBaoKetQua(vnpayBao("00")).rspCode());
-        verify(repo).ghiKetQua(eq(3L), eq("success"), eq("paid_after_cancel"), anyString());
+        verify(repo).ghiKetQua(eq(3L), eq("success"), eq("paid_after_cancel"), eq(1), anyString());
         verify(orders, never()).xacNhanDaThanhToan(anyLong());
     }
 
@@ -282,15 +282,26 @@ class PaymentServiceTest {
     void tienVeSauHanGhiLatePaymentKhongMoLaiDon() {
         giaoDich(7L, "created", "pending_payment", NOW.minusSeconds(1));
         assertEquals("00", service.vnpayBaoKetQua(vnpayBao("00")).rspCode());
-        verify(repo).ghiKetQua(eq(3L), eq("success"), eq("late_payment"), anyString());
+        verify(repo).ghiKetQua(eq(3L), eq("success"), eq("late_payment"), eq(1), anyString());
         verify(orders, never()).xacNhanDaThanhToan(anyLong());
     }
 
     @Test
-    void donDaQuaBuocChoThanhToanThiBao02KhongGhi() {
+    void donDaQuaBuocChoThanhToanVanGhiLatePaymentKhongDoiDon() {
         giaoDich(7L, "created", "pending_confirm");
-        assertEquals("02", service.vnpayBaoKetQua(vnpayBao("00")).rspCode());
-        khongGhiGi();
+        assertEquals("00", service.vnpayBaoKetQua(vnpayBao("00")).rspCode());
+        verify(repo).ghiKetQua(eq(3L), eq("success"), eq("late_payment"), eq(1), anyString());
+        verify(orders, never()).xacNhanDaThanhToan(anyLong());
+    }
+
+    @Test
+    void doiSangCodRoiVnpayBaoDaTraThiGhiLatePayment() {
+        // doiSangCod đã đóng link (expired) và đơn vào pending_confirm; tiền VNPay về sau đó vẫn phải có dấu vết.
+        giaoDich(7L, "expired", "pending_confirm");
+        assertEquals("00", service.vnpayBaoKetQua(vnpayBao("00")).rspCode());
+        verify(repo).ghiKetQua(eq(3L), eq("success"), eq("late_payment"), eq(1), anyString());
+        verify(orders, never()).xacNhanDaThanhToan(anyLong());
+        verify(donHang, never()).baoDaThanhToan(anyLong(), anyLong());
     }
 
     @Test
@@ -308,7 +319,7 @@ class PaymentServiceTest {
     void giaLapThatBaiChiDanhDauGiaoDich() {
         giaoDich(7L, "created", "pending_payment");
         assertEquals(PaymentResult.HanhDong.DANH_DAU_THAT_BAI, service.giaLap(MA, "that_bai", EMAIL));
-        verify(repo).ghiKetQua(eq(3L), eq("failed"), isNull(), anyString());
+        verify(repo).ghiKetQua(eq(3L), eq("failed"), isNull(), isNull(), anyString()); // giả lập: không có chữ ký
         verify(donHang).baoThanhToanThatBai(5L, 7L, HAN);
     }
 

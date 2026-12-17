@@ -24,10 +24,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.LongSupplier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -42,7 +44,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   PaymentService (cổng giả lập). Đơn quá hạn phải có job hủy và nhả hàng (SPEC 2.6), thiếu job thì hàng bị giữ mãi.
  * - Thông báo đơn online: lúc đặt chỉ báo khách hạn trả; shop chỉ được báo "đơn mới" khi đã trả (baoDaThanhToan).
  * - Tiền giảm voucher/điểm ghi vào orders.voucher_discount, points_discount, points_used NGAY LÚC INSERT; đơn và dòng đơn không sửa được sau đó. Tiền giảm được CHIA xuống order_items.net_paid_snapshot (tiền thực trả của dòng); discount_snapshot = 0, nếu ghi giảm vào đó thì v_order_totals trừ hai lần.
- * - Thứ tự khóa khi đặt đơn: voucher -> người dùng (trừ điểm) -> lô hàng. Thêm khóa mới phải giữ thứ tự này để tránh deadlock.
+ * - Thứ tự khóa khi đặt đơn: giỏ của khách -> voucher -> người dùng (trừ điểm) -> lô hàng. Thêm khóa mới phải giữ thứ tự này để tránh deadlock.
+ *   Khóa giỏ đi đầu để giữ thứ tự khóa; READ_COMMITTED (xem place) lo việc đọc dữ liệu mới.
  * - Không có ngày giao, khung giờ hay giờ đóng cửa (Long bỏ ngày 15/12/2026): cửa hàng nhận đơn cả ngày, khách không chọn ngày.
  *   Cột orders.delivery_date bắt buộc nên ghi ngày đặt (giờ Việt Nam); slot_id = NULL. Lô hàng lấy theo hạn từ ngày đặt. Phí ship lẻ/lô ở ShippingFee.
  * - Mua lại (muaLai): đơn đã hủy, bị từ chối, giao thất bại, đã giao hoặc hoàn tất; cho lại vào giỏ phần còn bán và còn hàng, báo phần bỏ qua.
@@ -72,7 +75,7 @@ public class OrderService {
     OrderService(OrderRepository orders, CartRepository cart, AddressRepository addresses, UserRepository people,
             VoucherService vouchers, RewardPointService points, ComboRepository combos, Clock clock,
             NotificationService notifications, KhieuNaiService complaints, ReviewService reviews,
-            @Value("${freshfruit.ship.nguong-lo-kg:10}") BigDecimal nguongLoKg,
+            @Value("${freshfruit.ship.nguong-lo-kg:30}") BigDecimal nguongLoKg,
             @Value("${freshfruit.ship.phu-phi-lo:20000}") BigDecimal phuPhiLo,
             @Value("${freshfruit.thanh-toan.han-phut:5}") int hanThanhToanPhut) {
         this.orders = orders;
@@ -96,7 +99,7 @@ public class OrderService {
             BigDecimal giamVoucher, int diemSuDung, BigDecimal giamDiem, BigDecimal tongTien,
             int diemKhaDung, int diemToiDa, int tranPhanTram,
             @JsonProperty("loai_don") String loaiDon, @JsonProperty("phi_co_ban") BigDecimal phiCoBan,
-            @JsonProperty("phu_phi_lo") BigDecimal phuPhiLo, @JsonProperty("con_thieu_de_mien_phi") BigDecimal conThieuDeMienPhi,
+            @JsonProperty("phu_phi_lo") BigDecimal phuPhiLo,
             @JsonProperty("giai_thich") String giaiThich) {
 
         /** Trần COD gửi kèm để trang thanh toán tự tắt lựa chọn COD khi tổng vượt; server vẫn kiểm lại lúc đặt. */
@@ -121,14 +124,20 @@ public class OrderService {
         long userId = user(email);
         var items = cart.items(userId);
         if (items.isEmpty()) throw ApiException.conflict(null, "Giỏ hàng đang trống.");
-        var zone = zoneOf(address(form.dia_chi_id(), userId));
+        zoneOf(address(form.dia_chi_id(), userId)); // vùng đã đóng thì báo ở ô địa chỉ
         BigDecimal subtotal = subtotal(items);
-        return tinhTien(userId, items, subtotal, phiShip(zone, subtotal, userId), form.voucher_id(),
+        return tinhTien(userId, items, subtotal, phiShip(userId), form.voucher_id(),
                 form.diem_su_dung() == null ? 0 : form.diem_su_dung());
     }
 
-    /** Đặt đơn từ giỏ. Gửi lại cùng khóa chống trùng thì trả đơn đã tạo, không tạo thêm. */
+    /**
+     * Đặt đơn từ giỏ. Gửi lại cùng khóa chống trùng thì trả đơn đã tạo, không tạo thêm.
+     * READ_COMMITTED: sau khi chờ khóa (voucher, lô), các câu đếm/đọc thấy đơn người khác vừa commit; REPEATABLE READ thì
+     * đọc ảnh chụp ở câu đọc đầu, hai khách khác nhau cùng lấy được lượt voucher cuối. Chỉ có hiệu lực khi place là giao dịch ngoài cùng.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public long place(PlaceOrderRequest form, String email) {
+        cart.khoaGio(email); // câu đầu tiên, trước mọi câu đọc: giỏ -> voucher -> người dùng -> lô
         long userId = user(email);
         var existing = orders.byIdempotencyKey(userId, form.khoa_chong_trung());
         if (existing.isEmpty() && form.voucher_id() != null) {
@@ -141,13 +150,13 @@ public class OrderService {
         if (items.isEmpty()) throw ApiException.conflict(null, "Giỏ hàng đang trống.");
         var address = address(form.dia_chi_id(), userId);
         long zoneId = ((Number) address.get("vung_id")).longValue();
-        var zone = zoneOf(address);
+        zoneOf(address); // vùng đã đóng thì báo ở ô địa chỉ
 
         // Tính tiền hàng từ giá hiện hành và kiểm từng dòng còn bán, đủ tồn; phí ship theo giỏ lúc đặt.
         BigDecimal subtotal = subtotal(items);
         if (form.tam_tinh() != null && form.tam_tinh().compareTo(subtotal) != 0)
             throw ApiException.conflictCode("PRICE_CHANGED", "Giá sản phẩm đã thay đổi. Vui lòng kiểm tra lại tổng tiền.");
-        TienDon tien = tinhTien(userId, items, subtotal, phiShip(zone, subtotal, userId), form.voucher_id(), form.diem());
+        TienDon tien = tinhTien(userId, items, subtotal, phiShip(userId), form.voucher_id(), form.diem());
 
         boolean online = "online".equals(form.phuong_thuc());
         if (!online && tien.tongTien().compareTo(COD_TOI_DA) > 0) throw ApiException.invalid("phuong_thuc", LOI_COD_VUOT);
@@ -166,6 +175,12 @@ public class OrderService {
         cart.clear(cart.cartId(userId));
         baoDatDon(orderId, orderNo, userId, hanThanhToan);
         return orderId;
+    }
+
+    /** Id đơn của chính khách đã tạo với khóa chống trùng này; rỗng nếu chưa có hoặc khóa thuộc khách khác. */
+    @Transactional(readOnly = true)
+    public Optional<Long> donTheoKhoa(String khoa, String email) {
+        return orders.byIdempotencyKey(user(email), khoa).map(o -> ((Number) o.get("id")).longValue());
     }
 
     /** Online (có hạn): chỉ báo khách hạn thanh toán; shop chỉ biết khi khách đã trả. COD: vào hàng chờ duyệt ngay. */
@@ -254,7 +269,6 @@ public class OrderService {
      * Món ngừng bán hoặc hết hàng thì bỏ qua; còn ít hơn số cũ thì thêm phần còn lại. Không giữ hàng, không tạo đơn.
      * Trả `{so_dong_da_them, bo_qua: [câu báo]}` để trang đơn hàng báo khách trước khi mở giỏ.
      */
-    @Transactional
     public Map<String, Object> muaLai(long id, String email) {
         long userId = chuDon(id, email);
         String status = orders.status(id).orElseThrow(() -> ApiException.notFound("Không có đơn này."));
@@ -475,7 +489,7 @@ public class OrderService {
                 voucher == null ? null : voucher.voucher().id(), voucher == null ? null : voucher.voucher().ma(),
                 giamVoucher, diem.diemSuDung(), diem.tienGiam(), tong,
                 diem.diemKhaDung(), points.tranDiemToiDa(conLai), diem.tranPhanTram(),
-                ship.loaiDon(), ship.phiCoBan(), ship.phuPhiLo(), ship.conThieuDeMienPhi(), ship.giaiThich());
+                ship.loaiDon(), ship.phiCoBan(), ship.phuPhiLo(), ship.giaiThich());
     }
 
     /** Ghi dòng đơn với tiền thực trả đã chia giảm giá (xem chiaGiam). */
@@ -550,14 +564,9 @@ public class OrderService {
         return addresses.zone(zoneId).orElseThrow(() -> ApiException.conflict("dia_chi_id", "Vùng giao của địa chỉ đã đóng."));
     }
 
-    /** Phí ship lẻ/lô theo giỏ hiện tại (SPEC 2.8). Ngưỡng miễn phí: của vùng, không có thì app_settings. */
-    private ShippingFee.KetQua phiShip(Map<String, Object> zone, BigDecimal subtotal, long userId) {
-        BigDecimal nguong = zone.get("mien_phi_tu") != null ? (BigDecimal) zone.get("mien_phi_tu")
-                : orders.nguongMienPhiMacDinh(people.shopId()).orElse(null);
-        var kg = ShippingFee.tongKg(orders.khoiLuongGio(userId).stream().map(r -> new ShippingFee.DongKg(
-                ((Number) r.get("so_luong_gio")).intValue(), ((Number) r.get("so_luong_moi_phan")).intValue(),
-                (BigDecimal) r.get("quy_cach"), (BigDecimal) r.get("he_so_kg"))).toList());
-        return ShippingFee.tinh(subtotal, kg, (BigDecimal) zone.get("phi_ship"), nguong, nguongLoKg, phuPhiLo);
+    /** Phí ship theo giỏ hiện tại (SPEC 2.8): 15.000 đ cố định, đơn lô cộng phụ phí lô. Không có miễn phí giao hàng. */
+    private ShippingFee.KetQua phiShip(long userId) {
+        return ShippingFee.tinh(ShippingFee.tongKgTuHang(orders.khoiLuongGio(userId)), nguongLoKg, phuPhiLo);
     }
 
     private LocalDateTime bayGioVn() {

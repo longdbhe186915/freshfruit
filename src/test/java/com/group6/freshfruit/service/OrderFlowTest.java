@@ -179,6 +179,10 @@ class OrderFlowTest {
 
         long order = orders.place(new PlaceOrderRequest(addr, "cod", "k-" + suffix), customer);
         assertEquals(order, orders.place(new PlaceOrderRequest(addr, "cod", "k-" + suffix), customer), "cùng khóa thì cùng đơn");
+        assertEquals(order, orders.donTheoKhoa("k-" + suffix, customer).orElseThrow());
+        assertEquals(1L, jdbc.sql("SELECT COUNT(*) FROM orders WHERE idempotency_key = ?").param("k-" + suffix).query(Long.class).single());
+        assertEquals(1L, jdbc.sql("SELECT COUNT(*) FROM stock_documents WHERE order_id = ? AND doc_type_code = 'reserve'").param(order).query(Long.class).single(),
+                "gửi lại không giữ thêm hàng");
         assertEquals("pending_confirm", orders.detail(order).get("trang_thai"));
         assertEquals(0, new BigDecimal("150000").compareTo(jdbc.sql(
                 "SELECT SUM(net_paid_snapshot) FROM order_items WHERE order_id = ?")
@@ -367,7 +371,7 @@ class OrderFlowTest {
         String owner = jdbc.sql("SELECT email FROM users WHERE phone = '0900000002'").query(String.class).single();
         String suffix = UUID.randomUUID().toString().substring(0, 8);
 
-        // SKU 1 kg giá 20.000, 15 gói.
+        // SKU 1 kg giá 20.000, lô 40 kg.
         Long supplier = suppliers.create(new AddSupplierRequest("NCC " + suffix, "09" + (long) (Math.random() * 1e8), "Địa chỉ thử"));
         Long category = categories.create("DM " + suffix, null);
         long plant = jdbc.sql("SELECT id FROM plant_types ORDER BY id LIMIT 1").query(Long.class).single();
@@ -380,12 +384,12 @@ class OrderFlowTest {
         var today = DocumentCode.homNay();
         suppliers.setProducts(supplier, new SupplierProductsRequest(List.of(product)));
         Long receipt = receipts.create(new PurchaseReceiptRequest(supplier,
-                List.of(new PurchaseReceiptLineRequest(product, new BigDecimal("20"), new BigDecimal("10000"), today.minusDays(1), today.plusDays(9)))), staff);
+                List.of(new PurchaseReceiptLineRequest(product, new BigDecimal("40"), new BigDecimal("10000"), today.minusDays(1), today.plusDays(9)))), staff);
         long lineId = ((Number) ((List<Map<String, Object>>) receipts.get(receipt).get("dong")).get(0).get("id")).longValue();
-        receipts.check(lineId, new LineCheckRequest(new BigDecimal("20"), BigDecimal.ZERO, null), staff);
+        receipts.check(lineId, new LineCheckRequest(new BigDecimal("40"), BigDecimal.ZERO, null), staff);
         long lot = ((Number) ((List<Map<String, Object>>) receipts.get(receipt).get("dong")).get(0).get("lo_id")).longValue();
 
-        // Vùng phí 25.000, miễn phí từ 500.000 (hoàn tác sau test).
+        // Vùng ghi phí 25.000, ngưỡng 500.000: cả hai không còn dùng, phí cố định 15.000 (hoàn tác sau test).
         long shop = jdbc.sql("SELECT shop_id FROM users WHERE email = ?").param(owner).query(Long.class).single();
         var zoneKey = new GeneratedKeyHolder();
         jdbc.sql("""
@@ -400,31 +404,19 @@ class OrderFlowTest {
         cart.add(new CartItemRequest(sku, 3), customer, null);
         var le = orders.tinhTam(new OrderPreviewRequest(addr, null, 0), customer);
         assertEquals(ShippingFee.LE, le.loaiDon());
-        assertEquals(0, new BigDecimal("440000").compareTo(le.conThieuDeMienPhi()));
-        // Vùng không đặt ngưỡng miễn phí: dùng app_settings.free_ship_threshold của shop.
-        var zone2 = new GeneratedKeyHolder();
-        jdbc.sql("""
-                INSERT INTO delivery_zones (shop_id, name, ship_fee, free_ship_threshold, uses_time_slots, lead_time_days)
-                VALUES (?, ?, 25000, NULL, 0, 1)
-                """).params(shop, "Không ngưỡng test " + suffix).update(zone2);
-        long addr2 = addresses.create(new AddressRequest("Người nhận", "0912345678", "2 Phố Thử", zone2.getKey().longValue()), customer);
-        Integer nguongShop = jdbc.sql("SELECT fn_setting_int(?, 'free_ship_threshold')").param(shop).query(Integer.class).single();
-        assertTrue(nguongShop != null && nguongShop > 60000, "app_settings cần free_ship_threshold > 60.000 cho test này");
-        var macDinh = orders.tinhTam(new OrderPreviewRequest(addr2, null, 0), customer);
-        assertEquals(0, new BigDecimal("25000").compareTo(macDinh.phiCoBan()));
-        assertEquals(0, BigDecimal.valueOf(nguongShop - 60000L).compareTo(macDinh.conThieuDeMienPhi()));
+        assertEquals(0, new BigDecimal("15000").compareTo(le.phiShip()), "phí cố định, không theo phí vùng");
         long donLe = orders.place(new PlaceOrderRequest(addr, "cod", "n1-" + suffix), customer);
-        assertEquals(0, new BigDecimal("25000").compareTo(jdbc.sql(phi).param(donLe).query(BigDecimal.class).single()));
+        assertEquals(0, new BigDecimal("15000").compareTo(jdbc.sql(phi).param(donLe).query(BigDecimal.class).single()));
         assertEquals(LocalDate.now(clock.withZone(TimeUtil.VN)), jdbc.sql("SELECT delivery_date FROM orders WHERE id = ?")
                 .param(donLe).query(LocalDate.class).single(), "delivery_date = ngày đặt");
 
-        // Đơn lô 10 kg: phí vùng + phụ phí lô 20.000.
-        cart.add(new CartItemRequest(sku, 10), customer, null);
+        // Đơn lô 30 kg: phí cố định + phụ phí lô 20.000.
+        cart.add(new CartItemRequest(sku, 30), customer, null);
         var lo = orders.tinhTam(new OrderPreviewRequest(addr, null, 0), customer);
         assertEquals(ShippingFee.LO, lo.loaiDon());
-        assertEquals(0, new BigDecimal("45000").compareTo(lo.phiShip()));
+        assertEquals(0, new BigDecimal("35000").compareTo(lo.phiShip()));
         long donLo = orders.place(new PlaceOrderRequest(addr, "cod", "n2-" + suffix), customer);
-        assertEquals(0, new BigDecimal("45000").compareTo(jdbc.sql(phi).param(donLo).query(BigDecimal.class).single()));
+        assertEquals(0, new BigDecimal("35000").compareTo(jdbc.sql(phi).param(donLo).query(BigDecimal.class).single()));
 
     }
 

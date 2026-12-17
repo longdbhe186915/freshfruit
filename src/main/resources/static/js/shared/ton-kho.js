@@ -7,76 +7,383 @@
  * Quyền thật kiểm ở backend (SecurityConfig: POST /phieu-kho chỉ staff).
  */
 (() => {
+    const icon = (name) => `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/images/ui/admin-icons.svg#${name}"></use></svg>`;
     const has = (text, v) => khopTuKhoa(text, v);
 
     // Khối lượng dễ đọc: dưới 1 kg hiện bằng gam để chủ shop không phải đọc số thập phân dài.
     const weight = (kg) => (Number(kg) < 1 ? `${BO.num(Number(kg) * 1000)} g` : BO.kg(kg));
     let total = new Map(), stockRows = [], loadProducts = () => {};
     const lotKg = new Map();
+    const expandedIds = new Set();
+    let activeTab = '';
+    let sortAvail = '';
 
-    // Chủ shop và nhân viên cùng một bố cục: thanh lọc, rồi danh sách sản phẩm gập được; mỗi lô một dòng. Nhân viên có thêm cột thao tác.
-    BO.app.innerHTML = `<div class="toolbar" data-filters>${BO.search('q', 'Tìm theo tên sản phẩm, SKU hoặc mã lô')}
-        ${BO.filter('ton', 'Mọi mức tồn', [['thap', 'Tồn thấp'], ['chua_dat', 'Chưa đặt ngưỡng'], ['het', 'Hết hàng']])}
-        ${BO.filter('han', 'Mọi hạn sử dụng', [['sap_het_han', 'Có lô sắp hết hạn'], ['can_huy', 'Có lô cần hủy'], ['bi_khoa', 'Có lô đã khóa']])}
-        ${BO.filter('nguon', 'Mọi nguồn hàng', [['thu_hoach', 'Tự trồng'], ['mua_ngoai', 'Nhập ngoài']])}
-        <span class="spacer"></span><span class="muted small" data-count></span></div>
-        <div data-by-product class="stack product-stock"></div>`;
-    const filters = $('[data-filters]', BO.app), productHost = $('[data-by-product]', BO.app);
+    BO.app.closest?.('.admin-content')?.classList?.add('stock-admin-page');
+    if (BO.actions) {
+        BO.actions.innerHTML = `<button class="btn btn-outline" type="button" data-stock-reload>${icon('refresh')}Tải lại</button>
+            <a class="btn btn-primary" href="/${BO.owner ? 'shop-owner' : 'staff'}/nhap-hang">+ Nhập hàng</a>`;
+    }
+
+    // Chủ shop và nhân viên cùng một bố cục: KPI tổng quan, tab trạng thái, bảng sản phẩm kèm hàng con mở rộng theo từng lô.
+    BO.app.innerHTML = `<div class="stat-grid" data-stats></div>
+        <div class="stock-tabs" role="tablist" aria-label="Nhóm tồn kho" data-tabs></div>
+        <div class="card stock-panel">
+            <div class="toolbar" data-filters>
+                <div class="stock-search">${icon('search')}${BO.search('q', 'Tìm theo tên sản phẩm, SKU hoặc mã lô')}</div>
+                ${BO.filter('ton', 'Mọi mức tồn', [['thap', 'Tồn thấp'], ['chua_dat', 'Chưa đặt ngưỡng'], ['het', 'Hết hàng']])}
+                ${BO.filter('han', 'Mọi hạn sử dụng', [['sap_het_han', 'Có lô sắp hết hạn'], ['can_huy', 'Có lô cần hủy'], ['bi_khoa', 'Có lô đã khóa']])}
+                ${BO.filter('nguon', 'Mọi nguồn hàng', [['thu_hoach', 'Tự trồng'], ['mua_ngoai', 'Nhập ngoài']])}
+                <select class="select" name="danh_muc" aria-label="Lọc theo danh mục"><option value="">Mọi danh mục</option></select>
+                <select class="select" name="sap_xep" aria-label="Sắp xếp theo khả dụng">
+                    <option value="">Sắp xếp: Tên A–Z</option>
+                    <option value="asc">Khả dụng: Thấp → Cao</option>
+                    <option value="desc">Khả dụng: Cao → Thấp</option>
+                </select>
+                <span class="spacer"></span>
+                <button class="btn btn-outline btn-sm" type="button" data-toggle-all hidden>Mở rộng tất cả</button>
+                <span class="muted small" data-count></span>
+            </div>
+            <div data-by-product aria-live="polite"></div>
+        </div>`;
+    const statsHost = $('[data-stats]', BO.app);
+    const tabsHost = $('[data-tabs]', BO.app);
+    const filters = $('[data-filters]', BO.app);
+    const productHost = $('[data-by-product]', BO.app);
+    const toggleAllBtn = $('[data-toggle-all]', filters);
+    const catSelect = $('[name="danh_muc"]', filters);
+    const sortSelect = $('[name="sap_xep"]', filters);
     let byId = new Map();
 
-    // Ẩn hiện thẻ có sẵn thay vì dựng lại, để thẻ đang mở không bị gập khi đổi bộ lọc.
+    const vnTodayMs = () => Date.parse(`${BO.today()}T00:00:00+07:00`);
+    const daysLeft = (ymd) => ymd ? Math.round((Date.parse(`${String(ymd).slice(0, 10)}T00:00:00+07:00`) - vnTodayMs()) / 86400000) : null;
+
+    function expirySummary(p) {
+        if (!p.lots.length) return '<span class="muted">Chưa có lô</span>';
+        const sortedLots = [...p.lots].sort((a, b) => a.han_dung.localeCompare(b.han_dung) || a.id - b.id);
+        const active = sortedLots.find((l) => !l.bi_khoa) || sortedLots[0];
+        if (sortedLots.every((l) => l.bi_khoa)) return '<span class="text-danger">Đã khóa</span>';
+        if (sortedLots.some((l) => l.can_huy)) return '<span class="text-danger">Cần hủy / hết hạn</span>';
+        const days = daysLeft(active.han_dung);
+        if (days != null && days < 0) return '<span class="text-danger">Đã hết hạn</span>';
+        if (days === 0) return '<span class="text-danger">Hết hạn hôm nay</span>';
+        if (active.sap_het_han || (days != null && days <= 7)) return `<span class="stock-exp-warn">Còn ${days} ngày</span>`;
+        if (days != null && days <= 30) return `Còn ${days} ngày`;
+        return 'Ổn định';
+    }
+
+    function renderStats(sorted, lots) {
+        const totalKg = sorted.reduce((acc, p) => acc + Number(total.get(p.id)?.tong_kg ?? 0), 0);
+        const activeProducts = sorted.filter((p) => Number(total.get(p.id)?.tong_kg ?? 0) > 0).length;
+        const lowCount = sorted.filter((p) => !!total.get(p.id)?.ton_thap).length;
+        const safeCount = Math.max(0, sorted.length - lowCount);
+        const expiringLots = lots.filter((l) => !!l.sap_het_han && !l.bi_khoa).length;
+        const lockedLots = lots.filter((l) => !!l.bi_khoa).length;
+        const attentionLots = lots.filter((l) => !!l.sap_het_han || !!l.can_huy || !!l.bi_khoa).length;
+
+        const cards = [
+            ['is-blue', 'box', sorted.length, 'Tổng sản phẩm', `${lots.length} lô trong kho · ${sorted.length} mặt hàng`],
+            ['is-green', 'warehouse', weight(totalKg), 'Tổng tồn kho', `${activeProducts} sản phẩm còn hàng`],
+            ['is-amber', 'clipboard', lowCount, 'Cảnh báo tồn thấp', `${safeCount} sản phẩm an toàn`],
+            ['is-danger', 'message', attentionLots, 'Lô cần chú ý', `${expiringLots} sắp hết hạn · ${lockedLots} đã khóa`]
+        ];
+        statsHost.innerHTML = cards.map(([tone, code, val, label, sub]) => `<div class="card stat-card stock-stat ${tone}">
+            <div class="stock-stat-body">
+                <div class="value">${esc(val)}</div>
+                <div class="label">${esc(label)}</div>
+                <div class="stock-stat-sub">${esc(sub)}</div>
+            </div>
+            <span class="stock-stat-chip" aria-hidden="true">${icon(code)}</span>
+        </div>`).join('');
+    }
+
+    function renderTabs(sorted) {
+        const lowN = sorted.filter((p) => !!total.get(p.id)?.ton_thap).length;
+        const outN = sorted.filter((p) => Number(total.get(p.id)?.tong_kg ?? 0) <= 0).length;
+        const expN = sorted.filter((p) => p.lots.some((l) => !!l.sap_het_han)).length;
+        const lockN = sorted.filter((p) => p.lots.some((l) => !!l.bi_khoa)).length;
+        const defs = [
+            ['', `Tất cả (${sorted.length})`],
+            ['thap', `Tồn kho thấp (${lowN})`],
+            ['het', `Hết hàng (${outN})`],
+            ['sap_het_han', `Sắp hết hạn (${expN})`],
+            ['bi_khoa', `Đã khóa (${lockN})`]
+        ];
+        tabsHost.innerHTML = defs.map(([key, text]) => `<button type="button" class="${key === activeTab ? 'active' : ''}" data-stock-tab="${key}" aria-selected="${key === activeTab}">${text}</button>`).join('');
+    }
+
+    function syncToggleAllLabel() {
+        const rows = $$('tr[data-product]', productHost).filter((r) => !r.hidden);
+        toggleAllBtn.hidden = !rows.length;
+        const allOpen = rows.length > 0 && rows.every((r) => expandedIds.has(r.dataset.product));
+        toggleAllBtn.textContent = allOpen ? 'Thu gọn tất cả' : 'Mở rộng tất cả';
+    }
+
+    function setExpanded(id, open) {
+        if (open) expandedIds.add(id);
+        else expandedIds.delete(id);
+        const row = $(`tr[data-product="${CSS.escape(id)}"]`, productHost);
+        const sub = $(`tr[data-subrow="${CSS.escape(id)}"]`, productHost);
+        const btn = row ? $(`[data-expand="${CSS.escape(id)}"]`, row) : null;
+        if (sub) sub.hidden = !open || Boolean(row?.hidden);
+        row?.classList.toggle('is-open', open);
+        btn?.setAttribute('aria-expanded', String(open));
+    }
+
+    const matchTab = (p, t) => !activeTab
+        || (activeTab === 'thap' ? !!t.ton_thap
+        : activeTab === 'het' ? Number(t.tong_kg ?? 0) <= 0
+        : p.lots.some((l) => !!l[activeTab]));
+
     const applyFilters = () => {
         const value = (name) => $(`[name="${name}"]`, filters).value;
-        const q = value('q'), ton = value('ton'), han = value('han'), nguon = value('nguon');
+        const q = value('q'), ton = value('ton'), han = value('han'), nguon = value('nguon'), dm = value('danh_muc');
         let shown = 0;
-        $$('details[data-product]', productHost).forEach((card) => {
-            const p = byId.get(card.dataset.product), t = total.get(p.id) ?? {};
-            const ok = (!q || has(p.name, q) || p.variants.some((v) => has(v.sku, q)) || p.lots.some((l) => has(l.ma_lo, q)))
+        $$('tr[data-product]', productHost).forEach((row) => {
+            const id = row.dataset.product;
+            const p = byId.get(id), t = total.get(p.id) ?? {};
+            const ok = matchTab(p, t)
+                && (!q || has(p.name, q) || p.variants.some((v) => has(v.sku, q)) || p.lots.some((l) => has(l.ma_lo, q)))
                 && (!ton || (ton === 'thap' ? !!t.ton_thap : ton === 'chua_dat' ? t.nguong_kg == null : Number(t.tong_kg ?? 0) <= 0))
                 && (!han || p.lots.some((l) => !!l[han]))
-                && (!nguon || p.lots.some((l) => l.nguon === nguon));
-            card.hidden = !ok;
+                && (!nguon || p.lots.some((l) => l.nguon === nguon))
+                && (!dm || p.category === dm);
+            row.hidden = !ok;
+            const sub = $(`tr[data-subrow="${CSS.escape(id)}"]`, productHost);
+            if (sub) sub.hidden = !ok || !expandedIds.has(id);
             if (ok) shown += 1;
         });
-        $('[data-count]', filters).textContent = `${shown} sản phẩm`;
+        $('[data-count]', filters).textContent = `Hiển thị ${shown} sản phẩm`;
         $('[data-empty]', productHost)?.toggleAttribute('hidden', shown > 0);
+        syncToggleAllLabel();
     };
-    filters.addEventListener('input', applyFilters);
 
-    loadProducts = () => BO.view(productHost, () => Promise.all([BO.get('/api/quan-tri/bien-the'), BO.get('/api/quan-tri/lo'), BO.get('/api/quan-tri/san-pham'), BO.get('/api/quan-tri/ton-kho'), BO.get('/api/quan-tri/ton-kho/san-pham')]), ([variants, lots, catalog, stock, totals]) => {
-        const products = new Map(), images = new Map(catalog.map((c) => [c.id, c.anh_dai_dien]));
-        total = new Map(totals.map((t) => [t.product_id, t]));
-        const of = (id, name) => { if (!products.has(id)) products.set(id, { id, name, variants: [], lots: [] }); return products.get(id); };
-        variants.forEach((v) => of(v.san_pham_id, v.ten_san_pham).variants.push(v));
-        lots.forEach((l) => of(l.product_id, l.ten_san_pham).lots.push(l));
-        stockRows = stock;
-        const stockOf = new Map();
-        stock.forEach((s) => stockOf.set(s.lo_id, [...(stockOf.get(s.lo_id) || []), s]));
-        // Một lô một dòng, tính bằng kg: kg thô chưa đóng gói + các gói đã đóng (mọi biến thể) quy ra kg. Biến thể chỉ xem ở lịch sử phiếu kho.
-        const lotRows = (l) => {
-            const rows = stockOf.get(l.id) || [];
-            const sum = (f) => rows.reduce((kg, s) => kg + f(s) * Number(s.kg_moi_goi), 0);
-            const onHand = Number(l.kg_con) + sum((s) => s.thuc_te), held = sum((s) => s.dang_giu);
-            lotKg.set(l.id, { ma: l.ma_lo, onHand });
-            return `<tr><td><a href="/${BO.owner ? 'shop-owner' : 'staff'}/lo?id=${esc(l.id)}">${esc(l.ma_lo)}</a></td><td>${BO.date(l.ngay_thu_hoach)}</td><td>${BO.date(l.han_dung)} ${state(l)}</td>
-            <td>${l.gia_nhap_kg == null ? '-' : money(l.gia_nhap_kg)}</td><td>${weight(l.kg_dat)}</td><td>${weight(l.kg_da_ban)}</td><td>${weight(onHand)}</td><td>${weight(held)}</td><td>${weight(onHand - held)}</td>${BO.owner ? '' : `<td class="cell-actions">${BO.button('adjust', 'Điều chỉnh', l.id)}</td>`}</tr>`;
-        };
-        const state = (l) => [l.bi_khoa ? BO.badge('Đã khóa', 'danger') : l.sap_het_han ? BO.badge('Sắp hết hạn', 'warning') : '', l.tam_dung ? BO.badge('Tạm dừng bán', 'warning') : ''].join(' ');
-        const sorted = [...products.values()].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-        byId = new Map(sorted.map((p) => [String(p.id), p]));
-        productHost.innerHTML = sorted.map((p) => `<details class="card" data-product="${esc(p.id)}">
-            <summary class="card-header product-stock-head">${images.get(p.id) ? `<img class="thumb-sm" src="${esc(images.get(p.id))}" alt="${esc(p.name)}">` : '<span class="thumb-sm"></span>'}<strong>${esc(p.name)}</strong><span class="muted small">${p.variants.length} biến thể, ${p.lots.length} lô</span><span class="spacer"></span><a class="btn btn-outline btn-sm" href="/${BO.owner ? 'shop-owner' : 'staff'}/chi-tiet-ton-kho?id=${esc(p.id)}">Chi tiết</a><span class="product-stock-total">Tổng kho: ${weight(total.get(p.id)?.tong_kg ?? 0)}</span>${total.get(p.id)?.ton_thap ? BO.badge('Tồn thấp', 'warning') : ''}</summary>
-            <div class="card-body"><div class="summary-list">
-                <div class="summary-row"><span class="muted">Biến thể bán</span><span>${p.variants.length ? p.variants.map((v) => `${BO.num(v.so_luong)} ${esc(v.don_vi)} (${esc(v.sku)}${v.dang_ban ? '' : ', ngừng bán'})`).join('; ') : 'chưa có'}</span></div>
-                <div class="summary-row"><span class="muted">Ngưỡng cảnh báo tồn thấp</span><span class="cell-actions">${total.get(p.id)?.nguong_kg == null ? 'Chưa đặt' : `${weight(total.get(p.id).nguong_kg)} trở xuống`}
-                    ${BO.owner ? BO.button('threshold', total.get(p.id)?.nguong_kg == null ? 'Đặt ngưỡng' : 'Sửa', p.id) : ''}
-                    ${BO.owner || total.get(p.id)?.nguong_kg == null ? '' : BO.button('clearThreshold', 'Bỏ', p.id, 'ghost')}</span></div>
-            </div></div>
-            ${p.lots.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Lô</th><th>Ngày nhập</th><th>Hạn sử dụng</th><th>Giá nhập/kg</th><th>Nhập ban đầu</th><th>Đã bán</th><th>Thực tế</th><th>Đang giữ</th><th>Còn bán được</th>${BO.owner ? '' : '<th></th>'}</tr></thead>
-            <tbody>${[...p.lots].sort((a, b) => a.han_dung.localeCompare(b.han_dung) || a.id - b.id).map(lotRows).join('')}</tbody></table></div>` : '<div class="card-body"><span class="muted small">Chưa có lô.</span></div>'}
-        </details>`).join('') + '<p class="muted" data-empty hidden>Không có sản phẩm phù hợp.</p>';
+    const syncSortUi = () => {
+        if (sortSelect) sortSelect.value = sortAvail;
+        const btn = $('[data-sort-avail]', productHost);
+        const ico = $('[data-sort-icon]', productHost);
+        if (btn) {
+            btn.classList.toggle('is-active', Boolean(sortAvail));
+            btn.setAttribute('aria-label', sortAvail === 'asc'
+                ? 'Đang sắp xếp khả dụng từ thấp đến cao'
+                : sortAvail === 'desc' ? 'Đang sắp xếp khả dụng từ cao đến thấp' : 'Sắp xếp theo khả dụng');
+        }
+        if (ico) ico.textContent = sortAvail === 'asc' ? '↑' : sortAvail === 'desc' ? '↓' : '↕';
+        const th = btn?.closest('th');
+        if (th) th.setAttribute('aria-sort', sortAvail === 'asc' ? 'ascending' : sortAvail === 'desc' ? 'descending' : 'none');
+    };
+
+    const applySort = () => {
+        const tbody = $('.stock-main-table tbody', productHost);
+        if (!tbody) return;
+        const pairs = $$('tr[data-product]', tbody).map((row) => ({
+            p: byId.get(row.dataset.product),
+            row,
+            sub: $(`tr[data-subrow="${CSS.escape(row.dataset.product)}"]`, tbody)
+        }));
+        pairs.sort((a, b) => {
+            if (sortAvail === 'asc') return (a.p.avail - b.p.avail) || a.p.name.localeCompare(b.p.name, 'vi');
+            if (sortAvail === 'desc') return (b.p.avail - a.p.avail) || a.p.name.localeCompare(b.p.name, 'vi');
+            return a.p.name.localeCompare(b.p.name, 'vi');
+        });
+        pairs.forEach(({ row, sub }) => {
+            tbody.appendChild(row);
+            if (sub) tbody.appendChild(sub);
+        });
+        syncSortUi();
+    };
+
+    filters.addEventListener('input', applyFilters);
+    filters.addEventListener('change', (e) => {
+        if (e.target === sortSelect) {
+            sortAvail = sortSelect.value;
+            applySort();
+            return;
+        }
         applyFilters();
     });
+    tabsHost.addEventListener('click', (e) => {
+        const tab = e.target.closest('[data-stock-tab]');
+        if (!tab) return;
+        activeTab = tab.dataset.stockTab;
+        $$('[data-stock-tab]', tabsHost).forEach((b) => {
+            const active = b.dataset.stockTab === activeTab;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-selected', String(active));
+        });
+        applyFilters();
+    });
+    toggleAllBtn.addEventListener('click', () => {
+        const visibleIds = $$('tr[data-product]', productHost).filter((r) => !r.hidden).map((r) => r.dataset.product);
+        const openNext = !visibleIds.every((id) => expandedIds.has(id));
+        visibleIds.forEach((id) => setExpanded(id, openNext));
+        syncToggleAllLabel();
+    });
+    productHost.addEventListener('click', (e) => {
+        const sortBtn = e.target.closest('[data-sort-avail]');
+        if (sortBtn) {
+            sortAvail = sortAvail === 'asc' ? 'desc' : sortAvail === 'desc' ? '' : 'asc';
+            applySort();
+            return;
+        }
+        const exp = e.target.closest('[data-expand]');
+        if (exp) {
+            const id = exp.dataset.expand;
+            setExpanded(id, !expandedIds.has(id));
+            syncToggleAllLabel();
+            return;
+        }
+        if (e.target.closest('a,button,input,select')) return;
+        const mainRow = e.target.closest('tr[data-product]');
+        if (mainRow) {
+            const id = mainRow.dataset.product;
+            setExpanded(id, !expandedIds.has(id));
+            syncToggleAllLabel();
+        }
+    });
+    BO.actions?.addEventListener('click', (e) => {
+        if (e.target.closest('[data-stock-reload]')) loadProducts();
+    });
+
+    loadProducts = () => {
+        statsHost.innerHTML = '';
+        tabsHost.innerHTML = '';
+        toggleAllBtn.hidden = true;
+        return BO.view(productHost, () => Promise.all([BO.get('/api/quan-tri/bien-the'), BO.get('/api/quan-tri/lo'), BO.get('/api/quan-tri/san-pham'), BO.get('/api/quan-tri/ton-kho'), BO.get('/api/quan-tri/ton-kho/san-pham')]), ([variants, lots, catalog, stock, totals]) => {
+            const products = new Map();
+            const images = new Map(catalog.map((c) => [c.id, c.anh_dai_dien]));
+            const categories = new Map(catalog.map((c) => [c.id, c.ten_danh_muc || '']));
+            total = new Map(totals.map((t) => [t.product_id, t]));
+            const of = (id, name) => {
+                if (!products.has(id)) products.set(id, { id, name, category: categories.get(id) || '', variants: [], lots: [] });
+                return products.get(id);
+            };
+            variants.forEach((v) => of(v.san_pham_id, v.ten_san_pham).variants.push(v));
+            lots.forEach((l) => of(l.product_id, l.ten_san_pham).lots.push(l));
+            stockRows = stock;
+            const stockOf = new Map();
+            stock.forEach((s) => stockOf.set(s.lo_id, [...(stockOf.get(s.lo_id) || []), s]));
+
+            const prevCat = catSelect.value;
+            const catNames = [...new Set([...products.values()].map((p) => p.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
+            catSelect.innerHTML = '<option value="">Mọi danh mục</option>' + catNames.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+            if (catNames.includes(prevCat)) catSelect.value = prevCat;
+
+            const lotMetrics = (l) => {
+                const rows = stockOf.get(l.id) || [];
+                const sum = (f) => rows.reduce((kg, s) => kg + f(s) * Number(s.kg_moi_goi), 0);
+                const onHand = Number(l.kg_con) + sum((s) => s.thuc_te);
+                const held = sum((s) => s.dang_giu);
+                return { onHand, held, sellable: onHand - held };
+            };
+            const state = (l) => [l.bi_khoa ? BO.badge('Đã khóa', 'danger') : l.sap_het_han ? BO.badge('Sắp hết hạn', 'warning') : '', l.tam_dung ? BO.badge('Tạm dừng bán', 'warning') : ''].join(' ');
+            const lotRows = (l) => {
+                const { onHand, held, sellable } = lotMetrics(l);
+                lotKg.set(l.id, { ma: l.ma_lo, onHand });
+                return `<tr>
+                    <td><a class="stock-lot-link" href="/${BO.owner ? 'shop-owner' : 'staff'}/lo?id=${esc(l.id)}">${esc(l.ma_lo)}</a></td>
+                    <td>${BO.date(l.ngay_thu_hoach)}</td>
+                    <td>${BO.date(l.han_dung)} ${state(l)}</td>
+                    <td class="num-col">${l.gia_nhap_kg == null ? '—' : money(l.gia_nhap_kg)}</td>
+                    <td class="num-col">${weight(l.kg_dat)}</td>
+                    <td class="num-col">${weight(l.kg_da_ban)}</td>
+                    <td class="num-col">${weight(onHand)}</td>
+                    <td class="num-col">${weight(held)}</td>
+                    <td class="num-col"><strong class="${sellable <= 0 ? 'text-danger' : 'text-success'}">${weight(sellable)}</strong></td>
+                    ${BO.owner ? '' : `<td class="cell-actions">${BO.button('adjust', 'Điều chỉnh', l.id)}</td>`}
+                </tr>`;
+            };
+
+            const sorted = [...products.values()].sort((a, b) => a.name.localeCompare(b, 'vi'));
+            byId = new Map(sorted.map((p) => [String(p.id), p]));
+            renderStats(sorted, lots);
+            renderTabs(sorted);
+
+            const bodyHtml = sorted.map((p) => {
+                const t = total.get(p.id) ?? {};
+                const img = images.get(p.id);
+                const letter = esc((p.name || '?').trim().charAt(0).toUpperCase());
+                const totalsAgg = p.lots.reduce((acc, l) => {
+                    const m = lotMetrics(l);
+                    acc.onHand += m.onHand;
+                    acc.held += m.held;
+                    acc.sellable += m.sellable;
+                    return acc;
+                }, { onHand: 0, held: 0, sellable: 0 });
+                const onHand = p.lots.length ? totalsAgg.onHand : Number(t.tong_kg ?? 0);
+                const held = totalsAgg.held;
+                const avail = p.lots.length ? totalsAgg.sellable : Number(t.tong_kg ?? 0);
+                p.avail = avail;
+                const skus = p.variants.slice(0, 2).map((v) => v.sku).filter(Boolean).join(', ') + (p.variants.length > 2 ? ` +${p.variants.length - 2}` : '');
+                const subLine = [skus, p.category].filter(Boolean).join(' · ') || 'Chưa có biến thể';
+                const statusBadge = Number(t.tong_kg ?? 0) <= 0
+                    ? BO.badge('Hết hàng', 'danger')
+                    : t.ton_thap ? BO.badge('Tồn thấp', 'warning') : BO.badge('Đủ hàng', 'success');
+                const isOpen = expandedIds.has(String(p.id));
+
+                const mainRow = `<tr class="stock-main-row${isOpen ? ' is-open' : ''}" data-product="${esc(p.id)}">
+                    <td><div class="stock-product-cell">
+                        <span class="stock-thumb" aria-hidden="true">${letter}${img ? `<img src="${esc(img)}" alt="">` : ''}</span>
+                        <div class="stock-product-title">
+                            <strong>${esc(p.name)}</strong>
+                            <span class="muted small">${esc(subLine)}</span>
+                        </div>
+                    </div></td>
+                    <td class="small muted">${p.variants.length} biến thể · ${p.lots.length} lô</td>
+                    <td class="num-col">${weight(onHand)}</td>
+                    <td class="num-col">${weight(held)}</td>
+                    <td class="num-col"><strong class="${avail <= 0 ? 'text-danger' : 'text-success'}">${weight(avail)}</strong></td>
+                    <td>${statusBadge}</td>
+                    <td class="small">${expirySummary(p)}</td>
+                    <td><div class="cell-actions stock-row-actions">
+                        <a class="btn btn-outline btn-sm" href="/${BO.owner ? 'shop-owner' : 'staff'}/chi-tiet-ton-kho?id=${esc(p.id)}">Chi tiết</a>
+                        <button class="btn btn-ghost btn-sm stock-expand-btn" type="button" data-expand="${esc(p.id)}" aria-expanded="${isOpen}" aria-label="Mở rộng lô hàng của ${esc(p.name)}">${icon('chevron')}</button>
+                    </div></td>
+                </tr>`;
+
+                const subRow = `<tr class="stock-subrow" data-subrow="${esc(p.id)}"${isOpen ? '' : ' hidden'}>
+                    <td colspan="8"><div class="stock-subrow-box">
+                        <div class="stock-meta-grid">
+                            <div class="stock-meta-box">
+                                <span class="small muted">Biến thể bán</span>
+                                <div class="stock-variants">${p.variants.length ? p.variants.map((v) => `<span class="stock-variant-chip${v.dang_ban ? '' : ' is-stopped'}">${BO.num(v.so_luong)} ${esc(v.don_vi)} · ${esc(v.sku)}${v.dang_ban ? '' : ' (ngừng bán)'}</span>`).join('') : '<span class="small muted">Chưa có biến thể</span>'}</div>
+                            </div>
+                            <div class="stock-meta-box">
+                                <span class="small muted">Ngưỡng cảnh báo tồn thấp</span>
+                                <div class="cell-actions">
+                                    <strong>${t.nguong_kg == null ? 'Chưa đặt' : `${weight(t.nguong_kg)} trở xuống`}</strong>
+                                    ${BO.owner ? BO.button('threshold', t.nguong_kg == null ? 'Đặt ngưỡng' : 'Sửa', p.id) : ''}
+                                    ${BO.owner || t.nguong_kg == null ? '' : BO.button('clearThreshold', 'Bỏ', p.id, 'ghost')}
+                                </div>
+                            </div>
+                        </div>
+                        ${p.lots.length ? `<div class="table-wrap stock-lot-table-wrap"><table class="data-table stock-lot-table"><thead><tr><th>Lô</th><th>Ngày nhập</th><th>Hạn sử dụng</th><th class="num-col">Giá nhập/kg</th><th class="num-col">Nhập ban đầu</th><th class="num-col">Đã bán</th><th class="num-col">Thực tế</th><th class="num-col">Đang giữ</th><th class="num-col">Còn bán được</th>${BO.owner ? '' : '<th>Thao tác</th>'}</tr></thead>
+                        <tbody>${[...p.lots].sort((a, b) => a.han_dung.localeCompare(b.han_dung) || a.id - b.id).map(lotRows).join('')}</tbody></table></div>` : '<p class="small muted m-0">Sản phẩm chưa có lô hàng nào.</p>'}
+                    </div></td>
+                </tr>`;
+
+                return mainRow + subRow;
+            }).join('');
+
+            productHost.innerHTML = sorted.length
+                ? `<div class="table-wrap"><table class="data-table stock-main-table">
+                    <thead><tr>
+                        <th>Sản phẩm &amp; SKU</th>
+                        <th>Biến thể / lô</th>
+                        <th class="num-col">Tồn thực tế</th>
+                        <th class="num-col">Đang giữ</th>
+                        <th class="num-col" aria-sort="none"><button type="button" class="stock-sort-btn" data-sort-avail>Khả dụng <span aria-hidden="true" data-sort-icon>↕</span></button></th>
+                        <th>Trạng thái</th>
+                        <th>Hạn sử dụng</th>
+                        <th>Thao tác</th>
+                    </tr></thead>
+                    <tbody>${bodyHtml}</tbody>
+                </table></div>
+                <div class="empty-state" data-empty hidden>Không có sản phẩm phù hợp bộ lọc.</div>`
+                : '<div class="empty-state">Chưa có sản phẩm trong kho.</div>';
+            applySort();
+            applyFilters();
+        });
+    };
     loadProducts();
 
     const reason = BO.input('ly_do', 'Lý do', { attrs: 'required maxlength="255"', cls: 'full' });

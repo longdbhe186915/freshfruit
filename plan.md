@@ -782,3 +782,17 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [x] Gộp voucher công khai phù hợp hạng vào `/api/ho-so/voucher`; giữ voucher riêng/bồi thường và bỏ trùng.
 - [x] Bỏ bước Lưu voucher khỏi trang kho voucher, hiển thị voucher công khai trực tiếp.
 - [x] Cập nhật spec/API và test service cho luồng không cần lưu.
+
+## Recover stale export confirmation (17/12/2026)
+- [x] Verified live order DH-261217-8B73DF has shipment31 VD-261217-D6489D, created. Export failure/ambiguous response now reloads and verifies same-order shipment before closing stale modal and moving to handover. Successful/reconciled confirmation stays disabled and cannot POST twice. Real errors remain visible when no shipment is verified.
+- [x] 26 delivery JS tests passed, including committed409, lost network response, repeat submit and genuine error paths. Authenticated Edge test with intercepted APIs confirmed modal closes, handover tab and assignee selector appear, only one intercepted POST. No real export or DB mutation performed; no backend/design change; no commit/push.
+
+## Reveal complaint window after receipt confirmation (17/12/2026)
+- [x] Order detail complaint card/create link and deadline timer now activate only after completed; delivered keeps receipt button without deadline card. Original backend 24-hour origin from delivered retained. Twelve order JS tests pass, including receipt redraw, expired window and review regressions. Edge intercepted-API check verifies before/after receipt UI without changing real order53. Other uncommitted frontend work preserved; no commit/push.
+
+## Inventory list API performance (17/12/2026)
+- [x] Batched catalog images/selling counts and fetch category/seasons; batched variant availability/usage and fetch product/unit. Kept DTOs, ordering and exact CartRepository.CON_BAN formula. No frontend/schema/cache changes. Live snapshot comparison: all38 products and36 variants unchanged (season sets normalized). Catalog10.543s->0.555s; variants10.142s->0.823s.
+- [x] Offline Maven verify excluding db:425 tests passed, including new catalog batching/empty/missing-price regressions. Actual authenticated Edge inventory cards render in1.139s/1.455s across two navigations with no JS errors; filtered variants and individual product API also200. Performance measurements are current dataset/network samples. No shared DB writes or DB test suite; no commit/push.
+
+## Publish current branch (17/12/2026)
+- [x] User requested publishing all current code to future/ngoc. Reviewed current inventory batching, receipt/export recovery and existing UI/dashboard changes. Remote branch matches local HEAD before publish. Current104 Node tests and changed-JS syntax checks passed; latest Java verification425 tests passed excluding db. Conflict/added-secret scan clean. No local credentials or DB backups staged; no shared DB writes or schema changes. Full DB suite and full visual regression not run.

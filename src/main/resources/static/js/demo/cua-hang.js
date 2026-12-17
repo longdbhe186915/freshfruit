@@ -135,7 +135,7 @@ document.addEventListener('error', (e) => {
    Thêm vào giỏ: POST /api/gio-hang/dong {sku_id, so_luong}. Số trên biểu tượng giỏ: GET /api/gio-hang (.dong).
    Khách chưa đăng nhập dùng giỏ tạm (cookie ff_guest), cùng API.
    ===================================================================== */
-async function updateCartBadge() {
+async function updateCartBadge(bump = false) {
     if (!$$('[data-cart-count]').length) return; // trang không có giỏ
     const res = await fetch('/api/gio-hang').catch(() => null);
     const ct = res?.headers.get('Content-Type') || '';
@@ -144,6 +144,11 @@ async function updateCartBadge() {
     $$('[data-cart-count]').forEach((el) => {
         el.textContent = n;
         el.hidden = !n;
+        if (!bump) return;
+        // Vừa thêm vào giỏ: chạy lại hiệu ứng nảy (main.css .cart-count.is-bump); đọc offsetWidth để trình duyệt chạy lại từ đầu.
+        el.classList.remove('is-bump');
+        void el.offsetWidth;
+        el.classList.add('is-bump');
     });
 }
 
@@ -176,7 +181,7 @@ async function refreshSingleProduct(id) {
 
 async function addToCartSku(skuId, name, qty = 1) {
     await postJson('/api/gio-hang/dong', { sku_id: Number(skuId), so_luong: qty });
-    await updateCartBadge();
+    await updateCartBadge(true);
     toast(`Đã thêm ${name} vào giỏ hàng`, 'success');
 }
 

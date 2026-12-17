@@ -398,8 +398,8 @@ Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng 
 | Endpoint | Ai dùng | Nội dung |
 |---|---|---|
 | GET `/api/ho-so/tuy-chon-giao-hang` | khách | `{vung[{id,ten,phi_ship,mien_phi_tu,dung_khung_gio,so_ngay_chuan_bi}], khung_gio[{id,tu,den}]}` |
-| GET `/api/ho-so/diem` | khách | `{soDu, daTich, daDung, diemMoiVnd, vndMoiDiem, tranPhanTram, diemXetHang, hangThanhVien:{ma,ten,heSo}}`; `daTich` và điểm xét hạng chỉ cộng `earn` trọn đời, hạng không giảm khi tiêu điểm |
-| GET `/api/ho-so/diem/lich-su` | khách | `{soDu, lichSu[{id, loai, diem, order_id, ma_don, thoi_diem}]}` |
+| GET `/api/ho-so/diem` | khách | `{soDu, daTich, daDung, diemMoiVnd, vndMoiDiem, tranPhanTram, diemXetHang, hangThanhVien:{ma,ten,heSo}}`; `soDu` có thể âm sau khi thu hồi điểm do hoàn đơn; `daTich` và điểm xét hạng chỉ cộng `earn` trọn đời |
+| GET `/api/ho-so/diem/lich-su` | khách | `{soDu, lichSu[{id, loai, diem, order_id, ma_don, thoi_diem}]}`; `adjust` âm gắn với đơn là điểm bị thu hồi khi hoàn |
 | GET `/api/quan-tri/quy-tac-diem` | chỉ Shop Owner | `{diemMoiVnd, vndMoiDiem, tranPhanTram, hangThanhVien[]}`; mỗi hạng `{ma,ten,diemToiThieu,heSo}`; bốn hạng cố định, ngưỡng và hệ số đọc từ cấu hình shop |
 | PUT `/api/quan-tri/quy-tac-diem` | chỉ Shop Owner | `{diem_moi_vnd, vnd_moi_diem, tran_phan_tram, hang_thanh_vien:[{ma,diem_toi_thieu,he_so}]}`; lưu cả quy tắc điểm và cấu hình hạng nguyên tử, hệ số từ x0,01 đến x10, ngưỡng tăng theo thứ tự và không vượt giới hạn số nguyên an toàn của JavaScript |
 | GET `/api/voucher/cong-khai` | guest | Chỉ voucher không giới hạn hạng |

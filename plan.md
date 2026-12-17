@@ -1,5 +1,10 @@
 # plan.md — Việc đang làm
 
+## Thu hồi điểm khi hoàn hàng/hoàn tiền (17/12/2026)
+- [x] Thu hồi toàn bộ `earn` của đơn bằng `adjust` âm khi kho nhận hàng hoàn hoặc shop hoàn tất chuyển tiền; hoàn một phần cũng thu hồi toàn bộ, cho số dư âm, giữ nguyên điểm xét hạng và chặn dùng điểm khi số dư âm.
+- [x] Không tích `earn` nếu đơn đã có khoản hoàn tiền hoàn tất; cập nhật giao diện điểm và tài liệu. Unit Java 37/37, JS 9/9, cú pháp JS và `git diff --check` đạt.
+- [ ] `RefundFlowTest` chưa chạy được trên `crms_new2`: DB local thiếu lookup `shipments.returning` và event `compensation`; không tự sửa lookup/schema DB.
+
 ## Sửa voucher công khai không hiện trong checkout (17/12/2026)
 - [x] Bổ sung `status_code` vào response voucher công khai để checkout nhận diện voucher active; `SalesListRepositoryTest` 2/2 qua và API live trả `CVX12332` active, đủ điều kiện checkout với giỏ 28.000đ.
 

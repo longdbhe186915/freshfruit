@@ -33,6 +33,8 @@ class RefundFlowTest {
             VALUES(?,?,?,'Khách Test','0900000099','Test',?,CURRENT_DATE,10000,'shipped_out',?,'unpaid',?)
             """,shop,"TEST-REF-"+key.substring(0,12),customer,zone,online?"online":"cod",key);
         insert("INSERT INTO order_items(order_id,variant_id,quantity,unit_price_snapshot,net_paid_snapshot) VALUES(?,?,3,50000,150000)",order,sku);
+        long reserve=insert("INSERT INTO stock_documents(shop_id,doc_no,doc_type_code,order_id,created_by) VALUES(?,?,'reserve',?,?)",shop,"TEST-RES-"+key.substring(0,12),order,actor);
+        exec("INSERT INTO stock_document_lines(document_id,lot_id,variant_id,quantity_delta,kg_delta,unit_cost_snapshot) VALUES(?,?,?,3,0,10000)",reserve,lot,sku);
         long doc=insert("INSERT INTO stock_documents(shop_id,doc_no,doc_type_code,order_id,created_by) VALUES(?,?,'issue',?,?)",shop,"TEST-ISS-"+key.substring(0,12),order,actor);
         exec("INSERT INTO stock_document_lines(document_id,lot_id,variant_id,quantity_delta,kg_delta,unit_cost_snapshot) VALUES(?,?,?,-3,0,10000)",doc,lot,sku);
         long shipment=insert("INSERT INTO shipments(order_id,tracking_no,status_code) VALUES(?,?,'created')",order,"TEST-VD-"+key.substring(0,12));
@@ -70,10 +72,12 @@ class RefundFlowTest {
         assertEquals(before,n("SELECT on_hand FROM v_stock_by_lot_variant WHERE lot_id=? AND variant_id=?",f.lot,f.sku));
         assertEquals(0,n("SELECT COUNT(*) FROM stock_documents WHERE order_id=? AND doc_type_code='return_in'",f.order));
         assertEquals(1,n("SELECT COUNT(*) FROM shipment_returns WHERE shipment_id=?",f.shipment));
+        assertEquals(0,n("SELECT COUNT(*) FROM loyalty_transactions WHERE order_id=? AND txn_type_code='adjust'",f.order));
         assertThrows(ApiException.class,()->refunds.approve(new ApproveRefundRequest(f.order,null,null,"COD chưa thu"),OWNER));
     }
     @Test void codComplaintRefundIsCappedByNetPaidQuantityAndResolvedWithProof(){
         var f=fixture(false);shipping.finish(f.shipment,new CompleteDeliveryRequest("success",null,List.of("/uploads/proof.webp"),null,new BigDecimal("160000")),DRIVER);
+        exec("INSERT INTO loyalty_transactions(user_id,order_id,txn_type_code,points) SELECT user_id,?,'earn',15 FROM orders WHERE id=?",f.order,f.order);
         long customer=n("SELECT user_id FROM orders WHERE id=?",f.order);
         long complaint=insert("INSERT INTO complaints(order_id,user_id,reason_code,description,status_code,photos) VALUES(?,?,'other','Hỏng một hộp','submitted','[\"https://example.test/item.jpg\"]')",f.order,customer);
         exec("INSERT INTO complaint_items(complaint_id,order_item_id,quantity) SELECT ?,id,1 FROM order_items WHERE order_id=?",complaint,f.order);
@@ -81,6 +85,8 @@ class RefundFlowTest {
         long refund=refunds.approve(new ApproveRefundRequest(f.order,complaint,new BigDecimal("50000"),"Hỏng một hộp"),OWNER);
         refunds.complete(refund,new ConfirmRefundRequest("FT-CLAIM","https://example.test/transfer.jpg"),OWNER);
         assertEquals("resolved",db.sql("SELECT status_code FROM complaints WHERE id=?").param(complaint).query(String.class).single());
+        assertEquals(-15,n("SELECT SUM(points) FROM loyalty_transactions WHERE order_id=? AND txn_type_code='adjust'",f.order));
+        assertEquals(1,n("SELECT COUNT(*) FROM loyalty_transactions WHERE order_id=? AND txn_type_code='adjust'",f.order));
         assertEquals("paid",db.sql("SELECT payment_status_code FROM orders WHERE id=?").param(f.order).query(String.class).single());
         assertEquals(new BigDecimal("160000.00"),db.sql("SELECT cod_collected FROM delivery_attempts WHERE shipment_id=? AND result_code='success'").param(f.shipment).query(BigDecimal.class).single());
     }

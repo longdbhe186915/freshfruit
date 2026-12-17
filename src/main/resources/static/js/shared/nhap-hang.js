@@ -32,10 +32,14 @@
 
     function createPage() {
         BO.actions.innerHTML = `<a class="btn btn-outline" href="${base}">Về danh sách</a>`;
-        BO.view(BO.app, () => Promise.all([BO.get('/api/quan-tri/nha-cung-cap'), BO.get('/api/quan-tri/san-pham')]), ([suppliers, products]) => {
+        // Chọn nhà cung cấp trước: ô sản phẩm bên dưới chỉ liệt kê sản phẩm đã gắn với nhà cung cấp đó.
+        // Sản phẩm lấy từ GET /nha-cung-cap/san-pham ({id, ten, ncc_ids}); chỉ hiện sản phẩm đã gắn với nhà cung cấp đang chọn.
+        BO.view(BO.app, () => Promise.all([BO.get('/api/quan-tri/nha-cung-cap'), BO.get('/api/quan-tri/nha-cung-cap/san-pham')]), ([suppliers, products]) => {
+            const optionsOf = (supplierId) => [['', 'Chọn'], ...products.filter((p) => p.ncc_ids.includes(Number(supplierId))).map((p) => [p.id, p.ten])]
+                .map(([v, l], i) => `<option value="${esc(v)}">${esc(i === 0 && supplierId === '' ? 'Chọn nhà cung cấp trước' : l)}</option>`).join('');
             BO.app.innerHTML = `<form class="stack" novalidate>
                 <div class="card"><div class="card-body"><div class="form-grid">
-                    ${BO.select('ncc_id', 'Nhà cung cấp', suppliers.filter((s) => s.hoat_dong).map((s) => [s.id, s.ten]), '', { attrs: 'required' })}
+                    ${BO.select('ncc_id', 'Nhà cung cấp', suppliers.filter((s) => s.hoat_dong && !(s.het_han && s.het_han < BO.today())).map((s) => [s.id, s.ten]), '', { attrs: 'required' })}
                     ${BO.input('han_giao', 'Hạn giao hàng', { type: 'date', attrs: `min="${BO.today()}"` })}
                     ${BO.input('hop_dong_url', 'Link hợp đồng mua bán (Drive)', { type: 'url', attrs: 'maxlength="500"', cls: 'full' })}</div></div></div>
                 <div id="lines" class="stack"></div>
@@ -44,10 +48,10 @@
             const form = $('form', BO.app), lines = $('#lines');
             let seq = 0;
             const tomorrow = new Date(Date.now() + 864e5).toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
-            const add = () => {
+            const addLine = () => {
                 const n = seq++;
                 lines.insertAdjacentHTML('beforeend', `<div class="card" data-line><div class="card-body"><div class="form-grid">
-                    ${BO.select(`san_pham_id.${n}`, 'Sản phẩm', products.map((p) => [p.id, p.ten]), '', { attrs: 'required data-k="san_pham_id"' })}
+                    ${BO.select(`san_pham_id.${n}`, 'Sản phẩm', [], '', { attrs: 'required data-k="san_pham_id"' })}
                     ${BO.input(`khoi_luong_kg.${n}`, 'Khối lượng (kg)', { type: 'number', attrs: 'required min="0.001" step="any" data-k="khoi_luong_kg"' })}
                     ${BO.input(`don_gia.${n}`, 'Đơn giá (đ/kg)', { type: 'number', attrs: 'required min="1" step="1" data-k="don_gia"' })}
                     ${BO.input(`han_dung.${n}`, 'Hạn sử dụng', { type: 'date', attrs: `required min="${tomorrow}" data-k="han_dung"` })}
@@ -56,7 +60,19 @@
             };
             // Phiếu cần ít nhất một dòng: chỉ hiện nút Bỏ dòng khi có từ hai dòng.
             const sync = () => $$('[data-remove]', lines).forEach((b) => { b.style.display = $$('[data-line]', lines).length < 2 ? 'none' : ''; });
+            const fill = (sel) => { sel.innerHTML = optionsOf(form.elements.ncc_id.value); };
+            const add = () => { addLine(); fill($$('[data-k="san_pham_id"]', lines).at(-1)); };
             add();
+            // Đổi nhà cung cấp: dòng đã chọn sản phẩm của nhà cung cấp cũ bị xóa chọn, sau khi hỏi xác nhận.
+            form.elements.ncc_id.addEventListener('change', (e) => {
+                const picked = $$('[data-k="san_pham_id"]', lines).filter((x) => x.value);
+                if (picked.length && !confirm('Đổi nhà cung cấp sẽ bỏ các sản phẩm đã chọn. Tiếp tục?')) {
+                    e.target.value = e.target.dataset.prev || '';
+                    return;
+                }
+                e.target.dataset.prev = e.target.value;
+                $$('[data-k="san_pham_id"]', lines).forEach(fill);
+            });
             form.onclick = (e) => {
                 if (e.target.closest('[data-add]')) add();
                 const remove = e.target.closest('[data-remove]');

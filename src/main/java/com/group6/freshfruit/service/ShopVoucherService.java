@@ -121,6 +121,10 @@ public class ShopVoucherService {
             throw ApiException.invalid("so_luong",
                     "Không giảm số lượng xuống dưới số lượt đã dùng (" + hienTai.daDung() + ").");
         }
+        // DB bắt voucher có người nhận phải có số lượng 1 (ck_vouchers_recipient_qty); báo lỗi rõ thay vì lỗi 500.
+        if (form.so_luong() != null && form.so_luong() != 1 && hienTai.nguoiNhanId() != null) {
+            throw ApiException.invalid("so_luong", "Voucher riêng luôn có số lượng 1.");
+        }
         LocalDateTime ketThuc = form.ket_thuc() == null ? null
                 : TimeUtil.docNgay(form.ket_thuc()).orElseThrow(() ->
                         ApiException.invalid("ket_thuc", "Ngày kết thúc không đúng định dạng."));
@@ -132,6 +136,9 @@ public class ShopVoucherService {
             throw ApiException.conflict(null, "Voucher vừa thay đổi trạng thái, hãy tải lại.");
         }
         if (hangDuocDung != null) vouchers.setAllowedTiers(shopId, id, hangDuocDung);
+        if (form.so_lan_toi_da_moi_khach() != null) {
+            vouchers.setMaxUsesPerCustomer(shopId, id, form.so_lan_toi_da_moi_khach());
+        }
     }
 
     /** Đổi trạng thái theo hành động của shop: bật, tạm dừng, kết thúc sớm. */
@@ -204,6 +211,7 @@ public class ShopVoucherService {
         vouchers.markCompensation(shopId, voucherId);
         vouchers.setMaxUsesPerCustomer(shopId, voucherId, 1);
         vouchers.luu(form.nguoi_nhan_id(), voucherId);
+        if (!blank(form.ly_do())) vouchers.setCompensationReason(shopId, voucherId, form.ly_do().trim());
         return voucherId;
     }
 

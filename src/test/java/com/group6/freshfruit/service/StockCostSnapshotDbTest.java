@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import com.group6.freshfruit.dto.AddSupplierRequest;
+import com.group6.freshfruit.dto.SupplierProductsRequest;
 import com.group6.freshfruit.dto.AddressRequest;
 import com.group6.freshfruit.dto.CartItemRequest;
 import com.group6.freshfruit.dto.CompleteDeliveryRequest;
@@ -88,6 +89,7 @@ class StockCostSnapshotDbTest {
         em.flush();
 
         // Giá nhập 80.000đ/kg -> gói 500g phải chốt 40.000đ, gói 1kg chốt 80.000đ.
+        suppliers.setProducts(supplier, new SupplierProductsRequest(List.of(product)));
         Long receipt = receipts.create(new PurchaseReceiptRequest(supplier, List.of(
                 new PurchaseReceiptLineRequest(product, new BigDecimal("10"), new BigDecimal("80000"), today.minusDays(1), today.plusDays(7)))), staff);
         long lineId = ((Number) ((List<Map<String, Object>>) receipts.get(receipt).get("dong")).get(0).get("id")).longValue();

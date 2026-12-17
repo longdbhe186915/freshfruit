@@ -318,6 +318,7 @@ San pham ban
 - `name varchar(200)`
 - `description text`
 - `status_code varchar(50)` lookup:product_status
+- `supplier_id bigint unsigned?` → suppliers.id; KHÔNG DÙNG NỮA từ 18/12/2026 (quan hệ nhiều-nhiều nằm ở bảng `supplier_products`), giữ lại để không mất dữ liệu. Bổ sung 17/12/2026, migration `tools/db/20261217-product-supplier.sql`
 - Duy nhất: (category_id,name)
 
 ### product_images
@@ -376,6 +377,14 @@ Nha cung cap nguyen lieu
 - Duy nhất: (shop_id,phone)
 - CHECK: `contract_url IS NULL OR LEFT(CAST(contract_url AS BINARY), 8) = _binary'https://'`
 - CHECK: `contract_signed_on IS NULL OR contract_valid_to IS NULL OR contract_valid_to >= contract_signed_on`
+
+### supplier_products
+Quan he nhieu-nhieu san pham - nha cung cap. Bo sung 18/12/2026, migration `tools/db/20261218-supplier-products.sql` (`tools/db/UpdateSupplierProducts.java --apply`).
+
+- `supplier_id bigint unsigned` → suppliers.id (RESTRICT)
+- `product_id bigint unsigned` → products.id (CASCADE)
+- Khoa chinh: (supplier_id, product_id)
+- Phieu mua chi nhan san pham da gan voi nha cung cap da chon.
 
 ### purchase_receipts
 Phieu nhap hang tu nha cung cap

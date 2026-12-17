@@ -43,7 +43,6 @@
             <div class="nav-label">Kho và nhập hàng</div>
             <a th:href="@{/shop-owner/nha-cung-cap}" class="nav-item" th:classappend="${active == 'owner-nha-cung-cap'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('warehouse')}"></th:block>Nhà cung cấp</a>
             <a th:href="@{/shop-owner/nhap-hang}" class="nav-item" th:classappend="${active == 'owner-nhap-hang'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('warehouse')}"></th:block>Nhập hàng</a>
-            <a th:href="@{/shop-owner/lo}" class="nav-item" th:classappend="${active == 'owner-lo'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('box')}"></th:block>Lô hàng</a>
             <a th:href="@{/shop-owner/ton-kho}" class="nav-item" th:classappend="${active == 'owner-ton-kho'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('warehouse')}"></th:block>Tồn kho</a>
             <a th:href="@{/shop-owner/phieu-kho}" class="nav-item" th:classappend="${active == 'owner-phieu-kho'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('clipboard')}"></th:block>Lịch sử tồn kho</a>
 
@@ -55,7 +54,6 @@
             <div class="nav-label">Staff</div>
             <a th:href="@{/staff/tong-quan}" class="nav-item" th:classappend="${active == 'staff-tong-quan'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Tổng quan</a>
             <a th:href="@{/staff/nhap-hang}" class="nav-item" th:classappend="${active == 'staff-nhap-hang'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('warehouse')}"></th:block>Nhập hàng</a>
-            <a th:href="@{/staff/lo}" class="nav-item" th:classappend="${active == 'staff-lo'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('box')}"></th:block>Lô hàng</a>
             <a th:href="@{/staff/ton-kho}" class="nav-item" th:classappend="${active == 'staff-ton-kho'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('warehouse')}"></th:block>Tồn kho</a>
             <a th:href="@{/staff/phieu-kho}" class="nav-item" th:classappend="${active == 'staff-phieu-kho'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('clipboard')}"></th:block>Lịch sử tồn kho</a>
             <a th:href="@{/staff/hoan-hang}" class="nav-item" th:classappend="${active == 'staff-hoan-hang'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Hoàn hàng</a>

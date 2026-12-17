@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
  * LƯU Ý KHI SỬA:
  * - Tích và tiêu trên TIỀN HÀNG THỰC TRẢ, không gồm phí ship: tích điểm tính từ `SUM(order_items.net_paid_snapshot)` (đã chia voucher và điểm).
  * - Trần giảm = trần % × (tiền hàng), không tính phí ship; xem SPEC.
- * - Sổ điểm không sửa được. Hoàn điểm chỉ ghi dòng mới `refund_on_cancel`.
+ * - Sổ điểm không sửa được. Hoàn/thu hồi điểm chỉ ghi dòng mới (`refund_on_cancel` hoặc `adjust` âm).
  * - Tích điểm idempotent: khóa khách trước khi kiểm tra mỗi đơn chỉ có một dòng `earn`. Nếu sau này có
  *   job tự hoàn tất đơn, job đó phải gọi cùng hàm này, không tự insert.
  */
@@ -116,7 +116,7 @@ public class RewardPointService {
     @Transactional(readOnly = true)
     public KetQuaDiem tinhDiem(long userId, BigDecimal tienHang, int diemMuonDung) {
         var rule = cauHinh.doc(people.shopId());
-        int soDu = soDiem.soDu(userId);
+        int soDu = Math.max(0, soDiem.soDu(userId));
         int tranDiem = tranDiemToiDa(rule, tienHang);
         if (diemMuonDung < 0) throw ApiException.invalid("diem_su_dung", "Số điểm không hợp lệ.");
         if (diemMuonDung > soDu) throw ApiException.invalid("diem_su_dung", "Bạn chỉ còn " + soDu + " điểm.");
@@ -173,6 +173,7 @@ public class RewardPointService {
         if (order == null) return 0;
         long userId = ((Number) order.get("user_id")).longValue();
         soDiem.khoaNguoiDungChoGhi(userId);
+        if (orders.hasCompletedRefund(orderId)) return 0;
         if (soDiem.daCoChoDon(orderId, "earn")) return 0;
         BigDecimal tienHang = orders.netPaidTotal(orderId);
         var rule = cauHinh.doc(people.shopId());
@@ -207,5 +208,21 @@ public class RewardPointService {
         if (order == null) return;
         long userId = ((Number) order.get("user_id")).longValue();
         soDiem.ghi(userId, orderId, "refund_on_cancel", daTru);
+    }
+
+    /**
+     * Thu hồi toàn bộ điểm earn của đơn sau khi hoàn hàng/hoàn tiền hoàn tất.
+     * Giao dịch adjust âm cho phép số dư âm nếu khách đã tiêu điểm; hạng vẫn tính theo earn lịch sử.
+     */
+    public int thuHoiDiemKhiHoanTat(long orderId) {
+        var order = orders.find(orderId).orElse(null);
+        if (order == null) return 0;
+        long userId = ((Number) order.get("user_id")).longValue();
+        soDiem.khoaNguoiDungChoGhi(userId);
+        if (soDiem.daCoChoDon(orderId, "adjust")) return 0;
+        int daTich = soDiem.diemEarnCuaDon(orderId);
+        if (daTich <= 0) return 0;
+        soDiem.ghi(userId, orderId, "adjust", -daTich);
+        return daTich;
     }
 }

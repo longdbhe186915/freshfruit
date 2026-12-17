@@ -96,6 +96,12 @@ public class PurchaseReceiptRepository {
                 .query(Long.class).single() > 0;
     }
 
+    /** Hợp đồng của nhà cung cấp có ngày hết hạn đã qua so với ngày cho trước. Không ghi ngày hết hạn thì không bao giờ hết. */
+    public boolean contractExpired(long supplierId, LocalDate today) {
+        return jdbc.sql("SELECT COUNT(*) FROM suppliers WHERE id = ? AND contract_valid_to < ?").params(supplierId, today)
+                .query(Long.class).single() > 0;
+    }
+
     public boolean productExists(long productId) {
         return jdbc.sql("SELECT COUNT(*) FROM products WHERE id = ?").param(productId).query(Long.class).single() > 0;
     }

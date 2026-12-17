@@ -110,6 +110,14 @@ public class RewardPointRepository {
                 .param(orderId).query(Integer.class).single();
     }
 
+    /** Tổng điểm earn dương của một đơn, dùng để thu hồi khi hoàn hàng/hoàn tiền hoàn tất. */
+    public int diemEarnCuaDon(long orderId) {
+        return jdbc.sql("""
+                        SELECT COALESCE(SUM(points), 0) FROM loyalty_transactions
+                        WHERE order_id = ? AND txn_type_code = 'earn' AND points > 0""")
+                .param(orderId).query(Integer.class).single();
+    }
+
     /** Ghi một dòng sổ điểm. `points` có dấu: cộng dương, trừ âm. */
     public void ghi(long userId, Long orderId, String loai, int points) {
         jdbc.sql("INSERT INTO loyalty_transactions (user_id, order_id, txn_type_code, points) VALUES (?, ?, ?, ?)")

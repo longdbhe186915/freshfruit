@@ -169,6 +169,12 @@ public class OrderRepository {
                 .param(orderId).query(BigDecimal.class).single();
     }
 
+    /** Đơn đã có khoản hoàn tiền hoàn tất; không cộng earn nếu đơn được xác nhận sau khi đã hoàn. */
+    public boolean hasCompletedRefund(long orderId) {
+        return jdbc.sql("SELECT EXISTS(SELECT 1 FROM order_refunds WHERE order_id = ? AND status_code = 'completed')")
+                .param(orderId).query(Boolean.class).single();
+    }
+
     /**
      * Khối lượng giỏ của khách, mỗi biến thể một dòng: `so_luong_gio`, `so_luong_moi_phan` (1 với dòng SKU,
      * số biến thể trong một combo với dòng combo), `quy_cach`, `he_so_kg` (g quy về kg).

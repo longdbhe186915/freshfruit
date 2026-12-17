@@ -4,11 +4,14 @@ import com.group6.freshfruit.config.ApiException;
 import com.group6.freshfruit.dto.UpdateSupplierRequest;
 import com.group6.freshfruit.dto.AddSupplierRequest;
 import com.group6.freshfruit.dto.SupplierDto;
+import com.group6.freshfruit.dto.SupplierProductsRequest;
 import com.group6.freshfruit.entity.Supplier;
 import com.group6.freshfruit.repository.ProductRepository;
 import com.group6.freshfruit.repository.PurchaseReceiptRepository;
+import com.group6.freshfruit.repository.SupplierProductRepository;
 import com.group6.freshfruit.repository.SupplierRepository;
 import com.group6.freshfruit.util.DriveLink;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -25,11 +28,14 @@ public class SupplierService {
     private final SupplierRepository suppliers;
     private final ProductRepository products;
     private final PurchaseReceiptRepository receipts;
+    private final SupplierProductRepository supplierProducts;
 
-    SupplierService(SupplierRepository suppliers, ProductRepository products, PurchaseReceiptRepository receipts) {
+    SupplierService(SupplierRepository suppliers, ProductRepository products, PurchaseReceiptRepository receipts,
+                    SupplierProductRepository supplierProducts) {
         this.suppliers = suppliers;
         this.products = products;
         this.receipts = receipts;
+        this.supplierProducts = supplierProducts;
     }
 
     @Transactional(readOnly = true)
@@ -49,6 +55,35 @@ public class SupplierService {
                     s.getContractSignedOn() == null ? null : s.getContractSignedOn().toString(),
                     s.getContractValidTo() == null ? null : s.getContractValidTo().toString());
         }).toList();
+    }
+
+    /** Mọi sản phẩm kèm danh sách id nhà cung cấp đã gắn (ncc_ids): một sản phẩm có thể có nhiều nhà cung cấp. */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> productAssignments() {
+        return supplierProducts.listAll();
+    }
+
+    /**
+     * Thay toàn bộ tập sản phẩm của nhà cung cấp. Gắn thêm không ảnh hưởng nhà cung cấp khác. Bỏ gắn được cả sản phẩm đã nhập:
+     * lịch sử vẫn nằm ở phiếu mua (purchase_receipts.supplier_id), chỉ là phiếu mới không lập được cho cặp đã bỏ.
+     */
+    public void setProducts(Long id, SupplierProductsRequest form) {
+        var supplier = suppliers.findById(id).orElseThrow(() -> ApiException.notFound("Không có nhà cung cấp này."));
+        var wanted = new HashSet<>(form.san_pham_ids());
+        wanted.remove(null);
+        if (!wanted.isEmpty() && supplierProducts.existing(List.copyOf(wanted)).size() != wanted.size()) {
+            throw ApiException.notFound("Có sản phẩm không tồn tại.");
+        }
+        var current = new HashSet<>(supplierProducts.productIdsOf(id));
+        var toAdd = new java.util.ArrayList<>(wanted);
+        toAdd.removeAll(current);
+        var toRemove = new java.util.ArrayList<>(current);
+        toRemove.removeAll(wanted);
+        if (!toAdd.isEmpty() && !supplier.isActive()) {
+            throw ApiException.conflict(null, "Nhà cung cấp đã ngừng hợp tác, không gắn thêm sản phẩm được.");
+        }
+        if (!toRemove.isEmpty()) supplierProducts.remove(id, toRemove);
+        if (!toAdd.isEmpty()) supplierProducts.add(id, toAdd);
     }
 
     public Long create(AddSupplierRequest form) {
@@ -80,6 +115,10 @@ public class SupplierService {
             long unchecked = Boolean.FALSE.equals(form.hoat_dong()) ? receipts.uncheckedLines(id) : 0;
             if (unchecked > 0) {
                 throw ApiException.conflict(null, "Còn " + unchecked + " dòng phiếu mua chưa kiểm chất lượng, kiểm xong mới ngừng hợp tác được.");
+            }
+            if (Boolean.TRUE.equals(form.hoat_dong()) && supplier.getContractValidTo() != null
+                    && supplier.getContractValidTo().isBefore(com.group6.freshfruit.util.DocumentCode.homNay())) {
+                throw ApiException.conflict("het_han", "Hợp đồng đã hết hạn, gia hạn hợp đồng trước khi hợp tác lại.");
             }
             supplier.setActive(form.hoat_dong());
         }

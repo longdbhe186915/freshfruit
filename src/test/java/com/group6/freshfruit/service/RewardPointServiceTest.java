@@ -85,6 +85,15 @@ class RewardPointServiceTest {
     }
 
     @Test
+    void soDuAmKhongChoDungDiemNhungVanChoTinhTamKhongDungDiem() {
+        when(soDiem.soDu(1)).thenReturn(-15);
+
+        assertEquals(0, service.tinhDiem(1, new BigDecimal("200000"), 0).diemKhaDung());
+        var error = assertThrows(ApiException.class, () -> service.tinhDiem(1, new BigDecimal("200000"), 1));
+        assertEquals(HttpStatus.BAD_REQUEST, error.status());
+    }
+
+    @Test
     void tichDiemTinhTrenTienHangThucTra() {
         when(orders.find(7)).thenReturn(java.util.Optional.of(Map.of("id", 7L, "user_id", 3L)));
         when(orders.netPaidTotal(7)).thenReturn(new BigDecimal("255000"));
@@ -156,6 +165,19 @@ class RewardPointServiceTest {
     }
 
     @Test
+    void khongTichDiemNeuDaHoanTienXong() {
+        when(orders.find(7)).thenReturn(java.util.Optional.of(Map.of("id", 7L, "user_id", 3L)));
+        when(orders.hasCompletedRefund(7)).thenReturn(true);
+
+        assertEquals(0, service.tichDiemChoDon(7));
+
+        verify(soDiem).khoaNguoiDungChoGhi(3);
+        verify(soDiem, never()).daCoChoDon(7, "earn");
+        verify(orders, never()).netPaidTotal(7);
+        verify(soDiem, never()).ghi(anyLong(), anyLong(), org.mockito.ArgumentMatchers.anyString(), anyInt());
+    }
+
+    @Test
     void hoanDiemDungBangSoDaTru() {
         when(orders.find(7)).thenReturn(java.util.Optional.of(Map.of("id", 7L, "user_id", 3L)));
         when(soDiem.daCoChoDon(7, "refund_on_cancel")).thenReturn(false);
@@ -176,6 +198,38 @@ class RewardPointServiceTest {
         when(soDiem.daCoChoDon(7, "refund_on_cancel")).thenReturn(false);
         when(soDiem.diemDaTruCuaDon(7)).thenReturn(0);
         service.hoanDiemKhiHuy(7);
+        verify(soDiem, never()).ghi(anyLong(), anyLong(), org.mockito.ArgumentMatchers.anyString(), anyInt());
+    }
+
+    @Test
+    void hoanHangThuHoiToanBoEarnBangGiaoDichDieuChinhAm() {
+        when(orders.find(7)).thenReturn(java.util.Optional.of(Map.of("id", 7L, "user_id", 3L)));
+        when(soDiem.daCoChoDon(7, "adjust")).thenReturn(false);
+        when(soDiem.diemEarnCuaDon(7)).thenReturn(25);
+
+        assertEquals(25, service.thuHoiDiemKhiHoanTat(7));
+
+        verify(soDiem).khoaNguoiDungChoGhi(3);
+        verify(soDiem).ghi(3, 7L, "adjust", -25);
+    }
+
+    @Test
+    void hoanHangLapLaiKhongThuHoiHaiLan() {
+        when(orders.find(7)).thenReturn(java.util.Optional.of(Map.of("id", 7L, "user_id", 3L)));
+        when(soDiem.daCoChoDon(7, "adjust")).thenReturn(true);
+
+        assertEquals(0, service.thuHoiDiemKhiHoanTat(7));
+        verify(soDiem, never()).diemEarnCuaDon(7);
+        verify(soDiem, never()).ghi(anyLong(), anyLong(), org.mockito.ArgumentMatchers.anyString(), anyInt());
+    }
+
+    @Test
+    void khongThuHoiNeuDonChuaDuocTichEarn() {
+        when(orders.find(7)).thenReturn(java.util.Optional.of(Map.of("id", 7L, "user_id", 3L)));
+        when(soDiem.daCoChoDon(7, "adjust")).thenReturn(false);
+        when(soDiem.diemEarnCuaDon(7)).thenReturn(0);
+
+        assertEquals(0, service.thuHoiDiemKhiHoanTat(7));
         verify(soDiem, never()).ghi(anyLong(), anyLong(), org.mockito.ArgumentMatchers.anyString(), anyInt());
     }
 

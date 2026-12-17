@@ -18,6 +18,7 @@ import com.group6.freshfruit.repository.WeightUnitRepository;
 import com.group6.freshfruit.util.PromotionPricing;
 import com.group6.freshfruit.util.TimeUtil;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -120,7 +121,10 @@ public class ProductVariantService {
         checkSpec(variant.getProduct().getId(), quantity, unitCode, id);
         variant.setQuantity(quantity);
         variant.setUnit(unit(unitCode));
-        if (price != null) prices.add(id, price, email);
+        if (price != null) {
+            checkPriceFloor(variant, price);
+            prices.add(id, price, email);
+        }
     }
 
     public void setPromotion(long id, PromotionRequest form, String email) {
@@ -209,10 +213,21 @@ public class ProductVariantService {
         ceilings.save(shopId, variantId, vnd);
     }
 
-    // shortcut: chưa chặn giá bán thấp hơn giá nhập (price_floor_enabled), thêm khi có lô và giá nhập.
+    // shortcut: chỉ so với giá vốn tối đa chủ shop đã đặt, chưa so với giá nhập từng lô; đặt giá vốn tối đa ở nút riêng không kiểm lại giá bán hiện có.
     public void setPrice(Long variantId, BigDecimal price, String email) {
-        find(variantId);
+        checkPriceFloor(find(variantId), price);
         prices.add(variantId, price, email);
+    }
+
+    /** Giá bán cả biến thể không thấp hơn giá vốn tối đa mỗi kg × kg của biến thể (làm tròn đồng). Chưa đặt giá vốn tối đa thì không chặn. */
+    private void checkPriceFloor(ProductVariant variant, BigDecimal price) {
+        var ceiling = ceilings.byVariant(people.shopId()).get(variant.getId());
+        if (ceiling == null) return;
+        var min = ceiling.multiply(variant.getQuantity()).multiply(variant.getUnit().getFactorToKg()).setScale(0, RoundingMode.HALF_UP);
+        if (price.compareTo(min) < 0) {
+            throw ApiException.conflict("gia", "Giá bán thấp hơn giá vốn tối đa (%s đ mỗi kg), giá thấp nhất cho biến thể này là %s đ."
+                    .formatted(ceiling.stripTrailingZeros().toPlainString(), min.toPlainString()));
+        }
     }
 
     @Transactional(readOnly = true)

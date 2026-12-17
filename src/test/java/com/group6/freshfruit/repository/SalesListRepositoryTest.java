@@ -60,6 +60,7 @@ class SalesListRepositoryTest {
 
         var userARows = vouchers.congKhai(userA);
         var pubForA = userARows.stream().filter(r -> ((Number) r.get("id")).longValue() == publicId).findFirst().orElseThrow();
+        assertEquals("active", pubForA.get("status_code"));
         assertEquals(1, ((Number) pubForA.get("da_luu")).intValue());
         assertFalse(userARows.stream().anyMatch(r -> ((Number) r.get("id")).longValue() == privateId));
 

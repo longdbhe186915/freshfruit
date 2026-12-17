@@ -225,8 +225,8 @@ Bộ chọn địa chỉ trong hồ sơ và thanh toán
 |--------------------------------------------------|--------------------------------------------------|
 | GET `/api/voucher` ★                             | Voucher đang phát phù hợp hạng hiện tại (đăng nhập) |
 | GET `/api/voucher/cong-khai`                     | Voucher áp dụng mọi hạng cho khách chưa đăng nhập |
-| POST `/api/voucher/{id}/luu`                     | Lưu voucher; server kiểm tra hạng hiện tại        |
-| GET `/api/ho-so/voucher` ★                       | Kho voucher phù hợp hạng hiện tại + bồi thường của khách |
+| POST `/api/voucher/{id}/luu`                     | Endpoint lưu thủ công còn tương thích; không cần lưu voucher công khai |
+| GET `/api/ho-so/voucher` ★                       | Voucher công khai phù hợp hạng + voucher riêng/bồi thường (có `status_code`); không cần lưu |
 | GET `/api/ho-so/diem` ★                          | Số dư điểm                                       |
 | GET `/api/ho-so/diem/lich-su`                    | Lịch sử cộng/trừ/hoàn điểm                       |
 | GET `/api/quan-tri/voucher`                      | Danh sách, lọc, tìm voucher                      |
@@ -403,8 +403,8 @@ Khác bảng phía trên: số lượng và tiền theo JSON snake_case tiếng 
 | GET `/api/quan-tri/quy-tac-diem` | chỉ Shop Owner | `{diemMoiVnd, vndMoiDiem, tranPhanTram, hangThanhVien[]}`; mỗi hạng `{ma,ten,diemToiThieu,heSo}`; bốn hạng cố định, ngưỡng và hệ số đọc từ cấu hình shop |
 | PUT `/api/quan-tri/quy-tac-diem` | chỉ Shop Owner | `{diem_moi_vnd, vnd_moi_diem, tran_phan_tram, hang_thanh_vien:[{ma,diem_toi_thieu,he_so}]}`; lưu cả quy tắc điểm và cấu hình hạng nguyên tử, hệ số từ x0,01 đến x10, ngưỡng tăng theo thứ tự và không vượt giới hạn số nguyên an toàn của JavaScript |
 | GET `/api/voucher/cong-khai` | guest | Chỉ voucher không giới hạn hạng |
-| GET `/api/voucher`, `/api/ho-so/voucher` | khách | Chỉ voucher phù hợp hạng hiện tại; voucher bồi thường đúng người nhận luôn được giữ; voucher riêng khác vẫn xét hạng |
-| POST `/api/voucher/{id}/luu` | khách | Lưu voucher công khai còn hiệu lực và phù hợp hạng; khác hạng trả lỗi |
+| GET `/api/voucher`, `/api/ho-so/voucher` | khách | Chỉ voucher phù hợp hạng hiện tại; `/api/ho-so/voucher` tự gồm voucher công khai chưa lưu; voucher bồi thường đúng người nhận luôn được giữ; voucher riêng khác vẫn xét hạng |
+| POST `/api/voucher/{id}/luu` | khách | Endpoint lưu thủ công còn tương thích; voucher công khai không cần lưu để hiện trong kho/checkout |
 | POST `/api/dat-hang/tinh-tam`, `/api/don-hang` | khách | Server kiểm tra lại hạng voucher trước khi tính tiền/đặt đơn |
 | POST `/api/quan-tri/voucher` | Shop Owner | Body có thể thêm `hang_duoc_dung: ["silver","gold"]`; thiếu, `[]` hoặc đủ bốn mã = mọi hạng; response có `hang_duoc_dung` và `voucher_boi_thuong` |
 | PATCH `/api/quan-tri/voucher/{id}` | Shop Owner | `hang_duoc_dung` thiếu = giữ cấu hình; `[]` hoặc đủ bốn mã = mọi hạng; voucher bồi thường không thể giới hạn theo hạng |

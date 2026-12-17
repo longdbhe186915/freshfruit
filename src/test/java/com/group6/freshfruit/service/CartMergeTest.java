@@ -1,7 +1,7 @@
 package com.group6.freshfruit.service;
 
 import static com.group6.freshfruit.service.CartMerge.QuyetDinh.CHUYEN_HET;
-import static com.group6.freshfruit.service.CartMerge.QuyetDinh.GOP_VA_THANH_TOAN;
+import static com.group6.freshfruit.service.CartMerge.QuyetDinh.GOP_LUON;
 import static com.group6.freshfruit.service.CartMerge.QuyetDinh.HOI;
 import static com.group6.freshfruit.service.CartMerge.QuyetDinh.KHONG_LAM_GI;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -51,7 +51,7 @@ class CartMergeTest {
         assertEquals(KHONG_LAM_GI, CartMerge.quyetDinh(false, false, false));
         assertEquals(CHUYEN_HET, CartMerge.quyetDinh(true, false, false));
         assertEquals(CHUYEN_HET, CartMerge.quyetDinh(true, false, true));
-        assertEquals(GOP_VA_THANH_TOAN, CartMerge.quyetDinh(true, true, true));
+        assertEquals(GOP_LUON, CartMerge.quyetDinh(true, true, true));
         assertEquals(HOI, CartMerge.quyetDinh(true, true, false));
     }
 }

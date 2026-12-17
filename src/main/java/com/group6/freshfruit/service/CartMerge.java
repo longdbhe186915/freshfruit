@@ -24,8 +24,8 @@ public final class CartMerge {
         KHONG_LAM_GI,
         /** Giỏ tài khoản rỗng: chuyển hết giỏ tạm sang, không hỏi. */
         CHUYEN_HET,
-        /** Hai giỏ có hàng, khách đi từ nút thanh toán: gộp rồi mở /thanh-toan. */
-        GOP_VA_THANH_TOAN,
+        /** Hai giỏ có hàng, khách đi từ nút thanh toán: gộp luôn không hỏi, rồi mở giỏ hàng để khách xem lại. */
+        GOP_LUON,
         /** Hai giỏ có hàng, khách đăng nhập bình thường: hỏi "Gộp" hay "Bỏ giỏ tạm", giữ giỏ tạm tới khi chọn. */
         HOI
     }
@@ -35,7 +35,7 @@ public final class CartMerge {
     public static QuyetDinh quyetDinh(boolean tamCoHang, boolean taiKhoanCoHang, boolean tuThanhToan) {
         if (!tamCoHang) return QuyetDinh.KHONG_LAM_GI;
         if (!taiKhoanCoHang) return QuyetDinh.CHUYEN_HET;
-        return tuThanhToan ? QuyetDinh.GOP_VA_THANH_TOAN : QuyetDinh.HOI;
+        return tuThanhToan ? QuyetDinh.GOP_LUON : QuyetDinh.HOI;
     }
 
     /**

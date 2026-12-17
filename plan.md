@@ -15,6 +15,8 @@
 ## Bổ sung lots.sales_paused theo xác nhận người dùng (16/12/2026)
 - [x] Người dùng xác nhận "bổ sung đi"; kiểm tra cột chưa có rồi chạy tools/db/UpdateLotSalesPaused.java --apply. Railway hiện có lots.sales_paused TINYINT(1) NOT NULL DEFAULT 0. Đối chiếu trước/sau: users=23, products=35, lots=0, orders=0, không đổi số dòng và không tạo/xóa dữ liệu nghiệp vụ.
 - [x] Kiểm tra trực tiếp build hiện tại trên loopback cổng 8081, tắt demo/lịch chạy: /api/trang-chu HTTP 200 trả danh_muc/san_pham/khuyen_mai, /api/san-pham HTTP 200 trả []; không còn lỗi thiếu cột/409. Cấu hình local vẫn demo-accounts=false, không đọc/in bí mật. Đã cập nhật tình trạng migration trong hướng dẫn import. Chưa thao tác bật bán/nhập kho hay đặt đơn thật; không chạy lại toàn bộ test DB.
+## Sửa voucher công khai không hiện trong checkout (17/12/2026)
+- [x] Bổ sung `status_code` vào response voucher công khai để checkout nhận diện voucher active; `SalesListRepositoryTest` 2/2 qua và API live trả `CVX12332` active, đủ điều kiện checkout với giỏ 28.000đ.
 
 ## Gộp develop mới sau a93e262 (16/12/2026)
 - [x] Fetch các nhánh; develop có 12 commit mới tới aac487f (PR #43), main không có commit mới. Tạo nhánh dự phòng backup/ngoc-before-develop-20261216-a93e262 và bắt đầu merge vào future/ngoc.
@@ -769,4 +771,14 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [x] 24 delivery JS regressions passed; SVG parses with unique symbol IDs. Actual authenticated Edge headless checks at1600x1050 and390x844: HTTP200, 36 rendered SVGs, no page JS errors or document horizontal overflow; live tab/search/refresh and mobile menu open/close pass. Desktop/mobile screenshots in private .codex directory. No backend/DB modifications and no commit/push in this task.
 
 ## Merge latest develop preserving frontend (17/12/2026)
-- [ ] User requires current frontend unchanged. Snapshot templates/static and JS tests before merge; save local work in a commit and backup branch, merge origin/develop db21813, restore existing frontend/tests, resolve backend/docs conflicts, verify byte hashes and run backend/non-DB + current frontend tests. Do not push.
+- [x] Merged origin/develop db21813 into future/ngoc, preserving all current templates/static and JS tests. Private ZIP/SHA256 manifest covers231 files; all byte hashes unchanged. Local UI checkpoint d5692de and backup/ngoc-ui-before-develop-20261217 preserve pre-merge state. Resolved OrderService conflict by retaining review state and new COD limit together; reconciled plan.md and added missing ReviewService mock to incoming MyOrdersTest. Incoming frontend-only changes/tests intentionally kept out per user instruction.
+- [x] Offline Maven verify excluding db:422 tests passed; current JS:122 passed. Authenticated Edge desktop/mobile delivery render, search/tab/refresh and mobile menu pass; no page errors/overflow. No DB schema/data actions or push; full DB test suite not run.
+## Chỉnh ưu đãi ở trang thanh toán (17/12/2026)
+- [x] Bỏ dấu tích dùng điểm; cho nhập số điểm trực tiếp, giới hạn theo số dư và trần server trả về.
+- [x] Chỉ giữ voucher khả dụng trong dropdown và dùng một lựa chọn "Không dùng voucher" khi không có voucher khả dụng.
+- [x] Cập nhật test JS checkout và chạy kiểm tra nhỏ cho file liên quan.
+
+## Voucher công khai tự hiện trong kho khách (17/12/2026)
+- [x] Gộp voucher công khai phù hợp hạng vào `/api/ho-so/voucher`; giữ voucher riêng/bồi thường và bỏ trùng.
+- [x] Bỏ bước Lưu voucher khỏi trang kho voucher, hiển thị voucher công khai trực tiếp.
+- [x] Cập nhật spec/API và test service cho luồng không cần lưu.

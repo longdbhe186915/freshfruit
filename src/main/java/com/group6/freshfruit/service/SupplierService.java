@@ -57,49 +57,33 @@ public class SupplierService {
         }).toList();
     }
 
-    /** Mọi sản phẩm kèm nhà cung cấp hiện tại và cờ da_nhap (đã có dòng phiếu mua nên không đổi nhà cung cấp được nữa). */
+    /** Mọi sản phẩm kèm danh sách id nhà cung cấp đã gắn (ncc_ids): một sản phẩm có thể có nhiều nhà cung cấp. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> productAssignments() {
         return supplierProducts.listAll();
     }
 
     /**
-     * Thay toàn bộ tập sản phẩm của nhà cung cấp. Sản phẩm đã từng nhập (có dòng phiếu mua) thì cố định: không bỏ, không chuyển đi.
-     * Sản phẩm đang thuộc nhà cung cấp khác chỉ chuyển sang được khi chưa từng nhập.
+     * Thay toàn bộ tập sản phẩm của nhà cung cấp. Gắn thêm không ảnh hưởng nhà cung cấp khác. Bỏ gắn được cả sản phẩm đã nhập:
+     * lịch sử vẫn nằm ở phiếu mua (purchase_receipts.supplier_id), chỉ là phiếu mới không lập được cho cặp đã bỏ.
      */
     public void setProducts(Long id, SupplierProductsRequest form) {
         var supplier = suppliers.findById(id).orElseThrow(() -> ApiException.notFound("Không có nhà cung cấp này."));
         var wanted = new HashSet<>(form.san_pham_ids());
-        var current = new HashSet<Long>();
-        for (var row : supplierProducts.listAll()) {
-            // ncc_id là BIGINT UNSIGNED nên driver trả BigInteger; so theo số, không so equals với Long.
-            if (row.get("ncc_id") instanceof Number owner && owner.longValue() == id) current.add(((Number) row.get("id")).longValue());
+        wanted.remove(null);
+        if (!wanted.isEmpty() && supplierProducts.existing(List.copyOf(wanted)).size() != wanted.size()) {
+            throw ApiException.notFound("Có sản phẩm không tồn tại.");
         }
-        var touched = new HashSet<>(wanted);
-        touched.addAll(current);
-        if (touched.isEmpty()) return;
-        var rows = supplierProducts.lockProducts(List.copyOf(touched));
-        var found = new HashSet<Long>();
-        var toAdd = new java.util.ArrayList<Long>();
-        var toRemove = new java.util.ArrayList<Long>();
-        for (var row : rows) {
-            long pid = ((Number) row.get("id")).longValue();
-            found.add(pid);
-            var owner = row.get("ncc_id") == null ? null : ((Number) row.get("ncc_id")).longValue();
-            boolean mine = id.equals(owner);
-            if (wanted.contains(pid) == mine) continue;
-            if (((Number) row.get("da_nhap")).intValue() != 0 && (mine || owner != null)) {
-                throw ApiException.conflict("san_pham_ids", "Sản phẩm \"" + row.get("ten")
-                        + "\" đã nhập hàng từ nhà cung cấp hiện tại nên không đổi được nữa.");
-            }
-            (mine ? toRemove : toAdd).add(pid);
-        }
-        if (!found.containsAll(wanted)) throw ApiException.notFound("Có sản phẩm không tồn tại.");
+        var current = new HashSet<>(supplierProducts.productIdsOf(id));
+        var toAdd = new java.util.ArrayList<>(wanted);
+        toAdd.removeAll(current);
+        var toRemove = new java.util.ArrayList<>(current);
+        toRemove.removeAll(wanted);
         if (!toAdd.isEmpty() && !supplier.isActive()) {
             throw ApiException.conflict(null, "Nhà cung cấp đã ngừng hợp tác, không gắn thêm sản phẩm được.");
         }
-        if (!toRemove.isEmpty()) supplierProducts.unassign(toRemove);
-        if (!toAdd.isEmpty()) supplierProducts.assign(id, toAdd);
+        if (!toRemove.isEmpty()) supplierProducts.remove(id, toRemove);
+        if (!toAdd.isEmpty()) supplierProducts.add(id, toAdd);
     }
 
     public Long create(AddSupplierRequest form) {
@@ -131,6 +115,10 @@ public class SupplierService {
             long unchecked = Boolean.FALSE.equals(form.hoat_dong()) ? receipts.uncheckedLines(id) : 0;
             if (unchecked > 0) {
                 throw ApiException.conflict(null, "Còn " + unchecked + " dòng phiếu mua chưa kiểm chất lượng, kiểm xong mới ngừng hợp tác được.");
+            }
+            if (Boolean.TRUE.equals(form.hoat_dong()) && supplier.getContractValidTo() != null
+                    && supplier.getContractValidTo().isBefore(com.group6.freshfruit.util.DocumentCode.homNay())) {
+                throw ApiException.conflict("het_han", "Hợp đồng đã hết hạn, gia hạn hợp đồng trước khi hợp tác lại.");
             }
             supplier.setActive(form.hoat_dong());
         }

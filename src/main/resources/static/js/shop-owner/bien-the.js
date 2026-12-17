@@ -1,7 +1,7 @@
 'use strict';
 /*
  * Màn biến thể và giá: GET /api/quan-tri/bien-the (mọi biến thể, xếp mới nhất lên đầu) -> bảng có tìm theo tên/SKU và lọc trạng thái.
- * Thêm / sửa: POST hoặc PUT /bien-the (kèm giá cả biến thể = giá mỗi kg nhập ở form × kg của biến thể); biến thể đã phát sinh chỉ đổi giá: POST /gia; ngừng bán: PATCH /bien-the/{id}/trang-thai -> tải lại bảng.
+ * Thêm / sửa: POST hoặc PUT /bien-the (kèm giá cả biến thể = giá mỗi kg nhập ở form × kg của biến thể); giá vốn tối đa/kg: PUT /bien-the/{id}/gia-von-toi-da (bỏ trống = xóa); biến thể đã phát sinh chỉ đổi giá: POST /gia; ngừng bán: PATCH /bien-the/{id}/trang-thai -> tải lại bảng.
  * Lịch sử giá của một biến thể: GET /gia?san_pham_id= lọc theo SKU, hiện trong hộp thoại.
  */
 (() => {
@@ -22,6 +22,7 @@
              ${v ? '' : BO.select('san_pham_id', 'Sản phẩm', products.map((p) => [p.id, p.ten]), '', { attrs: 'required', cls: 'full' })}
              ${priceOnly ? '' : BO.input('so_luong', 'Tên biến thể', { type: 'number', value: v?.so_luong, attrs: 'required min="0.001" step="any"' })}
              ${priceOnly ? '' : BO.select('don_vi', 'Đơn vị cân', units.map((u) => [u.ma, u.ma]), v?.don_vi ?? 'kg', { attrs: 'required' })}
+             ${BO.input('gia_von_toi_da', 'Giá vốn tối đa/kg (đ)', { type: 'number', value: v?.gia_von_toi_da ?? '', attrs: 'min="1" step="any"', hint: 'Bỏ trống là không giới hạn.' })}
              ${priceInput(v)}</div>`,
             async (values) => {
                 const kg = kgOf(values.so_luong ?? v.so_luong, values.don_vi ?? v.don_vi);
@@ -29,11 +30,19 @@
                 const productId = v ? v.san_pham_id : Number(values.san_pham_id);
                 if (!priceOnly && variants.all().some((x) => x.id !== v?.id && x.san_pham_id === productId && x.so_luong === Number(values.so_luong) && x.don_vi === values.don_vi))
                     throw Object.assign(new Error('Sản phẩm đã có biến thể trùng số lượng và đơn vị.'), { status: 409, data: { field: 'so_luong' } });
+                const ceiling = String(values.gia_von_toi_da ?? '').trim() === '' ? null : Number(values.gia_von_toi_da);
+                if (ceiling != null && Number(values.gia) < ceiling)
+                    throw Object.assign(new Error('Giá bán/kg thấp hơn giá vốn tối đa/kg.'), { status: 409, data: { field: 'gia' } });
+                const ceilingChanged = ceiling !== (v?.gia_von_toi_da == null ? null : Number(v.gia_von_toi_da));
+                const saveCeiling = (id) => BO.send(`/api/quan-tri/bien-the/${id}/gia-von-toi-da`, { gia_von_toi_da: ceiling }, 'PUT');
+                // Sửa: đặt giá vốn tối đa trước để máy chủ kiểm giá bán theo giá trần mới. Thêm: có id rồi mới đặt được.
+                if (v && ceilingChanged) await saveCeiling(v.id);
                 if (priceOnly) {
                     await BO.send('/api/quan-tri/gia', { sku_id: v.id, gia });
                 } else {
                     const body = { so_luong: Number(values.so_luong), don_vi: values.don_vi, gia };
-                    await BO.send(v ? `/api/quan-tri/bien-the/${v.id}` : '/api/quan-tri/bien-the', v ? body : { ...body, san_pham_id: productId }, v ? 'PUT' : 'POST');
+                    const saved = await BO.send(v ? `/api/quan-tri/bien-the/${v.id}` : '/api/quan-tri/bien-the', v ? body : { ...body, san_pham_id: productId }, v ? 'PUT' : 'POST');
+                    if (!v && ceiling != null) await saveCeiling(saved.id);
                 }
                 toast('Đã lưu biến thể.');
                 variants.reload();

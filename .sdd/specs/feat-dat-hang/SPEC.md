@@ -29,7 +29,7 @@ Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đ
 - Cửa hàng nhận đơn mọi lúc: không còn giờ mở, đóng cửa, không còn mã `STORE_CLOSED`, không còn trang "Giờ mở cửa" của chủ shop. `app_settings.store_open_time`, `store_close_time` không còn đọc.
 
 ### 2.4 Tính tạm và đặt đơn
-- WHEN khách tính tạm THE SYSTEM SHALL trả tạm tính, phí ship (mục 2.8) kèm `loai_don`, `phi_co_ban`, `phu_phi_lo`, `con_thieu_de_mien_phi`, `giai_thich`, giảm voucher, giảm điểm và tổng, không ghi gì. Trang thanh toán gọi lại mỗi khi khách đổi địa chỉ, voucher, điểm hoặc giỏ.
+- WHEN khách tính tạm THE SYSTEM SHALL trả tạm tính, phí ship (mục 2.8) kèm `loai_don`, `phi_co_ban`, `phu_phi_lo`, `giai_thich`, giảm voucher, giảm điểm và tổng, không ghi gì. Trang thanh toán gọi lại mỗi khi khách đổi địa chỉ, voucher, điểm hoặc giỏ.
 - WHEN khách đặt đơn với giỏ khác rỗng, địa chỉ của mình THE SYSTEM SHALL trong một transaction: tạo đơn, ghi dòng đơn, trừ điểm, ghi phiếu `reserve` theo lô hạn gần nhất, xóa giỏ.
 - THE SYSTEM SHALL ghi đơn COD ở `pending_confirm`; đơn online ở `pending_payment` với `payment_due_at` = giờ đặt + `freshfruit.thanh-toan.han-phut` (mặc định 5 phút; không còn đọc `app_settings.order_hold_minutes`).
 - THE SYSTEM SHALL tính lại phí ship theo giỏ lúc đặt và ghi vào `orders.ship_fee_snapshot`.
@@ -67,11 +67,11 @@ Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đ
 - THE SYSTEM SHALL chỉ cho khách xem và thao tác đơn của chính mình (HTTP 404 với đơn của người khác).
 
 ### 2.8 Phí giao hàng
-- THE SYSTEM SHALL coi đơn là **đơn lô** (`loai_don` = `lo`) khi tổng khối lượng hàng trong đơn ≥ `freshfruit.ship.nguong-lo-kg` (10 kg, trong `application.yml`); còn lại là **đơn lẻ** (`le`). Khối lượng một dòng = số lượng × `product_variants.quantity` × `weight_units.factor_to_kg` (g quy về kg); dòng combo tính theo các biến thể thành phần × số lượng combo.
-- THE SYSTEM SHALL tính `phi_co_ban` = 0 nếu tạm tính ≥ ngưỡng miễn phí, ngược lại = `ship_fee` của vùng (đọc `v_zone_effective`). Ngưỡng miễn phí = `free_ship_threshold` của vùng; vùng không có thì dùng `app_settings.free_ship_threshold`.
-- THE SYSTEM SHALL tính `phu_phi_lo` = `freshfruit.ship.phu-phi-lo` (20.000 đ, trong `application.yml`) nếu là đơn lô, ngược lại 0. Phụ phí lô không được miễn.
-- THE SYSTEM SHALL lấy phí ship = `phi_co_ban` + `phu_phi_lo`; `con_thieu_de_mien_phi` = ngưỡng − tạm tính khi `phi_co_ban` > 0, ngược lại 0.
-- THE SYSTEM SHALL trả `giai_thich` một câu, ví dụ "Đơn lẻ: phí 20.000 đ, miễn phí từ 300.000 đ (còn thiếu 45.000 đ)" hoặc "Đơn trên 10 kg: phí vùng 20.000 đ + phụ phí hàng lô 20.000 đ".
+- THE SYSTEM SHALL coi đơn là **đơn lô** (`loai_don` = `lo`) khi tổng khối lượng hàng trong đơn ≥ `freshfruit.ship.nguong-lo-kg` (30 kg, trong `application.yml`); còn lại là **đơn lẻ** (`le`). Khối lượng một dòng = số lượng × `product_variants.quantity` × `weight_units.factor_to_kg` (g quy về kg); dòng combo tính theo các biến thể thành phần × số lượng combo.
+- THE SYSTEM SHALL tính `phi_co_ban` = 15.000 đ cố định cho mọi đơn, mọi vùng (`ShippingFee.PHI_CO_DINH`; 17/12, Long). Không có miễn phí giao hàng: `ship_fee`, `free_ship_threshold` của vùng và `app_settings.free_ship_threshold` không còn đọc, để khuyến mãi không làm đơn đắt hơn vì tụt dưới ngưỡng.
+- THE SYSTEM SHALL tính `phu_phi_lo` = `freshfruit.ship.phu-phi-lo` (20.000 đ, trong `application.yml`) nếu là đơn lô, ngược lại 0.
+- THE SYSTEM SHALL lấy phí ship = `phi_co_ban` + `phu_phi_lo`.
+- THE SYSTEM SHALL trả `giai_thich` một câu, ví dụ "Đơn lẻ: phí giao hàng 15.000 đ." hoặc "Đơn từ 30 kg: phí giao hàng 15.000 đ + phụ phí hàng lô 20.000 đ".
 - Phụ phí và ngưỡng kg để trong `application.yml` vì `app_settings` chưa có key; không INSERT vào DB.
 
 ### 2.9 Thông báo đơn hàng
@@ -89,7 +89,7 @@ Ghi ở `docs/api/CRMS-API.md`, mục "Giỏ hàng, đặt hàng, thanh toán". 
 - `order_status_history` do trigger tự ghi. Không đổi schema.
 - DB `crms_swp` không có trigger chặn cạnh chuyển trạng thái. Mỗi hàm đổi trạng thái tự cố định trạng thái đi và đến: `UPDATE orders SET status_code = ?, status_reason = ?, status_changed_by = ? WHERE id = ? AND status_code = ?`; 0 dòng thì trả 409.
 - `orders` và `order_items` không sửa được sau khi ghi (trigger): mọi số tiền phải đúng ngay lúc INSERT.
-- Cấu hình trong `application.yml` (chưa có key `app_settings`): `freshfruit.ship.nguong-lo-kg` = 10, `freshfruit.ship.phu-phi-lo` = 20000.
+- Cấu hình trong `application.yml` (chưa có key `app_settings`): `freshfruit.ship.nguong-lo-kg` = 30, `freshfruit.ship.phu-phi-lo` = 20000.
 
 ## 5. Gọi sang người khác
 
@@ -104,7 +104,7 @@ Ghi ở `docs/api/CRMS-API.md`, mục "Giỏ hàng, đặt hàng, thanh toán". 
 - Hai khách cùng đặt món cuối: đơn sau chờ khóa lô rồi bị từ chối (409 hết tồn).
 - Đơn cũ đặt trước khi bỏ khung giờ vẫn có `slot_id`, `delivery_date` theo ngày khách chọn: giữ nguyên, các màn giao hàng của nhóm vẫn đọc được.
 - Khách vừa trả tiền đúng lúc trang hủy đơn quá hạn: UPDATE có điều kiện nên chỉ một bên thắng, như job.
-- Giỏ đổi giữa lúc tính tạm và đặt (vd thêm hàng làm đơn vượt 10 kg): phí lúc đặt tính theo giỏ lúc đặt. Nút Đặt hàng gọi tính tạm trước để số khách thấy khớp số được ghi.
+- Giỏ đổi giữa lúc tính tạm và đặt (vd thêm hàng làm đơn vượt 30 kg): phí lúc đặt tính theo giỏ lúc đặt. Nút Đặt hàng gọi tính tạm trước để số khách thấy khớp số được ghi.
 - Giá đổi giữa lúc xem giỏ và đặt: đơn chốt giá hiện hành lúc đặt.
 - Hai người cùng duyệt một đơn: người sau nhận 409.
 - Khách trả tiền đúng lúc job hủy đơn: bên nào khóa đơn trước thắng; bên sau thấy trạng thái đã đổi (thanh toán sau thì ghi `paid_after_cancel`).

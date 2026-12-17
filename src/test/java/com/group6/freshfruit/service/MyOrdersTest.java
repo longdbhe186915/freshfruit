@@ -77,7 +77,7 @@ class MyOrdersTest {
         when(points.tinhDiem(7L, price, 0)).thenReturn(new RewardPointService.KetQuaDiem(0, 0, BigDecimal.ZERO, 0, 0));
         when(orders.lotsFor(9L, date)).thenReturn(List.of(new OrderRepository.LoCon(3L, 1, BigDecimal.ZERO, true)));
 
-        assertEquals(price, checkout.tinhTam(new OrderPreviewRequest(1L, null, 0), EMAIL).tongTien());
+        assertEquals(price.add(ShippingFee.PHI_CO_DINH), checkout.tinhTam(new OrderPreviewRequest(1L, null, 0), EMAIL).tongTien());
         var stale = new PlaceOrderRequest(1L, "cod", "late-order", null, 0, BigDecimal.valueOf(40000));
         assertEquals("PRICE_CHANGED", assertThrows(ApiException.class, () -> checkout.place(stale, EMAIL)).code());
         long id = checkout.place(new PlaceOrderRequest(1L, "cod", "late-order", null, 0, price), EMAIL);
@@ -127,7 +127,7 @@ class MyOrdersTest {
         var preview = checkout.tinhTam(new OrderPreviewRequest(1L, 21L, 0), EMAIL);
         assertEquals(sale, preview.tamTinh());
         assertEquals(BigDecimal.valueOf(4000), preview.giamVoucher());
-        assertEquals(net, preview.tongTien());
+        assertEquals(net.add(ShippingFee.PHI_CO_DINH), preview.tongTien());
         long id = checkout.place(new PlaceOrderRequest(1L, "cod", "promo-order", 21L, 0, sale), EMAIL);
         verify(vouchers).lockForUse(21L);
         verify(orders).insertItem(id, 9L, 1, sale, net);

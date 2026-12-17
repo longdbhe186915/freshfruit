@@ -72,7 +72,7 @@ public class OrderService {
     OrderService(OrderRepository orders, CartRepository cart, AddressRepository addresses, UserRepository people,
             VoucherService vouchers, RewardPointService points, ComboRepository combos, Clock clock,
             NotificationService notifications, KhieuNaiService complaints, ReviewService reviews,
-            @Value("${freshfruit.ship.nguong-lo-kg:10}") BigDecimal nguongLoKg,
+            @Value("${freshfruit.ship.nguong-lo-kg:30}") BigDecimal nguongLoKg,
             @Value("${freshfruit.ship.phu-phi-lo:20000}") BigDecimal phuPhiLo,
             @Value("${freshfruit.thanh-toan.han-phut:5}") int hanThanhToanPhut) {
         this.orders = orders;
@@ -96,7 +96,7 @@ public class OrderService {
             BigDecimal giamVoucher, int diemSuDung, BigDecimal giamDiem, BigDecimal tongTien,
             int diemKhaDung, int diemToiDa, int tranPhanTram,
             @JsonProperty("loai_don") String loaiDon, @JsonProperty("phi_co_ban") BigDecimal phiCoBan,
-            @JsonProperty("phu_phi_lo") BigDecimal phuPhiLo, @JsonProperty("con_thieu_de_mien_phi") BigDecimal conThieuDeMienPhi,
+            @JsonProperty("phu_phi_lo") BigDecimal phuPhiLo,
             @JsonProperty("giai_thich") String giaiThich) {
 
         /** Trần COD gửi kèm để trang thanh toán tự tắt lựa chọn COD khi tổng vượt; server vẫn kiểm lại lúc đặt. */
@@ -121,9 +121,9 @@ public class OrderService {
         long userId = user(email);
         var items = cart.items(userId);
         if (items.isEmpty()) throw ApiException.conflict(null, "Giỏ hàng đang trống.");
-        var zone = zoneOf(address(form.dia_chi_id(), userId));
+        zoneOf(address(form.dia_chi_id(), userId)); // vùng đã đóng thì báo ở ô địa chỉ
         BigDecimal subtotal = subtotal(items);
-        return tinhTien(userId, items, subtotal, phiShip(zone, subtotal, userId), form.voucher_id(),
+        return tinhTien(userId, items, subtotal, phiShip(userId), form.voucher_id(),
                 form.diem_su_dung() == null ? 0 : form.diem_su_dung());
     }
 
@@ -141,13 +141,13 @@ public class OrderService {
         if (items.isEmpty()) throw ApiException.conflict(null, "Giỏ hàng đang trống.");
         var address = address(form.dia_chi_id(), userId);
         long zoneId = ((Number) address.get("vung_id")).longValue();
-        var zone = zoneOf(address);
+        zoneOf(address); // vùng đã đóng thì báo ở ô địa chỉ
 
         // Tính tiền hàng từ giá hiện hành và kiểm từng dòng còn bán, đủ tồn; phí ship theo giỏ lúc đặt.
         BigDecimal subtotal = subtotal(items);
         if (form.tam_tinh() != null && form.tam_tinh().compareTo(subtotal) != 0)
             throw ApiException.conflictCode("PRICE_CHANGED", "Giá sản phẩm đã thay đổi. Vui lòng kiểm tra lại tổng tiền.");
-        TienDon tien = tinhTien(userId, items, subtotal, phiShip(zone, subtotal, userId), form.voucher_id(), form.diem());
+        TienDon tien = tinhTien(userId, items, subtotal, phiShip(userId), form.voucher_id(), form.diem());
 
         boolean online = "online".equals(form.phuong_thuc());
         if (!online && tien.tongTien().compareTo(COD_TOI_DA) > 0) throw ApiException.invalid("phuong_thuc", LOI_COD_VUOT);
@@ -475,7 +475,7 @@ public class OrderService {
                 voucher == null ? null : voucher.voucher().id(), voucher == null ? null : voucher.voucher().ma(),
                 giamVoucher, diem.diemSuDung(), diem.tienGiam(), tong,
                 diem.diemKhaDung(), points.tranDiemToiDa(conLai), diem.tranPhanTram(),
-                ship.loaiDon(), ship.phiCoBan(), ship.phuPhiLo(), ship.conThieuDeMienPhi(), ship.giaiThich());
+                ship.loaiDon(), ship.phiCoBan(), ship.phuPhiLo(), ship.giaiThich());
     }
 
     /** Ghi dòng đơn với tiền thực trả đã chia giảm giá (xem chiaGiam). */
@@ -550,14 +550,12 @@ public class OrderService {
         return addresses.zone(zoneId).orElseThrow(() -> ApiException.conflict("dia_chi_id", "Vùng giao của địa chỉ đã đóng."));
     }
 
-    /** Phí ship lẻ/lô theo giỏ hiện tại (SPEC 2.8). Ngưỡng miễn phí: của vùng, không có thì app_settings. */
-    private ShippingFee.KetQua phiShip(Map<String, Object> zone, BigDecimal subtotal, long userId) {
-        BigDecimal nguong = zone.get("mien_phi_tu") != null ? (BigDecimal) zone.get("mien_phi_tu")
-                : orders.nguongMienPhiMacDinh(people.shopId()).orElse(null);
+    /** Phí ship theo giỏ hiện tại (SPEC 2.8): 15.000 đ cố định, đơn lô cộng phụ phí lô. Không có miễn phí giao hàng. */
+    private ShippingFee.KetQua phiShip(long userId) {
         var kg = ShippingFee.tongKg(orders.khoiLuongGio(userId).stream().map(r -> new ShippingFee.DongKg(
                 ((Number) r.get("so_luong_gio")).intValue(), ((Number) r.get("so_luong_moi_phan")).intValue(),
                 (BigDecimal) r.get("quy_cach"), (BigDecimal) r.get("he_so_kg"))).toList());
-        return ShippingFee.tinh(subtotal, kg, (BigDecimal) zone.get("phi_ship"), nguong, nguongLoKg, phuPhiLo);
+        return ShippingFee.tinh(kg, nguongLoKg, phuPhiLo);
     }
 
     private LocalDateTime bayGioVn() {

@@ -187,12 +187,6 @@ public class OrderRepository {
                 WHERE c.user_id = ?""").params(userId, userId).query().listOfRows();
     }
 
-    /** Ngưỡng miễn phí ship mặc định của shop (`app_settings.free_ship_threshold`), đọc như các cấu hình khác. */
-    public Optional<BigDecimal> nguongMienPhiMacDinh(long shopId) {
-        return Optional.ofNullable(jdbc.sql("SELECT fn_setting_int(?, 'free_ship_threshold')")
-                .param(shopId).query(Integer.class).single()).map(BigDecimal::valueOf);
-    }
-
     /**
      * Lô đạt, không tạm dừng bán, chưa hết hạn trước ngày `deliveryDate` (đơn mới: ngày đặt) của sản phẩm chứa biến thể; hạn gần nhất trước (FEFO).
      * Mỗi lô kèm số gói đã đóng còn rảnh của biến thể, kg thô còn lại và lô đã có giá nhập chưa (chưa có thì không đóng thêm được).

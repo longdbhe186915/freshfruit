@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const vm = require('node:vm');
 
-async function profile(page = 'ho-so', vouchers) {
+async function profile(page = 'ho-so', vouchers, pointSummary) {
     const controls = {};
     const requests = [];
     const $ = (id) => controls[id] ??= {
@@ -20,7 +20,7 @@ async function profile(page = 'ho-so', vouchers) {
             total_quantity: 5, min_order_value: 50000, discount_type_code: 'amount', discount_value: 3000 },
         { id: 22, code: 'PAUSED', name: 'Tạm dừng', status_code: 'paused', da_dung: 0,
             total_quantity: 5, min_order_value: 0, discount_type_code: 'amount', discount_value: 3000 }],
-        '/api/ho-so/diem': { soDu: 247, vndMoiDiem: 1000, tranPhanTram: 20 },
+        '/api/ho-so/diem': pointSummary ?? { soDu: 247, vndMoiDiem: 1000, tranPhanTram: 20 },
         '/api/dat-hang/ngay-giao?dia_chi_id=7': [],
         '/api/dat-hang/ngay-giao?dia_chi_id=8': [{ ngay: '2027-01-02', chon_duoc: true }],
         '/api/ho-so/danh-muc-dia-chi': {
@@ -41,7 +41,7 @@ async function profile(page = 'ho-so', vouchers) {
             if (url === '/api/dat-hang/tinh-tam') {
                 return { phi_co_ban: 0, phu_phi_lo: 0, con_thieu_de_mien_phi: 0,
                     giamVoucher: 0, giamDiem: 0, tongTien: 50000,
-                    diemKhaDung: 247, diemToiDa: 7, tranPhanTram: 20 };
+                    diemKhaDung: Math.max(0, data['/api/ho-so/diem'].soDu), diemToiDa: 7, tranPhanTram: 20 };
             }
             if (url === '/api/ho-so/dia-chi' && method === 'POST') {
                 data[url].push({ id: 8, ...body, dia_chi: body.dia_chi + ', Phường Ba Đình, Hà Nội' });
@@ -129,6 +129,13 @@ test('Thanh toán nhập điểm trực tiếp và không vượt trần server'
     $('#ckPoints').input();
     assert.equal(Number($('#ckPoints').value), 7);
     assert.equal(requests.at(-1).body.diem_su_dung, 7);
+});
+
+test('Số dư âm sau thu hồi điểm không cho khách dùng điểm ở checkout', async () => {
+    const { $ } = await profile('thanh-toan', undefined, { soDu: -15, vndMoiDiem: 1000, tranPhanTram: 20 });
+    assert.equal($('#ckPoints').disabled, true);
+    assert.equal(Number($('#ckPoints').max), 0);
+    assert.match($('#ckPointHint').textContent, /âm 15 điểm do thu hồi điểm từ đơn hoàn/);
 });
 
 test('Dropdown voucher chỉ giữ mã khả dụng và không thêm lựa chọn mã hết hiệu lực', async () => {

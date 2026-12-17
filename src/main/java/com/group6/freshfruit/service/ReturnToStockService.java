@@ -13,8 +13,8 @@ import tools.jackson.databind.ObjectMapper;
 @Service @Transactional
 public class ReturnToStockService {
     private final ReturnToStockRepository repo; private final InventoryService kho; private final OrderService orders;
-    private final UserRepository users; private final ObjectMapper json;private final NotificationService notices;
-    ReturnToStockService(ReturnToStockRepository repo,InventoryService kho,OrderService orders,UserRepository users,ObjectMapper json,NotificationService notices){this.repo=repo;this.kho=kho;this.orders=orders;this.users=users;this.json=json;this.notices=notices;}
+    private final RewardPointService points; private final UserRepository users; private final ObjectMapper json;private final NotificationService notices;
+    ReturnToStockService(ReturnToStockRepository repo,InventoryService kho,OrderService orders,RewardPointService points,UserRepository users,ObjectMapper json,NotificationService notices){this.repo=repo;this.kho=kho;this.orders=orders;this.points=points;this.users=users;this.json=json;this.notices=notices;}
     @Transactional(readOnly=true)
     public Map<String,Object> detail(long id){long order=order(id);return Map.of("dong",repo.lines(order),"bien_ban",repo.receipt(id).orElseGet(Map::of));}
     private long order(long id){return repo.orderId(id).orElseThrow(()->ApiException.notFound("Không có vận đơn."));}
@@ -46,6 +46,7 @@ public class ReturnToStockService {
         repo.save(id,actor,form.ghi_chu().trim(),json.writeValueAsString(audit),doc);
         if(repo.complete(id)!=1)throw ApiException.conflict(null,"Vận đơn đã đổi trạng thái.");
         orders.markReturned(order,"Kho nhận hàng hoàn: "+form.ghi_chu().trim(),email);
+        points.thuHoiDiemKhiHoanTat(order);
         if(shipment.get("delivery_staff_id")!=null)notices.gui(((Number)shipment.get("delivery_staff_id")).longValue(),"order_status","Kho đã nhận hàng hoàn","Kho đã kiểm nhận và lưu biên bản hàng hoàn.","{\"order_id\":"+order+",\"shipment_id\":"+id+"}");
     }
 }

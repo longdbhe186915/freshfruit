@@ -10,8 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 @Service @Transactional
 public class RefundService {
-    private final RefundRepository repo;private final UserRepository users;private final NotificationService notices;
-    RefundService(RefundRepository repo,UserRepository users,NotificationService notices){this.repo=repo;this.users=users;this.notices=notices;}
+    private final RefundRepository repo;private final UserRepository users;private final NotificationService notices;private final RewardPointService points;
+    RefundService(RefundRepository repo,UserRepository users,NotificationService notices,RewardPointService points){this.repo=repo;this.users=users;this.notices=notices;this.points=points;}
     static BigDecimal money(Object value){return value instanceof BigDecimal b?b:new BigDecimal(value.toString());}
     static long id(Object value){return ((Number)value).longValue();}
     private long actor(String email){return users.userId(email).orElseThrow(()->ApiException.notFound("Không có tài khoản."));}
@@ -93,6 +93,7 @@ public class RefundService {
         if(repo.complete(id,form.ma_giao_dich().trim(),form.bang_chung(),actor)!=1)throw ApiException.conflict(null,"Phiếu đã được xử lý.");
         if(amount.compareTo(total)==0 && repo.markRefunded(order)!=1)throw ApiException.conflict(null,"Trạng thái thanh toán đã đổi.");
         if(complaint!=null)repo.complaintEvent(complaint,actor,"compensation","Shop xác nhận đã chuyển khoản "+amount.toPlainString()+" đ. Mã giao dịch: "+form.ma_giao_dich().trim());
+        points.thuHoiDiemKhiHoanTat(order);
         notices.gui(id(o.get("user_id")),"order_status","Đã hoàn tiền đơn "+o.get("ma_don"),"Cửa hàng xác nhận đã chuyển khoản "+amount.toPlainString()+" đ. Mã giao dịch: "+form.ma_giao_dich().trim(),"{\"order_id\":"+order+"}");
     }
     @Transactional(readOnly=true) public Map<String,Object> forCustomer(long order,String email){var o=order(order);if(id(o.get("user_id"))!=actor(email))throw ApiException.notFound("Không có đơn.");return repo.forOrder(order).orElseGet(Map::of);}

@@ -105,13 +105,16 @@
 
     function drawPoints() {
         const { soDu, vndMoiDiem, tranPhanTram } = pointSummary;
+        const available = Math.max(0, Number(soDu) || 0);
         $('#ckPointHint').textContent = soDu > 0
             ? `Bạn có ${num(soDu)} điểm · 1 điểm = ${money(vndMoiDiem)} · tối đa ${tranPhanTram}% giá trị hàng.`
-            : 'Bạn chưa có điểm. Hoàn tất đơn hàng để tích điểm.';
+            : soDu < 0
+                ? `Bạn đang âm ${num(Math.abs(soDu))} điểm do thu hồi điểm từ đơn hoàn; hãy tích điểm để bù số âm.`
+                : 'Bạn chưa có điểm. Hoàn tất đơn hàng để tích điểm.';
         const input = $('#ckPoints');
-        input.max = soDu;
-        input.disabled = !soDu;
-        if (Number(input.value) > soDu) input.value = soDu;
+        input.max = available;
+        input.disabled = available <= 0;
+        if (Number(input.value) > available) input.value = available;
     }
 
     // Vùng giao của địa chỉ đã ngừng: một thông báo, tắt Đặt hàng. Chọn địa chỉ khác thì drawSummary() bật lại.

@@ -225,7 +225,7 @@ Xem [API khuyến mãi chung](product-promotions.md). Shop Owner dùng GET và P
 | GET `/api/voucher` ★                             | Voucher đang phát phù hợp hạng hiện tại (đăng nhập) |
 | GET `/api/voucher/cong-khai`                     | Voucher áp dụng mọi hạng cho khách chưa đăng nhập |
 | POST `/api/voucher/{id}/luu`                     | Endpoint lưu thủ công còn tương thích; không cần lưu voucher công khai |
-| GET `/api/ho-so/voucher` ★                       | Voucher công khai phù hợp hạng + voucher riêng/bồi thường (có `status_code`); không cần lưu |
+| GET `/api/ho-so/voucher` ★                       | Voucher công khai phù hợp hạng + voucher riêng/bồi thường; không cần lưu. `status_code` tính theo giờ hiện tại (`active`, `scheduled`, `paused`, `ended`), `con_luot_cua_toi` = khách chưa dùng hết số lần cho phép mỗi khách |
 | GET `/api/ho-so/diem` ★                          | Số dư điểm                                       |
 | GET `/api/ho-so/diem/lich-su`                    | Lịch sử cộng/trừ/hoàn điểm                       |
 | GET `/api/quan-tri/voucher`                      | Danh sách, lọc, tìm voucher                      |

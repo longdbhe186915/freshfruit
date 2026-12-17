@@ -1,6 +1,7 @@
 package com.group6.freshfruit.repository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -8,6 +9,7 @@ import com.group6.freshfruit.FreshFruitApplication;
 import com.group6.freshfruit.util.TimeUtil;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -49,7 +51,40 @@ class VoucherRepositoryDbTest {
                 5, null, now.minusHours(1), now.plusDays(1), "scheduled");
 
         assertTrue(vouchers.apDungDuoc(id, khach).isPresent());
-        assertTrue(vouchers.congKhai(khach).stream().anyMatch(v -> ((Number) v.get("id")).longValue() == id));
+        // Trang thanh toán lọc theo status_code nên server phải trả trạng thái theo giờ, không phải giá trị DB.
+        assertEquals("active", dong(vouchers.congKhai(khach), id).get("status_code"));
+    }
+
+    @Test
+    void voucherQuaHanTrongKhoHienDaKetThuc() {
+        long khach = khach();
+        LocalDateTime now = TimeUtil.nowUtc().withNano(0);
+        // DB vẫn ghi `active` sau khi hết hạn vì không có job đổi trạng thái.
+        long id = vouchers.insert(shop(), ma(), "Quá hạn", "fixed", BigDecimal.valueOf(10000), null, BigDecimal.ZERO,
+                5, null, now.minusDays(2), now.minusHours(1), "active");
+        vouchers.luu(khach, id);
+
+        assertEquals("ended", dong(vouchers.khoCuaKhach(khach), id).get("status_code"));
+    }
+
+    @Test
+    void khachDungHetLuotThiKhongConLuotChoToiDenKhiHuyDon() {
+        long shop = shop();
+        long khach = khach();
+        LocalDateTime now = TimeUtil.nowUtc().withNano(0);
+        // Số lượng chung còn nhiều; mỗi khách mặc định chỉ được dùng 1 lần.
+        long id = vouchers.insert(shop, ma(), "Mỗi khách 1 lần", "fixed", BigDecimal.valueOf(10000), null,
+                BigDecimal.ZERO, 5, null, now.minusHours(1), now.plusDays(1), "active");
+        vouchers.luu(khach, id);
+        assertTrue(conLuot(dong(vouchers.congKhai(khach), id)));
+
+        long don = datDon(shop, khach, id, now);
+        assertFalse(conLuot(dong(vouchers.congKhai(khach), id)));
+        assertFalse(conLuot(dong(vouchers.khoCuaKhach(khach), id)));
+        assertTrue(conLuot(dong(vouchers.congKhai(null), id)), "Khách chưa đăng nhập không bị tính lượt của người khác.");
+
+        assertEquals(1, orders.cancelOverdue(don, now));
+        assertTrue(conLuot(dong(vouchers.khoCuaKhach(khach), id)));
     }
 
     @Test
@@ -68,10 +103,7 @@ class VoucherRepositoryDbTest {
         LocalDateTime now = TimeUtil.nowUtc().withNano(0);
         long id = vouchers.insert(shop, ma(), "Đơn hủy", "fixed", BigDecimal.valueOf(10000), null, BigDecimal.ZERO,
                 1, null, now.minusHours(1), now.plusDays(1), "active");
-        long don = orders.insertOrder(shop, "T" + UUID.randomUUID().toString().substring(0, 12), khach,
-                Map.of("ten_nguoi_nhan", "Test", "sdt", "0900000000", "dia_chi", "Test"), zone(), now.toLocalDate(),
-                BigDecimal.ZERO, "online", "pending_payment", now.minusMinutes(1), UUID.randomUUID().toString(),
-                id, BigDecimal.valueOf(10000), 0, BigDecimal.ZERO);
+        long don = datDon(shop, khach, id, now);
 
         var dangGiu = vouchers.thongKe(shop, id).orElseThrow();
         assertEquals(1, dangGiu.da_dung());
@@ -87,6 +119,24 @@ class VoucherRepositoryDbTest {
         var apDung = vouchers.apDungDuoc(id, khach).orElseThrow();
         assertTrue(apDung.conLuot());
         assertEquals(0, apDung.daDungCuaKhach());
+    }
+
+    /** Đơn online quá hạn thanh toán, dùng voucher giảm 10.000 đ; hủy được bằng cancelOverdue(don, now). */
+    private long datDon(long shop, long khach, long voucherId, LocalDateTime now) {
+        return orders.insertOrder(shop, "T" + UUID.randomUUID().toString().substring(0, 12), khach,
+                Map.of("ten_nguoi_nhan", "Test", "sdt", "0900000000", "dia_chi", "Test"), zone(), now.toLocalDate(),
+                BigDecimal.ZERO, "online", "pending_payment", now.minusMinutes(1), UUID.randomUUID().toString(),
+                voucherId, BigDecimal.valueOf(10000), 0, BigDecimal.ZERO);
+    }
+
+    private static Map<String, Object> dong(List<Map<String, Object>> rows, long id) {
+        return rows.stream().filter(v -> ((Number) v.get("id")).longValue() == id).findFirst()
+                .orElseThrow(() -> new AssertionError("Không thấy voucher " + id));
+    }
+
+    /** MySQL trả biểu thức so sánh dạng số 0/1. */
+    private static boolean conLuot(Map<String, Object> row) {
+        return ((Number) row.get("con_luot_cua_toi")).intValue() != 0;
     }
 
     private long shop() {

@@ -6,6 +6,8 @@
     <meta name="_csrf" th:content="${_csrf?.token}">
     <meta name="_csrf_header" th:content="${_csrf?.headerName}">
     <title th:text="${title} + ' | FreshFruit'">FreshFruit</title>
+    <!-- Tải sẵn font Inter: chữ không đổi từ font dự phòng sang Inter sau khi trang hiện (làm header nhảy). -->
+    <link rel="preload" th:href="@{/css/fonts/InterVariable.woff2}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" th:href="@{/css/main.css}">
     <link rel="stylesheet" th:href="@{/css/customer/customer.css}">
 </head>

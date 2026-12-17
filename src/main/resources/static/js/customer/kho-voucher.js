@@ -19,7 +19,7 @@
             <h3>${esc(v.name)}</h3>
             <p class="voucher-value">${loaiGiam}</p>
             <p class="small muted">Đơn tối thiểu ${money(v.min_order_value)} · còn ${num(conLai)} lượt${v.con_luot_cua_toi ? '' : ' · bạn đã dùng hết lượt'}</p>
-            <p class="small muted">HSD ${fmtDate(String(v.ends_at).slice(0, 10))}${v.voucher_rieng ? ' · voucher riêng' : ''}</p>
+            <p class="small muted">HSD ${fmtDate(String(v.ends_at) + 'Z')}${v.voucher_rieng ? ' · voucher riêng' : ''}</p>
             <a class="btn btn-outline btn-sm" href="/thanh-toan">Dùng khi thanh toán</a>
         </article>`;
     }

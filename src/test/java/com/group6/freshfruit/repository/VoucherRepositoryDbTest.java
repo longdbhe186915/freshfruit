@@ -2,6 +2,7 @@ package com.group6.freshfruit.repository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -119,6 +120,63 @@ class VoucherRepositoryDbTest {
         var apDung = vouchers.apDungDuoc(id, khach).orElseThrow();
         assertTrue(apDung.conLuot());
         assertEquals(0, apDung.daDungCuaKhach());
+    }
+
+    @Test
+    void voucherCongKhaiCoNguoiLuuVanLaCongKhai() {
+        long shop = shop();
+        long khach = khach();
+        long nguoiKhac = nguoiKhac(khach);
+        LocalDateTime now = TimeUtil.nowUtc().withNano(0);
+        // Số lượng 1 và đúng một người đã lưu: trước đây bị đoán là voucher riêng của người lưu đầu tiên.
+        long id = vouchers.insert(shop, ma(), "Công khai 1 lượt", "fixed", BigDecimal.valueOf(10000), null,
+                BigDecimal.ZERO, 1, null, now.minusHours(1), now.plusDays(1), "active");
+        vouchers.luu(nguoiKhac, id);
+
+        var shopThay = vouchers.motCuaShop(shop, id).orElseThrow();
+        assertNull(shopThay.nguoiNhanId());
+        assertNull(shopThay.nguoiNhan());
+        assertTrue(vouchers.apDungDuoc(id, khach).isPresent());
+        dong(vouchers.congKhai(khach), id);
+    }
+
+    @Test
+    void voucherRiengChiNguoiNhanThayVaDung() {
+        long shop = shop();
+        long khach = khach();
+        long nguoiKhac = nguoiKhac(khach);
+        LocalDateTime now = TimeUtil.nowUtc().withNano(0);
+        long id = vouchers.insert(shop, ma(), "Riêng", "fixed", BigDecimal.valueOf(10000), null, BigDecimal.ZERO,
+                1, khach, now.minusHours(1), now.plusDays(1), "active");
+
+        assertEquals(khach, vouchers.motCuaShop(shop, id).orElseThrow().nguoiNhanId());
+        assertEquals(1, ((Number) dong(vouchers.khoCuaKhach(khach), id).get("voucher_rieng")).intValue());
+        assertTrue(vouchers.apDungDuoc(id, khach).isPresent());
+        assertTrue(vouchers.apDungDuoc(id, nguoiKhac).isEmpty());
+        assertTrue(vouchers.congKhai(nguoiKhac).stream().noneMatch(v -> ((Number) v.get("id")).longValue() == id));
+    }
+
+    @Test
+    void suaLuotMoiKhachVaLuuLyDoBoiThuong() {
+        long shop = shop();
+        LocalDateTime now = TimeUtil.nowUtc().withNano(0);
+        long id = vouchers.insert(shop, ma(), "Giới hạn", "fixed", BigDecimal.valueOf(10000), null, BigDecimal.ZERO,
+                5, null, now.minusHours(1), now.plusDays(1), "active");
+        vouchers.setMaxUsesPerCustomer(shop, id, 1);
+        vouchers.setMaxUsesPerCustomer(shop, id, 3); // sửa lần hai phải ghi đè, không lỗi trùng khóa
+        vouchers.setCompensationReason(shop, id, "Giao trễ đơn DH123");
+
+        var v = vouchers.motCuaShop(shop, id).orElseThrow();
+        assertEquals(3, v.soLanToiDaMoiKhach());
+        assertEquals("Giao trễ đơn DH123", v.lyDoBoiThuong());
+        assertEquals(3, vouchers.apDungDuoc(id, khach()).orElseThrow().soLanToiDaMoiKhach());
+    }
+
+    private long nguoiKhac(long khach) {
+        Optional<Long> id = jdbc.sql("SELECT id FROM users WHERE id <> ? AND status_code = 'active' ORDER BY id LIMIT 1")
+                .param(khach).query(Long.class).optional();
+        assumeTrue(id.isPresent(), "Cần thêm một người dùng khác.");
+        return id.get();
     }
 
     /** Đơn online quá hạn thanh toán, dùng voucher giảm 10.000 đ; hủy được bằng cancelOverdue(don, now). */

@@ -30,7 +30,7 @@ Spec: [SPEC.md](SPEC.md). Việc chia nhỏ: [TASKS.md](TASKS.md).
 | PaymentResult | Quyết định thuần theo trạng thái đơn, giao dịch, kết quả cổng | `service/PaymentResult.java` |
 | PaymentRepository | Khóa đơn/giao dịch, ghi kết quả có điều kiện, `signature_valid` | `repository/PaymentRepository.java` |
 | PaymentController | API `/api/thanh-toan/**`, trang `/thanh-toan/vnpay-tra-ve` | `controller/PaymentController.java` |
-| VoucherService | Kiểm và khóa voucher khi đặt (`kiemTra`, `khoaChoDatHang`); lượt dùng đếm từ `orders` bỏ đơn `cancelled`, `rejected` | `service/VoucherService.java`, `repository/VoucherRepository.java` |
+| VoucherService | Kiểm và khóa voucher khi đặt (`kiemTra`, `khoaChoDatHang`); lượt dùng chỉ đếm đơn có cờ `counts_voucher_usage` (`fn_meta_flag`). Code của develop (Khánh), F4/F5 chỉ gọi | `service/VoucherService.java`, `repository/VoucherRepository.java` |
 | RewardPointService | Tính, trừ, hoàn, tích điểm | `service/RewardPointService.java` |
 | SecurityConfig | Luật công khai cho giỏ khách và VNPay; chỉ CUSTOMER gọi đặt đơn, đơn, thanh toán | `config/SecurityConfig.java` |
 | Giao diện giỏ | Trang giỏ, +/-, đổi gói, gộp giỏ | `templates/customer/cart/gio-hang.html`, `static/js/customer/gio-hang.js` |
@@ -64,7 +64,7 @@ Spec: [SPEC.md](SPEC.md). Việc chia nhỏ: [TASKS.md](TASKS.md).
 | Gửi lại cùng khóa song song | Trung bình | Cao: đơn trùng | UNIQUE `uq_orders_idem` + bắt `DuplicateKeyException`, chỉ trả đơn của chính khách (`OrderPlaceRetryTest`) |
 | VNPay báo đã trả sau khi đổi COD | Thấp | Cao: mất dấu tiền | Ghi `success` + `late_payment`, không đổi đơn; báo lại thì `02` (`PaymentServiceTest`) |
 | Hai khách khác nhau cùng lấy lượt voucher cuối (REPEATABLE READ đọc ảnh cũ sau khi chờ khóa) | Thấp | Trung bình: voucher dùng quá `total_quantity` | `place` chạy READ_COMMITTED, giữ thứ tự khóa giỏ → voucher → người dùng → lô; chưa có test đồng thời chứng minh |
-| Voucher bị giữ lượt sau khi hủy/từ chối đơn | Trung bình | Trung bình: khách không dùng lại được voucher | Câu đếm lượt trong `VoucherRepository` bỏ đơn `cancelled`, `rejected` (`VoucherReuseDbTest`) |
+| Voucher bị giữ lượt sau khi hủy, từ chối hoặc giao thất bại | Trung bình | Trung bình: khách không dùng lại được voucher | Develop đếm lượt theo cờ `counts_voucher_usage` trong `lookup_values` (DB local: `cancelled`, `rejected`, `delivery_failed` = false). DB thiếu cờ thì `fn_meta_flag` trả 0 và đơn không tính lượt. `VoucherReuseDbTest` kiểm hủy và từ chối |
 | Hết hàng đồng thời (2 khách mua món cuối) | Trung bình | Cao: bán quá tồn | `lotsFor` khóa lô `FOR UPDATE` trước khi đọc tồn; đơn sau 409 |
 | Vượt 99 mỗi dòng giỏ | Cao | Thấp | `@Min(1) @Max(99)` ở DTO + `CartService.checkMax` cho mọi đường cộng dồn (`CartStockTest`, `CartDoiGoiTest`) |
 | Vai khác CUSTOMER gọi API đặt đơn | Thấp | Trung bình | `hasRole("CUSTOMER")` cho `/api/dat-hang/**`, `/api/don-hang/**`, `/api/thanh-toan/**`, sau luật VNPay công khai (`OrderApiPermissionTest`) |

@@ -97,7 +97,7 @@ ERD: `diagrams/erd-f4f5.drawio`.
 |---|---|---|---|
 | Description | As a Customer, I want to see my orders and their status history, cancel an order before approval, confirm receipt and buy again. | | |
 | Preconditions | Customer is logged in. Only own orders are visible (other orders → 404 "Không có đơn này."). | | |
-| Postconditions | • Cancel: order `cancelled` with reason, `release` stock document, points refunded, voucher use returned (cancelled orders are not counted). • Confirm receipt: `delivered` → `completed`, points earned once. | | |
+| Postconditions | • Cancel: order `cancelled` with reason, `release` stock document, points refunded, voucher use returned (status `cancelled` has `counts_voucher_usage` = false). • Confirm receipt: `delivered` → `completed`, points earned once. | | |
 | Normal Sequence/Flow | 1. Customer opens Đơn hàng của tôi (`GET /api/don-hang`): order code, date, items, total, payment method, status badge, cancel reason; filter by status and search by code. 2. Customer opens an order (`GET /api/don-hang/{id}`): items, subtotal, shipping fee, discounts, total, recipient, address, payment status, status history (`order_status_history`). 3. For `pending_payment` / `pending_confirm`, Customer clicks Hủy đơn, picks a reason ("Đổi ý, không muốn mua nữa", "Đặt nhầm sản phẩm", "Muốn đổi địa chỉ giao hàng", "Lý do khác") and optional note (max 400 characters on screen, 500 on server). 4. System cancels (`POST /api/don-hang/{id}/huy`) and shows "Đã hủy đơn". 5. For `delivered`, Customer clicks confirm received (`POST /api/don-hang/{id}/xac-nhan-da-nhan`). | | |
 | Alternative Sequences/Flows | Step 3.1_Order already approved: 409 "Đơn đã được duyệt, không hủy được." Step 5.1_Order not delivered: 409 "Chỉ xác nhận được đơn đã giao." Step 2.1_Online order pending payment: "Tiếp tục thanh toán" with countdown (UC-42). Step 2.2_Buy again (`cancelled`, `rejected`, `delivery_failed`, `delivered`, `completed`): `POST /api/don-hang/{id}/mua-lai` adds available items to the cart at current price (max 99, not over stock) and lists skipped items. | | |
 
@@ -107,7 +107,7 @@ ERD: `diagrams/erd-f4f5.drawio`.
 |---|---|---|---|
 | Description | As a Shop Owner, I want to review new orders and approve or reject them, so that the warehouse can pick and ship approved orders. | | |
 | Preconditions | Order is `pending_confirm` (COD order, or online order already paid). | | |
-| Postconditions | • Approve: `pending_confirm` → `confirmed`; customer, Staff and Warehouse Staff notified. • Reject: `rejected` with reason, `release` stock document, points refunded, voucher use returned, customer notified. | | |
+| Postconditions | • Approve: `pending_confirm` → `confirmed`; customer, Staff and Warehouse Staff notified. • Reject: `rejected` with reason, `release` stock document, points refunded, voucher use returned (status `rejected` has `counts_voucher_usage` = false), customer notified. | | |
 | Normal Sequence/Flow | 1. Shop Owner opens Đơn hàng (`/shop-owner/don-hang`); System lists orders (`GET /api/quan-tri/don-hang?trangThai=`) with search by code or customer name and filters by status and payment method. 2. Shop Owner opens an order (`GET /api/quan-tri/don-hang/{id}`) and may see a cost warning (`GET /api/quan-tri/don-hang/{id}/canh-bao-gia-von`). 3. Shop Owner clicks Duyệt (`POST /api/quan-tri/don-hang/{id}/duyet`). 4. System shows "Đã duyệt đơn, đơn chuyển sang kho." Warehouse then moves `confirmed` → `picking` → `shipped_out` (`POST /api/quan-tri/don-hang/{id}/xuat-kho`, outside F4/F5). | | |
 | Alternative Sequences/Flows | Step 3.1_Reject: Shop Owner enters a reason (required, max 500) and clicks Từ chối (`POST /api/quan-tri/don-hang/{id}/tu-choi`); System shows "Đã từ chối đơn, hàng giữ được nhả về kho." Empty reason → 400 "Cần ghi lý do từ chối." Step 3.2_Another user already changed the order: 409 (conditional update). | | |
 
@@ -245,7 +245,7 @@ Existing SRS IDs are kept; rows marked *(proposed)* are new IDs.
 | ID | Rule Name | Rule Definition (as implemented) |
 |---|---|---|
 | BR-03 | FEFO Stock Allocation | Stock is reserved at order placement (not at approval) from `passed` lots with the nearest `expires_on`. |
-| BR-06 | Unpaid Online Order Auto-Cancellation | Online orders unpaid after `payment_due_at` = order time + 5 minutes (`freshfruit.thanh-toan.han-phut`) are cancelled with reason "Thanh toán quá hạn", stock released, points refunded, voucher use returned. |
+| BR-06 | Unpaid Online Order Auto-Cancellation | Online orders unpaid after `payment_due_at` = order time + 5 minutes (`freshfruit.thanh-toan.han-phut`) are cancelled with reason "Thanh toán quá hạn", stock released, points refunded, voucher use returned (status `cancelled` is not counted). |
 | BR-08 | Automatic Order Completion | chưa có in code. Orders reach `completed` only when the customer confirms receipt. |
 | BR-10 | Delivery Area Restriction | An address must be in an open `delivery_zones` zone; closed zone → "Vùng giao của địa chỉ đã đóng." |
 | BR-16 *(proposed)* | Cart line limit | Each cart line: integer 1–99. Over-stock add or change is rejected (409), not capped. |
@@ -255,8 +255,8 @@ Existing SRS IDs are kept; rows marked *(proposed)* are new IDs.
 | BR-20 *(proposed)* | Idempotent order placement | Same `khoa_chong_trung` returns the same order. |
 | BR-21 *(proposed)* | Price at order time | The order uses the current price at placement; if it differs from the subtotal the customer saw, 409 `PRICE_CHANGED`. |
 | BR-22 *(proposed)* | Discount split | Voucher + point discount is split over lines by amount (rounded down to 1 VND, remainder from the first line) into `net_paid_snapshot`; `discount_snapshot` = 0. |
-| BR-23 *(proposed)* | Customer cancellation | Customer may cancel only `pending_payment` or `pending_confirm`. Cancel releases stock and refunds points. The voucher use is returned: `cancelled` and `rejected` orders are not counted as voucher uses, so the customer can use the voucher again. |
-| BR-24 *(proposed)* | Shop rejection | Reject only from `pending_confirm`, reason required; releases stock, refunds points and returns the voucher use. No automatic money refund. |
+| BR-23 *(proposed)* | Customer cancellation | Customer may cancel only `pending_payment` or `pending_confirm`. Cancel releases stock and refunds points. The voucher use is returned. Voucher usage counts only orders whose status has `counts_voucher_usage` = true in `lookup_values.meta` (`fn_meta_flag`, voucher code owned by the voucher feature; F4/F5 only calls it). On the local DB `cancelled`, `rejected` and `delivery_failed` are not counted, so the customer can use the voucher again. |
+| BR-24 *(proposed)* | Shop rejection | Reject only from `pending_confirm`, reason required; releases stock, refunds points and returns the voucher use (status `rejected` has `counts_voucher_usage` = false). No automatic money refund. |
 | BR-25 *(proposed)* | Payment exceptions | Money arriving after the deadline, after switching to COD → `late_payment`; after cancel → `paid_after_cancel`. Order is never reopened; handled by the shop outside the system. |
 | BR-26 *(proposed)* | Signature flag | `payment_transactions.signature_valid` = 1 only for results whose VNPay signature was verified. Refund and revenue count only those as collected. |
 

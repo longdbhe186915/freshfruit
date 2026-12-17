@@ -68,7 +68,7 @@ Khách (kể cả chưa đăng nhập) chọn hàng vào giỏ. Muốn đặt đ
 - WHILE đơn online `pending_payment` còn hạn THE SYSTEM SHALL hiện nút "Tiếp tục thanh toán" kèm đếm ngược ở cả danh sách và chi tiết; hết hạn thì ẩn nút.
 - WHEN khách hủy đơn `pending_payment` hoặc `pending_confirm` THE SYSTEM SHALL chuyển `cancelled`, ghi lý do, nhả hàng, hoàn điểm. IF đơn đã `confirmed` trở đi THEN THE SYSTEM SHALL từ chối (HTTP 409).
 - WHEN chủ shop duyệt đơn `pending_confirm` THE SYSTEM SHALL chuyển `confirmed`. WHEN từ chối THE SYSTEM SHALL bắt buộc lý do, chuyển `rejected`, nhả hàng, hoàn điểm.
-- THE SYSTEM SHALL không tính đơn `cancelled` (khách hủy, hủy quá hạn) và `rejected` vào lượt dùng voucher (tổng lượt và lượt mỗi khách): khách đặt lại được với voucher đó. Đơn còn hiệu lực (mọi trạng thái khác, kể cả `delivery_failed`) vẫn tính lượt (`VoucherRepository`, điều kiện `o.status_code NOT IN ('cancelled', 'rejected')`).
+- THE SYSTEM SHALL chỉ tính vào lượt dùng voucher (tổng lượt và lượt mỗi khách) các đơn có trạng thái mang cờ `counts_voucher_usage` = true trong `lookup_values.meta` (`fn_meta_flag`, hằng `VoucherRepository.TINH_LUOT`). Code đếm lượt là của develop (voucher, Khánh); F4/F5 chỉ gọi `VoucherService.kiemTra`, `khoaChoDatHang`. Theo DB local: tính lượt `pending_payment`, `pending_confirm`, `confirmed`, `picking`, `shipped_out`, `delivering`, `delivered`, `completed`; không tính `cancelled`, `rejected`, `delivery_failed`, nên khách dùng lại được voucher của các đơn này.
 - WHEN khách xác nhận đã nhận đơn `delivered` THE SYSTEM SHALL chuyển `completed` và tích điểm một lần cho đơn.
 - THE SYSTEM SHALL chỉ cho khách xem và thao tác đơn của chính mình (HTTP 404 với đơn của người khác).
 
@@ -108,7 +108,7 @@ Ghi ở `docs/api/CRMS-API.md`, mục "Giỏ hàng, đặt hàng, thanh toán". 
 
 - Bấm đặt hai lần: cùng khóa nên chỉ một đơn.
 - Hai khách cùng đặt món cuối: đơn sau chờ khóa lô rồi bị từ chối (409 hết tồn).
-- Voucher mỗi khách 1 lượt, khách hủy đơn (hoặc shop từ chối) rồi đặt lại: dùng lại được, vì đơn hủy/từ chối không tính lượt. Đơn hủy vẫn giữ `voucher_id` và `voucher_discount` (đơn không sửa được), chỉ câu đếm bỏ qua nó.
+- Voucher mỗi khách 1 lượt, khách hủy đơn, shop từ chối hoặc giao thất bại rồi đặt lại: dùng lại được, vì trạng thái đó có `counts_voucher_usage` = false. Đơn vẫn giữ `voucher_id` và `voucher_discount` (đơn không sửa được), chỉ câu đếm bỏ qua nó. Đổi cờ trong `lookup_values` là đổi hành vi, không cần sửa code.
 - Đơn cũ đặt trước khi bỏ khung giờ vẫn có `slot_id`, `delivery_date` theo ngày khách chọn: giữ nguyên, các màn giao hàng của nhóm vẫn đọc được.
 - Khách vừa trả tiền đúng lúc trang hủy đơn quá hạn: UPDATE có điều kiện nên chỉ một bên thắng, như job.
 - Giỏ đổi giữa lúc tính tạm và đặt (vd thêm hàng làm đơn vượt 30 kg): phí lúc đặt tính theo giỏ lúc đặt. Nút Đặt hàng gọi tính tạm trước để số khách thấy khớp số được ghi.

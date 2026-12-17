@@ -1,7 +1,7 @@
 # plan.md — Việc đang làm
 
 ## Long: sửa lỗi review F4/F5 giỏ hàng, đặt đơn, thanh toán (17/12/2026)
-- [x] Voucher: đơn `cancelled` (khách hủy, hủy quá hạn) và `rejected` không tính lượt dùng (8 câu đếm trong `VoucherRepository`); test `VoucherReuseDbTest`. Cập nhật SPEC 2.7, mục 6, PLAN, TASKS T028, `docs/srs-f4f5/sections.md`.
+- [x] Voucher: dùng cách đếm lượt của develop (`VoucherRepository.TINH_LUOT`, `fn_meta_flag(..., 'counts_voucher_usage')`); bản sửa 8 câu đếm của Long đã bỏ khi merge. DB local: `cancelled`, `rejected`, `delivery_failed` không tính lượt. Test `VoucherReuseDbTest`. Đã sửa SPEC 2.7, mục 6, PLAN, TASKS T028, `docs/srs-f4f5/sections.md` theo.
 - [x] VNPay báo đã trả khi đơn đã qua bước chờ trả (vd khách đổi sang COD): ghi giao dịch `success` + `late_payment`, không đổi đơn (`PaymentService.xuLy`). Trước đây không ghi gì nên mất dấu tiền.
 - [x] IPN/trang trả về VNPay đã kiểm chữ ký ghi `signature_valid = 1` (`PaymentRepository.ghiKetQua`); giả lập để NULL. Hoàn tiền và báo cáo doanh thu nay tính tiền VNPay thật. `HoanTienGiaLapDbTest` chuyển sang IPN có chữ ký như `OrderFlowTest`.
 - [x] Mỗi dòng giỏ tối đa 99: `@Max(99)` ở `CartItemRequest`, `AddComboToCartRequest`; `CartService.checkMax` ở thêm, thêm combo, đổi số lượng, đổi gói (409).

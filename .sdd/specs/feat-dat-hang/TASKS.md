@@ -33,4 +33,4 @@ Spec: [SPEC.md](SPEC.md). Kế hoạch: [PLAN.md](PLAN.md). Mỗi task tối đa
 | T025 | Bấm thử trên trình duyệt (gồm 2 tab cùng đặt từ một giỏ) | Trang giỏ, thanh toán, đơn của tôi | 2h | T021 | 2.1–2.7 | Tab sau báo "Giỏ hàng đang trống.", chỉ có 1 đơn | [ ] |
 | T026 | Thử VNPay sandbox (trả thành công, thất bại, trả sau khi đổi COD) | `PaymentService`, cấu hình VNPay | 2h | T018, T019 | 2.5 | IPN thật ghi đúng trạng thái và `signature_valid = 1` | [ ] |
 | T027 | Quyết định có sửa dữ liệu cũ `signature_valid` NULL không | — | 1h | T019 | 2.5 | Nhóm đã chốt và ghi vào SPEC mục 8 | [ ] |
-| T028 | Trả lại lượt voucher khi đơn bị hủy hoặc từ chối | `VoucherRepository` (8 câu đếm), `VoucherReuseDbTest` | 2h | T006, T013, T014 | 2.7, 6 | Hủy hoặc từ chối đơn rồi đặt lại cùng voucher được; đơn còn hiệu lực vẫn chặn lượt thứ hai (`VoucherReuseDbTest`) | [x] |
+| T028 | Kiểm trả lại lượt voucher khi đơn bị hủy hoặc từ chối (code đếm lượt dùng bản develop: `fn_meta_flag`, `counts_voucher_usage`) | `VoucherReuseDbTest` | 2h | T006, T013, T014 | 2.7, 6 | Hủy hoặc từ chối đơn rồi đặt lại cùng voucher được; đơn còn hiệu lực vẫn chặn lượt thứ hai (`VoucherReuseDbTest`) | [x] |

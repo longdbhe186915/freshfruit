@@ -145,9 +145,14 @@ public class CartRepository {
         return jdbc.sql("SELECT id FROM carts WHERE user_id = ?").param(userId).query(Long.class).optional();
     }
 
-    /** Khóa giỏ tài khoản tới hết transaction (đặt đơn): hai tab cùng đặt từ một giỏ thì tab sau chờ rồi thấy giỏ trống. */
-    public void khoaGio(long userId) {
-        jdbc.sql("SELECT id FROM carts WHERE user_id = ? FOR UPDATE").param(userId).query(Long.class).optional();
+    /**
+     * Khóa giỏ tài khoản tới hết transaction (đặt đơn): hai tab cùng đặt từ một giỏ thì tab sau chờ rồi thấy giỏ trống.
+     * Khóa giỏ đi đầu để giữ thứ tự khóa; READ_COMMITTED (xem place) lo việc đọc dữ liệu mới.
+     * Tìm theo email để khỏi đọc users trước; `OF c` chỉ khóa giỏ, không khóa dòng users.
+     */
+    public void khoaGio(String email) {
+        jdbc.sql("SELECT c.id FROM carts c JOIN users u ON u.id = c.user_id WHERE u.email = ? FOR UPDATE OF c")
+                .param(email).query(Long.class).optional();
     }
 
     /** Dòng thô để gộp: biến thể hoặc combo, số lượng, giá lúc thêm. */

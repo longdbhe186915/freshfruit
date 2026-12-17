@@ -4,14 +4,15 @@
     const groups = [];
     for (const item of document.querySelectorAll('[data-log]')) {
         const name = item.querySelector('h3').textContent;
-        if (groups.at(-1)?.name !== name) {
+        const key = item.dataset?.stage || name;
+        if (groups.at(-1)?.key !== key) {
             const group = document.createElement('li'), details = document.createElement('details');
             const title = document.createElement('summary');
             details.open = true;
             details.append(title);
             group.append(details);
             item.before(group);
-            groups.push({ name, details, title, count: 0 });
+            groups.push({ key, name, details, title, count: 0 });
         }
         const group = groups.at(-1);
         group.title.textContent = name + ' · ' + (++group.count) + ' lần ghi';

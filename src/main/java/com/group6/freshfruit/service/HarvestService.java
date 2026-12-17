@@ -51,7 +51,8 @@ public class HarvestService {
         long shop = products.shopId();
         String from = "FROM harvest_proposals d JOIN crop_cycles c ON c.id = d.crop_cycle_id WHERE c.shop_id = ? "
                 + "AND (? = '' OR LOCATE(?, d.note) > 0 OR LOCATE(?, d.decision_reason) > 0) ";
-        var data = farm.rows("SELECT d.id, c.status_code AS cycle_status, d.crop_cycle_id, CAST(DATE(d.proposed_at + INTERVAL 7 HOUR) AS CHAR) AS proposed_at, d.note, d.decision_code, "
+        var data = farm.rows("SELECT d.id, (SELECT t.shelf_life_days FROM plant_varieties v JOIN plant_types t ON t.id=v.plant_type_id WHERE v.id=c.variety_id) AS shelf_life_days, (SELECT p.name FROM plant_varieties v JOIN products p ON p.id=v.product_id AND p.shop_id=c.shop_id WHERE v.id=c.variety_id) AS product_name, c.status_code AS cycle_status, d.crop_cycle_id, CAST(DATE(d.proposed_at + INTERVAL 7 HOUR) AS CHAR) AS proposed_at, d.note, d.decision_code, "
+                + "EXISTS(SELECT 1 FROM crop_cycle_stages s WHERE s.crop_cycle_id=c.id AND s.status_code IN ('pending','in_progress')) AS unfinished, "
                 + "d.decision_reason, COALESCE(d.decided_at,d.proposed_at) <= UTC_TIMESTAMP(3) - INTERVAL 7 DAY AS stale, CAST(c.expected_harvest_date AS CHAR) AS expected_harvest_date, "
                 + "EXISTS(SELECT 1 FROM farm_records r WHERE r.crop_cycle_id=c.id AND r.incident_status_code IN ('open','handling')) AS unresolved, "
                 + "(SELECT MAX(h.id) FROM harvests h WHERE h.proposal_id = d.id) AS harvest_id "
@@ -84,17 +85,30 @@ public class HarvestService {
     /** Sản phẩm cùng loại cây với giống của mùa vụ, để chọn khi tạo lô. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> productsOf(long cycleId) {
-        return farm.rows("SELECT p.id, p.name FROM crop_cycles c JOIN plant_varieties v ON v.id = c.variety_id "
-                + "JOIN products p ON p.plant_type_id = v.plant_type_id AND p.shop_id = c.shop_id WHERE c.id = ? AND c.shop_id = ? ORDER BY p.name",
+        return farm.rows("SELECT p.id, p.name, t.shelf_life_days FROM crop_cycles c JOIN plant_varieties v ON v.id = c.variety_id JOIN plant_types t ON t.id=v.plant_type_id "
+                + "JOIN products p ON p.id = v.product_id AND p.shop_id = c.shop_id WHERE c.id = ? AND c.shop_id = ? ORDER BY p.name",
                 cycleId, products.shopId());
     }
 
+    private void requireStagesClosed(long cycleId) {
+        var open=farm.rows("SELECT seq FROM crop_cycle_stages WHERE crop_cycle_id=? AND status_code IN ('pending','in_progress') ORDER BY seq LIMIT 1 FOR UPDATE",cycleId);
+        if (!open.isEmpty()) throw ApiException.conflict(null,"Giai đoạn "+open.getFirst().get("seq")+" chưa kết thúc. Ghi nhật ký và hoàn thành giai đoạn trước khi đề xuất thu hoạch.");
+    }
+
+    static final String SINGLE = "Thu một lần";
+    static final String MULTIPLE = "Thu nhiều lần";
+
     public long propose(long cycleId, DeXuat f, String email) {
         requireRunning(cycleId);
+        requireStagesClosed(cycleId);
         if (!farm.rows("SELECT d.id FROM harvest_proposals d LEFT JOIN harvests h ON h.proposal_id=d.id "
                 + "WHERE d.crop_cycle_id=? AND (d.decision_code IS NULL OR (d.decision_code='approved' AND h.id IS NULL)) FOR UPDATE", cycleId).isEmpty()) {
             throw ApiException.conflict(null, "Vụ còn đề xuất chờ duyệt hoặc đã duyệt chưa thu.");
         }
+        if (!SINGLE.equals(f.note()) && !MULTIPLE.equals(f.note()))
+            throw ApiException.invalid("note","Chọn thu một lần hoặc thu nhiều lần.");
+        if (SINGLE.equals(f.note()) && !farm.rows("SELECT id FROM harvests WHERE crop_cycle_id=? LIMIT 1 FOR UPDATE",cycleId).isEmpty())
+            throw ApiException.conflict("note","Vụ đã thu đợt trước. Hãy tiếp tục theo hình thức thu nhiều lần.");
         // UNIQUE pending_guard: mỗi mùa vụ chỉ một đề xuất đang chờ (trùng trả 409).
         return farm.insert("INSERT INTO harvest_proposals (crop_cycle_id, proposed_by, proposed_at, note) VALUES (?, ?, ?, ?)",
                 cycleId, userId(email), TimeUtil.nowUtc(), f.note().trim());
@@ -108,6 +122,7 @@ public class HarvestService {
             var cycles = farm.rows("SELECT c.id FROM crop_cycles c JOIN harvest_proposals d ON d.crop_cycle_id = c.id "
                     + "WHERE d.id = ? AND c.shop_id = ? AND d.decision_code IS NULL FOR UPDATE", id, products.shopId());
             if (cycles.isEmpty()) throw ApiException.conflict(null, "Đề xuất không còn chờ quyết định.");
+            requireStagesClosed(((Number)cycles.getFirst().get("id")).longValue());
             if (!farm.rows("SELECT id FROM farm_records WHERE crop_cycle_id = ? AND record_type_code = 'incident' "
                     + "AND COALESCE(incident_status_code, '') <> 'resolved' LIMIT 1 FOR UPDATE", cycles.getFirst().get("id")).isEmpty()) {
                 throw ApiException.conflict(null, "Hãy xử lý hết sự cố của mùa vụ trước khi duyệt thu hoạch.");
@@ -118,14 +133,19 @@ public class HarvestService {
                         + "WHERE d.id = ? AND c.shop_id = ? AND d.decision_code IS NULL",
                 f.decision_code(), rejected ? reason : null, userId(email), TimeUtil.nowUtc(), id, products.shopId());
         if (changed == 0) throw ApiException.conflict(null, "Đề xuất không còn chờ quyết định.");
+        if (!rejected) farm.update("UPDATE crop_cycles c JOIN harvest_proposals d ON d.crop_cycle_id=c.id "
+                + "SET c.status_code='harvesting' WHERE d.id=? AND c.status_code IN ('approved','growing')", id);
     }
 
     public long harvest(long cycleId, ThuHoach f, String email) {
         requireRunning(cycleId);
-        if (!farm.exists("SELECT COUNT(*) FROM harvest_proposals WHERE id = ? AND crop_cycle_id = ? AND decision_code = 'approved'",
-                f.proposal_id(), cycleId)) {
-            throw ApiException.conflict(null, "Đề xuất chưa được duyệt.");
-        }
+        requireStagesClosed(cycleId);
+        var approved=farm.rows("SELECT note FROM harvest_proposals WHERE id=? AND crop_cycle_id=? AND decision_code='approved' FOR UPDATE",f.proposal_id(),cycleId);
+        if (approved.isEmpty()) throw ApiException.conflict(null,"Đề xuất chưa được duyệt.");
+        boolean single=SINGLE.equals(approved.getFirst().get("note"));
+        if (!single && f.final_harvest()==null)
+            throw ApiException.invalid("final_harvest","Chọn thu tiếp hay kết thúc vụ sau đợt này.");
+        boolean finish=single || Boolean.TRUE.equals(f.final_harvest());
         if (farm.exists("SELECT COUNT(*) FROM harvests WHERE proposal_id = ?", f.proposal_id())) {
             throw ApiException.conflict(null, "Đề xuất này đã được thu hoạch.");
         }
@@ -139,26 +159,40 @@ public class HarvestService {
         if (f.harvested_on().isAfter(DocumentCode.homNay())) {
             throw ApiException.invalid("harvested_on", "Ngày thu hoạch không được ở tương lai.");
         }
-        if (!f.expires_on().isAfter(f.harvested_on())) {
-            throw ApiException.invalid("expires_on", "Hạn dùng phải sau ngày thu hoạch.");
-        }
-        if (productsOf(cycleId).stream().noneMatch(p -> ((Number) p.get("id")).longValue() == f.product_id())) {
-            throw ApiException.invalid("product_id", "Sản phẩm không cùng loại cây với mùa vụ.");
-        }
+        if (farm.exists("SELECT COUNT(*) FROM harvests WHERE crop_cycle_id=? AND harvested_on>?",cycleId,f.harvested_on())
+                || farm.exists("SELECT COUNT(*) FROM farm_records r JOIN crop_cycle_stages cs ON cs.id=r.cycle_stage_id "
+                + "WHERE r.crop_cycle_id=? AND cs.harvest_id IS NOT NULL AND r.record_type_code='log' AND DATE(r.recorded_at + INTERVAL 7 HOUR)>?",cycleId,f.harvested_on()))
+            throw ApiException.invalid("harvested_on","Ngày thu không được trước đợt thu hoặc nhật ký chăm sóc gần nhất.");
+        var linked = productsOf(cycleId);
+        if (linked.size() != 1) throw ApiException.conflict("product_id", "Giống chưa liên kết sản phẩm của shop.");
+        long product = ((Number) linked.getFirst().get("id")).longValue();
+        if (f.product_id() != null && f.product_id() != product)
+            throw ApiException.invalid("product_id", "Sản phẩm không khớp với giống.");
+        int shelfDays=((Number)linked.getFirst().get("shelf_life_days")).intValue();
+        var expires=f.harvested_on().plusDays(shelfDays);
+        if (shelfDays<=0 || expires.getYear()>9999) throw ApiException.conflict(null,"Kiểm tra hạn dùng của loại cây.");
+        if (f.expires_on()!=null && !expires.equals(f.expires_on()))
+            throw ApiException.invalid("expires_on","Hạn dùng phải theo loại cây.");
         long lotId = farm.insert("INSERT INTO lots (shop_id, lot_code, source_code, product_id, harvested_on, expires_on, accepted_kg, status_code, qr_code, is_public_trace) "
                         + "VALUES (?, ?, 'harvested', ?, ?, ?, 0, 'pending_qc', ?, 0)",
-                products.shopId(), DocumentCode.tao("TH"), f.product_id(), f.harvested_on(), f.expires_on(), UUID.randomUUID().toString());
+                products.shopId(), DocumentCode.tao("TH"), product, f.harvested_on(), expires, UUID.randomUUID().toString());
         String photos = f.photos() == null || f.photos().isEmpty() ? null : json.writeValueAsString(f.photos());
-        farm.insert("INSERT INTO harvests (crop_cycle_id, proposal_id, lot_id, harvested_on, quantity_kg, harvested_by, photos) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        long harvestId = farm.insert("INSERT INTO harvests (crop_cycle_id, proposal_id, lot_id, harvested_on, quantity_kg, harvested_by, photos) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 cycleId, f.proposal_id(), lotId, f.harvested_on(), f.quantity_kg(), userId(email), photos);
         for (String url : TraceabilityService.urls(json, photos).stream().distinct().toList()) {
             farm.update("INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description) "
                     + "VALUES (?, ?, ?, 'text', 'Ảnh thu hoạch trên QR')", products.shopId(),
                     "farm_photo_" + lotId + "_" + url.substring("/uploads/".length()), url);
         }
+        if (!finish) {
+            var last=farm.rows("SELECT seq FROM crop_cycle_stages WHERE crop_cycle_id=? ORDER BY seq DESC LIMIT 1 FOR UPDATE",cycleId);
+            int seq=last.isEmpty()?1:((Number)last.getFirst().get("seq")).intValue()+1;
+            farm.insert("INSERT INTO crop_cycle_stages(crop_cycle_id,harvest_id,seq,planned_start_date,planned_end_date,actual_start_date,status_code) "
+                    + "VALUES(?,?,?,?,?,?,'in_progress')",cycleId,harvestId,seq,f.harvested_on(),f.harvested_on(),f.harvested_on());
+        }
         // Đợt cuối thì kết thúc mùa vụ và trả nhà kính.
         farm.update("UPDATE crop_cycles SET status_code = ?, occupies_greenhouse = ? WHERE id = ?",
-                f.final_harvest() ? "completed" : "harvesting", f.final_harvest() ? 0 : 1, cycleId);
+                finish ? "completed" : "growing", finish ? 0 : 1, cycleId);
         return lotId;
     }
 

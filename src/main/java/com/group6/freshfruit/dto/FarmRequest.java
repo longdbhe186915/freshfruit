@@ -18,14 +18,20 @@ public final class FarmRequest {
 
     public record TrangThaiNhaKinh(@NotNull @Pattern(regexp = "active|maintenance|inactive") String status_code) {}
 
+    public record PlantType(@NotBlank @Size(max=150) String name, @NotNull @Positive Integer shelf_life_days) {}
+
     public record GiongCay(
-            @NotNull Long plant_type_id,
-            @NotBlank @Size(max = 150) String name,
+            @NotNull @Positive Long plant_type_id,
+            @NotBlank @Size(max=150) String name,
             @NotNull @Positive @Digits(integer = 6, fraction = 4) BigDecimal density,
             @Positive Long procedure_id,
             @NotBlank @Size(max = 1000) String traits,
             @NotNull @Positive Integer expected_growth_days,
-            @Size(max = 1000) String suitable_conditions) {}
+            @Size(max = 1000) String suitable_conditions, String photo) {
+        public GiongCay(Long type, String name, BigDecimal density, Long procedure, String traits, Integer days, String conditions) {
+            this(type, name, density, procedure, traits, days, conditions, null);
+        }
+    }
 
     public record TrangThaiGiong(@NotNull Boolean is_active) {}
 

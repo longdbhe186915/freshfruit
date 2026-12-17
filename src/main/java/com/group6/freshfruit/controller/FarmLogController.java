@@ -24,6 +24,12 @@ class FarmLogController {
         return service.page(id, "nhat-ky".equals(kind) ? "log" : "condition", trang, kichThuoc, "");
     }
 
+    @PostMapping("/mua-vu/{id}/giai-doan/{stageId}")
+    Object transition(@PathVariable long id, @PathVariable long stageId, @Valid @RequestBody FarmLogRequest.Transition form) {
+        service.transition(id, stageId, form);
+        return Map.of("data", Map.of("id", stageId));
+    }
+
     @PostMapping("/mua-vu/{id}/nhat-ky")
     Object diary(@PathVariable long id, @Valid @RequestBody FarmLogRequest form, Principal user) {
         return Map.of("data", Map.of("id", service.diary(id, form, user.getName())));
@@ -38,12 +44,6 @@ class FarmLogController {
     @PostMapping("/mua-vu/{id}/ket-thuc")
     Object close(@PathVariable long id, @Valid @RequestBody FarmLogRequest form, Principal user) {
         service.close(id, form, user.getName());
-        return Map.of("data", id);
-    }
-
-    @PostMapping("/su-co/{id}/xac-nhan")
-    Object resolve(@PathVariable long id, @Valid @RequestBody FarmLogRequest form, Principal user) {
-        service.resolve(id, form, user.getName());
         return Map.of("data", id);
     }
 
@@ -74,9 +74,9 @@ class FarmLogController {
         return Map.of("data", Map.of("id", id));
     }
 
-    @PostMapping("/su-co/{id}/{kind:yeu-cau-bo-sung|phan-hoi}")
-    Object comment(@PathVariable long id, @PathVariable String kind, @Valid @RequestBody FarmLogRequest form, Principal user) {
-        service.comment(id, "phan-hoi".equals(kind) ? "[Hướng xử lý] " : "[Yêu cầu bổ sung] ", form, user.getName());
+    @PostMapping("/su-co/{id}/phan-hoi")
+    Object comment(@PathVariable long id, @Valid @RequestBody FarmLogRequest form, Principal user) {
+        service.comment(id, form, user.getName());
         return Map.of("data", Map.of("id", id));
     }
 }

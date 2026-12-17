@@ -36,7 +36,7 @@ public class TraceabilityService {
 
     private Optional<Map<String, Object>> lookup(String code, boolean preview) {
         var rows = farm.rows("""
-                SELECT l.id AS lot_id, l.status_code, h.created_at AS harvested_at, l.shop_id, h.photos AS harvest_photos,
+                SELECT h.id AS harvest_id, l.id AS lot_id, l.status_code, h.created_at AS harvested_at, l.shop_id, h.photos AS harvest_photos,
                        (SELECT DATE(MIN(b.received_at) + INTERVAL 7 HOUR) FROM handovers b WHERE b.harvest_id = h.id AND b.received_kg > 0) AS received,
                        l.lot_code, p.name AS product_name, l.harvested_on, l.expires_on, g.code AS greenhouse_code,
                        v.name AS variety_name, c.id AS cycle_id, c.start_date, a.value_text AS fields,
@@ -66,17 +66,18 @@ public class TraceabilityService {
         result.put("harvest_photos", urls(json, lot.get("harvest_photos")).stream().filter(selected::contains).toList());
         result.put("received", LocalDate.parse(lot.get("received").toString()));
         var records = farm.rows("""
-                SELECT DATE(r.recorded_at + INTERVAL 7 HOUR) AS log_day, s.name AS stage, r.photos, CASE WHEN r.stage_id IS NULL THEN r.note END AS diary_text,
+                SELECT DATE(r.recorded_at + INTERVAL 7 HOUR) AS log_day, %s AS stage, r.photos, r.cycle_stage_id, r.note AS description, CASE WHEN r.stage_id IS NULL THEN r.note END AS diary_text,
                        SUBSTRING_INDEX(r.note, CHAR(10), 1) AS first_line
                 FROM farm_records r LEFT JOIN procedure_stages s ON s.id = r.stage_id
-                WHERE r.crop_cycle_id = ? AND r.record_type_code = 'log' AND r.recorded_at <= LEAST(?, ?) AND r.created_at <= ?
+                LEFT JOIN crop_cycle_stages cs ON cs.id=r.cycle_stage_id
+                WHERE (cs.harvest_id IS NULL OR cs.harvest_id < ?) AND r.crop_cycle_id = ? AND r.record_type_code = 'log' AND r.recorded_at <= LEAST(?, ?) AND r.created_at <= ?
                   AND DATE(r.recorded_at + INTERVAL 7 HOUR) BETWEEN ? AND ?
                 ORDER BY r.recorded_at, r.id
-                """, lot.get("cycle_id"), lot.get("handed"), lot.get("harvested_at"), lot.get("harvested_at"), lot.get("start_date"), lot.get("harvested_on"));
+                """.formatted(FarmRepository.STAGE_NAME), lot.get("harvest_id"), lot.get("cycle_id"), lot.get("handed"), lot.get("harvested_at"), lot.get("harvested_at"), lot.get("start_date"), lot.get("harvested_on"));
         result.put("journal", records.stream().map(row -> {
             var log = new LinkedHashMap<>(publicLog(row));
             var photos = urls(json, row.get("photos"));
-            log.put("photos", FarmLogService.manualStage(row.get("diary_text")) != null
+            log.put("photos", row.get("cycle_stage_id") != null || FarmLogService.manualStage(row.get("diary_text")) != null
                     ? photos : photos.stream().filter(selected::contains).toList());
             return log;
         }).toList());
@@ -118,6 +119,10 @@ public class TraceabilityService {
 
     // Nhật ký cũ chỉ công khai các hoạt động đã chọn.
     static Map<String, Object> publicLog(Map<String, Object> row) {
+        if (row.get("cycle_stage_id") != null) {
+            return Map.of("day", LocalDate.parse(row.get("log_day").toString()), "stage", row.get("stage"),
+                    "cycle_stage_id", row.get("cycle_stage_id"), "activities", row.get("description"));
+        }
         String stage = FarmLogService.manualStage(row.get("diary_text"));
         if (stage != null) {
             String text = row.get("diary_text").toString();

@@ -76,64 +76,160 @@ public class FarmService {
 
     // ---------- Giống cây ----------
 
+    public long createPlantType(PlantType type) {
+        uniqueTypeName(type.name().strip(),0);
+        return farm.insert("INSERT INTO plant_types (name,shelf_life_days,is_active) VALUES (?,?,1)",
+                type.name().trim(), type.shelf_life_days());
+    }
+
+    private void uniqueTypeName(String name, long id) {
+        if (GENERIC_TYPE.equalsIgnoreCase(name) || farm.exists("SELECT COUNT(*) FROM plant_types WHERE name=? AND id<>?",name,id))
+            throw ApiException.conflict("name","Tên loại cây đã tồn tại hoặc được dành riêng cho shop.");
+    }
+
+    private void lockType(long id) {
+        if (farm.rows("SELECT id FROM plant_types WHERE id=? AND name<>? FOR UPDATE",id,GENERIC_TYPE).isEmpty())
+            throw ApiException.notFound("Không tìm thấy loại cây trong danh mục canh tác.");
+    }
+
+    public void updatePlantType(long id, PlantType type) {
+        lockType(id);
+        uniqueTypeName(type.name().strip(),id);
+        for (var row:farm.rows("SELECT name FROM plant_varieties WHERE plant_type_id=? FOR UPDATE",id))
+            checkVarietyName(type.name(),row.get("name").toString());
+        farm.update("UPDATE plant_types SET name=?,shelf_life_days=? WHERE id=?",type.name().strip(),type.shelf_life_days(),id);
+    }
+
+    public void setPlantTypeActive(long id, boolean active) {
+        lockType(id);
+        if (!active && !farm.rows("SELECT id FROM plant_varieties WHERE plant_type_id=? AND is_active=1 LIMIT 1 FOR UPDATE",id).isEmpty())
+            throw ApiException.conflict(null,"Ngừng tất cả giống đang hoạt động trước khi ngừng loại cây.");
+        farm.update("UPDATE plant_types SET is_active=? WHERE id=?",active,id);
+    }
+
+    public void deletePlantType(long id) {
+        lockType(id);
+        if (!farm.rows("SELECT id FROM plant_varieties WHERE plant_type_id=? LIMIT 1 FOR UPDATE",id).isEmpty()
+                || !farm.rows("SELECT id FROM cultivation_procedures WHERE plant_type_id=? LIMIT 1 FOR UPDATE",id).isEmpty()
+                || !farm.rows("SELECT id FROM products WHERE plant_type_id=? LIMIT 1 FOR UPDATE",id).isEmpty())
+            throw ApiException.conflict(null,"Chỉ xóa loại cây khi không còn giống, quy trình hoặc sản phẩm liên kết.");
+        farm.update("DELETE FROM plant_types WHERE id=?",id);
+    }
+
+    public void deleteVariety(long id) {
+        long shop=products.shopId();
+        farm.rows("SELECT v.id, pr.id AS product_id FROM plant_varieties v LEFT JOIN products pr ON pr.id=v.product_id WHERE v.id=? FOR UPDATE",id);
+        var rows=farm.rows("SELECT v.product_id FROM plant_varieties v LEFT JOIN products pr ON pr.id=v.product_id AND pr.shop_id=? "
+                + "WHERE v.id=? AND "+FarmRepository.UNUSED_DRAFT+" FOR UPDATE",shop,id);
+        if (rows.isEmpty()) throw ApiException.conflict(null,"Giống không tồn tại hoặc sản phẩm không còn là bản nháp nguyên gốc chưa dùng.");
+        if (!farm.rows("SELECT id FROM crop_cycles WHERE variety_id=? LIMIT 1 FOR UPDATE",id).isEmpty())
+            throw ApiException.conflict(null,"Giống đã từng lập vụ. Hãy ngừng sử dụng để giữ lịch sử.");
+        var product=rows.getFirst().get("product_id");
+        if (farm.update("DELETE FROM plant_varieties WHERE id=?",id)!=1)
+            throw ApiException.conflict(null,"Không thể xóa giống.");
+        if (product!=null && farm.update("DELETE FROM products WHERE id=? AND shop_id=? AND status_code='draft'",product,shop)!=1)
+            throw ApiException.conflict(null,"Không thể xóa sản phẩm nháp. Giống đã được giữ lại.");
+    }
+
+    static void checkVarietyName(String type, String name) {
+        String prefix = normalized(type), value = normalized(name);
+        if (!value.equals(prefix) && !value.startsWith(prefix+" ") && !value.startsWith(prefix+"-"))
+            throw ApiException.invalid("name","Tên giống phải bắt đầu bằng “"+type+"”.");
+    }
+
+    private static String normalized(String name) {
+        return java.text.Normalizer.normalize(name,java.text.Normalizer.Form.NFC)
+                .replaceAll("(?U)\\s+"," ").strip().toLowerCase(java.util.Locale.ROOT);
+    }
+
     public long createVariety(GiongCay f) {
-        checkVariety(f, 0);
-        long id = farm.insert("INSERT INTO plant_varieties (plant_type_id, name, traits, expected_growth_days, suitable_conditions, is_active) VALUES (?, ?, ?, ?, ?, 1)",
-                f.plant_type_id(), f.name().trim(), f.traits().trim(), f.expected_growth_days(), text(f.suitable_conditions()));
-        saveSettings(id, f);
-        return id;
+        validateVariety(f, 0);
+        long product = draft(f);
+        addPhoto(product, f.photo());
+        return farm.insert("INSERT INTO plant_varieties (plant_type_id,name,traits,expected_growth_days,suitable_conditions,is_active,product_id,density,default_procedure_id) VALUES (?,?,?,?,?,1,?,?,?)",
+                f.plant_type_id(), f.name().strip(), f.traits().strip(), f.expected_growth_days(), text(f.suitable_conditions()), product, f.density(), f.procedure_id());
+    }
+
+    private long draft(GiongCay f) {
+        long shop = products.shopId();
+        farm.rows("SELECT id FROM shops WHERE id=? FOR UPDATE", shop);
+        long category = pendingCategory(shop);
+        checkProductName(category, f.name().strip(), 0);
+        return farm.insert("INSERT INTO products(shop_id,category_id,plant_type_id,name,description,status_code) VALUES (?,?,?,?,?,'draft')",
+                shop, category, f.plant_type_id(), f.name().strip(), f.traits().strip());
+    }
+
+    long pendingCategory(long shop) {
+        var found = farm.rows("SELECT id, is_visible + 0 AS visible FROM categories WHERE shop_id=? AND name=? FOR UPDATE", shop, PENDING);
+        if (found.isEmpty()) return farm.insert("INSERT INTO categories(shop_id,name,is_visible) VALUES (?,?,0)", shop, PENDING);
+        if (((Number) found.getFirst().get("visible")).intValue()!=0)
+            throw ApiException.conflict("name","Danh mục Chờ phân loại phải được ẩn.");
+        return ((Number) found.getFirst().get("id")).longValue();
+    }
+
+    private void checkProductName(long category, String name, long product) {
+        if (!farm.rows("SELECT id FROM products WHERE category_id=? AND name=? AND id<>? FOR UPDATE",category,name,product).isEmpty())
+            throw ApiException.conflict("name","Danh mục đã có sản phẩm cùng tên.");
     }
 
     public void updateVariety(long id, GiongCay f) {
-        requireVariety(id);
-        checkVariety(f, id);
-        if (!farm.rows("SELECT v.id FROM plant_varieties v JOIN crop_cycles c ON c.variety_id = v.id "
-                + "WHERE v.id = ? AND (v.plant_type_id <> ? OR BINARY v.name <> BINARY ?) LIMIT 1 FOR UPDATE",
-                id, f.plant_type_id(), f.name().trim()).isEmpty()) {
-            throw ApiException.conflict("name", "Giống đã lập vụ, không được đổi tên hoặc loại cây.");
+        validateVariety(f, id);
+        var rows = farm.rows("SELECT v.product_id,v.name,v.plant_type_id,p.category_id FROM plant_varieties v LEFT JOIN products p ON p.id=v.product_id AND p.shop_id=? WHERE v.id=? FOR UPDATE",products.shopId(),id);
+        if (rows.isEmpty()) throw ApiException.notFound("Không có giống cây này.");
+        var row = rows.getFirst();
+        String name = f.name().strip();
+        boolean changed = !name.equals(row.get("name")) || !f.plant_type_id().toString().equals(row.get("plant_type_id").toString());
+        if (changed && farm.exists("SELECT COUNT(*) FROM crop_cycles WHERE variety_id=?", id))
+            throw ApiException.conflict("name","Giống đã lập vụ, không thể đổi tên hoặc loại cây.");
+        long product;
+        if (row.get("product_id") == null) product = draft(f);
+        else {
+            if (row.get("category_id") == null) throw ApiException.conflict("name","Sản phẩm không thuộc shop.");
+            product = ((Number) row.get("product_id")).longValue();
+            if (changed) {
+                checkProductName(((Number) row.get("category_id")).longValue(),name,product);
+                farm.update("UPDATE products SET name=?,plant_type_id=? WHERE id=?",name,f.plant_type_id(),product);
+            }
         }
-        farm.update("UPDATE plant_varieties SET plant_type_id = ?, name = ?, traits = ?, expected_growth_days = ?, suitable_conditions = ? WHERE id = ?",
-                f.plant_type_id(), f.name().trim(), f.traits().trim(), f.expected_growth_days(), text(f.suitable_conditions()), id);
-        saveSettings(id, f);
+        addPhoto(product, f.photo());
+        farm.update("UPDATE plant_varieties SET plant_type_id=?,name=?,traits=?,expected_growth_days=?,suitable_conditions=?,product_id=?,density=?,default_procedure_id=? WHERE id=?",
+                f.plant_type_id(), name, f.traits().strip(), f.expected_growth_days(), text(f.suitable_conditions()), product,f.density(),f.procedure_id(),id);
     }
 
-    private void saveSettings(long id, GiongCay f) {
-        if (f.procedure_id() != null && farm.rows("SELECT id FROM cultivation_procedures WHERE id = ? AND plant_type_id = ? "
-                + "AND status_code = 'active' FOR UPDATE", f.procedure_id(), f.plant_type_id()).isEmpty()) {
-            throw ApiException.invalid("procedure_id", "Quy trình phải đang hoạt động và cùng loại cây.");
-        }
-        long shop = products.shopId();
-        String upsert = "INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description) "
-                + "VALUES (?, ?, ?, ?, ?) AS new_value ON DUPLICATE KEY UPDATE value_text = new_value.value_text";
-        farm.update(upsert, shop, "farm_density_" + id, f.density().toPlainString(), "decimal", "Mật độ cây/m² của giống");
-        if (f.procedure_id() == null) {
-            farm.update("DELETE FROM app_settings WHERE shop_id = ? AND setting_key = ?", shop, "farm_procedure_" + id);
-        } else {
-            farm.update(upsert, shop, "farm_procedure_" + id, f.procedure_id().toString(), "int", "Quy trình mặc định của giống");
-        }
+    private void addPhoto(long product, String photo) {
+        if (photo == null || photo.isBlank()) return;
+        if (!photo.matches("/uploads/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}[.](jpg|png|webp)"))
+            throw ApiException.invalid("photo", "Hãy tải ảnh JPG, PNG hoặc WebP lên.");
+        if (!farm.rows("SELECT id FROM product_images WHERE product_id=? LIMIT 1 FOR UPDATE", product).isEmpty())
+            throw ApiException.conflict("photo", "Sản phẩm đã có ảnh. Tải lại danh sách giống.");
+        farm.update("INSERT INTO product_images(product_id,url,is_primary) VALUES (?,?,1)", product, photo);
+    }
+
+    private void validateVariety(GiongCay f, long id) {
+        var types=farm.rows("SELECT name FROM plant_types WHERE id=? AND is_active=1 AND name<>? FOR UPDATE",f.plant_type_id(),GENERIC_TYPE);
+        if (types.isEmpty()) throw ApiException.invalid("plant_type_id","Chọn loại cây đang hoạt động.");
+        checkVarietyName(types.getFirst().get("name").toString(),f.name());
+        if (f.procedure_id() != null && farm.rows("SELECT id FROM cultivation_procedures WHERE id=? AND plant_type_id=? AND status_code='active' FOR UPDATE",f.procedure_id(),f.plant_type_id()).isEmpty())
+            throw ApiException.invalid("procedure_id","Quy trình phải đang hoạt động và cùng loại cây.");
+        if (!farm.rows("SELECT id FROM plant_varieties WHERE plant_type_id=? AND name=? AND id<>? FOR UPDATE",f.plant_type_id(),f.name().strip(),id).isEmpty())
+            throw ApiException.conflict("name","Tên giống đã tồn tại trong loại cây này.");
     }
 
     public void setVarietyActive(long id, boolean active) {
-        requireVariety(id);
+        var rows=farm.rows("SELECT t.is_active+0 AS type_active FROM plant_varieties v JOIN plant_types t ON t.id=v.plant_type_id WHERE v.id=? FOR UPDATE",id);
+        if (rows.isEmpty()) throw ApiException.notFound("Không có giống cây này.");
+        if (active && ((Number) rows.getFirst().get("type_active")).intValue()==0)
+            throw ApiException.conflict(null,"Hãy kích hoạt loại cây trước khi kích hoạt giống.");
+        if (!active && !farm.rows("SELECT id FROM crop_cycles WHERE variety_id=? AND (occupies_greenhouse=1 OR status_code NOT IN ('completed','cancelled')) LIMIT 1 FOR UPDATE",id).isEmpty())
+            throw ApiException.conflict(null,"Giống còn trong kế hoạch, mùa vụ hoặc nhà kính đang sử dụng.");
         farm.update("UPDATE plant_varieties SET is_active = ? WHERE id = ?", active, id);
     }
 
-    private void requireVariety(long id) {
-        if (!farm.exists("SELECT COUNT(*) FROM plant_varieties WHERE id = ?", id)) {
-            throw ApiException.notFound("Không có giống cây này.");
-        }
-    }
-
-    private void checkVariety(GiongCay f, long exceptId) {
-        requirePlantType(f.plant_type_id());
-        if (farm.exists("SELECT COUNT(*) FROM plant_varieties WHERE plant_type_id = ? AND name = ? AND id <> ?",
-                f.plant_type_id(), f.name().trim(), exceptId)) {
-            throw ApiException.conflict("name", "Giống cây đã có trong loại cây này.");
-        }
-    }
+    static final String PENDING = "Chờ phân loại";
+    static final String GENERIC_TYPE = "Trái cây tươi";
 
     private void requirePlantType(long id) {
-        if (!farm.exists("SELECT COUNT(*) FROM plant_types WHERE id = ?", id)) {
+        if (farm.rows("SELECT id FROM plant_types WHERE id=? AND is_active=1 AND name<>? FOR UPDATE", id,GENERIC_TYPE).isEmpty()) {
             throw ApiException.invalid("plant_type_id", "Loại cây không tồn tại.");
         }
     }
@@ -170,8 +266,7 @@ public class FarmService {
         if (!farm.rows("SELECT id FROM crop_cycles WHERE procedure_id = ? LIMIT 1 FOR UPDATE", id).isEmpty()) {
             throw ApiException.conflict(null, "Quy trình đã áp dụng cho mùa vụ, không thể sửa hoặc xóa.");
         }
-        if (!farm.rows("SELECT id FROM app_settings WHERE LEFT(setting_key,15) = 'farm_procedure_' AND value_text = ? LIMIT 1 FOR UPDATE",
-                Long.toString(id)).isEmpty()) {
+        if (!farm.rows("SELECT id FROM plant_varieties WHERE default_procedure_id=? LIMIT 1 FOR UPDATE", id).isEmpty()) {
             throw ApiException.conflict(null, "Hãy gỡ quy trình khỏi giống cây trước.");
         }
         return rows.getFirst();

@@ -48,7 +48,10 @@
         total = new Map(totals.map((t) => [t.product_id, t]));
         const of = (id, name) => { if (!products.has(id)) products.set(id, { id, name, variants: [], lots: [] }); return products.get(id); };
         variants.forEach((v) => of(v.san_pham_id, v.ten_san_pham).variants.push(v));
-        lots.forEach((l) => of(l.product_id, l.ten_san_pham).lots.push(l));
+        lots.forEach((l) => {
+            if (l.anh_dai_dien) images.set(l.product_id, l.anh_dai_dien);
+            of(l.product_id, l.ten_san_pham).lots.push(l);
+        });
         stockRows = stock;
         const stockOf = new Map();
         stock.forEach((s) => stockOf.set(s.lo_id, [...(stockOf.get(s.lo_id) || []), s]));
@@ -58,7 +61,7 @@
             const sum = (f) => rows.reduce((kg, s) => kg + f(s) * Number(s.kg_moi_goi), 0);
             const onHand = Number(l.kg_con) + sum((s) => s.thuc_te), held = sum((s) => s.dang_giu);
             lotKg.set(l.id, { ma: l.ma_lo, onHand });
-            return `<tr><td><a href="/${BO.owner ? 'shop-owner' : 'staff'}/lo?id=${esc(l.id)}">${esc(l.ma_lo)}</a></td><td>${BO.date(l.ngay_thu_hoach)}</td><td>${BO.date(l.han_dung)} ${state(l)}</td>
+            return `<tr><td><a href="/${BO.owner ? 'shop-owner' : 'staff'}/lo?id=${esc(l.id)}">${esc(l.ma_lo)}</a>${stockTrace(l)}</td><td>${BO.date(l.ngay_thu_hoach)}</td><td>${BO.date(l.han_dung)} ${state(l)}</td>
             <td>${l.gia_nhap_kg == null ? '-' : money(l.gia_nhap_kg)}</td><td>${weight(l.kg_dat)}</td><td>${weight(l.kg_da_ban)}</td><td>${weight(onHand)}</td><td>${weight(held)}</td><td>${weight(onHand - held)}</td>${BO.owner ? '' : `<td class="cell-actions">${BO.button('adjust', 'Điều chỉnh', l.id)}</td>`}</tr>`;
         };
         const state = (l) => [l.bi_khoa ? BO.badge('Đã khóa', 'danger') : l.sap_het_han ? BO.badge('Sắp hết hạn', 'warning') : '', l.tam_dung ? BO.badge('Tạm dừng bán', 'warning') : ''].join(' ');
@@ -133,5 +136,5 @@
         saved('Đã bỏ ngưỡng cảnh báo.');
     }
 
-    BO.on(BO.app, { adjust, threshold, clearThreshold });
+    BO.on(BO.app, { adjust, threshold, clearThreshold, stockQr });
 })();

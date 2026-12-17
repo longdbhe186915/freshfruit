@@ -26,7 +26,7 @@ if (id) {
             const editing = !!current.id;
             if (!available.length) return toast('Không còn nhà kính đang hoạt động và trống.', 'warning');
             const html = `<div class="stack"><div class="form-grid">
-                ${BO.select('variety_id', 'Giống cây', active.map(v => [v.id, v.name + (Number(v.density) ? '' : ' · thiếu mật độ')]), current.variety_id, { attrs: 'required' })}
+                ${BO.select('variety_id', 'Giống cây', active.map(v => [v.id, v.name + (v.product_status === 'off_sale' ? ' · sản phẩm ngừng bán' : v.product_name ? (v.product_name === v.name ? '' : ' · ' + v.product_name) : ' · chưa liên kết') + (Number(v.density) ? '' : ' · thiếu mật độ')]), current.variety_id, { attrs: 'required' })}
                 ${BO.select('procedure_id', 'Quy trình cùng loại cây', [], '', { attrs: 'required' })}
                 ${BO.input('start_date', 'Ngày bắt đầu', { type: 'date', value: current.start_date || BO.today(), attrs: 'required' })}
                 ${BO.input('expected_harvest_date', 'Ngày thu dự kiến', { type: 'date', value: current.expected_harvest_date, attrs: 'required' })}
@@ -70,10 +70,10 @@ if (id) {
                 const after = days => new Date(start.getTime() + days * 86400000).toISOString().slice(0, 10);
                 end.min = after(1);
                 const days = Number(procedures.find(p => String(p.id) === fields.procedure_id.value)?.days);
-                if (!end.value || end.value === end.dataset.suggested) end.value = variety() ? after(days || variety().expected_growth_days) : '';
+                if (!end.value || end.value === end.dataset.suggested) end.value = variety() ? after(days ? Math.max(1, days - 1) : variety().expected_growth_days) : '';
                 form.querySelector('[data-duration]').textContent = days && days !== Number(variety()?.expected_growth_days)
                         ? 'Quy trình ' + days + ' ngày, giống ' + variety().expected_growth_days + ' ngày. Kiểm tra ngày thu dự kiến.' : '';
-                end.dataset.suggested = variety() ? after(days || variety().expected_growth_days) : '';
+                end.dataset.suggested = variety() ? after(days ? Math.max(1, days - 1) : variety().expected_growth_days) : '';
             }
             function filterProcedures() {
                 const options = procedures.filter(p => p.status_code === 'active' && p.plant_type_id === variety()?.plant_type_id)

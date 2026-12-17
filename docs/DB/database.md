@@ -661,6 +661,7 @@ Nha kinh trong cay
 - CHECK: `(area_m2 > 0)`
 
 ### plant_varieties
+Sau migration tools/db/UpdateFarmStages.java (17/12), bổ sung product_id BIGINT UNSIGNED tham chiếu products.id, density DECIMAL(10,4) dương và default_procedure_id BIGINT UNSIGNED tham chiếu cultivation_procedures.id. Các cột cho phép NULL để tương thích mã cũ. Ứng dụng yêu cầu sản phẩm và mật độ khi lưu giống.
 Giong cay thuoc mot loai cay
 
 - `id bigint unsigned`
@@ -722,7 +723,14 @@ Mua vu: mot lan trong tai nha kinh theo quy trinh
 - CHECK: `((area_m2 > 0) and (planned_plants > 0))`
 - CHECK: `(expected_harvest_date > start_date)`
 
+### crop_cycle_stages
+
+Lịch thực tế sau migration tools/db/UpdateFarmStages.java. Mỗi dòng tham chiếu crop_cycles.id và đúng một trong hai cột procedure_stage_id hoặc harvest_id, duy nhất theo (crop_cycle_id,seq) và (crop_cycle_id,procedure_stage_id). planned_start_date, planned_end_date, actual_start_date, actual_end_date lưu ngày dự kiến và thực tế. status_code dùng lookup cycle_stage_status gồm pending, in_progress, completed, skipped và cancelled. active_cycle là cột sinh bảo đảm mỗi vụ chỉ có một giai đoạn đang mở. note ghi lý do bỏ qua.
+
+Migration UpdateFarmStages.java --after-harvest cho phép procedure_stage_id trống và thêm harvest_id tham chiếu harvests.id, duy nhất cho mỗi đợt thu. Bước chăm sóc bắt đầu vào ngày thu, hai mốc kế hoạch dùng cùng ngày này, không đặt hạn hoàn thành. Chạy --apply cho cài đặt mới cũng bao gồm thay đổi trên.
+
 ### farm_records
+Sau migration 17/12, cycle_stage_id BIGINT UNSIGNED nullable. FK ghép (crop_cycle_id,cycle_stage_id) bảo đảm liên kết đúng vụ. Nhật ký mới nhận giai đoạn thực tế, máy chủ tự xác định stage_id của quy trình.
 Ghi nhan hoat dong, su co tren mua vu
 
 - `id bigint unsigned`

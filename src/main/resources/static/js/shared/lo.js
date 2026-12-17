@@ -3,6 +3,7 @@
  * Chi tiết một lô, mở từ màn tồn kho bằng ?id=. GET /lo/{id}; chủ shop PATCH giá nhập; GET /lo/{id}/tem?sku_id= để in tem QR.
  */
 (() => {
+    BO.on(BO.app, { stockQr });
     const listUrl = BO.owner ? '/shop-owner/ton-kho' : '/staff/ton-kho';
     const id = BO.params().get('id');
     const source = (l) => l.nguon === 'thu_hoach' ? 'Thu hoạch' : 'Mua ngoài';
@@ -29,7 +30,7 @@
                    <button class="btn btn-primary mt-16" type="submit">Lưu giá nhập</button></form>`
                 : BO.owner ? row('Giá nhập mỗi kg (theo phiếu mua)', l.gia_nhap_kg == null ? '' : money(l.gia_nhap_kg)) : '';
             BO.app.innerHTML = `<div class="stack">
-                <div class="card"><div class="card-header"><h3>${esc(l.ma_lo)}</h3><span>${status(l)}</span></div><div class="card-body"><div class="summary-list">
+                <div class="card"><div class="card-header">${l.anh_dai_dien ? `<img class="thumb-sm" src="${esc(l.anh_dai_dien)}" alt="${esc(l.ten_san_pham)}">` : ''}<h3>${esc(l.ma_lo)}</h3><span>${status(l)}</span></div><div class="card-body"><div class="summary-list">
                     ${row('Sản phẩm', esc(l.ten_san_pham))}${row('Nguồn', `${source(l)}: ${esc(l.ten_nguon)}`)}
                     ${row('Ngày thu hoạch', BO.date(l.ngay_thu_hoach))}${row('Kg đạt', l.kg_dat == null ? 'Chưa kiểm' : BO.kg(l.kg_dat))}
                     ${row('Kg đã đóng', BO.kg(l.kg_da_dong))}${row('Hạn dùng', BO.date(l.han_dung))}</div>${price}</div></div>
@@ -37,8 +38,9 @@
                     <p class="muted">${l.tam_dung ? 'Lô đang tạm dừng: đơn mới không lấy hàng từ lô này. Hạn dùng vẫn chạy, lô quá hạn vẫn bị khóa như thường.' : 'Tạm dừng để bán lô khác trước. Tồn kho và hạn dùng giữ nguyên, mở bán lại lúc nào cũng được.'}</p>
                     <button class="btn ${l.tam_dung ? 'btn-primary' : 'btn-outline'}" type="button" id="pause">${l.tam_dung ? 'Mở bán lại' : 'Tạm dừng bán'}</button></div></div>` : ''}
                 ${l.nguon !== 'thu_hoach' ? '' : `<div class="card"><div class="card-header"><h3>Tem QR</h3></div><div class="card-body">
+                    ${stockTrace(l)}
                     ${l.sku?.length ? `<div class="toolbar"><select class="select" id="temSku" aria-label="SKU">${BO.options(l.sku.map((s) => [s.id, s.sku]), '', 'Chọn SKU')}</select></div><div id="tem"></div>`
-                        : '<div class="empty-state">Chưa có SKU để in tem.</div>'}</div></div>`}
+                        : '<div class="empty-state">Chưa có SKU để in tem theo quy cách đóng gói.</div>'}</div></div>`}
                 <div class="card"><div class="card-header"><h3>Lịch sử khóa</h3></div>
                     ${l.lich_su_khoa?.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Thời điểm</th><th>Lý do</th></tr></thead><tbody>
                         ${l.lich_su_khoa.map((h) => `<tr><td>${BO.date(h.thoi_diem)}</td><td>${esc(h.ly_do)}</td></tr>`).join('')}</tbody></table></div>`

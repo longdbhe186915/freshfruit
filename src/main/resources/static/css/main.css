@@ -127,6 +127,9 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .data-table th { color: var(--color-muted); font-weight: 600; font-size: 13px; background: var(--color-bg-soft); }
 .data-table tbody tr:hover { background: #fafcfb; }
 .data-table .cell-actions { display: flex; gap: 6px; }
+[data-page="farm-giong-cay"] .variety-name { display: flex; align-items: center; gap: 10px; min-width: 12rem; overflow-wrap: anywhere; }
+[data-page="farm-giong-cay"] .data-table .cell-actions { display: table-cell; white-space: nowrap; }
+[data-page="farm-giong-cay"] .cell-actions button + button { margin-left: 6px; }
 /* ---------- Form ---------- */
 .form-grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ngoc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -648,7 +651,7 @@ body:has(> .site-header) { background: var(--color-surface); }
 
 .trace-label { display: grid; justify-items: center; gap: 6px; padding: 12px; text-align: center; }
 @media print {
-    body[data-page="farm-lo-thu-hoach"]:has(.trace-label) > :not(#boModal),
+    body:has(#boModal.open .trace-label) > :not(#boModal),
     #boModal:has(.trace-label) .modal-header, #boModal:has(.trace-label) .modal-body > :not(.trace-label) { display: none; }
     #boModal.open:has(.trace-label), #boModal:has(.trace-label) .modal { position: static; display: block; background: white; box-shadow: none; max-height: none; }
 }

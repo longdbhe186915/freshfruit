@@ -4,18 +4,18 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
 
-async function open(page, form, catalog) {
+async function open(page, form, catalog, search = '') {
     let add, save, sent;
     const BO = {
-        actions: { append() {} }, params: () => new URLSearchParams(), today: () => '2026-12-01',
+        app: { insertAdjacentHTML() {} }, actions: { append() {} }, params: () => new URLSearchParams(search), today: () => '2026-12-01',
         select: () => '', input: (name, label, options) => options.value || '', field: () => '', num: Number,
         options: items => items.map(item => item[1]).join(','),
         get: async url => {
             const data = catalog[url.split('?')[0]] || [];
-            return page === 'giong-cay' ? data : { data, meta: { tong: data.length } };
+            return page === 'giong-cay' && !url.includes('san-pham') ? data : { data, meta: { tong: data.length } };
         },
         form(title, html, submit) { save = submit; return form; },
-        send(url, data) { sent = { url, data }; }
+        async send(url, data) { sent = { url, data }; }
     };
     const shared = fs.readFileSync(path.join(__dirname, '../../main/resources/static/js/shared/canh-tac.js'), 'utf8');
     const CT = { ...vm.runInNewContext(shared + '\nCT', { document: { addEventListener() {} }, BO, esc: String }), catalog: async key => catalog[key] || [], listPage: config => { add = config.add[1]; }, api: x => x, text: () => '', cycleCols: [] };
@@ -25,13 +25,37 @@ async function open(page, form, catalog) {
     return async data => { await save(data); return sent; };
 }
 
+test('Tab Loại cây tạo loại qua API của farm', async () => {
+    const save = await open('giong-cay', {}, {}, 'tab=loai');
+    const sent = await save({name:'Cam',shelf_life_days:'8'});
+    assert.equal(sent.url,'/api/quan-tri/giong-cay/loai-cay');
+    assert.equal(sent.data.shelf_life_days,8);
+});
+
 test('Giống chỉ gửi mô tả và thông số lập kế hoạch, bỏ nguồn giống', async () => {
-    const fields = { plant_type_id: { value: '2' }, procedure_id: {} };
-    const save = await open('giong-cay', { elements: fields }, {});
-    const result = await save({ traits: 'Mô tả riêng', supplier: 'A', color: 'Vàng' });
+    const fields = { name:{value:'Cam'}, plant_type_id: { value: '2' }, product_id: {value: '1'}, procedure_id: {} };
+    const save = await open('giong-cay', { elements: fields, querySelector: () => ({}) }, {});
+    const result = await save({ name: 'Cam', plant_type_id:'2', product_id: '1', traits: 'Mô tả riêng', supplier: 'A', color: 'Vàng' });
+    assert.equal('product_id' in result.data,false);
+    assert.equal(result.data.name,'Cam');
+    assert.equal(result.data.plant_type_id,'2');
     assert.equal(result.data.traits, 'Mô tả riêng');
     assert.equal('seed_source' in result.data, false);
     assert.equal('color' in result.data, false);
+});
+
+test('Đổi loại cây lọc lại quy trình của giống', async () => {
+    const fields = { name:{value:''}, plant_type_id:{value:'3',selectedOptions:[{textContent:'Xoài'}]}, procedure_id:{} };
+    await open('giong-cay', { elements:fields }, {
+        'quy-trinh-canh-tac': [3,4].map(id=>({id,name:'QT'+id,status_code:'active',plant_type_id:id}))
+    });
+    assert.equal(fields.procedure_id.innerHTML,'QT3');
+    assert.equal(fields.name.value,'Xoài');
+    fields.name.value='Tên riêng';
+    fields.plant_type_id.value='4';
+    fields.plant_type_id.onchange();
+    assert.equal(fields.name.value,'Tên riêng');
+    assert.equal(fields.procedure_id.innerHTML,'QT4');
 });
 
 test('Lọc quy trình, gợi ý lịch, gửi một yêu cầu gồm hai kế hoạch độc lập', async () => {
@@ -144,8 +168,8 @@ test('Quy trình đã áp dụng chỉ còn xem, quy trình trống cho sửa v�
     const source = fs.readFileSync(path.join(__dirname, '../../main/resources/static/js/farm-owner/quy-trinh.js'), 'utf8');
     let actions;
     vm.runInNewContext(source, { CT: { text() {}, listPage(config) { actions = config.acts; } } });
-    assert.equal(actions({ used: 1 }).map(a => a[0]).join(','), 'Chi tiết,Sao chép');
-    assert.equal(actions({ used: 0 }).map(a => a[0]).join(','), 'Chi tiết,Sao chép,Sửa,Xóa');
+    assert.equal(actions({ used: 1 }).map(a => a[0]).join(','), 'Chi tiết');
+    assert.equal(actions({ used: 0 }).map(a => a[0]).join(','), 'Chi tiết,Sửa,Xóa');
 });
 
 test('Hủy trước ngày chỉ xác nhận và gửi yêu cầu trống', async () => {
@@ -168,13 +192,13 @@ test('Nhật ký tải đủ 101 mùa vụ, chỉ cho ghi ở vụ đang hoạt 
         get: async url => {
             const first = url.endsWith('trang=1');
             return { data: Array.from({ length: first ? 100 : 1 }, (_, i) => ({
-                id: first ? i + 1 : 101, status_code: first ? 'completed' : 'growing', variety_name: 'Dưa'
+                id: first ? i + 1 : 101, active_stage_id: first ? null : 5, status_code: first ? 'completed' : 'growing', variety_name: 'Dưa'
             })), meta: { tong: 101 } };
         } };
     const ct = vm.runInNewContext(source + '\nCT', { BO, document: { addEventListener() {} }, URLSearchParams,
         esc: String, boDau: s => s.toLowerCase(), URL, location, history: { replaceState(_, __, url) { location.href = url.href; } },
         renderPagination() {}, $: selector => nodes[selector] });
-    assert.equal(ct.diary().map(field => field[0]).join(','), 'performed_at,stage_name,note,photos');
+    assert.equal(ct.diary().map(field => field[0]).join(','), 'performed_at,note,photos');
     assert.equal(ct.diary().some(field => field[2] === 'select'), false);
     ct.staffSeasons(true);
     await new Promise(resolve => setImmediate(resolve));
@@ -246,6 +270,8 @@ test('Lọc mức độ sự cố, quá hạn và mã vụ chính xác', () => {
     const select = searchPage('su-co');
     const data = [1,2,3].map(id => ({ id, crop_cycle_id: id === 2 ? 110 : 11, note: '[Nghiêm trọng] [Thiếu nước]',
         incident_status_code: 'open', overdue: id !== 3 }));
+    Object.assign(data[1],{greenhouse_name:'Nhà kính Đông',variety_name:'Dưa lưới',greenhouse_code:'NK02'});
+    assert.deepEqual(select(data, { q:'dong luoi NK02' }),[2]);
     assert.deepEqual(select(data, { q: '#11 nuoc', f1: 'Nghiêm trọng', f2: '7 ngày chưa cập nhật' }), [1]);
 });
 
@@ -254,4 +280,134 @@ test('Khoảng ngày nhật ký bỏ các vụ chưa ghi, không nhầm ngày b�
     const data = [{ id: 2, last_record: '2026-12-10' }, { id: 3, start_date: '2026-12-01' }];
     assert.deepEqual(select(data, { to: '2026-12-10' }), [2]);
     assert.deepEqual(select(data, { f3: 'Chưa ghi' }), [3]);
+});
+
+test('Chỉ nhân viên thấy nút chuyển giai đoạn và ghi nhật ký đúng giai đoạn đang mở', () => {
+    const source = fs.readFileSync(path.join(__dirname, '../../main/resources/static/js/shared/canh-tac.js'), 'utf8');
+    const BO = { date: String, today: () => '2026-12-17', num: Number, badge: String };
+    const ct = vm.runInNewContext(source + '\nCT', { BO, esc: String, document: { addEventListener() {} } });
+    const cycle = { id: 1, status_code: 'growing', cycle_stages: [
+        {id:12, seq:1, name:'Gieo', status_code:'in_progress'}, {id:13, seq:2, name:'Cây con', status_code:'pending'}
+    ], records: [{record_type_code:'log',cycle_stage_id:12,note:'Ghi riêng',photos:[]}] };
+    const staff = ct.seasonDetail(cycle,true);
+    assert.match(staff, /data-step="log" data-id="12"/);
+    assert.doesNotMatch(staff, /data-id="13"/);
+    assert.equal(staff.split('Ghi riêng').length, 2);
+    assert.doesNotMatch(ct.seasonDetail(cycle), /data-step=/);
+    assert.match(staff,/data-step="complete"/);
+    assert.doesNotMatch(staff,/data-step="skip"|data-step="start"|Bắt đầu giai đoạn/);
+    cycle.cycle_stages[0].status_code='pending';
+    assert.doesNotMatch(ct.seasonDetail(cycle,true),/data-step=/);
+    cycle.status_code='growing';
+    cycle.cycle_stages=[{id:14,seq:3,name:'Chăm sóc sau thu hoạch đợt 1',harvest_id:5,status_code:'in_progress',actual_start_date:'2026-12-17'}];
+    const care=ct.seasonDetail(cycle,true);
+    assert.doesNotMatch(care,/data-step="complete"|Bỏ qua/);
+    cycle.cycle_stages[0].log_count=1;
+    assert.match(ct.seasonDetail(cycle,true),/Hoàn thành chăm sóc/);
+    assert.match(care,/data-step="log" data-id="14"/);
+    assert.doesNotMatch(care,/Ghi riêng|Dự kiến undefined/);
+});
+
+test('Tên giống bắt đầu bằng đúng tên loại, không ghép liền từ khác', async () => {
+    const fields = { name:{value:'Cam'}, plant_type_id:{value:'2'}, procedure_id:{} };
+    const save = await open('giong-cay',{elements:fields},{'/api/quan-tri/loai-cay':[{id:2,ten:'Cam'}]});
+    for (const name of ['Chanh', 'Camellia']) await assert.rejects(save({plant_type_id:'2',name}),/bắt đầu/);
+    assert.equal((await save({plant_type_id:'2', name:'CAM sành'})).data.name,'CAM sành');
+});
+
+test('Nút xóa và ngừng bám theo liên kết giống, loại và lịch sử mùa vụ', () => {
+    const source = fs.readFileSync(path.join(__dirname,'../../main/resources/static/js/farm-owner/giong-cay.js'),'utf8');
+    function labels(tab, row) {
+        let config;
+        const BO={params:()=>new URLSearchParams({tab}),app:{insertAdjacentHTML(){}}};
+        vm.runInNewContext(source,{BO,CT:{text(){},listPage(c){config=c;}}});
+        return config.acts(row,()=>{}).map(a=>a[0]);
+    }
+    assert.ok(labels('giong',{procedure_id:5,used:'0'}).includes('Xem quy trình'));
+    assert.ok(!labels('giong',{procedure_id:5,used:1,in_use:0}).includes('Xem quy trình'));
+    assert.ok(labels('loai',{is_active:1}).includes('Xóa'));
+    const linked=labels('loai',{varieties:1,is_active:1,active_varieties:0});
+    assert.ok(linked.includes('Ngừng') && !linked.includes('Xóa'));
+    assert.ok(!labels('loai',{varieties:1,is_active:1,active_varieties:1}).includes('Ngừng'));
+    const draft={type_active:1,is_active:1,unused_draft:1};
+    assert.ok(labels('giong',draft).includes('Xóa'));
+    const busy=labels('giong',{...draft,used:1,in_use:1});
+    assert.ok(!busy.includes('Xóa') && !busy.includes('Ngừng'));
+    assert.ok(!labels('giong',{...draft,unused_draft:0}).includes('Xóa'));
+});
+
+test('Chi tiết giống giải thích điều kiện xóa theo lịch sử và sản phẩm', () => {
+    const source = fs.readFileSync(path.join(__dirname,'../../main/resources/static/js/farm-owner/giong-cay.js'),'utf8');
+    let config, html;
+    const BO={params:()=>new URLSearchParams(),app:{insertAdjacentHTML(){}},modal:(_,body)=>{html=body;}};
+    vm.runInNewContext(source,{BO,esc:String,CT:{text(){},listPage(c){config=c;}}});
+    for (const [row, message] of [[{used:1,in_use:1},/đang có kế hoạch/],[{used:1},/đã từng lập vụ/],
+        [{unused_draft:0},/bản nháp nguyên gốc/],[{unused_draft:1,product_id:3},/cũng sẽ bị xóa/]]) {
+        config.acts(row,()=>{}).find(a=>a[0]==='Chi tiết')[1]();
+        assert.match(html,message);
+    }
+});
+
+test('Chỉ Field Staff xác nhận sự cố, Farm Owner đưa hướng xử lý', () => {
+    function actions(role, status) {
+        const source = fs.readFileSync(path.join(__dirname,'../../main/resources/static/js',role,'su-co.js'),'utf8');
+        let config;
+        vm.runInNewContext(source,{CT:{listPage(c){config=c;},date(){},text(){},open:(...args)=>args}});
+        return Object.fromEntries(config.acts({id:42,incident_status_code:status},()=>{}));
+    }
+    const owner=actions('farm-owner','handling'), staff=actions('field-staff','handling');
+    assert.ok(owner['Hướng xử lý']);
+    assert.ok(!owner['Xác nhận đã xử lý'] && !owner['Yêu cầu bổ sung']);
+    assert.equal(staff['Xác nhận đã xử lý']()[3].extra.incident_status_code,'resolved');
+    assert.equal(staff['Cập nhật']()[3].extra.incident_status_code,'handling');
+    assert.deepEqual(Object.keys(actions('field-staff','resolved')),['Lịch sử']);
+});
+
+test('Tên loại mở danh sách giống đã lọc, chỉ loại đang dùng cho thêm giống', () => {
+    let config;
+    const BO={params:()=>new URLSearchParams('tab=loai'),app:{insertAdjacentHTML(){}}};
+    const source=fs.readFileSync(path.join(__dirname,'../../main/resources/static/js/farm-owner/giong-cay.js'),'utf8');
+    vm.runInNewContext(source,{BO,esc:String,CT:{text(){},listPage(c){config=c;}}});
+    assert.match(config.cols[1][1]({name:'Cam ngọt'}),/tab=giong&f2=Cam%20ng/);
+    for(const active of [0,1]) assert.equal(config.acts({is_active:active}).some(a=>a[0]==='Thêm giống'),!!active);
+});
+
+test('Ghi thu hoạch tự tính hạn, chỉ hỏi lần cuối khi thu nhiều đợt', () => {
+    const source=fs.readFileSync(path.join(__dirname,'../../main/resources/static/js/field-staff/de-xuat.js'),'utf8');
+    let config;
+    const CT={text(){},date(){},open:(...args)=>args,listPage(c){ config=c; }};
+    vm.runInNewContext(source,{CT,BO:{today:()=> '2026-12-17'}});
+    for (const note of ['Thu một lần','Thu nhiều lần','Nội dung đề xuất cũ']) {
+        const [,fields,,opts]=config.acts({id:1,decision_code:'approved',shelf_life_days:7,note})[0][1]();
+        assert.equal(fields.some(x=>x[0]==='expires_on'),false);
+        assert.equal(fields.some(x=>x[0]==='final_harvest'),note!=='Thu một lần');
+        assert.equal(opts.shelfDays,7);
+    }
+});
+
+test('Vị trí sự cố mở đúng vụ theo vai trò', () => {
+    const source = fs.readFileSync(path.join(__dirname,'../../main/resources/static/js/shared/canh-tac.js'),'utf8');
+    for (const role of ['farm-owner','field-staff']) {
+        const ct = vm.runInNewContext(source + '\nCT', {
+            document:{addEventListener(){}}, location:{pathname:'/'+role+'/su-co'}, esc:String
+        });
+        const html = ct.incidentLocation({crop_cycle_id:42,greenhouse_name:'Đông',greenhouse_code:'NK02',variety_name:'Cam'});
+        assert.ok(html.includes('/'+role+'/mua-vu?id=42'));
+        assert.match(html,/Đông \(NK02\).*Cam/);
+    }
+});
+
+test('Nút đề xuất chỉ mở khi không còn đơn chờ hoặc đợt chưa ghi thu hoạch', () => {
+    const source = fs.readFileSync(path.join(__dirname,'../../main/resources/static/js/field-staff/mua-vu.js'),'utf8');
+    for (const status of ['pending','approved','rejected',null]) {
+        const submit = {dataset:{q:'2'}};
+        const BO = {params:()=>new URLSearchParams('id=4'),today:()=> '2026-12-17',
+            app:{insertAdjacentHTML(){}}, actions:{prepend(){},querySelectorAll:()=>[submit]},
+            view:(app,get,render)=>render({status_code:'growing',proposal_status:status})};
+        const CT = {diary(){},seasonUrl(){},seasonDetail(){}};
+        vm.runInNewContext(source,{BO,CT,document:{createElement:()=>({})}});
+        const blocked = status === 'pending' || status === 'approved';
+        assert.equal(submit.hidden,blocked);
+        assert.equal(submit.disabled,blocked);
+    }
 });

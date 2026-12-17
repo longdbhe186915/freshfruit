@@ -761,6 +761,14 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 
 - [x] 16/12 — Dùng chung QR truy xuất cho tem SKU kho và Farm Owner. 8 kiểm thử kho và canh tác đạt. Đã kiểm tra SVG, chưa in thực tế.
 - [x] 16/12 — Hủy trước ngày không cần lý do, bỏ nguồn giống, ghi tay giai đoạn và mô tả công khai theo từng lần, bỏ duyệt ảnh và giữ riêng tư dữ liệu cũ. Đạt 23 kiểm thử Java liên quan và 78 kiểm thử JS.
+- [x] 17/12 – Cập nhật DB và luồng liên kết sản phẩm, giai đoạn từng vụ, nhật ký QR và nhập Excel theo spec canh tác.
+- [x] 17/12 – Tạo nhanh loại cây dùng chung vì DB chỉ có một loại hoạt động.
+- [x] 17/12 – Đã chạy UpdateFarmStages trên MySQL đang cấu hình khi chưa có vụ, giống, nhật ký. Kiểm tra lại 4 cột, 6 FK và 5 trạng thái. Maven verify loại db và verify nhóm canh tác gồm test DB rollback đã qua. Node 105 kiểm thử qua. Chưa chạy thủ công trên trình duyệt. Không thay đổi quy tắc giá vốn hoặc quyền mở bán của shop.
+- [x] 17/12 – Lấy tên và loại cây từ sản phẩm khi tạo giống bằng form và Excel. Giữ thông tin vụ cũ, hỗ trợ phân loại sản phẩm tại shop.
+- [x] 17/12 – Đã kiểm tra 106 test JavaScript và 24 test Java liên quan, gồm kiểm thử MySQL có rollback. Chưa thử thủ công trên trình duyệt.
+
+- [x] 17/12 – Chuyển tạo loại cây sang shop, kiểm tra quyền và loại sản phẩm khi thêm giống bằng form hoặc Excel.
+- [x] 106 test JS và 24 test Java liên quan đã qua. Chưa chạy thử giao diện trên trình duyệt.
 
 ## Fix customer order list (16/12/2026)
 - [x] Removed six misplaced review-handler copies; retained detail review initialization. Nine Node tests passed (list render/search/status/empty/error and detail/complaint/review regressions). Live localhost serves updated JS; customer API returns existing order DH-261216-09E8D2, pending_confirm. Browser visual check not performed; no commit/push.
@@ -817,3 +825,48 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [x] Gộp voucher công khai phù hợp hạng vào `/api/ho-so/voucher`; giữ voucher riêng/bồi thường và bỏ trùng.
 - [x] Bỏ bước Lưu voucher khỏi trang kho voucher, hiển thị voucher công khai trực tiếp.
 - [x] Cập nhật spec/API và test service cho luồng không cần lưu.
+
+## Quản lý cây trồng và truy xuất (17/12/2026)
+
+- [x] 17/12 – Farm tạo giống và sản phẩm nháp trong một giao dịch, áp dụng cho cả Excel. Khóa danh mục chờ, bảo vệ tên và loại, lọc phiếu mua ngoài, kiểm tra quyền và luồng kho.
+- [x] 17/12 – 50 kiểm thử Java chọn theo nhóm và 112 kiểm thử JS đã qua. Đã kiểm tra MySQL trong giao dịch rollback. Chưa thử trên trình duyệt.
+
+- [x] 17/12 – Khôi phục nguyên bản shop, phiếu mua và test shop theo HEAD. Giữ tạo nháp trong FarmService và kiểm thử liên kết từ phía farm.
+- [x] Kiểm tra 11 file khớp HEAD. 26 test Java nhóm farm, kho, QR và 112 test JS đã qua.
+
+- [x] Cây trồng hai tab, FarmService khóa loại khi kiểm tra liên kết, FarmExcelService nhập loại theo giao dịch, kiểm thử CRUD và Excel.
+- [x] Đã chạy 27 kiểm thử Java nhóm canh tác, kho và truy xuất, 113 kiểm thử JavaScript. Chưa kiểm tra thủ công trên trình duyệt.
+- [x] Tách hướng dẫn canh tác khỏi README sang [THAI-CULTIVATION.md](docs/THAI-CULTIVATION.md).
+- [x] Nhập cây trồng một sheet trên cả hai tab. FarmExcelService đối chiếu tên, hạn dùng, quy trình, ghi theo lô trong một giao dịch. Kiểm thử trùng, lỗi, dùng lại loại và tạo nháp.
+
+- [x] Điều kiện ngừng giống, loại cây và đề xuất thu hoạch. Đơn giản hóa giai đoạn, kiểm tra tên giống trên form và Excel.
+
+- [x] Xóa từ dưới lên. Khóa và kiểm tra giống, sản phẩm nháp, liên kết trước khi xóa trong cùng giao dịch. Giữ thao tác ngừng độc lập.
+- [x] Kiểm thử Java nhóm canh tác, QR và kho có rollback, gồm Excel 300 dòng và xóa từng mục. 135 kiểm thử JavaScript qua. Chưa kiểm tra thủ công trên trình duyệt.
+
+- [x] Hướng dẫn đặt tên loại cây và giải thích điều kiện xóa trong chi tiết giống. 136 kiểm thử JavaScript đạt.
+
+- [x] Điều hướng từ loại sang giống và thêm nhanh, Staff xử lý sự cố, tinh gọn hồ sơ vụ, tính hạn lô theo loại và phân biệt cách thu hoạch.
+- [x] 34 test Java nhóm canh tác, thu hoạch, QR và kho, 139 test JavaScript đạt. Chưa thử thủ công trên trình duyệt.
+- [x] Giai đoạn chăm sóc sau thu hoạch. Migration liên kết harvest_id, mở giai đoạn cùng giao dịch ghi lô, hỗ trợ ghi nhật ký, chặn đề xuất khi chưa đóng, kiểm thử QR nhiều đợt.
+- [x] Đã áp dụng migration --after-harvest và kiểm tra FK, UNIQUE, CHECK. 34 test Java liên quan và 139 test JS đạt, gồm 3 đợt thu cùng ngày và đối chiếu nhật ký QR. Chưa thử thủ công trên trình duyệt.
+
+### Ảnh giống và QR tồn kho
+- POST/PUT giống cây nhận photo tùy chọn từ /api/tep. FarmService lưu vào product_images cùng giao dịch nếu sản phẩm chưa có ảnh. Không thay ảnh shop.
+- GET /api/quan-tri/lo và /lo/{id} trả anh_dai_dien và qr_code. BatchRepository chỉ trả mã công khai của lô thu hoạch đã nhận kg đạt, còn hạn, cùng điều kiện in tem. Kho và shop xem QR theo lô kể cả khi chưa có SKU.
+- Kiểm thử ảnh, bật/tắt truy xuất và hiển thị tồn kho.
+
+- [x] Đã nối ảnh giống và QR theo lô cho kho và shop. Maven verify theo nhóm 34 test, Node 140 test đạt. Chưa thử in thực tế.
+
+### Vị trí sự cố và bảng giống
+GET su-co và su-co/{id} trả greenhouse_name, variety_name theo vụ. FarmLogService giữ giới hạn shop. Hai vai trò tìm theo vị trí và mở đúng mùa vụ từ danh sách hoặc lịch sử. Căn ảnh cạnh tên giống và ẩn Xem quy trình khi used. Kiểm thử truy vấn và giao diện.
+
+- [x] Vị trí sự cố theo vụ, ảnh cạnh tên giống và ẩn thao tác theo lịch sử lập vụ. 34 test Java theo nhóm và 141 test JS đạt.
+
+### Nhật ký bắt buộc và đề xuất theo đợt
+FarmLogService kiểm tra log cùng vụ và giai đoạn trong transaction, chỉ complete. Hồ sơ vụ trả proposal_status (pending, approved, rejected, harvested hoặc null). Không gửi trùng khi chờ duyệt hoặc đã duyệt chưa thu. HarvestService chuyển sang harvesting lúc duyệt, growing sau thu chưa kết thúc. Kiểm thử từ chối, gửi lại, chăm sóc và thu cuối.
+
+- [x] Bắt buộc nhật ký theo giai đoạn, khóa đề xuất theo đợt và mở lại chăm sóc sau thu. 34 test Java theo nhóm và 142 test JS đạt.
+
+### Tự mở giai đoạn theo lịch
+CropSeasonService trả active_stage_id cho bước đầu tiên chưa hoàn thành khi vụ đã duyệt và đến ngày của bước theo giờ Việt Nam. FarmLogService khóa vụ, kiểm tra lịch và lưu trạng thái cùng nhật ký đầu tiên, kể cả ghi hàng loạt. POST giai đoạn chỉ nhận complete. Kiểm thử trước ngày, đúng ngày, ghi sai bước, hoàn thành rồi chờ bước kế tiếp. Merge develop và push ThaiTQ sau kiểm thử.

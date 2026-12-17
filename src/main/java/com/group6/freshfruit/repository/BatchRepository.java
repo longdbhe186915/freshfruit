@@ -14,6 +14,12 @@ public class BatchRepository {
     /** Một câu dùng cho cả danh sách lẫn chi tiết; kg đã đóng tính từ phiếu đóng gói. */
     private static final String SELECT = """
             SELECT lt.id, lt.lot_code AS ma_lo, p.name AS ten_san_pham, lt.product_id,
+                   (SELECT i.url FROM product_images i WHERE i.product_id=p.id ORDER BY i.is_primary DESC,i.id LIMIT 1) AS anh_dai_dien,
+                   CASE WHEN lt.source_code='harvested' AND lt.is_public_trace=1 AND lt.status_code='passed'
+                         AND lt.accepted_kg>0 AND lt.expires_on>=CURDATE() AND lt.qr_code IS NOT NULL
+                         AND EXISTS (SELECT 1 FROM harvests h JOIN handovers b ON b.harvest_id=h.id
+                                     WHERE h.lot_id=lt.id AND b.received_kg>0 AND b.handed_at IS NOT NULL)
+                        THEN lt.qr_code ELSE '' END AS qr_code,
                    IF(lt.source_code = 'harvested', 'thu_hoach', 'mua_ngoai') AS nguon,
                    (SELECT s.name FROM purchase_receipt_lines pl JOIN purchase_receipts pr ON pr.id = pl.receipt_id
                       JOIN suppliers s ON s.id = pr.supplier_id WHERE pl.id = lt.purchase_line_id) AS ten_nguon,
@@ -47,16 +53,6 @@ public class BatchRepository {
 
     public Optional<Map<String, Object>> find(long id) {
         return jdbc.sql(SELECT + " WHERE lt.id = ?").param(id).query().listOfRows().stream().findFirst();
-    }
-
-    public String publicLabelCode(long id) {
-        return jdbc.sql("""
-                SELECT l.qr_code FROM lots l JOIN harvests h ON h.lot_id = l.id
-                WHERE l.id = ? AND l.is_public_trace = 1 AND l.status_code = 'passed'
-                  AND l.accepted_kg > 0 AND l.expires_on >= CURDATE() AND l.qr_code IS NOT NULL
-                  AND EXISTS (SELECT 1 FROM handovers b WHERE b.harvest_id = h.id
-                              AND b.received_kg > 0 AND b.handed_at IS NOT NULL)
-                """).param(id).query(String.class).optional().orElse("");
     }
 
     /** Biến thể đang bán, kèm kg mỗi đơn vị, để chọn SKU khi đóng gói và in tem. */

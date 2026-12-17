@@ -1,16 +1,5 @@
 'use strict';
 (() => {
-    function label(x) {
-        const { url, svg, local } = traceLabel(x.qr_code, 224);
-        const modal = BO.modal('Tem truy xuất', `<div class="trace-label">
-            <strong>FreshFruit · ${esc(x.product_name)}</strong>
-            ${svg}
-            <strong>${esc(x.lot_code)}</strong><p>Quét mã để xem nhật ký chăm sóc</p></div>
-            ${local ? '<p class="text-danger">Đang dùng localhost. Mở trang bằng địa chỉ điện thoại truy cập được trước khi in.</p>' : ''}
-            <a class="btn btn-outline" target="_blank" rel="noopener" href="${esc(url.href)}">Xem trang khách</a>
-            <button class="btn btn-primary" type="button" data-print>In tem</button>`);
-        modal.querySelector('[data-print]').onclick = () => window.print();
-    }
     CT.listPage({ path: 'lo-thu-hoach', cols: CT.lotCols,
         acts: (x, reload) => {
             const actions = [['Chi tiết', () => CT.lotDetail(x)]];
@@ -25,7 +14,7 @@
                     if (visible) return apply();
                     BO.confirm('Bật QR · ' + x.lot_code, 'Khách sẽ xem được mô tả và ảnh nhật ký mới cùng ảnh thu hoạch. Bạn đã kiểm tra trang xem trước chưa?', 'Bật QR', apply);
                 }]);
-                if (visible && eligible) actions.push(['Xem và in QR', () => label(x)]);
+                if (visible && eligible) actions.push(['Xem và in QR', () => showTraceLabel(x)]);
             }
             return actions;
         }

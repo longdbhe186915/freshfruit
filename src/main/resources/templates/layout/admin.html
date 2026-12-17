@@ -64,7 +64,7 @@
             <div class="nav-label">Farm Owner</div>
             <a th:href="@{/farm-owner/mua-vu}" class="nav-item" th:classappend="${active == 'farm-mua-vu'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Mùa vụ</a>
             <a th:href="@{/farm-owner/nha-kinh}" class="nav-item" th:classappend="${active == 'farm-nha-kinh'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Nhà kính</a>
-            <a th:href="@{/farm-owner/giong-cay}" class="nav-item" th:classappend="${active == 'farm-giong-cay'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Giống cây</a>
+            <a th:href="@{/farm-owner/giong-cay(tab=loai)}" class="nav-item" th:classappend="${active == 'farm-giong-cay'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Quản lý cây trồng</a>
             <a th:href="@{/farm-owner/quy-trinh}" class="nav-item" th:classappend="${active == 'farm-quy-trinh'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Quy trình canh tác</a>
             <a th:href="@{/farm-owner/su-co}" class="nav-item" th:classappend="${active == 'farm-su-co'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Sự cố</a>
             <a th:href="@{/farm-owner/de-xuat}" class="nav-item" th:classappend="${active == 'farm-de-xuat'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Đề xuất thu hoạch</a>

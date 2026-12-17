@@ -1,88 +1,115 @@
 <!DOCTYPE html>
 <!--/*
   LUỒNG: GET /shop-owner/tong-quan
-    -> AdminPageController (chỉ trả view, chưa có service / repository)
+    -> AdminPageController trả view
     -> templates/shop-owner/report/tong-quan.html
-    -> JS: demo/cua-hang.js (nạp từ layout), chạy theo data-page="admin-dashboard"
-  Dữ liệu: MẪU (viết sẵn trong HTML hoặc mock trong localStorage), không gọi API.
+    -> JS: shop-owner/tong-quan.js gọi /api/quan-tri/doanh-thu, /don-hang, /san-pham, /ton-kho/san-pham
 */-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout/admin :: head('Dashboard')}"></head>
-<body data-page="admin-dashboard">
+<head th:replace="~{layout/admin :: head('Tổng quan')}"></head>
+<body data-page="owner-tong-quan">
 <div class="admin-shell">
     <aside th:replace="~{layout/admin :: sidebar('owner-tong-quan')}"></aside>
     <div class="admin-main">
-        <header th:replace="~{layout/admin :: header('Dashboard')}"></header>
+        <header th:replace="~{layout/admin :: header('Tổng quan')}"></header>
 
-        <main class="admin-content">
+        <main class="admin-content dash-admin-page">
             <div class="page-head">
                 <div>
-                    <h1>Xin chào, Khánh</h1>
-                    <p>Đây là tình hình cửa hàng hôm nay.</p>
+                    <h1>Tổng quan cửa hàng</h1>
+                    <p class="muted">Theo dõi doanh thu, đơn hàng, sản phẩm bán chạy và cảnh báo tồn kho hôm nay.</p>
                 </div>
-                <a th:href="@{/shop-owner/doanh-thu}" class="btn btn-outline">Xem báo cáo</a>
+                <div class="ngoc-actions">
+                    <button class="btn btn-outline" id="dashReload" type="button"><th:block th:replace="~{shared/icons :: icon('refresh')}"></th:block>Tải lại</button>
+                    <a th:href="@{/shop-owner/doanh-thu}" class="btn btn-primary"><th:block th:replace="~{shared/icons :: icon('chart')}"></th:block>Xem báo cáo</a>
+                </div>
             </div>
 
             <div class="stat-grid">
-                <div class="card stat-card">
-                    <div><div class="value">0đ</div><div class="label">Doanh thu hôm nay</div></div>
+                <div class="card stat-card dash-stat is-green">
+                    <div class="dash-stat-body">
+                        <div class="value" id="kpiRevenue">—</div>
+                        <div class="label">Doanh thu hôm nay</div>
+                        <div class="dash-stat-sub" id="kpiRevenueSub">Đang tải...</div>
+                    </div>
+                    <span class="dash-stat-chip" aria-hidden="true"><th:block th:replace="~{shared/icons :: icon('coins')}"></th:block></span>
                 </div>
-                <div class="card stat-card">
-                    <div><div class="value">0</div><div class="label">Đơn hàng hôm nay</div></div>
+                <div class="card stat-card dash-stat is-blue">
+                    <div class="dash-stat-body">
+                        <div class="value" id="kpiOrders">—</div>
+                        <div class="label">Đơn hàng hôm nay</div>
+                        <div class="dash-stat-sub" id="kpiOrdersSub">Đang tải...</div>
+                    </div>
+                    <span class="dash-stat-chip" aria-hidden="true"><th:block th:replace="~{shared/icons :: icon('clipboard')}"></th:block></span>
                 </div>
-                <div class="card stat-card">
-                    <div><div class="value">0</div><div class="label">Sản phẩm đang bán</div></div>
+                <div class="card stat-card dash-stat is-amber">
+                    <div class="dash-stat-body">
+                        <div class="value" id="kpiProducts">—</div>
+                        <div class="label">Sản phẩm đang bán</div>
+                        <div class="dash-stat-sub" id="kpiProductsSub">Đang tải...</div>
+                    </div>
+                    <span class="dash-stat-chip" aria-hidden="true"><th:block th:replace="~{shared/icons :: icon('tag')}"></th:block></span>
                 </div>
-                <div class="card stat-card">
-                    <div><div class="value">0</div><div class="label">Khách hàng</div></div>
+                <div class="card stat-card dash-stat is-danger">
+                    <div class="dash-stat-body">
+                        <div class="value" id="kpiLowStock">—</div>
+                        <div class="label">Cảnh báo tồn thấp</div>
+                        <div class="dash-stat-sub" id="kpiLowStockSub">Đang tải...</div>
+                    </div>
+                    <span class="dash-stat-chip" aria-hidden="true"><th:block th:replace="~{shared/icons :: icon('warehouse')}"></th:block></span>
                 </div>
             </div>
 
             <div class="dash-grid">
-                <section class="card">
+                <section class="card dash-card">
                     <div class="card-header">
                         <h3>Doanh thu 7 ngày gần nhất</h3>
+                        <span class="small muted" id="dashPeriod">7 ngày qua</span>
                     </div>
                     <div class="card-body">
-                        <div class="bar-chart" data-bar-chart></div>
+                        <div class="bar-chart" id="dashBarChart" data-bar-chart aria-live="polite"></div>
                     </div>
                 </section>
 
-                <section class="card">
+                <section class="card dash-card">
                     <div class="card-header">
                         <h3>Sản phẩm bán chạy</h3>
                         <a th:href="@{/shop-owner/san-pham}" class="small link-more">Xem tất cả</a>
                     </div>
                     <div class="card-body">
-                        <div class="mini-list" data-best-sellers></div>
+                        <div class="mini-list" id="dashBestSellers" data-best-sellers aria-live="polite"></div>
                     </div>
                 </section>
             </div>
 
             <div class="dash-grid mt-24">
-                <section class="card">
+                <section class="card dash-card">
                     <div class="card-header">
                         <h3>Đơn hàng mới nhất</h3>
                         <a th:href="@{/shop-owner/don-hang}" class="small link-more">Quản lý đơn</a>
                     </div>
                     <div class="table-wrap">
-                        <table class="data-table">
-                            <thead><tr><th>Mã đơn</th><th>Khách</th><th>Tổng tiền</th><th>Trạng thái</th></tr></thead>
-                            <tbody data-recent-orders></tbody>
+                        <table class="data-table dash-orders-table">
+                            <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th class="num-col">Tổng tiền</th><th>Trạng thái</th></tr></thead>
+                            <tbody id="dashRecentOrders" data-recent-orders aria-live="polite"></tbody>
                         </table>
                     </div>
                 </section>
 
-                <section class="card">
-                    <div class="card-header"><h3>Cảnh báo tồn kho</h3></div>
+                <section class="card dash-card">
+                    <div class="card-header">
+                        <h3>Cảnh báo tồn kho</h3>
+                        <a th:href="@{/shop-owner/ton-kho}" class="small link-more">Quản lý tồn kho</a>
+                    </div>
                     <div class="card-body">
-                        <div class="mini-list" data-low-stock></div>
+                        <div class="mini-list" id="dashLowStock" data-low-stock aria-live="polite"></div>
                     </div>
                 </section>
             </div>
         </main>
     </div>
 </div>
+<th:block th:replace="~{layout/admin :: scripts}"></th:block>
+<script th:src="@{/js/shop-owner/tong-quan.js}"></script>
 </body>
 </html>
-<th:block th:replace="~{layout/admin :: scripts}"></th:block>

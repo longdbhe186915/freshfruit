@@ -52,6 +52,12 @@ class ProductController {
         return Map.of("ok", true);
     }
 
+    @DeleteMapping("/quan-tri/san-pham/{id}")
+    Object delete(@PathVariable Long id) {
+        service.delete(id);
+        return Map.of("ok", true);
+    }
+
     @PatchMapping("/quan-tri/san-pham/{id}/trang-thai")
     Object setSelling(@PathVariable Long id, @Valid @RequestBody SellingStatusRequest form) {
         service.setSelling(id, form.dang_ban());

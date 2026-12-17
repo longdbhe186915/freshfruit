@@ -22,7 +22,7 @@ const STATUS = {
 const baseOrder = (overrides = {}) => ({
     id: 813,
     ma: 'DH-813',
-    trang_thai: 'delivered',
+    trang_thai: 'completed',
     phuong_thuc: 'cod',
     thanh_toan: 'paid',
     ngay_dat: '2026-12-16T05:00:00.000000Z',
@@ -138,7 +138,7 @@ async function renderDetail({ order, responses = [], responseStatus = 200, nowMs
     };
 }
 
-test('undelivered order shows configured rule hours without specific deadline or create link', async () => {
+test('undelivered order hides complaint window and create link', async () => {
     const p = await renderDetail({
         order: baseOrder({
             trang_thai: 'pending_confirm',
@@ -156,14 +156,13 @@ test('undelivered order shows configured rule hours without specific deadline or
         })
     });
     const html = p.html();
-    assert.match(html, /Thời hạn khiếu nại/);
-    assert.match(html, /Bạn có thể gửi khiếu nại trong vòng 48 giờ kể từ khi đơn được giao thành công\./);
+    assert.doesNotMatch(html, /complaintWindowCard/);
     assert.ok(!html.includes('Hạn gửi khiếu nại'));
     assert.ok(!html.includes('Đã giao lúc'));
     assert.ok(!html.includes('/khieu-nai?don_id='));
 });
 
-test('delivered and completed orders show exact start, deadline in Vietnam time, and create button while in window', async () => {
+test('completed orders show exact start, deadline in Vietnam time, and create button while in window', async () => {
     const order = baseOrder({
         trang_thai: 'completed',
         khieu_nai: {
@@ -232,12 +231,12 @@ test('cancelled, missing delivered history, and already-claimed orders follow ba
             }
         })
     });
-    assert.match(cancelled.html(), /chưa đủ điều kiện khiếu nại sau nhận hàng/);
+    assert.doesNotMatch(cancelled.html(), /complaintWindowCard/);
     assert.ok(!cancelled.html().includes('/khieu-nai?don_id='));
 
     const missingHistory = await renderDetail({
         order: baseOrder({
-            trang_thai: 'delivered',
+            trang_thai: 'completed',
             lich_su: [{ trang_thai: 'pending_confirm', thoi_diem: '2026-12-16T05:00:00.000000Z', nguoi_doi: 'Hệ thống' }],
             khieu_nai: {
                 so_gio: 24,
@@ -260,7 +259,7 @@ test('cancelled, missing delivered history, and already-claimed orders follow ba
 
     const claimed = await renderDetail({
         order: baseOrder({
-            trang_thai: 'delivered',
+            trang_thai: 'completed',
             khieu_nai: {
                 so_gio: 24,
                 giao_thanh_cong_luc: '2026-12-16T06:10:21.000000Z',
@@ -367,4 +366,21 @@ test('API conflict shows load failure rather than claiming the order is missing'
 test('missing order still displays not-found message', async () => {
     const p = await renderDetail({ order: baseOrder(), responseStatus: 404 });
     assert.match(p.html(), /Kh\u00f4ng t\u00ecm th\u1ea5y/);
+});
+
+test('delivered order reveals complaint deadline only after receipt confirmation returns completed', async () => {
+    const claim = {
+        so_gio:24, giao_thanh_cong_luc:'2026-12-16T06:10:21Z', han_khieu_nai:'2026-12-17T06:10:21Z',
+        hien_tai_luc:'2026-12-16T06:15:00Z', trong_thoi_han:true, du_dieu_kien:true,
+        trang_thai_thoi_han:'CON_HAN', da_gui:[]
+    };
+    const p=await renderDetail({ responses:[baseOrder({trang_thai:'delivered',khieu_nai:claim}),baseOrder({trang_thai:'completed',khieu_nai:claim})] });
+    assert.match(p.node('#detailActions').innerHTML,/id="receiveOrder"/);
+    assert.doesNotMatch(p.html(),/complaintWindowCard|data-complaint-create/);
+    await p.node('#receiveOrder').click();
+    await tickLoop();
+    assert.match(p.html(),/complaintWindowCard/);
+    assert.match(p.html(),/data-complaint-create/);
+    assert.match(p.html(),/13:10:21 17\/12\/2026/);
+    assert.doesNotMatch(p.node('#detailActions').innerHTML,/id="receiveOrder"/);
 });

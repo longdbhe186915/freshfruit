@@ -28,6 +28,12 @@ class CategoryController {
         return Map.of("id", service.create(form.ten().trim(), form.mo_ta()));
     }
 
+    @DeleteMapping("/quan-tri/danh-muc/{id}")
+    Object delete(@PathVariable Long id) {
+        service.delete(id);
+        return Map.of("ok", true);
+    }
+
     @PatchMapping("/quan-tri/danh-muc/{id}")
     Object update(@PathVariable Long id, @Valid @RequestBody UpdateCategoryRequest form) {
         service.update(id, form);

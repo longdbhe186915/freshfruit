@@ -29,7 +29,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * Phân quyền cho đợt 4-5: voucher/combo/chiến dịch và quy tắc điểm đều của chủ shop;
  * CSRF vẫn bắt buộc ở mọi thao tác ghi.
  */
-@WebMvcTest({ProductVariantController.class, ShopVoucherController.class, ComboController.class, CampaignController.class,
+@WebMvcTest({ProductVariantController.class, PromotionEventController.class, ShopVoucherController.class, ComboController.class, CampaignController.class,
         PointConfigController.class, RewardPointController.class,
         ManagementPageController.class, AdminPageController.class})
 @Import(SecurityConfig.class)
@@ -37,6 +37,39 @@ class PromotionApiPermissionTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean ProductVariantService variants;
+    @MockitoBean com.group6.freshfruit.service.PromotionEventService events;
+
+    private static final String EVENTS = "/api/quan-tri/khuyen-mai";
+    private static final String EVENT = """
+            {"ten":"Tết","so_tien_giam":10000,"bat_dau":"2030-01-01T11:00","ket_thuc":"2030-01-01T15:00",
+            "bien_the":[{"id":2},{"id":3,"so_tien_giam":12000}]}
+            """;
+
+    @Test
+    @WithMockUser(roles = "SHOP_OWNER")
+    void groupPromotionsRequireCsrfAndWholeMoney() throws Exception {
+        org.mockito.Mockito.when(events.save(org.mockito.ArgumentMatchers.eq("user"),
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.any())).thenReturn("abc");
+        mvc.perform(get(EVENTS)).andExpect(status().isOk());
+        mvc.perform(post(EVENTS).contentType("application/json").content(EVENT)).andExpect(status().isForbidden());
+        mvc.perform(post(EVENTS).with(csrf()).contentType("application/json").content(EVENT))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("abc"));
+        for (String invalid : new String[]{"0", "-1", "1.5"})
+            mvc.perform(post(EVENTS).with(csrf()).contentType("application/json").content(EVENT.replace("12000", invalid)))
+                    .andExpect(status().isBadRequest());
+        mvc.perform(patch(EVENTS + "/abc/thoi-gian").with(csrf()).contentType("application/json")
+                .content("{\"bat_dau\":\"2030-01-01T09:00\",\"ket_thuc\":\"2030-01-01T17:00\",\"phien_ban\":\"abc\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(roles = {"ADMIN", "STAFF", "CUSTOMER"})
+    void onlyShopOwnerManagesGroupPromotions() throws Exception {
+        mvc.perform(get(EVENTS)).andExpect(status().isForbidden());
+        mvc.perform(post(EVENTS).with(csrf()).contentType("application/json").content(EVENT)).andExpect(status().isForbidden());
+        mvc.perform(patch(EVENTS + "/abc/thoi-gian").with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(delete(EVENTS + "/abc").with(csrf())).andExpect(status().isForbidden());
+    }
     @MockitoBean ShopVoucherService voucherShop;
 
     private static final String SALE = "/api/quan-tri/bien-the/9/khuyen-mai";

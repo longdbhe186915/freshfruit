@@ -42,6 +42,16 @@ class PromotionPricingTest {
     }
 
     @Test
+    void consecutiveEventsSwitchPricesAtTheBoundaryRegardlessOfRowOrder() {
+        var next = new Promotion(BigDecimal.valueOf(5000), from.plusHours(1), from.plusHours(2));
+        var raw = "[" + pricing.encode(next) + "," + pricing.encode(offer) + "]";
+        assertEquals(offer, pricing.quote(base, raw, clock.instant().minusSeconds(1)).upcoming());
+        assertEquals(BigDecimal.valueOf(40000), pricing.quote(base, raw, offer.end().minusMillis(1)).amount());
+        assertEquals(BigDecimal.valueOf(45000), pricing.quote(base, raw, offer.end()).amount());
+        assertEquals(base, pricing.quote(base, raw, next.end()).amount());
+    }
+
+    @Test
     void validatesMoneyAndWindowAndNeverProducesANegativePrice() {
         for (String amount : List.of("-1", "0", "0.5", "50001")) {
             var invalid = new Promotion(new BigDecimal(amount), from, from.plusHours(1));

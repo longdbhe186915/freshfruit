@@ -52,7 +52,7 @@ class ShopVoucherServiceTest {
             boolean voucherBoiThuong) {
         return new VoucherShop(7, "FRUIT10", "Giảm 10%", "percent", new BigDecimal("10"), new BigDecimal("30000"),
                 new BigDecimal("100000"), tong, daDung, 3, null, null, batDau, ketThuc, trangThai,
-                List.of(), voucherBoiThuong);
+                List.of(), voucherBoiThuong, 1, null);
     }
 
     private static CreateVoucherRequest tao(String loai, String giaTri, Long nguoiNhan, String batDau, String ketThuc) {
@@ -173,7 +173,7 @@ class ShopVoucherServiceTest {
         when(vouchers.motCuaShop(1, 7)).thenReturn(Optional.of(
                 shop("ended", NOW.minusDays(10), NOW.minusDays(1), 10, 2)));
         var error = assertThrows(ApiException.class,
-                () -> service.update(7, new UpdateVoucherRequest("Tên mới", null, null, null, null, null)));
+                () -> service.update(7, new UpdateVoucherRequest("Tên mới", null, null, null, null, null, null)));
         assertEquals(HttpStatus.CONFLICT, error.status());
         verify(vouchers, never()).update(anyLong(), anyLong(), any(), any(), any(), any(), any());
     }
@@ -183,7 +183,7 @@ class ShopVoucherServiceTest {
         when(vouchers.motCuaShop(1, 7)).thenReturn(Optional.of(
                 shop("active", NOW.minusDays(1), NOW.plusDays(1), 10, 4)));
         var error = assertThrows(ApiException.class,
-                () -> service.update(7, new UpdateVoucherRequest(null, 3, null, null, null, null)));
+                () -> service.update(7, new UpdateVoucherRequest(null, 3, null, null, null, null, null)));
         assertEquals(HttpStatus.BAD_REQUEST, error.status());
         assertEquals("so_luong", error.field());
     }
@@ -194,10 +194,10 @@ class ShopVoucherServiceTest {
                 shop("active", NOW.minusDays(1), NOW.plusDays(1), 10, 4)));
         when(vouchers.update(1, 7, "Giảm 10%", null, null, null, null)).thenReturn(1);
 
-        service.update(7, new UpdateVoucherRequest(null, null, null, null, null, List.of("gold", "silver")));
+        service.update(7, new UpdateVoucherRequest(null, null, null, null, null, List.of("gold", "silver"), null));
         verify(vouchers).setAllowedTiers(1, 7, List.of("silver", "gold"));
 
-        service.update(7, new UpdateVoucherRequest(null, null, null, null, null, List.of()));
+        service.update(7, new UpdateVoucherRequest(null, null, null, null, null, List.of(), null));
         verify(vouchers).setAllowedTiers(1, 7, List.of());
     }
 
@@ -207,7 +207,7 @@ class ShopVoucherServiceTest {
                 shop("active", NOW.minusDays(1), NOW.plusDays(1), 10, 0, true)));
 
         var error = assertThrows(ApiException.class, () -> service.update(7,
-                new UpdateVoucherRequest(null, null, null, null, null, List.of("silver"))));
+                new UpdateVoucherRequest(null, null, null, null, null, List.of("silver"), null)));
 
         assertEquals(HttpStatus.BAD_REQUEST, error.status());
         assertEquals("hang_duoc_dung", error.field());
@@ -241,6 +241,31 @@ class ShopVoucherServiceTest {
         assertEquals(21, service.capBoiThuong(form));
         verify(vouchers).markCompensation(1, 21);
         verify(vouchers).luu(5, 21);
+        verify(vouchers).setCompensationReason(1, 21, "Khiếu nại đơn DH001");
+    }
+
+    @Test
+    void suaVoucherLuuLuotToiDaMoiKhach() {
+        when(vouchers.motCuaShop(1, 7)).thenReturn(Optional.of(
+                shop("active", NOW.minusDays(1), NOW.plusDays(1), 10, 4)));
+        when(vouchers.update(1, 7, "Giảm 10%", null, null, null, null)).thenReturn(1);
+
+        service.update(7, new UpdateVoucherRequest(null, null, null, null, null, null, 3));
+
+        verify(vouchers).setMaxUsesPerCustomer(1, 7, 3);
+    }
+
+    @Test
+    void suaVoucherRiengKhongDoiDuocSoLuong() {
+        var rieng = new VoucherShop(7, "RIENG01", "Riêng", "fixed", new BigDecimal("20000"), null, BigDecimal.ZERO,
+                1, 0, 1, 5L, "Khách A", NOW.minusDays(1), NOW.plusDays(1), "active", List.of(), false, 1, null);
+        when(vouchers.motCuaShop(1, 7)).thenReturn(Optional.of(rieng));
+
+        var error = assertThrows(ApiException.class,
+                () -> service.update(7, new UpdateVoucherRequest(null, 2, null, null, null, null, null)));
+
+        assertEquals("so_luong", error.field());
+        verify(vouchers, never()).update(anyLong(), anyLong(), any(), any(), any(), any(), any());
     }
 
     @Test

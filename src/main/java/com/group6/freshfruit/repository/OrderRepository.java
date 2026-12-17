@@ -79,7 +79,9 @@ public class OrderRepository {
 
     public List<Map<String, Object>> items(long orderId) {
         return jdbc.sql("""
-                SELECT oi.id, oi.combo_id, oi.variant_id, v.product_id, v.sku, COALESCE(p.name, c.name) AS ten, oi.quantity AS so_luong, oi.unit_price_snapshot AS don_gia,
+                SELECT oi.id, oi.combo_id, oi.variant_id, v.product_id, v.sku, COALESCE(p.name, c.name) AS ten,
+                       (SELECT i.url FROM product_images i WHERE i.product_id = p.id ORDER BY i.is_primary DESC, i.id LIMIT 1) AS anh,
+                       oi.quantity AS so_luong, oi.unit_price_snapshot AS don_gia,
                        oi.quantity * oi.unit_price_snapshot - oi.discount_snapshot AS thanh_tien
                 FROM order_items oi
                 LEFT JOIN product_variants v ON v.id = oi.variant_id
@@ -165,6 +167,12 @@ public class OrderRepository {
     public BigDecimal netPaidTotal(long orderId) {
         return jdbc.sql("SELECT COALESCE(SUM(net_paid_snapshot), 0) FROM order_items WHERE order_id = ?")
                 .param(orderId).query(BigDecimal.class).single();
+    }
+
+    /** Đơn đã có khoản hoàn tiền hoàn tất; không cộng earn nếu đơn được xác nhận sau khi đã hoàn. */
+    public boolean hasCompletedRefund(long orderId) {
+        return jdbc.sql("SELECT EXISTS(SELECT 1 FROM order_refunds WHERE order_id = ? AND status_code = 'completed')")
+                .param(orderId).query(Boolean.class).single();
     }
 
     /**

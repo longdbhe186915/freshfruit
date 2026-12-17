@@ -58,6 +58,13 @@ public class CategoryService {
         if (form.hien_thi() != null) category.setVisible(form.hien_thi());
     }
 
+    /** Chỉ xóa danh mục chưa có sản phẩm nào (kể cả nháp, đã tắt bán). */
+    public void delete(Long id) {
+        var category = categories.findById(id).orElseThrow(() -> ApiException.notFound("Không có danh mục này."));
+        if (products.countByCategory_Id(id) > 0) throw ApiException.conflict(null, "Danh mục đang có sản phẩm, không xóa được.");
+        categories.delete(category);
+    }
+
     private void checkName(String name, Long exceptId) {
         categories.findByName(name).filter(c -> !c.getId().equals(exceptId)).ifPresent(c -> {
             throw ApiException.conflict("ten", "Tên danh mục đã tồn tại.");

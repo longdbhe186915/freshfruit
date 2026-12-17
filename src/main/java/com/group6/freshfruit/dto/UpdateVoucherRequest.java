@@ -1,6 +1,7 @@
 package com.group6.freshfruit.dto;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -21,4 +22,7 @@ public record UpdateVoucherRequest(
         String ket_thuc,
         @Size(max = 4, message = "Chọn tối đa bốn hạng.")
         List<@NotBlank(message = "Mã hạng không được để trống.")
-             @Pattern(regexp = "member|silver|gold|diamond", message = "Mã hạng không hợp lệ.") String> hang_duoc_dung) {}
+             @Pattern(regexp = "member|silver|gold|diamond", message = "Mã hạng không hợp lệ.") String> hang_duoc_dung,
+        @Min(value = 1, message = "Lượt dùng tối đa mỗi khách phải từ 1 trở lên.")
+        @Max(value = 1_000_000, message = "Lượt dùng tối đa mỗi khách quá lớn.")
+        Integer so_lan_toi_da_moi_khach) {}

@@ -216,6 +216,19 @@ const BO = (() => {
         f.onsubmit = (e) => { e.preventDefault(); run(); };
         return f;
     }
+    // Báo trùng ngay khi nhập/chọn: check(values) trả { field, message } hoặc null. Không chiếm focus; bấm Lưu vẫn kiểm lại như cũ.
+    function liveCheck(f, names, check) {
+        const run = () => {
+            $$('[data-live]', f).forEach((e) => { $('.invalid', e.parentElement)?.classList.remove('invalid'); e.remove(); });
+            const hit = check(Object.fromEntries(new FormData(f)));
+            const box = hit && $(`[data-field="${CSS.escape(hit.field)}"]`, f);
+            if (!box) return;
+            $('.input,.select,.textarea', box)?.classList.add('invalid');
+            box.insertAdjacentHTML('beforeend', `<small class="text-danger" data-err data-live role="alert">${esc(hit.message)}</small>`);
+        };
+        names.forEach((n) => $$(`[name="${CSS.escape(n)}"]`, f).forEach((el) => el.addEventListener('input', run)));
+        run();
+    }
     const confirm = (title, message, ok, action) => form(title, `<p>${esc(message)}</p>`, action, { ok, danger: true });
 
     /* Ủy quyền click theo data-act; lỗi của hành động hiện ngay dưới nút bấm. */
@@ -241,7 +254,7 @@ const BO = (() => {
 
     return {
         get, send, upload, num, kg, date, today, badge, params, setParam, view, clear, list, field, input, select, options,
-        filter, search, clearErrors, showError, fieldError, serverError, topError, validate, modal, form, confirm, on, button,
+        filter, search, clearErrors, showError, fieldError, serverError, topError, validate, modal, form, liveCheck, confirm, on, button,
         app: $('#boApp'), actions: $('#boActions'), owner: document.body.dataset.page.startsWith('owner-')
     };
 })();

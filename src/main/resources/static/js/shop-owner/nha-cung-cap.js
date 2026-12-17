@@ -1,6 +1,8 @@
 'use strict';
 /*
  * Màn nhà cung cấp: GET /api/quan-tri/nha-cung-cap -> bảng.
+
+ * Nút Sản phẩm: GET /nha-cung-cap/san-pham -> hộp chọn sản phẩm; Lưu: PUT /nha-cung-cap/{id}/san-pham {san_pham_ids} -> tải lại bảng.
  * Thêm / sửa / ngừng hợp tác: POST hoặc PATCH -> tải lại bảng. Nút Lịch sử mua: GET /nha-cung-cap/{id}/phieu-mua -> hộp thoại.
  */
 (() => {
@@ -16,7 +18,7 @@
             <td>${BO.num(s.so_phieu)}</td><td>${s.lan_mua_cuoi ? BO.date(s.lan_mua_cuoi) : '<span class="muted">Chưa mua</span>'}</td>
             <td>${contract(s)}</td>
             <td>${s.hoat_dong ? BO.badge('Đang hợp tác', 'success') : BO.badge('Đã ngừng', 'warning')}</td>
-            <td class="cell-actions">${BO.button('edit', 'Sửa', s.id)}${BO.button('history', 'Lịch sử mua', s.id)}${s.hoat_dong ? BO.button('stop', 'Ngừng hợp tác', s.id, 'danger') : ''}</td></tr>`
+            <td class="cell-actions">${BO.button('edit', 'Sửa', s.id)}${BO.button('products', 'Sản phẩm', s.id)}${BO.button('history', 'Lịch sử mua', s.id)}${s.hoat_dong ? BO.button('stop', 'Ngừng hợp tác', s.id, 'danger') : ''}</td></tr>`
     });
 
     // Ô Hợp đồng: link Drive + hiệu lực; quá het_han thì gắn nhãn Hết hạn (so chuỗi yyyy-MM-dd).
@@ -28,7 +30,7 @@
     }
 
     function edit(s) {
-        BO.form(s ? 'Sửa nhà cung cấp' : 'Thêm nhà cung cấp',
+        const f = BO.form(s ? 'Sửa nhà cung cấp' : 'Thêm nhà cung cấp',
             `<div class="form-grid">${BO.input('ten', 'Tên', { value: s?.ten, attrs: 'required maxlength="150"' })}
              ${BO.input('sdt', 'Số điện thoại', { type: 'tel', value: s?.sdt, attrs: 'required maxlength="11" pattern="0[0-9]{9,10}" title="Bắt đầu bằng 0, có 10 hoặc 11 chữ số"' })}
              ${BO.input('dia_chi', 'Địa chỉ', { value: s?.dia_chi, attrs: 'required maxlength="255"', cls: 'full' })}
@@ -43,6 +45,26 @@
                 await BO.send(s ? `/api/quan-tri/nha-cung-cap/${s.id}` : '/api/quan-tri/nha-cung-cap', v, s ? 'PATCH' : 'POST');
                 toast('Đã lưu nhà cung cấp.');
                 table.reload();
+            });
+        BO.liveCheck(f, ['sdt'], (x) => x.sdt.trim() && table.all().some((o) => o.id !== s?.id && o.sdt === x.sdt.trim())
+            ? { field: 'sdt', message: 'Số điện thoại đã thuộc nhà cung cấp khác.' } : null);
+    }
+
+    // Gắn sản phẩm: mỗi sản phẩm một nhà cung cấp. Sản phẩm đã nhập hàng thì khóa (server cũng chặn, 409).
+    async function products(s) {
+        const rows = await BO.get('/api/quan-tri/nha-cung-cap/san-pham');
+        const line = (p) => {
+            const mine = p.ncc_id === s.id, locked = Number(p.da_nhap) !== 0 && p.ncc_id != null;
+            const note = locked ? '<span class="muted small"> (đã nhập hàng, không đổi được)</span>'
+                : p.ncc_id != null && !mine ? `<span class="muted small"> (đang thuộc ${esc(p.ten_ncc)}, tích để chuyển sang đây)</span>` : '';
+            return `<label class="check-row"><input type="checkbox" name="sp" value="${p.id}" ${mine ? 'checked' : ''} ${locked ? 'disabled' : ''}> ${esc(p.ten)}${note}</label>`;
+        };
+        BO.form(`Sản phẩm của ${s.ten}`,
+            rows.length ? `<div style="max-height:50vh;overflow:auto">${rows.map(line).join('')}</div>` : '<div class="empty-state">Chưa có sản phẩm.</div>',
+            async (v, f) => {
+                const ids = [...f.querySelectorAll('input[name="sp"]:checked')].map((x) => Number(x.value));
+                await BO.send(`/api/quan-tri/nha-cung-cap/${s.id}/san-pham`, { san_pham_ids: ids }, 'PUT');
+                toast('Đã lưu sản phẩm của nhà cung cấp.');
             });
     }
 
@@ -66,6 +88,7 @@
     BO.actions.onclick = (e) => { if (e.target.closest('button')) edit(); };
     BO.on(BO.app, {
         edit: (id) => edit(table.find(id)),
+        products: (id) => products(table.find(id)),
         history: (id) => history(table.find(id)),
         stop: (id) => BO.confirm('Ngừng hợp tác', `Ngừng hợp tác với "${table.find(id).ten}"? Nhà cung cấp này sẽ không chọn được ở phiếu mua mới.`, 'Ngừng hợp tác', async () => {
             await BO.send(`/api/quan-tri/nha-cung-cap/${id}`, { hoat_dong: false }, 'PATCH');

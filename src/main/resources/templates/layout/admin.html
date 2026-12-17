@@ -17,6 +17,7 @@
         <th:block th:replace="~{shared/icons :: icon('leaf')}"></th:block><strong class="brand-name">FreshFruit</strong>
     </a>
     <nav aria-label="Menu quản trị">
+        <a th:href="@{${notificationUrl}}" class="nav-item"><th:block th:replace="~{shared/icons :: icon('bell')}"></th:block><span>Thông báo</span> <span class="badge badge-warning" data-noti-count hidden>0</span></a>
 <!-- Mỗi khu vực chỉ hiện menu của actor đó, chọn theo tiền tố khóa active: owner-, staff-, còn lại là admin. -->
         <th:block th:if="${#strings.startsWith(active, 'owner-')}">
             <div class="nav-label">Đơn hàng và hậu mãi</div>
@@ -42,7 +43,6 @@
             <div class="nav-label">Kho và nhập hàng</div>
             <a th:href="@{/shop-owner/nha-cung-cap}" class="nav-item" th:classappend="${active == 'owner-nha-cung-cap'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('warehouse')}"></th:block>Nhà cung cấp</a>
             <a th:href="@{/shop-owner/nhap-hang}" class="nav-item" th:classappend="${active == 'owner-nhap-hang'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('warehouse')}"></th:block>Nhập hàng</a>
-            <a th:href="@{/shop-owner/lo}" class="nav-item" th:classappend="${active == 'owner-lo'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('box')}"></th:block>Lô hàng</a>
             <a th:href="@{/shop-owner/ton-kho}" class="nav-item" th:classappend="${active == 'owner-ton-kho'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('warehouse')}"></th:block>Tồn kho</a>
             <a th:href="@{/shop-owner/phieu-kho}" class="nav-item" th:classappend="${active == 'owner-phieu-kho'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('clipboard')}"></th:block>Lịch sử tồn kho</a>
 
@@ -54,7 +54,6 @@
             <div class="nav-label">Staff</div>
             <a th:href="@{/staff/tong-quan}" class="nav-item" th:classappend="${active == 'staff-tong-quan'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Tổng quan</a>
             <a th:href="@{/staff/nhap-hang}" class="nav-item" th:classappend="${active == 'staff-nhap-hang'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('warehouse')}"></th:block>Nhập hàng</a>
-            <a th:href="@{/staff/lo}" class="nav-item" th:classappend="${active == 'staff-lo'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('box')}"></th:block>Lô hàng</a>
             <a th:href="@{/staff/ton-kho}" class="nav-item" th:classappend="${active == 'staff-ton-kho'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('warehouse')}"></th:block>Tồn kho</a>
             <a th:href="@{/staff/phieu-kho}" class="nav-item" th:classappend="${active == 'staff-phieu-kho'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('clipboard')}"></th:block>Lịch sử tồn kho</a>
             <a th:href="@{/staff/hoan-hang}" class="nav-item" th:classappend="${active == 'staff-hoan-hang'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Hoàn hàng</a>
@@ -83,9 +82,6 @@
             <a th:href="@{/admin/tai-khoan}" class="nav-item" th:classappend="${active == 'accounts'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Tài khoản và phân quyền</a>
             <a th:href="@{/admin/khach-hang}" class="nav-item" th:classappend="${active == 'customers'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Khách hàng</a>
         </th:block>
-
-        <div class="nav-label">Khác</div>
-        <a th:href="@{${notificationUrl}}" class="nav-item"><th:block th:replace="~{shared/icons :: icon('bell')}"></th:block><th:block th:replace="~{shared/icons :: icon('bell')}"></th:block>Thông báo <span class="badge badge-warning" data-noti-count hidden>0</span></a>
 
     </nav>
     <div class="sidebar-backdrop" data-body-remove="sidebar-open"></div>

@@ -1,7 +1,13 @@
 'use strict';
 (() => {
     let candidates = [], refunds = [], selected;
-    const time = v => v ? new Date(v).toLocaleString('vi-VN', {timeZone:'Asia/Ho_Chi_Minh'}) : '—';
+    const icon = (name) => `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/images/ui/admin-icons.svg#${name}"></use></svg>`;
+    const time = (v) => {
+        if (!v) return '—';
+        const d = new Date(v);
+        if (Number.isNaN(d.getTime())) return '—';
+        return `${d.toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false })} · ${d.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`;
+    };
     async function get(url) {
         const r=await fetch(url,{headers:{Accept:'application/json'}});
         if(r.redirected || !r.ok || !r.headers.get('Content-Type')?.includes('application/json'))throw new Error('Không tải được dữ liệu. Kiểm tra đăng nhập và thử lại.');
@@ -13,7 +19,34 @@
         const stats=$('#refundStats');if(!stats)return;
         const approved=refunds.filter(r=>r.trang_thai==='approved').length;
         const completed=refunds.filter(r=>r.trang_thai==='completed').length;
-        stats.innerHTML=`<div class="card stat-card"><div><div class="value">${candidates.length}</div><div class="label">Đơn chờ duyệt hoàn</div></div></div><div class="card stat-card"><div><div class="value">${refunds.length}</div><div class="label">Tổng phiếu hoàn</div></div></div><div class="card stat-card"><div><div class="value">${approved}</div><div class="label">Chờ chuyển khoản</div></div></div><div class="card stat-card"><div><div class="value">${completed}</div><div class="label">Đã hoàn tiền</div></div></div>`;
+        const cards=[
+            ['is-blue','clipboard',candidates.length,'Đơn chờ duyệt hoàn',`${candidates.length} đơn`],
+            ['','ticket',refunds.length,'Tổng phiếu hoàn',`${refunds.length} phiếu`],
+            ['is-amber','coins',approved,'Chờ chuyển khoản',`${approved} đơn`],
+            ['is-green','award',completed,'Đã hoàn tiền',`${completed} đã hoàn`]
+        ];
+        stats.innerHTML=cards.map(([tone,code,val,label,sub])=>`<div class="card stat-card refund-stat ${tone}">
+            <div class="refund-stat-body">
+                <div class="value">${val}</div>
+                <div class="label">${label}</div>
+                <div class="refund-stat-sub">${sub}</div>
+            </div>
+            <span class="refund-stat-chip" aria-hidden="true">${icon(code)}</span>
+        </div>`).join('');
+    }
+    function renderRow(r){
+        const done=r.trang_thai==='completed';
+        const ref=r.ma_giao_dich?`<div class="small muted refund-ref">${esc(r.ma_giao_dich)}</div>`:'';
+        const action=r.trang_thai==='approved'
+            ?`<button class="btn btn-primary btn-sm" type="button" data-refund-complete="${r.id}">Xác nhận chuyển khoản</button>`
+            :`<div class="refund-action-cell">${safeLink(r.bang_chung)}${ref}</div>`;
+        return `<tr>
+            <td><strong>${esc(r.ma_don)}</strong><div class="small muted">${esc(r.khach||'—')}</div></td>
+            <td class="refund-amount-col"><strong>${money(r.so_tien)}</strong></td>
+            <td><div class="refund-reason">${esc(r.ly_do||'—')}</div></td>
+            <td><span class="badge badge-${done?'success':'warning'}">${done?'Đã hoàn tiền':'Chờ chuyển khoản'}</span><div class="small muted refund-time">${esc(time(r.hoan_luc||r.duyet_luc))}</div></td>
+            <td>${action}</td>
+        </tr>`;
     }
     async function load(){
         $('#refundList').innerHTML='<div class="card empty-state" role="status">Đang tải danh sách hoàn tiền...</div>';
@@ -24,14 +57,19 @@
             if(claim){const index=candidates.findIndex(c=>String(c.khieu_nai_id)===claim);if(index>=0)$('#refundCandidate').value=String(index);else{$('#refundCandidate').innerHTML='<option value="">Khiếu nại được chọn chưa đủ điều kiện hoàn hoặc đã có phiếu hoàn</option>'+$('#refundCandidate').innerHTML;$('#refundCandidate').value='';}}
             pick();
             renderStats();
-            $('#refundList').innerHTML=refunds.length?`<div class="card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Đơn / khách</th><th>Số tiền</th><th>Lý do</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>${refunds.map(r=>`<tr><td>${esc(r.ma_don)}<div class="small muted">${esc(r.khach)}</div></td><td><strong>${money(r.so_tien)}</strong></td><td>${esc(r.ly_do)}</td><td><span class="badge badge-${r.trang_thai==='completed'?'success':'warning'}">${r.trang_thai==='completed'?'Đã hoàn tiền':'Chờ chuyển khoản'}</span><div class="small muted">${esc(time(r.hoan_luc||r.duyet_luc))}</div></td><td>${r.trang_thai==='approved'?`<button class="btn btn-primary btn-sm" type="button" data-refund-complete="${r.id}">Xác nhận chuyển khoản</button>`:`${esc(r.ma_giao_dich)}${safeLink(r.bang_chung)}`}</td></tr>`).join('')}</tbody></table></div></div>`:'<div class="card empty-state">Chưa có phiếu hoàn tiền.</div>';
+            $('#refundList').innerHTML=`<section class="card refund-history-card">
+                <div class="card-header"><h2>Lịch sử phiếu hoàn tiền</h2><span class="small muted">${refunds.length} phiếu hoàn</span></div>
+                ${refunds.length
+                    ?`<div class="table-wrap"><table class="data-table"><thead><tr><th>Đơn / khách hàng</th><th>Số tiền hoàn</th><th>Lý do hoàn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>${refunds.map(renderRow).join('')}</tbody></table></div>`
+                    :'<div class="empty-state">Chưa có phiếu hoàn tiền.</div>'}
+            </section>`;
         }catch(e){
             $('#refundCandidate').innerHTML='<option value="">Không tải được danh sách đủ điều kiện</option>';
             $('#refundStats').innerHTML='';
             $('#refundList').innerHTML=`<div class="card empty-state"><p class="text-danger" role="alert">${esc(e.message)}</p><button class="btn btn-outline mt-16" type="button" data-refund-retry>Thử lại</button></div>`;
         }
     }
-    function safeLink(v){try{const u=new URL(v,location.origin);return ['https:','http:'].includes(u.protocol)?`<div><a href="${esc(u.href)}" target="_blank" rel="noopener noreferrer">Xem bằng chứng</a></div>`:'';}catch{return '';}}
+    function safeLink(v){try{const u=new URL(v,location.origin);return ['https:','http:'].includes(u.protocol)?`<a class="btn btn-outline btn-sm refund-proof-link" href="${esc(u.href)}" target="_blank" rel="noopener noreferrer">${icon('search')}Xem bằng chứng</a>`:'';}catch{return '';}}
     $('#refundCandidate').addEventListener('change',pick);
     $('#refundReload').addEventListener('click',load);
     $('#refundApprove').addEventListener('submit',async e=>{

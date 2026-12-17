@@ -30,7 +30,9 @@ public record ShopVoucherDto(
         String trang_thai,
         boolean voucher_rieng,
         List<String> hang_duoc_dung,
-        boolean voucher_boi_thuong) {
+        boolean voucher_boi_thuong,
+        int so_lan_toi_da_moi_khach,
+        String ly_do_boi_thuong) {
 
     /**
      * Trạng thái hiển thị. Thứ tự ưu tiên: đã kết thúc → sắp diễn ra → tạm dừng → đang hoạt động.
@@ -51,6 +53,6 @@ public record ShopVoucherDto(
                 v.donToiThieu(), v.tongSoLuong(), v.daDung(), v.daLuu(),
                 Math.max(0, v.tongSoLuong() - v.daDung()), v.nguoiNhanId(), v.nguoiNhan(),
                 TimeUtil.sangVn(v.batDau()), TimeUtil.sangVn(v.ketThuc()), trangThai, v.nguoiNhanId() != null,
-                v.hangDuocDung(), v.voucherBoiThuong());
+                v.hangDuocDung(), v.voucherBoiThuong(), v.soLanToiDaMoiKhach(), v.lyDoBoiThuong());
     }
 }

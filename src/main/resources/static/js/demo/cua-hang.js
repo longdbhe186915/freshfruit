@@ -855,25 +855,6 @@ async function initShop() {
 /* =====================================================================
    CHI TIẾT SẢN PHẨM
    ===================================================================== */
-// shortcut: dữ liệu mẫu dùng chung một plant_type_id, chuyển sang mã loại quả khi danh mục có mã riêng.
-const compoundFruits = new Set([
-    'dau tam', 'dau da', 'dua hau', 'dua luoi', 'dua le', 'dua gang', 'dua chuot',
-    'chanh day', 'chanh leo', 'hong xiem', 'tao tau', 'tao meo', 'thanh long',
-    'sau rieng', 'mang cut', 'vu sua', 'chom chom', 'so ri', 'bon bon', 'xuan dao',
-    'ma cau', 'viet quat', 'phuc bon'
-]);
-
-function fruitGroup(name) {
-    const words = String(name ?? '').normalize('NFC').toLowerCase()
-        .replace(/^(quả|trái)\s+/, '').match(/[\p{L}\d]+/gu) || [];
-    if (!words.length) return '';
-    const pair = boDau(words.slice(0, 2).join(' '));
-    if (compoundFruits.has(pair)) return pair;
-    // Bỏ dấu cả ba tên này sẽ cho cùng một khóa "dua".
-    if (['dừa', 'dứa', 'dưa'].includes(words[0])) return words[0];
-    return boDau(words[0]);
-}
-
 function relatedProducts(product, catalog) {
     const group = fruitGroup(product.name);
     if (!group) return [];

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.group6.freshfruit.config.ApiException;
 import com.group6.freshfruit.dto.AddSupplierRequest;
+import com.group6.freshfruit.dto.SupplierProductsRequest;
 import com.group6.freshfruit.dto.AddressRequest;
 import com.group6.freshfruit.dto.CartItemRequest;
 import com.group6.freshfruit.dto.CompleteDeliveryRequest;
@@ -137,6 +138,7 @@ class OrderFlowTest {
         products.setSelling(product, true);
         em.flush(); // JPA ghi giá và trạng thái trước khi SQL thuần đọc
         var today = DocumentCode.homNay();
+        suppliers.setProducts(supplier, new SupplierProductsRequest(List.of(product)));
         Long receipt = receipts.create(new PurchaseReceiptRequest(supplier,
                 List.of(new PurchaseReceiptLineRequest(product, new BigDecimal("10"), new BigDecimal("20000"), today.minusDays(1), today.plusDays(9)))), staff);
         long lineId = ((Number) ((List<Map<String, Object>>) receipts.get(receipt).get("dong")).get(0).get("id")).longValue();
@@ -275,6 +277,7 @@ class OrderFlowTest {
         products.setSelling(product, true);
         em.flush();
         var today = DocumentCode.homNay();
+        suppliers.setProducts(supplier, new SupplierProductsRequest(List.of(product)));
         Long receipt = receipts.create(new PurchaseReceiptRequest(supplier,
                 List.of(new PurchaseReceiptLineRequest(product, new BigDecimal("10"), new BigDecimal("20000"), today.minusDays(1), today.plusDays(9)))), staff);
         long lineId = ((Number) ((List<Map<String, Object>>) receipts.get(receipt).get("dong")).get(0).get("id")).longValue();
@@ -379,6 +382,7 @@ class OrderFlowTest {
         products.setSelling(product, true);
         em.flush();
         var today = DocumentCode.homNay();
+        suppliers.setProducts(supplier, new SupplierProductsRequest(List.of(product)));
         Long receipt = receipts.create(new PurchaseReceiptRequest(supplier,
                 List.of(new PurchaseReceiptLineRequest(product, new BigDecimal("40"), new BigDecimal("10000"), today.minusDays(1), today.plusDays(9)))), staff);
         long lineId = ((Number) ((List<Map<String, Object>>) receipts.get(receipt).get("dong")).get(0).get("id")).longValue();

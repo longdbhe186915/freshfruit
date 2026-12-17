@@ -17,7 +17,7 @@
             minimumFractionDigits: 1, maximumFractionDigits: 2
         });
         $('#pointStats').innerHTML = `
-            <div class="card stat-card"><div><div class="value">${num(s.soDu)}</div><div class="label">Điểm khả dụng</div></div></div>
+            <div class="card stat-card"><div><div class="value">${num(s.soDu)}</div><div class="label">Điểm khả dụng${s.soDu < 0 ? ' · cần tích bù' : ''}</div></div></div>
             <div class="card stat-card"><div><div class="value">${num(s.daTich)}</div><div class="label">Đã tích lũy</div></div></div>
             <div class="card stat-card"><div><div class="value">${num(s.daDung)}</div><div class="label">Đã dùng</div></div></div>
             <div class="card stat-card"><div><div class="value">${esc(s.hangThanhVien.ten)}</div><div class="label">Hạng thành viên · x${multiplier}</div>
@@ -31,7 +31,9 @@
         const body = $('#pointHistory');
         if (!rows.length) { body.innerHTML = '<tr><td colspan="4" class="empty-state">Chưa có giao dịch điểm nào.</td></tr>'; return; }
         body.innerHTML = rows.map((r) => {
-            const [ten, kind] = LOAI[r.loai] || [r.loai, 'info'];
+            const [ten, kind] = r.loai === 'adjust' && r.order_id && Number(r.diem) < 0
+                ? ['Thu hồi điểm do hoàn hàng', 'warning']
+                : LOAI[r.loai] || [r.loai, 'info'];
             const don = r.ma_don ? `<a href="/don-hang-cua-toi/${r.order_id}">${esc(r.ma_don)}</a>` : '—';
             return `<tr><td>${esc(r.thoi_diem)}</td><td><span class="badge badge-${kind}">${esc(ten)}</span></td>
                 <td>${don}</td><td class="ta-right"><strong>${r.diem > 0 ? '+' : ''}${num(r.diem)}</strong></td></tr>`;

@@ -183,6 +183,15 @@ public class CartRepository {
                 .optional();
     }
 
+    /** Same sellable formula as available(), fetched once for the entire management list. */
+    public Map<Long, Long> availableByVariantIds(List<Long> ids) {
+        if (ids.isEmpty()) return Map.of();
+        return jdbc.sql("SELECT v.id AS variant_id, " + CON_BAN + " AS available FROM product_variants v WHERE v.id IN (:ids)")
+                .param("ids", ids)
+                .query((rs, n) -> Map.entry(rs.getLong("variant_id"), rs.getLong("available")))
+                .list().stream().collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+
     public long available(long variantId) {
         return jdbc.sql("SELECT " + CON_BAN + " FROM product_variants v WHERE v.id = ?").param(variantId).query(Long.class).single();
     }

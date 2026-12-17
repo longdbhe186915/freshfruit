@@ -18,6 +18,7 @@ import com.group6.freshfruit.repository.WeightUnitRepository;
 import com.group6.freshfruit.util.PromotionPricing;
 import com.group6.freshfruit.util.TimeUtil;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -61,11 +62,14 @@ public class ProductVariantService {
 
     @Transactional(readOnly = true)
     public List<ProductVariantDto> list(Long productId, boolean owner, String email) {
-        // shortcut: tính "còn bán được" từng biến thể bằng một truy vấn riêng, đủ cho vài trăm biến thể; gộp thành một truy vấn khi nhiều hơn.
         long shop = requireShop(email);
         var rows = variants.forShop(shop, productId);
         if (rows.isEmpty()) return List.of();
         var ids = rows.stream().map(ProductVariant::getId).toList();
+        var available = cart.availableByVariantIds(ids);
+        var usage = variants.usageCounts(ids).stream().collect(Collectors.toMap(
+                ProductVariantRepository.UsageRow::getVariantId,
+                ProductVariantRepository.UsageRow::getUsageCount));
         var priceRows = prices.currentPrices(ids).stream()
                 .collect(Collectors.toMap(VariantPriceRepository.CurrentPriceRow::getVariantId, row -> row));
         var ceilingOf = ceilings.byVariant(shop);
@@ -79,8 +83,8 @@ public class ProductVariantService {
             var price = priceRows.get(v.getId());
             var expiry = StorefrontStock.variant(lots.getOrDefault(v.getId(), List.of())).expiry();
             return new ProductVariantDto(v.getId(), v.getSku(), v.getQuantity(), v.getUnit().getCode(),
-                    price == null ? null : price.getPrice(), v.isOnSale(), BigDecimal.valueOf(cart.available(v.getId())),
-                    variants.usageCount(v.getId()) > 0, v.getProduct().getId(), v.getProduct().getName(), ceilingOf.get(v.getId()),
+                    price == null ? null : price.getPrice(), v.isOnSale(), BigDecimal.valueOf(available.getOrDefault(v.getId(), 0L)),
+                    usage.getOrDefault(v.getId(), 0L) > 0, v.getProduct().getId(), v.getProduct().getName(), ceilingOf.get(v.getId()),
                     !owner || price == null ? null : pricing.schedule(price.getPromotion()), expiry,
                     expiry != null && !expiry.isAfter(threshold));
         }).toList();
@@ -117,11 +121,14 @@ public class ProductVariantService {
         checkSpec(variant.getProduct().getId(), quantity, unitCode, id);
         variant.setQuantity(quantity);
         variant.setUnit(unit(unitCode));
-        if (price != null) prices.add(id, price, email);
+        if (price != null) {
+            checkPriceFloor(variant, price);
+            prices.add(id, price, email);
+        }
     }
 
     public void setPromotion(long id, PromotionRequest form, String email) {
-        long shop = requireShop(email);
+        long shop = lockShop(email);
         var row = lockVariant(shop, id);
         var previous = pricing.schedule(row.getPromotion());
         if (!Objects.equals(previous == null ? null : previous.phien_ban(), form.phien_ban())) throw changed();
@@ -133,6 +140,12 @@ public class ProductVariantService {
         Long previousId = previous == null || replaceEnded ? null : previous.chien_dich_id();
         var sale = form.schedule(previousId);
         sale.validate(row.getPrice(), now);
+        for (var other : prices.schedules(shop)) {
+            if (other.getProductId().equals(row.getProductId())
+                    && !other.getSettingKey().equals("promotion_variant_" + id)
+                    && pricing.schedule(other.getPromotion()).overlaps(sale.bat_dau(), sale.ket_thuc()))
+                throw ApiException.conflict(null, "Sản phẩm đã có khuyến mãi trong khoảng này.");
+        }
         var lots = variants.sellableLots(List.of(id), LocalDate.ofInstant(now, TimeUtil.VN));
         if (StorefrontStock.variant(lots).quantity() < 1)
             throw ApiException.conflict(null, "Quy cách này không còn hàng đủ bán. Vui lòng tải lại danh sách.");
@@ -141,7 +154,7 @@ public class ProductVariantService {
     }
 
     public void removePromotion(long id, String version, String email) {
-        long shop = requireShop(email);
+        long shop = lockShop(email);
         var sale = requirePromotion(shop, id, version);
         if (!pricing.now().isBefore(sale.start()))
             throw ApiException.conflict(null, "Không thể xóa lịch đã bắt đầu. Tải lại để kết thúc sớm nếu còn hiệu lực.");
@@ -149,9 +162,13 @@ public class ProductVariantService {
     }
 
     public void endPromotion(long id, String version, String email) {
-        long shop = requireShop(email);
+        long shop = lockShop(email);
         var sale = requirePromotion(shop, id, version);
         savePromotion(shop, id, sale.endEarly(pricing.now()));
+    }
+
+    private long lockShop(String email) {
+        return prices.lockShop(email).orElseThrow(() -> ApiException.notFound("Không xác định được cửa hàng."));
     }
 
     private long requireShop(String email) {
@@ -196,10 +213,21 @@ public class ProductVariantService {
         ceilings.save(shopId, variantId, vnd);
     }
 
-    // shortcut: chưa chặn giá bán thấp hơn giá nhập (price_floor_enabled), thêm khi có lô và giá nhập.
+    // shortcut: chỉ so với giá vốn tối đa chủ shop đã đặt, chưa so với giá nhập từng lô; đặt giá vốn tối đa ở nút riêng không kiểm lại giá bán hiện có.
     public void setPrice(Long variantId, BigDecimal price, String email) {
-        find(variantId);
+        checkPriceFloor(find(variantId), price);
         prices.add(variantId, price, email);
+    }
+
+    /** Giá bán cả biến thể không thấp hơn giá vốn tối đa mỗi kg × kg của biến thể (làm tròn đồng). Chưa đặt giá vốn tối đa thì không chặn. */
+    private void checkPriceFloor(ProductVariant variant, BigDecimal price) {
+        var ceiling = ceilings.byVariant(people.shopId()).get(variant.getId());
+        if (ceiling == null) return;
+        var min = ceiling.multiply(variant.getQuantity()).multiply(variant.getUnit().getFactorToKg()).setScale(0, RoundingMode.HALF_UP);
+        if (price.compareTo(min) < 0) {
+            throw ApiException.conflict("gia", "Giá bán thấp hơn giá vốn tối đa (%s đ mỗi kg), giá thấp nhất cho biến thể này là %s đ."
+                    .formatted(ceiling.stripTrailingZeros().toPlainString(), min.toPlainString()));
+        }
     }
 
     @Transactional(readOnly = true)

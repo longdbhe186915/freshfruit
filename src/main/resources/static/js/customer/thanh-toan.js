@@ -93,7 +93,7 @@
     function drawVouchers() {
         const subtotal = items.reduce((s, l) => s + Number(l.gia_hien_tai) * l.so_luong, 0);
         const usable = wallets.filter((v) => v.status_code === 'active' && v.da_dung < v.total_quantity
-            && subtotal >= Number(v.min_order_value));
+            && Boolean(v.con_luot_cua_toi) && subtotal >= Number(v.min_order_value));
         $('#ckVoucher').innerHTML = '<option value="">Không dùng voucher</option>' + usable.map((v) => {
             const giam = v.discount_type_code === 'percent'
                 ? `giảm ${Number(v.discount_value)}%${v.max_discount ? ' (tối đa ' + money(v.max_discount) + ')' : ''}`
@@ -105,13 +105,16 @@
 
     function drawPoints() {
         const { soDu, vndMoiDiem, tranPhanTram } = pointSummary;
+        const available = Math.max(0, Number(soDu) || 0);
         $('#ckPointHint').textContent = soDu > 0
             ? `Bạn có ${num(soDu)} điểm · 1 điểm = ${money(vndMoiDiem)} · tối đa ${tranPhanTram}% giá trị hàng.`
-            : 'Bạn chưa có điểm. Hoàn tất đơn hàng để tích điểm.';
+            : soDu < 0
+                ? `Bạn đang âm ${num(Math.abs(soDu))} điểm do thu hồi điểm từ đơn hoàn; hãy tích điểm để bù số âm.`
+                : 'Bạn chưa có điểm. Hoàn tất đơn hàng để tích điểm.';
         const input = $('#ckPoints');
-        input.max = soDu;
-        input.disabled = !soDu;
-        if (Number(input.value) > soDu) input.value = soDu;
+        input.max = available;
+        input.disabled = available <= 0;
+        if (Number(input.value) > available) input.value = available;
     }
 
     // Vùng giao của địa chỉ đã ngừng: một thông báo, tắt Đặt hàng. Chọn địa chỉ khác thì drawSummary() bật lại.

@@ -28,6 +28,10 @@ class HomePageControllerTest {
     @WithMockUser(roles = "CUSTOMER")
     void signedInUserSeesHomePage() throws Exception {
         mvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("guest/home/index"))
+                .andExpect(content().string(containsString("href=\"/thong-bao\"")))
+                .andExpect(content().string(stringContainsInOrder("header-notifications", "admin-icons.svg#bell",
+                        "data-noti-count", "dropdown header-account")))
+                .andExpect(content().string(not(containsString("role=\"menuitem\">Thông báo"))))
                 .andExpect(content().string(not(containsString("Giờ nhận đơn"))))
                 .andExpect(content().string(containsString("data-combo-list")))
                 .andExpect(content().string(containsString("/js/customer/combo-cong-khai.js")));
@@ -53,6 +57,7 @@ class HomePageControllerTest {
             mvc.perform(get(url)).andExpect(status().isOk())
                     .andExpect(content().string(containsString("href=\"/dang-nhap\"")))
                     .andExpect(content().string(containsString("id=\"loginModal\"")))
+                    .andExpect(content().string(not(containsString("header-notifications"))))
                     .andExpect(content().string(not(containsString("/dang-xuat"))));
         }
         mvc.perform(get("/san-pham/1")).andExpect(status().isOk())

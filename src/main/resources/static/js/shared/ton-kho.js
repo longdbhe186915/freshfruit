@@ -399,7 +399,7 @@
         const lot = lotKg.get(Number(loId));
         const form = BO.form(`Điều chỉnh tồn, lô ${lot.ma}`,
             `<p>Sổ kho ghi lô còn <strong>${weight(lot.onHand)}</strong>. <span data-diff></span></p><div class="form-grid">
-             ${BO.select('kieu', 'Cách điều chỉnh', [['dem', 'Nhập số kg đếm thực'], ['tang', 'Tăng thêm'], ['giam', 'Giảm bớt']], 'dem', { attrs: 'required' })}
+             ${BO.select('kieu', 'Cách điều chỉnh', [['tang', 'Tăng thêm'], ['giam', 'Giảm bớt']], 'tang', { attrs: 'required' })}
              ${BO.input('so_kg', 'Số kg', { type: 'number', attrs: 'required min="0" step="any"' })}${reason}</div>`,
             (v) => {
                 const target = targetKg(v.kieu, v.so_kg);
@@ -408,7 +408,7 @@
                 return create({ loai: 'dieu_chinh', lo_id: Number(loId), khoi_luong_kg: target, ly_do: v.ly_do }, 'Đã điều chỉnh tồn.');
             });
         // Server nhận số kg đếm thực của lô; tăng/giảm quy về số đó ở đây.
-        const targetKg = (kieu, kg) => Math.round((kieu === 'tang' ? lot.onHand + Number(kg) : kieu === 'giam' ? lot.onHand - Number(kg) : Number(kg)) * 1000) / 1000;
+        const targetKg = (kieu, kg) => Math.round((lot.onHand + (kieu === 'giam' ? -Number(kg) : Number(kg))) * 1000) / 1000;
         form.addEventListener('input', () => {
             const n = form.elements.so_kg.value, d = Math.round((targetKg(form.elements.kieu.value, n) - lot.onHand) * 1000) / 1000;
             $('[data-diff]', form).textContent = n === '' ? '' : `Chênh lệch: ${d > 0 ? '+' : ''}${BO.num(d)} kg.`;

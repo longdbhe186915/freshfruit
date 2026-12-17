@@ -38,6 +38,13 @@ class PaymentController {
         return service.taoLink(form.don_hang_id(), user.getName());
     }
 
+    /** `{don_hang_id}`: đơn online chưa trả đổi sang COD (nút "Đổi phương thức" rồi chọn COD ở trang thanh toán). */
+    @PostMapping("/api/thanh-toan/doi-sang-cod")
+    Map<String, Boolean> doiSangCod(@Valid @RequestBody CreatePaymentLinkRequest form, Principal user) {
+        service.doiSangCod(form.don_hang_id(), user.getName());
+        return Map.of("ok", true);
+    }
+
     /** URL sang VNPay đã ký cho giao dịch còn chờ trả: `{url}`. Chưa cấu hình VNPay thì 409 kèm câu cho khách. */
     @PostMapping("/api/thanh-toan/vnpay/{ma}")
     Map<String, String> urlVnpay(@PathVariable String ma, Principal user, HttpServletRequest req) {

@@ -14,69 +14,76 @@
 <!-- ===== Sidebar Admin ===== -->
 <aside th:fragment="sidebar(active)" class="sidebar">
     <a th:href="${#strings.startsWith(active, 'owner-')} ? @{/shop-owner/tong-quan} : (${#strings.startsWith(active, 'staff-')} ? @{/staff/tong-quan} : (${#strings.startsWith(active, 'farm-')} ? @{/farm-owner/mua-vu} : (${#strings.startsWith(active, 'field-')} ? @{/field-staff/mua-vu} : @{/admin})))" class="brand">
-        <strong class="brand-name">FreshFruit</strong>
+        <th:block th:replace="~{shared/icons :: icon('leaf')}"></th:block><strong class="brand-name">FreshFruit</strong>
     </a>
     <nav aria-label="Menu quản trị">
+        <a th:href="@{${notificationUrl}}" class="nav-item"><th:block th:replace="~{shared/icons :: icon('bell')}"></th:block><span>Thông báo</span> <span class="badge badge-warning" data-noti-count hidden>0</span></a>
 <!-- Mỗi khu vực chỉ hiện menu của actor đó, chọn theo tiền tố khóa active: owner-, staff-, còn lại là admin. -->
         <th:block th:if="${#strings.startsWith(active, 'owner-')}">
-            <div class="nav-label">Shop Owner</div>
-            <a th:href="@{/shop-owner/tong-quan}" class="nav-item" th:classappend="${active == 'owner-tong-quan'} ? 'active' : ''">Tổng quan</a>
-            <a th:href="@{/shop-owner/don-hang}" class="nav-item" th:classappend="${active == 'owner-don-hang'} ? 'active' : ''">Duyệt đơn</a>
-            <a th:href="@{/shop-owner/giao-hang}" class="nav-item" th:classappend="${active == 'owner-giao-hang'} ? 'active' : ''">Giao hàng</a>
-            <a th:href="@{/shop-owner/hoan-tien}" class="nav-item" th:classappend="${active == 'owner-hoan-tien'} ? 'active' : ''">Hoàn tiền</a>
-            <a th:href="@{/shop-owner/khieu-nai}" class="nav-item" th:classappend="${active == 'owner-khieu-nai'} ? 'active' : ''">Khiếu nại</a>
-            <a th:href="@{/shop-owner/khuyen-mai}" class="nav-item" th:classappend="${active == 'owner-khuyen-mai'} ? 'active' : ''">Khuyến mãi</a>
-            <a th:href="@{/shop-owner/voucher}" class="nav-item" th:classappend="${active == 'owner-voucher'} ? 'active' : ''">Voucher</a>
-            <a th:href="@{/shop-owner/combo}" class="nav-item" th:classappend="${active == 'owner-combo'} ? 'active' : ''">Combo</a>
-            <a th:href="@{/shop-owner/chien-dich}" class="nav-item" th:classappend="${active == 'owner-chien-dich'} ? 'active' : ''">Chiến dịch</a>
-            <a th:href="@{/shop-owner/cau-hinh-diem}" class="nav-item" th:classappend="${active == 'owner-cau-hinh-diem'} ? 'active' : ''">Quy tắc điểm thưởng</a>
-            <a th:href="@{/shop-owner/danh-muc}" class="nav-item" th:classappend="${active == 'owner-danh-muc'} ? 'active' : ''">Danh mục</a>
-            <a th:href="@{/shop-owner/san-pham}" class="nav-item" th:classappend="${active == 'owner-san-pham'} ? 'active' : ''">Sản phẩm</a>
-            <a th:href="@{/shop-owner/bien-the}" class="nav-item" th:classappend="${active == 'owner-bien-the'} ? 'active' : ''">Biến thể và giá</a>
-            <a th:href="@{/shop-owner/nha-cung-cap}" class="nav-item" th:classappend="${active == 'owner-nha-cung-cap'} ? 'active' : ''">Nhà cung cấp</a>
-            <a th:href="@{/shop-owner/nhap-hang}" class="nav-item" th:classappend="${active == 'owner-nhap-hang'} ? 'active' : ''">Nhập hàng</a>
-            <a th:href="@{/shop-owner/lo}" class="nav-item" th:classappend="${active == 'owner-lo'} ? 'active' : ''">Lô hàng</a>
-            <a th:href="@{/shop-owner/ton-kho}" class="nav-item" th:classappend="${active == 'owner-ton-kho'} ? 'active' : ''">Tồn kho</a>
-            <a th:href="@{/shop-owner/phieu-kho}" class="nav-item" th:classappend="${active == 'owner-phieu-kho'} ? 'active' : ''">Lịch sử tồn kho</a>
-            <a th:href="@{/shop-owner/doanh-thu}" class="nav-item" th:classappend="${active == 'owner-doanh-thu'} ? 'active' : ''">Doanh thu</a>
-            <a th:href="@{/shop-owner/bao-cao}" class="nav-item" th:classappend="${active == 'owner-bao-cao'} ? 'active' : ''">Báo cáo lợi nhuận</a>
+            <div class="nav-label">Đơn hàng và hậu mãi</div>
+            <a th:href="@{/shop-owner/tong-quan}" class="nav-item" th:classappend="${active == 'owner-tong-quan'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Tổng quan</a>
+            <a th:href="@{/shop-owner/don-hang}" class="nav-item" th:classappend="${active == 'owner-don-hang'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('clipboard')}"></th:block>Duyệt đơn</a>
+            <a th:href="@{/shop-owner/giao-hang}" class="nav-item" th:classappend="${active == 'owner-giao-hang'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('truck')}"></th:block>Giao hàng</a>
+            <a th:href="@{/shop-owner/hoan-tien}" class="nav-item" th:classappend="${active == 'owner-hoan-tien'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('coins')}"></th:block>Hoàn tiền</a>
+            <a th:href="@{/shop-owner/khieu-nai}" class="nav-item" th:classappend="${active == 'owner-khieu-nai'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('message')}"></th:block>Khiếu nại</a>
+            <a th:href="@{/shop-owner/danh-gia}" class="nav-item" th:classappend="${active == 'owner-danh-gia'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('star')}"></th:block>Đánh giá</a>
+
+            <div class="nav-label">Ưu đãi và thành viên</div>
+            <a th:href="@{/shop-owner/khuyen-mai}" class="nav-item" th:classappend="${active == 'owner-khuyen-mai'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('tag')}"></th:block>Khuyến mãi</a>
+            <a th:href="@{/shop-owner/voucher}" class="nav-item" th:classappend="${active == 'owner-voucher'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('ticket')}"></th:block>Voucher</a>
+            <a th:href="@{/shop-owner/combo}" class="nav-item" th:classappend="${active == 'owner-combo'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('box')}"></th:block>Combo</a>
+            <a th:href="@{/shop-owner/chien-dich}" class="nav-item" th:classappend="${active == 'owner-chien-dich'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('megaphone')}"></th:block>Chiến dịch</a>
+            <a th:href="@{/shop-owner/cau-hinh-diem}" class="nav-item" th:classappend="${active == 'owner-cau-hinh-diem'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('award')}"></th:block>Quy tắc điểm thưởng</a>
+
+            <div class="nav-label">Danh mục và sản phẩm</div>
+            <a th:href="@{/shop-owner/danh-muc}" class="nav-item" th:classappend="${active == 'owner-danh-muc'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Danh mục</a>
+            <a th:href="@{/shop-owner/san-pham}" class="nav-item" th:classappend="${active == 'owner-san-pham'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('tag')}"></th:block>Sản phẩm</a>
+            <a th:href="@{/shop-owner/bien-the}" class="nav-item" th:classappend="${active == 'owner-bien-the'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('box')}"></th:block>Biến thể và giá</a>
+
+            <div class="nav-label">Kho và nhập hàng</div>
+            <a th:href="@{/shop-owner/nha-cung-cap}" class="nav-item" th:classappend="${active == 'owner-nha-cung-cap'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('warehouse')}"></th:block>Nhà cung cấp</a>
+            <a th:href="@{/shop-owner/nhap-hang}" class="nav-item" th:classappend="${active == 'owner-nhap-hang'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('warehouse')}"></th:block>Nhập hàng</a>
+            <a th:href="@{/shop-owner/lo}" class="nav-item" th:classappend="${active == 'owner-lo'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('box')}"></th:block>Lô hàng</a>
+            <a th:href="@{/shop-owner/ton-kho}" class="nav-item" th:classappend="${active == 'owner-ton-kho'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('warehouse')}"></th:block>Tồn kho</a>
+            <a th:href="@{/shop-owner/phieu-kho}" class="nav-item" th:classappend="${active == 'owner-phieu-kho'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('clipboard')}"></th:block>Lịch sử tồn kho</a>
+
+            <div class="nav-label">Báo cáo</div>
+            <a th:href="@{/shop-owner/doanh-thu}" class="nav-item" th:classappend="${active == 'owner-doanh-thu'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('chart')}"></th:block>Doanh thu</a>
+            <a th:href="@{/shop-owner/bao-cao}" class="nav-item" th:classappend="${active == 'owner-bao-cao'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('chart')}"></th:block>Báo cáo lợi nhuận</a>
         </th:block>
         <th:block th:if="${#strings.startsWith(active, 'staff-')}">
             <div class="nav-label">Staff</div>
-            <a th:href="@{/staff/tong-quan}" class="nav-item" th:classappend="${active == 'staff-tong-quan'} ? 'active' : ''">Tổng quan</a>
-            <a th:href="@{/staff/nhap-hang}" class="nav-item" th:classappend="${active == 'staff-nhap-hang'} ? 'active' : ''">Nhập hàng</a>
-            <a th:href="@{/staff/lo}" class="nav-item" th:classappend="${active == 'staff-lo'} ? 'active' : ''">Lô hàng</a>
-            <a th:href="@{/staff/ton-kho}" class="nav-item" th:classappend="${active == 'staff-ton-kho'} ? 'active' : ''">Tồn kho</a>
-            <a th:href="@{/staff/phieu-kho}" class="nav-item" th:classappend="${active == 'staff-phieu-kho'} ? 'active' : ''">Lịch sử tồn kho</a>
-            <a th:href="@{/staff/hoan-hang}" class="nav-item" th:classappend="${active == 'staff-hoan-hang'} ? 'active' : ''">Hoàn hàng</a>
-            <a th:href="@{/staff/giao-hang}" class="nav-item" th:classappend="${active == 'staff-giao-hang'} ? 'active' : ''">Xuất kho và giao hàng</a>
+            <a th:href="@{/staff/tong-quan}" class="nav-item" th:classappend="${active == 'staff-tong-quan'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Tổng quan</a>
+            <a th:href="@{/staff/nhap-hang}" class="nav-item" th:classappend="${active == 'staff-nhap-hang'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('warehouse')}"></th:block>Nhập hàng</a>
+            <a th:href="@{/staff/lo}" class="nav-item" th:classappend="${active == 'staff-lo'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('box')}"></th:block>Lô hàng</a>
+            <a th:href="@{/staff/ton-kho}" class="nav-item" th:classappend="${active == 'staff-ton-kho'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('warehouse')}"></th:block>Tồn kho</a>
+            <a th:href="@{/staff/phieu-kho}" class="nav-item" th:classappend="${active == 'staff-phieu-kho'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('clipboard')}"></th:block>Lịch sử tồn kho</a>
+            <a th:href="@{/staff/hoan-hang}" class="nav-item" th:classappend="${active == 'staff-hoan-hang'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Hoàn hàng</a>
+            <a th:href="@{/staff/giao-hang}" class="nav-item" th:classappend="${active == 'staff-giao-hang'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('truck')}"></th:block>Xuất kho và giao hàng</a>
         </th:block>
         <th:block th:if="${#strings.startsWith(active, 'farm-')}">
             <div class="nav-label">Farm Owner</div>
-            <a th:href="@{/farm-owner/mua-vu}" class="nav-item" th:classappend="${active == 'farm-mua-vu'} ? 'active' : ''">Mùa vụ</a>
-            <a th:href="@{/farm-owner/nha-kinh}" class="nav-item" th:classappend="${active == 'farm-nha-kinh'} ? 'active' : ''">Nhà kính</a>
-            <a th:href="@{/farm-owner/giong-cay}" class="nav-item" th:classappend="${active == 'farm-giong-cay'} ? 'active' : ''">Giống cây</a>
-            <a th:href="@{/farm-owner/quy-trinh}" class="nav-item" th:classappend="${active == 'farm-quy-trinh'} ? 'active' : ''">Quy trình canh tác</a>
-            <a th:href="@{/farm-owner/su-co}" class="nav-item" th:classappend="${active == 'farm-su-co'} ? 'active' : ''">Sự cố</a>
-            <a th:href="@{/farm-owner/de-xuat}" class="nav-item" th:classappend="${active == 'farm-de-xuat'} ? 'active' : ''">Đề xuất thu hoạch</a>
-            <a th:href="@{/farm-owner/lo-thu-hoach}" class="nav-item" th:classappend="${active == 'farm-lo-thu-hoach'} ? 'active' : ''">Lô thu hoạch</a>
+            <a th:href="@{/farm-owner/mua-vu}" class="nav-item" th:classappend="${active == 'farm-mua-vu'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Mùa vụ</a>
+            <a th:href="@{/farm-owner/nha-kinh}" class="nav-item" th:classappend="${active == 'farm-nha-kinh'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Nhà kính</a>
+            <a th:href="@{/farm-owner/giong-cay}" class="nav-item" th:classappend="${active == 'farm-giong-cay'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Giống cây</a>
+            <a th:href="@{/farm-owner/quy-trinh}" class="nav-item" th:classappend="${active == 'farm-quy-trinh'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Quy trình canh tác</a>
+            <a th:href="@{/farm-owner/su-co}" class="nav-item" th:classappend="${active == 'farm-su-co'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Sự cố</a>
+            <a th:href="@{/farm-owner/de-xuat}" class="nav-item" th:classappend="${active == 'farm-de-xuat'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Đề xuất thu hoạch</a>
+            <a th:href="@{/farm-owner/lo-thu-hoach}" class="nav-item" th:classappend="${active == 'farm-lo-thu-hoach'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Lô thu hoạch</a>
         </th:block>
         <th:block th:if="${#strings.startsWith(active, 'field-')}">
             <div class="nav-label">Field Staff</div>
-            <a th:href="@{/field-staff/mua-vu}" class="nav-item" th:classappend="${active == 'field-mua-vu'} ? 'active' : ''">Mùa vụ</a>
-            <a th:href="@{/field-staff/nhat-ky}" class="nav-item" th:classappend="${active == 'field-nhat-ky'} ? 'active' : ''">Nhật ký canh tác</a>
-            <a th:href="@{/field-staff/su-co}" class="nav-item" th:classappend="${active == 'field-su-co'} ? 'active' : ''">Sự cố</a>
-            <a th:href="@{/field-staff/de-xuat}" class="nav-item" th:classappend="${active == 'field-de-xuat'} ? 'active' : ''">Đề xuất thu hoạch</a>
-            <a th:href="@{/field-staff/lo-thu-hoach}" class="nav-item" th:classappend="${active == 'field-lo-thu-hoach'} ? 'active' : ''">Lô thu hoạch</a>
+            <a th:href="@{/field-staff/mua-vu}" class="nav-item" th:classappend="${active == 'field-mua-vu'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Mùa vụ</a>
+            <a th:href="@{/field-staff/nhat-ky}" class="nav-item" th:classappend="${active == 'field-nhat-ky'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Nhật ký canh tác</a>
+            <a th:href="@{/field-staff/su-co}" class="nav-item" th:classappend="${active == 'field-su-co'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Sự cố</a>
+            <a th:href="@{/field-staff/de-xuat}" class="nav-item" th:classappend="${active == 'field-de-xuat'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Đề xuất thu hoạch</a>
+            <a th:href="@{/field-staff/lo-thu-hoach}" class="nav-item" th:classappend="${active == 'field-lo-thu-hoach'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Lô thu hoạch</a>
         </th:block>
         <th:block th:if="${!#strings.startsWith(active, 'owner-') and !#strings.startsWith(active, 'staff-') and !#strings.startsWith(active, 'farm-') and !#strings.startsWith(active, 'field-')}">
             <div class="nav-label">Quản trị hệ thống</div>
-            <a th:href="@{/admin/tai-khoan}" class="nav-item" th:classappend="${active == 'accounts'} ? 'active' : ''">Tài khoản và phân quyền</a>
-            <a th:href="@{/admin/khach-hang}" class="nav-item" th:classappend="${active == 'customers'} ? 'active' : ''">Khách hàng</a>
+            <a th:href="@{/admin/tai-khoan}" class="nav-item" th:classappend="${active == 'accounts'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Tài khoản và phân quyền</a>
+            <a th:href="@{/admin/khach-hang}" class="nav-item" th:classappend="${active == 'customers'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Khách hàng</a>
         </th:block>
-
-        <div class="nav-label">Khác</div>
-        <a th:href="@{${notificationUrl}}" class="nav-item">Thông báo <span class="badge badge-warning" data-noti-count hidden>0</span></a>
 
     </nav>
     <div class="sidebar-backdrop" data-body-remove="sidebar-open"></div>
@@ -87,11 +94,11 @@
     <button class="header-btn sidebar-toggle" type="button" data-body-toggle="sidebar-open">Menu</button>
     <span class="page-title" th:text="${title}">Dashboard</span>
     <div class="right">
-        <a class="header-btn" th:href="@{${notificationUrl}}">Thông báo <span class="badge badge-warning" data-noti-count hidden>0</span></a>
+        <a class="header-btn" th:href="@{${notificationUrl}}"><th:block th:replace="~{shared/icons :: icon('bell')}"></th:block>Thông báo <span class="badge badge-warning" data-noti-count hidden>0</span></a>
         <div class="dropdown" data-dropdown>
             <button class="user-chip" type="button" data-dropdown-toggle aria-haspopup="true" aria-expanded="false">
                 <span class="avatar">FF</span>
-                <span class="name">Tài khoản</span>
+                <span class="name">Tài khoản</span><th:block th:replace="~{shared/icons :: icon('chevron')}"></th:block>
             </button>
             <div class="dropdown-menu" role="menu">
                 <a th:href="@{${notificationUrl}}" role="menuitem">Thông báo</a>

@@ -7,6 +7,7 @@
  */
 (() => {
     if (new URLSearchParams(location.search).has('id')) return;
+    const icon = (name) => `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/images/ui/admin-icons.svg#${name}"></use></svg>`;
     const FAIL = { customer_absent: 'Khách vắng mặt', wrong_address: 'Sai địa chỉ', refused: 'Khách từ chối nhận', other: 'Lý do khác' };
     const STATE = {
         assigned: ['Chờ kho bàn giao', 'warning'],
@@ -20,8 +21,8 @@
     };
     const FILTERS = [
         ['all', 'Tất cả'],
-        ['in_transit', 'Đang giao'],
         ['ready', 'Sẵn sàng giao'],
+        ['in_transit', 'Đang giao'],
         ['waiting', 'Chờ kho']
     ];
     const HISTORY_FILTERS = [['all', 'Tất cả'], ['delivered', 'Đã giao'], ['returned', 'Đã hoàn kho']];
@@ -56,7 +57,9 @@
         } else if (s.trang_thai === 'assigned') {
             blocks.push('<div class="delivery-hint">Chờ kho bàn giao hàng trước khi bắt đầu giao.</div>');
         } else if (s.trang_thai === 'failed') {
-            blocks.push('<div class="delivery-hint">Chờ kho hẹn lịch giao lại hoặc yêu cầu hoàn kho.</div>');
+            blocks.push(s.ly_do_that_bai === 'refused'
+                ? '<div class="delivery-hint">Kh\u00e1ch t\u1eeb ch\u1ed1i nh\u1eadn. Ch\u1edd kho y\u00eau c\u1ea7u ho\u00e0n kho.</div>'
+                : '<div class="delivery-hint">Ch\u1edd kho h\u1eb9n l\u1ecbch giao l\u1ea1i ho\u1eb7c y\u00eau c\u1ea7u ho\u00e0n kho.</div>');
         } else if (s.trang_thai === 'rescheduled' && !isReadyAppointment(s)) {
             blocks.push('<div class="delivery-hint">Chưa đến giờ hẹn giao lại. Nút bắt đầu sẽ tự mở khi tới giờ.</div>');
         }
@@ -83,33 +86,35 @@
     let searchQuery = '';
     let appointmentTimer;
 
-    $('#ngocActions').innerHTML = '<button class="btn btn-neutral" type="button" data-refresh-assigned>Làm mới</button>';
+    $('#ngocActions').innerHTML = `<button class="btn btn-neutral" type="button" data-refresh-assigned>${icon('refresh')}Làm mới</button>`;
 
     function renderStats() {
+        const activeCount = rows.filter(s => !isHistory(s)).length;
         const readyCount = rows.filter(s => s.trang_thai === 'handed_over' || isReadyAppointment(s)).length;
         const transitCount = rows.filter(s => s.trang_thai === 'in_transit').length;
         const codTotal = rows
             .filter(s => s.phuong_thuc === 'cod' && ['assigned', 'handed_over', 'in_transit', 'rescheduled'].includes(s.trang_thai))
             .reduce((sum, s) => sum + Number(s.tong_tien || 0), 0);
         $('#ngocStats').innerHTML = `
-            <div class="card stat-card delivery-stat-card"><span class="label">Đơn đang xử lý</span><strong class="value">${rows.filter(s => !isHistory(s)).length}</strong></div>
-            <div class="card stat-card delivery-stat-card${readyCount ? ' is-highlight' : ''}"><span class="label">Sẵn sàng đi giao</span><strong class="value">${readyCount}</strong></div>
-            <div class="card stat-card delivery-stat-card${transitCount ? ' is-highlight' : ''}"><span class="label">Đang giao</span><strong class="value">${transitCount}</strong></div>
-            <div class="card stat-card delivery-stat-card"><span class="label">COD cần thu</span><strong class="value">${money(codTotal)}</strong></div>`;
+            <div class="card stat-card delivery-stat-card is-blue"><div class="delivery-stat-copy"><span class="label">Đơn đang xử lý</span><strong class="value">${activeCount} đơn</strong></div><span class="delivery-stat-badge" aria-hidden="true">${icon('clipboard')}</span></div>
+            <div class="card stat-card delivery-stat-card is-green${readyCount ? ' is-highlight' : ''}"><div class="delivery-stat-copy"><span class="label">Sẵn sàng đi giao</span><strong class="value">${readyCount} đơn</strong></div><span class="delivery-stat-badge" aria-hidden="true">${icon('box')}</span></div>
+            <div class="card stat-card delivery-stat-card is-neutral${transitCount ? ' is-highlight' : ''}"><div class="delivery-stat-copy"><span class="label">Đang giao</span><strong class="value">${transitCount} đơn</strong></div><span class="delivery-stat-badge" aria-hidden="true">${icon('truck')}</span></div>
+            <div class="card stat-card delivery-stat-card is-cod"><div class="delivery-stat-copy"><span class="label">COD cần thu</span><strong class="value">${money(codTotal)}</strong></div><span class="delivery-stat-badge" aria-hidden="true">${icon('coins')}</span></div>`;
     }
 
     function renderToolbar() {
         $('#ngocTabs').innerHTML = [['active', 'Đang xử lý'], ['history', 'Lịch sử']].map(([key, label]) =>
-            `<button class="delivery-tab${activeTab === key ? ' active' : ''}" type="button" data-delivery-tab="${key}" aria-pressed="${activeTab === key}">${label} <span class="chip-count">${rows.filter(s => isHistory(s) === (key === 'history')).length}</span></button>`).join('');
+            `<button class="delivery-tab${activeTab === key ? ' active' : ''}" type="button" data-delivery-tab="${key}" aria-pressed="${activeTab === key}">${label} (${rows.filter(s => isHistory(s) === (key === 'history')).length})</button>`).join('');
         const scoped = scopeRows();
         $('#ngocToolbar').innerHTML = `
             <div class="delivery-filters" role="group" aria-label="Lọc theo trạng thái">
                 ${(activeTab === 'history' ? HISTORY_FILTERS : FILTERS).map(([key, label]) => {
                     const count = scoped.filter(s => inGroup(s, key)).length;
-                    return `<button class="chip${activeFilter === key ? ' active' : ''}" type="button" data-filter="${key}" aria-pressed="${activeFilter === key}">${label} <span class="chip-count">${count}</span></button>`;
+                    return `<button class="chip${activeFilter === key ? ' active' : ''}" type="button" data-filter="${key}" aria-pressed="${activeFilter === key}">${label} (${count})</button>`;
                 }).join('')}
             </div>
-            <div class="search">
+            <div class="search delivery-search">
+                ${icon('search')}
                 <label class="sr-only" for="driverSearch">Tìm kiếm vận đơn</label>
                 <input class="input" id="driverSearch" type="search" placeholder="Tìm mã vận đơn, đơn hàng, khách, SĐT..." value="${esc(searchQuery)}">
             </div>
@@ -150,7 +155,7 @@
         } finally {
             if (refreshBtn) {
                 refreshBtn.disabled = false;
-                refreshBtn.textContent = 'Làm mới';
+                refreshBtn.innerHTML = `${icon('refresh')}Làm mới`;
             }
         }
         renderToolbar();
@@ -172,27 +177,33 @@
         } else {
             $('#ngocContent').innerHTML = `<div class="delivery-grid">${visible.map((s) => `<article class="card delivery-card${cardTone(s)}">
                 <div class="delivery-card-head">
-                    <div>
-                        <div class="delivery-code">${esc(s.ma_van_don)}</div>
-                        <div class="delivery-order-ref">Đơn ${esc(s.ma_don)}</div>
+                    <div class="delivery-head-left">
+                        <span class="delivery-card-chip" aria-hidden="true">${icon('box')}</span>
+                        <div>
+                            <div class="delivery-code">${esc(s.ma_van_don)}</div>
+                            <div class="delivery-order-ref">Đơn ${esc(s.ma_don)}</div>
+                        </div>
                     </div>
                     ${stateBadge(s.trang_thai)}
                 </div>
                 <div class="delivery-card-body">
                     <div class="delivery-recipient">
-                        <div class="delivery-recipient-top">
-                            <span class="delivery-recipient-name">${esc(s.nguoi_nhan)}</span>
+                        <div class="delivery-recipient-row">
+                            <span class="delivery-avatar" aria-hidden="true">${icon('users')}</span>
+                            <div class="delivery-recipient-main">
+                                <span class="delivery-recipient-name">${esc(s.nguoi_nhan)}</span>
+                                <div class="delivery-address">${esc(s.dia_chi)}, ${esc(s.ten_vung)}</div>
+                            </div>
                             <a class="delivery-phone" href="tel:${esc(s.sdt)}">Gọi ${esc(s.sdt)}</a>
                         </div>
-                        <div class="delivery-address">${esc(s.dia_chi)}, ${esc(s.ten_vung)}</div>
                     </div>
                     <div class="delivery-meta">
                         <div class="delivery-meta-item">
-                            <span class="delivery-meta-label">Ngày giao</span>
+                            <span class="delivery-meta-label">${icon('clipboard')}Ngày giao</span>
                             <span class="delivery-meta-value">${fmtDate(s.ngay_giao)}</span>
                         </div>
                         <div class="delivery-meta-item">
-                            <span class="delivery-meta-label">${s.phuong_thuc === 'cod' ? (s.trang_thai === 'delivered' ? 'COD đã thu' : s.trang_thai === 'returned' ? 'Giá trị COD của đơn' : 'Thu hộ (COD)') : 'Thanh toán'}</span>
+                            <span class="delivery-meta-label">${icon('coins')}${s.phuong_thuc === 'cod' ? (s.trang_thai === 'delivered' ? 'COD đã thu' : s.trang_thai === 'returned' ? 'Giá trị COD của đơn' : 'Thu hộ (COD)') : 'Thanh toán'}</span>
                             <span class="delivery-meta-value ${s.phuong_thuc === 'cod' ? 'is-cod' : 'is-paid'}">${s.phuong_thuc === 'cod' ? money(s.tong_tien) : 'Đã trả online'}</span>
                         </div>
                     </div>

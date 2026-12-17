@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -43,6 +44,7 @@ class MyOrdersTest {
     UserRepository people;
     ComboRepository combos;
     KhieuNaiService complaints;
+    ReviewService reviews;
     OrderService service;
 
     @BeforeEach
@@ -51,10 +53,11 @@ class MyOrdersTest {
         people = mock(UserRepository.class);
         combos = mock(ComboRepository.class);
         complaints = mock(KhieuNaiService.class);
+        reviews = mock(ReviewService.class);
         when(people.userId(EMAIL)).thenReturn(Optional.of(7L));
         service = new OrderService(orders, mock(CartRepository.class), mock(AddressRepository.class), people,
                 mock(VoucherService.class), mock(RewardPointService.class), combos,
-                Clock.systemUTC(), mock(NotificationService.class), complaints,
+                Clock.systemUTC(), mock(NotificationService.class), complaints, reviews,
                 BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
     }
 
@@ -66,7 +69,7 @@ class MyOrdersTest {
         var date = LocalDate.of(2026, 12, 16);
         var clock = Clock.fixed(date.atTime(23, 30).atZone(TimeUtil.VN).toInstant(), TimeUtil.VN);
         var checkout = new OrderService(orders, cart, addresses, people, mock(VoucherService.class),
-                points, combos, clock, mock(NotificationService.class), complaints, BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
+                points, combos, clock, mock(NotificationService.class), complaints, reviews, BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
         var price = BigDecimal.valueOf(50000);
         when(cart.items(7L)).thenReturn(List.of(Map.of("sku_id", 9L, "so_luong", 1, "gia_hien_tai", price, "con_ban", true)));
         when(addresses.find(7L, 1L)).thenReturn(Optional.of(Map.of("vung_id", 2L)));
@@ -82,6 +85,25 @@ class MyOrdersTest {
     }
 
     @Test
+    void donTren5TrieuKhongDatCodDuoc() {
+        var cart = mock(CartRepository.class);
+        var addresses = mock(AddressRepository.class);
+        var points = mock(RewardPointService.class);
+        var checkout = new OrderService(orders, cart, addresses, people, mock(VoucherService.class),
+                points, combos, Clock.systemUTC(), mock(NotificationService.class), complaints, mock(ReviewService.class), BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
+        var price = new BigDecimal("5000001");
+        when(cart.items(7L)).thenReturn(List.of(Map.of("sku_id", 9L, "so_luong", 1, "gia_hien_tai", price, "con_ban", true)));
+        when(addresses.find(7L, 1L)).thenReturn(Optional.of(Map.of("vung_id", 2L)));
+        when(addresses.zone(2L)).thenReturn(Optional.of(Map.of("phi_ship", BigDecimal.ZERO)));
+        when(points.tinhDiem(7L, price, 0)).thenReturn(new RewardPointService.KetQuaDiem(0, 0, BigDecimal.ZERO, 0, 0));
+
+        var loi = assertThrows(ApiException.class, () -> checkout.place(new PlaceOrderRequest(1L, "cod", "cod-lon"), EMAIL));
+        assertEquals("phuong_thuc", loi.field());
+        assertEquals(OrderService.COD_TOI_DA, checkout.tinhTam(new OrderPreviewRequest(1L, null, 0), EMAIL).codToiDa());
+        verify(orders, never()).insertOrder(anyLong(), any(), anyLong(), any(), anyLong(), any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), any());
+    }
+
+    @Test
     void voucherAndPointsApplyAfterThePromotionalPrice() {
         var cart = mock(CartRepository.class);
         var addresses = mock(AddressRepository.class);
@@ -90,7 +112,7 @@ class MyOrdersTest {
         var date = LocalDate.of(2026, 12, 16);
         var clock = Clock.fixed(date.atStartOfDay(TimeUtil.VN).toInstant(), TimeUtil.VN);
         var checkout = new OrderService(orders, cart, addresses, people, new VoucherService(vouchers, people, points),
-                points, combos, clock, mock(NotificationService.class), complaints, BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
+                points, combos, clock, mock(NotificationService.class), complaints, reviews, BigDecimal.TEN, BigDecimal.valueOf(20000), 5);
         var sale = BigDecimal.valueOf(40000);
         var net = BigDecimal.valueOf(36000);
         when(cart.items(7L)).thenReturn(List.of(Map.of("sku_id", 9L, "so_luong", 1, "gia_goc", BigDecimal.valueOf(50000),
@@ -172,7 +194,7 @@ class MyOrdersTest {
         assertEquals(HttpStatus.NOT_FOUND, assertThrows(ApiException.class, () -> service.confirmReceived(5L, EMAIL)).status());
         verify(orders, never()).find(anyLong());
         verify(orders, never()).changeStatus(anyLong(), anyString(), anyString(), any(), anyLong());
-        verifyNoInteractions(complaints);
+        verifyNoInteractions(complaints, reviews);
     }
 
     @Test

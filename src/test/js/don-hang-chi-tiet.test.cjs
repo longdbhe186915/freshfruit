@@ -22,7 +22,7 @@ const STATUS = {
 const baseOrder = (overrides = {}) => ({
     id: 813,
     ma: 'DH-813',
-    trang_thai: 'delivered',
+    trang_thai: 'completed',
     phuong_thuc: 'cod',
     thanh_toan: 'paid',
     ngay_dat: '2026-12-16T05:00:00.000000Z',
@@ -40,7 +40,7 @@ const baseOrder = (overrides = {}) => ({
     ...overrides
 });
 
-async function renderDetail({ order, responses = [], nowMs = Date.parse('2026-12-16T06:15:00.000Z') } = {}) {
+async function renderDetail({ order, responses = [], responseStatus = 200, nowMs = Date.parse('2026-12-16T06:15:00.000Z') } = {}) {
     let currentNow = nowMs;
     const nodes = new Map();
     const docListeners = {};
@@ -111,7 +111,7 @@ async function renderDetail({ order, responses = [], nowMs = Date.parse('2026-12
         fetch: async (url) => {
             fetches.push(url);
             const payload = responses.length ? responses[Math.min(fetchIndex++, responses.length - 1)] : order;
-            return { ok: true, json: async () => payload };
+            return { ok: responseStatus === 200, status: responseStatus, json: async () => payload };
         }
     };
 
@@ -138,7 +138,7 @@ async function renderDetail({ order, responses = [], nowMs = Date.parse('2026-12
     };
 }
 
-test('undelivered order shows configured rule hours without specific deadline or create link', async () => {
+test('undelivered order hides complaint window and create link', async () => {
     const p = await renderDetail({
         order: baseOrder({
             trang_thai: 'pending_confirm',
@@ -156,14 +156,13 @@ test('undelivered order shows configured rule hours without specific deadline or
         })
     });
     const html = p.html();
-    assert.match(html, /Thời hạn khiếu nại/);
-    assert.match(html, /Bạn có thể gửi khiếu nại trong vòng 48 giờ kể từ khi đơn được giao thành công\./);
+    assert.doesNotMatch(html, /complaintWindowCard/);
     assert.ok(!html.includes('Hạn gửi khiếu nại'));
     assert.ok(!html.includes('Đã giao lúc'));
     assert.ok(!html.includes('/khieu-nai?don_id='));
 });
 
-test('delivered and completed orders show exact start, deadline in Vietnam time, and create button while in window', async () => {
+test('completed orders show exact start, deadline in Vietnam time, and create button while in window', async () => {
     const order = baseOrder({
         trang_thai: 'completed',
         khieu_nai: {
@@ -232,12 +231,12 @@ test('cancelled, missing delivered history, and already-claimed orders follow ba
             }
         })
     });
-    assert.match(cancelled.html(), /chưa đủ điều kiện khiếu nại sau nhận hàng/);
+    assert.doesNotMatch(cancelled.html(), /complaintWindowCard/);
     assert.ok(!cancelled.html().includes('/khieu-nai?don_id='));
 
     const missingHistory = await renderDetail({
         order: baseOrder({
-            trang_thai: 'delivered',
+            trang_thai: 'completed',
             lich_su: [{ trang_thai: 'pending_confirm', thoi_diem: '2026-12-16T05:00:00.000000Z', nguoi_doi: 'Hệ thống' }],
             khieu_nai: {
                 so_gio: 24,
@@ -260,7 +259,7 @@ test('cancelled, missing delivered history, and already-claimed orders follow ba
 
     const claimed = await renderDetail({
         order: baseOrder({
-            trang_thai: 'delivered',
+            trang_thai: 'completed',
             khieu_nai: {
                 so_gio: 24,
                 giao_thanh_cong_luc: '2026-12-16T06:10:21.000000Z',
@@ -331,4 +330,57 @@ test('open page honors exact <= boundary, updates when deadline passes, and refr
     p.setNow(deadlineMs + 5000);
     await p.triggerVisible();
     assert.equal(p.fetches.length, 3);
+});
+
+test('order detail renders Đánh giá only for completed unreviewed retail lines and shows Đã đánh giá when reviewed', async () => {
+    const completed = baseOrder({
+        trang_thai: 'completed',
+        dong: [
+            { id: 10, combo_id: null, ten: 'Táo Envy 1kg', sku: 'TAO-1KG', so_luong: 1, don_gia: 120000, thanh_tien: 120000, co_the_danh_gia: true, da_danh_gia: false },
+            { id: 11, combo_id: null, ten: 'Cam Sành 1kg', sku: 'CAM-1KG', so_luong: 1, don_gia: 80000, thanh_tien: 80000, co_the_danh_gia: false, da_danh_gia: true },
+            { id: 12, combo_id: 5, ten: 'Combo Sáng', sku: null, so_luong: 1, don_gia: 200000, thanh_tien: 200000, co_the_danh_gia: false, da_danh_gia: false }
+        ]
+    });
+    const delivered = baseOrder({
+        trang_thai: 'delivered',
+        dong: [
+            { id: 10, combo_id: null, ten: 'Táo Envy 1kg', sku: 'TAO-1KG', so_luong: 1, don_gia: 120000, thanh_tien: 120000, co_the_danh_gia: false, da_danh_gia: false }
+        ]
+    });
+
+    const pCompleted = await renderDetail({ order: completed });
+    assert.match(pCompleted.html(), /data-review-item="10"/);
+    assert.match(pCompleted.html(), /Đã đánh giá/);
+    assert.doesNotMatch(pCompleted.html(), /data-review-item="12"/);
+
+    const pDelivered = await renderDetail({ order: delivered });
+    assert.doesNotMatch(pDelivered.html(), /data-review-item=/);
+});
+
+test('API conflict shows load failure rather than claiming the order is missing', async () => {
+    const p = await renderDetail({ order: baseOrder(), responseStatus: 409 });
+    assert.match(p.html(), /Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c/);
+    assert.doesNotMatch(p.html(), /Kh\u00f4ng t\u00ecm th\u1ea5y/);
+    assert.match(p.html(), /href="\/don-hang-cua-toi"/);
+});
+test('missing order still displays not-found message', async () => {
+    const p = await renderDetail({ order: baseOrder(), responseStatus: 404 });
+    assert.match(p.html(), /Kh\u00f4ng t\u00ecm th\u1ea5y/);
+});
+
+test('delivered order reveals complaint deadline only after receipt confirmation returns completed', async () => {
+    const claim = {
+        so_gio:24, giao_thanh_cong_luc:'2026-12-16T06:10:21Z', han_khieu_nai:'2026-12-17T06:10:21Z',
+        hien_tai_luc:'2026-12-16T06:15:00Z', trong_thoi_han:true, du_dieu_kien:true,
+        trang_thai_thoi_han:'CON_HAN', da_gui:[]
+    };
+    const p=await renderDetail({ responses:[baseOrder({trang_thai:'delivered',khieu_nai:claim}),baseOrder({trang_thai:'completed',khieu_nai:claim})] });
+    assert.match(p.node('#detailActions').innerHTML,/id="receiveOrder"/);
+    assert.doesNotMatch(p.html(),/complaintWindowCard|data-complaint-create/);
+    await p.node('#receiveOrder').click();
+    await tickLoop();
+    assert.match(p.html(),/complaintWindowCard/);
+    assert.match(p.html(),/data-complaint-create/);
+    assert.match(p.html(),/13:10:21 17\/12\/2026/);
+    assert.doesNotMatch(p.node('#detailActions').innerHTML,/id="receiveOrder"/);
 });

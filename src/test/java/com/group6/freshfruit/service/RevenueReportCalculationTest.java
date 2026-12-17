@@ -176,6 +176,30 @@ class RevenueReportCalculationTest {
     }
 
     @Test
+    void fullDamagedRefundIncludesShipWithoutDeductingShippingFromGoodsRevenue() {
+        var in = new ReportInput(
+                List.of(delivered(1, "DH1", "completed", "25000", T_DELIVERED)),
+                List.of(),
+                List.of(skuItem(10, 1, 1, "FF-1", "Hộp Táo", 1, "150000", "150000")),
+                List.of(issueLine(20, 1, 5, 1, "FF-1", "Hộp Táo", bd("80000"), BigDecimal.ONE, BigDecimal.ONE, -1, "80000")),
+                List.of(),
+                List.of(new RefundRow(30, 1, "DH1", 40L, bd("175000"), "Hỏng toàn bộ", "completed", T_DELIVERED, T_DELIVERED.plusHours(1),
+                        "FT175", "completed", bd("25000"), null, T_DELIVERED, bd("150000"))),
+                List.of(new ComplaintItemRow(40, 41, 10, 1, 1, 1L, "FF-1", "Hộp Táo", BigDecimal.ONE, "kg", null, null, 1, bd("150000"))),
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+
+        var dto = service.compute(1, D1, D1, in);
+        assertMoney("0", dto.tong().doanh_thu_thuan(), "doanh thu thuần 0");
+        assertMoney("80000", dto.tong().gia_von(), "giá vốn 80k");
+        assertMoney("0", dto.tong().ton_that_hang(), "tổn thất 0 để không lỗ kép");
+        assertMoney("-80000", dto.tong().lai_lo_gop(), "lỗ đúng 80k, không lỗ 160k");
+        assertMoney("150000", dto.tong().hoan_tien_hang(), "Goods refund excludes ship");
+        assertMoney("175000", dto.dong_tien().tien_thuc_hoan(), "Total cash refund includes ship");
+        assertMoney("25000", dto.van_chuyen().phi_ship_hoan(), "Shipping refunded separately");
+        assertDetailSumsMatchSummary(dto);
+    }
+
+    @Test
     void failedDeliveryAllGoodReturnedHasZeroRevenueAndZeroLoss() {
         var in = new ReportInput(
                 List.of(), List.of(), List.of(),

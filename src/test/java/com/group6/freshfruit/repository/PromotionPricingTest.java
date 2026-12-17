@@ -28,7 +28,10 @@ class PromotionPricingTest {
         var start = clock.instant();
         assertEquals(offer, pricing.schedule(raw));
         assertEquals(base, pricing.quote(base, raw, start.minusMillis(1)).amount());
+        assertEquals(offer, pricing.quote(base, raw, start.minusMillis(1)).upcoming());
         var price = pricing.quote(base, raw, start);
+        assertNull(price.upcoming());
+        assertNull(pricing.quote(base, raw, price.until()).upcoming());
         assertEquals(BigDecimal.valueOf(40000), price.amount());
         assertEquals(base, price.original());
         assertEquals(start.plusSeconds(3600), price.until());
@@ -36,6 +39,16 @@ class PromotionPricingTest {
         assertEquals(base, pricing.quote(base, raw, price.until()).amount());
         assertNull(pricing.quote(base, raw, price.until()).original());
         assertEquals(base, pricing.quote(base, null, start).amount());
+    }
+
+    @Test
+    void consecutiveEventsSwitchPricesAtTheBoundaryRegardlessOfRowOrder() {
+        var next = new Promotion(BigDecimal.valueOf(5000), from.plusHours(1), from.plusHours(2));
+        var raw = "[" + pricing.encode(next) + "," + pricing.encode(offer) + "]";
+        assertEquals(offer, pricing.quote(base, raw, clock.instant().minusSeconds(1)).upcoming());
+        assertEquals(BigDecimal.valueOf(40000), pricing.quote(base, raw, offer.end().minusMillis(1)).amount());
+        assertEquals(BigDecimal.valueOf(45000), pricing.quote(base, raw, offer.end()).amount());
+        assertEquals(base, pricing.quote(base, raw, next.end()).amount());
     }
 
     @Test

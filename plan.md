@@ -4,6 +4,65 @@
 - [x] Thu hồi toàn bộ `earn` của đơn bằng `adjust` âm khi kho nhận hàng hoàn hoặc shop hoàn tất chuyển tiền; hoàn một phần cũng thu hồi toàn bộ, cho số dư âm, giữ nguyên điểm xét hạng và chặn dùng điểm khi số dư âm.
 - [x] Không tích `earn` nếu đơn đã có khoản hoàn tiền hoàn tất; cập nhật giao diện điểm và tài liệu. Unit Java 37/37, JS 9/9, cú pháp JS và `git diff --check` đạt.
 - [ ] `RefundFlowTest` chưa chạy được trên `crms_new2`: DB local thiếu lookup `shipments.returning` và event `compensation`; không tự sửa lookup/schema DB.
+## Thông báo khách hàng và chọn nhanh khuyến mãi trên Hieu (17/12/2026, Hiếu)
+- [x] Đưa chuông và số chưa đọc sang trái Tài khoản. Thu gọn danh sách và chi tiết trên giao diện khách, giữ thao tác đọc và các liên kết liên quan.
+- [x] Thêm chọn tất cả biến thể đủ điều kiện hoặc chỉ các biến thể đang hiện. Giữ giảm riêng và lọc lại khi đổi giờ.
+- [x] Rà soát trên Hieu. Maven verify ngoài nhóm db qua 444 test, Node qua 137 test ở hai múi giờ. Thử Chrome với dữ liệu giả từ 320 đến 1366 px, gồm thông báo dài, đánh dấu đọc và chọn biến thể hàng loạt.
+
+## Khuyến mãi chung theo sự kiện trên Hieu (17/12/2026, Hiếu)
+- [x] Đồng bộ đặc tả và API. Dùng app_settings cho từng cặp sự kiện và biến thể, giữ nguyên lịch cũ và schema.
+- [x] Tạo và sửa theo nhóm trong một giao dịch, kiểm tra trùng lịch theo sản phẩm, dùng cùng giá với cửa hàng và giỏ. Cập nhật form chọn quả và màn danh sách sự kiện. Kiểm thử quyền, giá, tồn và thời gian.
+- [x] Rà soát thay đổi trên Hieu. Maven verify theo CI qua 444 test ngoài nhóm db. Chạy riêng 2 test MySQL chỉ đọc của PromotionScopeDbTest. Node qua 133 test ở hai múi giờ. Chrome dùng dữ liệu giả kiểm tra tạo, sửa giờ và bố cục từ 320 px. Chưa ghi thử vào MySQL thật.
+
+## Gộp PR #50 từ origin/develop vào Hieu (17/12/2026, Hiếu)
+- [x] Gộp `89f9998` vào `3d02457`. Giữ lịch sử plan của hai bên, đặt mục Sắp diễn ra sau Sản phẩm khuyến mãi trên trang chủ mới. Giữ nguyên controller của Hiếu và nhận các route đánh giá từ develop.
+- [x] Giữ 8 file giao diện và test giỏ hàng, thanh toán, voucher từ Hieu vì PR #50 đưa chúng về bản `35f006d`. Chạy lại test cũ phát hiện và xác nhận đã khắc phục 4 lỗi về vượt tồn, trần COD, đổi phương thức và giới hạn điểm.
+- [x] Rà soát ponytail-review branch, kiểm tra route và ID trang chủ. Maven verify JDK 25 ngoài nhóm db qua 432 test. Node qua 130 test tại Asia/Ho_Chi_Minh và America/Los_Angeles. Chưa thử DB thật hoặc trình duyệt.
+
+## Gộp origin/develop vào Hieu (17/12/2026, Hiếu)
+- [x] Gộp `origin/develop` (`db21813`) vào `Hieu` (`0c8559e`). Giữ lịch sử hai nhánh trong plan và giữ tự cập nhật giá trong khuyen-mai.js. Hai controller của Hiếu giữ nguyên. Danh sách và thao tác lưu khuyến mãi cùng loại lô tạm dừng bán theo develop.
+- [x] Rà soát ponytail-review branch. Maven verify với JDK 25 loại nhóm db qua 413 test, Node qua 113 test ở cả múi giờ máy và America/Los_Angeles. Chưa thử trên DB thật hoặc trình duyệt. Truy vấn tồn kho mới cần cột `lots.sales_paused` theo hướng dẫn import của nhóm.
+
+## Tồn kho khi đặt khuyến mãi trên Hieu (17/12/2026, Hiếu)
+- [x] Dùng cùng điều kiện lô đủ bán cho danh sách và lúc lưu. Chặn tạo, sửa khi không có hàng, vẫn cho xóa lịch tương lai hoặc kết thúc lịch đang chạy.
+- [x] Bỏ chọn sự kiện khỏi form và yêu cầu lưu. Giữ dữ liệu các lịch cũ và màn Chiến dịch riêng.
+- [x] Rà soát ponytail-review branch. Maven verify loại nhóm DB qua 375 test, kiểm tra riêng phạm vi shop trên MySQL bằng SELECT qua 1 test và Node qua 93 test. Chưa thử ghi trên MySQL hoặc mở trình duyệt thật.
+
+## Tên và quyền gỡ khuyến mãi theo quy cách (17/12/2026, Hiếu)
+- [x] Đối chiếu màn Shop Owner, quyền ghi, giá theo SKU và schema hiện có. Chốt giảm theo đồng, thêm tên, chỉ xóa trước giờ bắt đầu, lịch đang chạy chỉ được kết thúc sớm và giữ lịch sử.
+- [x] Soạn [đặc tả](.sdd/specs/feat-product-promotions/SPEC.md) và [API](docs/api/product-promotions.md). Theo yêu cầu của Hiếu, triển khai trực tiếp trên `Hieu` theo [kế hoạch](.sdd/specs/feat-product-promotions/PLAN.md), giữ nguyên schema.
+- [x] Thêm tên và tìm kiếm, nút xác nhận theo thời gian, kiểm tra shop của tài khoản, khóa và đối chiếu phiên bản lịch. Khi tạo lịch kế tiếp, giữ bản cũ trong `app_settings`. Không đổi giá đã ghi vào đơn.
+- [x] Rà soát ponytail-review branch. JDK 25 chạy `mvn -o verify -DexcludedGroups=db` qua 373 test. Chạy riêng `PromotionScopeDbTest` trên MySQL chỉ SELECT và 92 test Node đều qua. Chưa kiểm thử ghi vào MySQL hoặc thao tác trên trình duyệt thật.
+
+## Triển khai ba thay đổi khuyến mãi trên Hieu (17/12/2026)
+- [x] Trang chủ hiển thị quy cách sắp giảm, giá dự kiến và giờ bắt đầu. Đến giờ tải lại giá từ máy chủ.
+- [x] Khuyến mãi của Shop Owner hiển thị hạn gần nhất, xếp trước và lọc hàng cận hạn, chọn sự kiện tùy ý. Đã kiểm tra lô đủ bán, quyền và lịch cũ.
+- [x] Rà soát ponytail-review branch. Qua 369 test Java với Maven verify loại nhóm db và 92 test JavaScript. Chưa kiểm tra với MySQL hoặc trình duyệt thật. Giữ nguyên luồng voucher, đơn hàng, kho và schema.
+
+## Mở rộng khuyến mãi theo quy cách (17/12/2026, Hiếu)
+- [x] Bổ sung vào bản nháp ngày giờ bắt đầu ở trang chủ Customer. Shop Owner thấy hạn gần nhất của từng quy cách, hàng cận hạn xếp trước khi phân trang và sự kiện có sẵn để chọn hoặc bỏ trống.
+- [x] Đối chiếu giá theo SKU, trang chủ, đơn hàng, lô, voucher và thông báo trên develop tại 35f006d.
+- [x] Soạn đặc tả và API cho phần độc lập gồm tạm dừng, tiếp tục và báo trước ưu đãi. Kiểm tra lịch cũ, biên thời gian và quyền truy cập.
+- [x] Hiếu chọn giữ nguyên DB. Khi có giới hạn suất, báo lượng còn được mua và yêu cầu khách chỉnh số lượng.
+- [x] Hiếu chọn tạm dừng, tiếp tục và mục Sắp diễn ra có nút Nhắc tôi theo từng ưu đãi. Chỉ nhắc người đã bấm. Tách giới hạn suất, lịch sử, thống kê và giữ đích danh lô khỏi đợt này.
+- [x] Rà soát theo mẫu đặc tả và ponytail-review branch. Đối chiếu quyền, ràng buộc giá, thời gian, tương thích lịch cũ, người nhận, chống trùng, điều kiện đủ bán của lô và lựa chọn sự kiện. Các câu hỏi cần Long, Tấn xác nhận chỉ thuộc đợt sau.
+- [ ] Bản nháp tổng thể còn chờ duyệt. Phạm vi đã làm trực tiếp theo yêu cầu trên Hieu ghi ở mục trên. Tạm dừng, tiếp tục và Nhắc tôi vẫn là đề xuất.
+
+## Chức năng đánh giá sản phẩm (16/12/2026)
+- [x] Chuẩn bị migration SQL và công cụ kiểm tra/áp dụng idempotent (`tools/db/20261216-reviews-order-product.sql`, `tools/db/UpdateReviewsSchema.java`) tái sử dụng bảng `reviews`: thêm `order_id`, `product_id`, `moderated_at`, backfill an toàn từ `order_items`/`product_variants`, kiểm tra dữ liệu trùng/không tương thích trước khi đặt `UNIQUE (order_id, product_id)` và index; chưa chạy lên DB Railway dùng chung theo yêu cầu, không dùng JPA `ddl-auto=update`.
+- [x] Backend (`CreateReviewRequest`, `ReviewRepository`, `ReviewService`, `ReviewController`, `OrderRepository`, `OrderService`, `SecurityConfig`, `ManagementPageController`): khách đánh giá đơn `completed` với dòng mua lẻ (chặn combo, sai chủ đơn, sao ngoài 1..5 hoặc không nguyên, nội dung > 500 ký tự sau trim, trùng `(order_id, product_id)` kể cả khác biến thể trong cùng đơn và khi đã bị Shop ẩn); API công khai phân trang 10 dòng/trang không lộ email/SĐT; API quản trị chỉ `SHOP_OWNER` phân trang/lọc và ẩn (cần lý do)/hiện lại có CSRF.
+- [x] Frontend: thêm nút/nhãn và modal đánh giá ở `/don-hang-cua-toi/{id}` (`don-hang-chi-tiet.html`, `don-hang.js`), mục "Đánh giá sản phẩm" công khai ở `/san-pham/{id}` (`san-pham-chi-tiet.html`, `guest/danh-gia-san-pham.js`, quy đổi giờ `Asia/Ho_Chi_Minh`), và màn quản lý `/shop-owner/danh-gia` (`layout/admin.html`, `shop-owner/review/danh-gia.html`, `shop-owner/danh-gia.js`).
+- [x] Cập nhật tài liệu API/DB (`docs/api/CRMS-API.md`, `docs/DB/database.md`, `docs/DB/HUONG-DAN-IMPORT-SCHEMA.md`) và kiểm thử đơn vị + MockMvc + Node JS không đụng DB Railway.
+
+## Xóa toàn bộ sản phẩm theo yêu cầu (16/12/2026)
+- [x] Kiểm tra chỉ đọc: 36 sản phẩm, 35 biến thể, 35 lịch sử giá; chưa có lô/kho/đơn, nhưng có 1 phiếu nhập (1 dòng hàng) và 1 combo (2 thành phần) đang tham chiếu sản phẩm. Tài khoản hiện có 24.
+- [x] Sao lưu riêng C:/Users/Admin/.codex/product-delete-backup-20261216-2123/full-backup.sql: 55 bảng, 459 dòng; checksum SHA-256 và số INSERT từng bảng khớp. Tham chiếu cần xác nhận phạm vi riêng: phiếu nhập #4 PM-261216-26A414 (dòng #4, Quýt Tươi #37, 100kg, chưa kiểm), combo #1 DBS (2 thành phần). Chưa xóa dữ liệu; cần người dùng đồng ý xóa kèm chứng từ/combo trước khi xóa cứng toàn bộ sản phẩm.
+- [x] Người dùng xác nhận "xóa tất cả đi" sau khi nêu rõ phiếu nhập và combo. Đã xóa đúng 215 dòng: 36 sản phẩm, 35 biến thể, 35 giá, 36 ảnh, 68 mùa, 2 thành phần combo, combo DBS, dòng phiếu nhập và phiếu PM-261216-26A414. Các bảng cart_items/campaign_products vốn trống vẫn trống, không có cấu hình sản phẩm cần xóa. Lần đầu chủ động dừng trước khi xóa vì có giao dịch khác, sau khi giao dịch kết thúc đã thực hiện thành công.
+- [x] Fingerprint tất cả dữ liệu ngoài phạm vi khớp backup: giữ 24 tài khoản, 4 danh mục, nhà cung cấp/nhà màng/voucher/điểm và toàn bộ cấu hình. DDL/trigger không đổi, FK đã bật lại và kiểm tra không có orphan. Đăng nhập chủ shop trên chính localhost:8080, GET /api/quan-tri/san-pham và /api/san-pham đều HTTP 200 trả []; đã xác nhận sản phẩm thực sự bằng 0. Bản sao lưu và nhật ký xóa nằm riêng ngoài Git, không sửa code ứng dụng. Các máy khác cần tắt freshfruit.demo-accounts để không tự tạo lại hàng mẫu khi khởi động.
+
+## Bổ sung lots.sales_paused theo xác nhận người dùng (16/12/2026)
+- [x] Người dùng xác nhận "bổ sung đi"; kiểm tra cột chưa có rồi chạy tools/db/UpdateLotSalesPaused.java --apply. Railway hiện có lots.sales_paused TINYINT(1) NOT NULL DEFAULT 0. Đối chiếu trước/sau: users=23, products=35, lots=0, orders=0, không đổi số dòng và không tạo/xóa dữ liệu nghiệp vụ.
+- [x] Kiểm tra trực tiếp build hiện tại trên loopback cổng 8081, tắt demo/lịch chạy: /api/trang-chu HTTP 200 trả danh_muc/san_pham/khuyen_mai, /api/san-pham HTTP 200 trả []; không còn lỗi thiếu cột/409. Cấu hình local vẫn demo-accounts=false, không đọc/in bí mật. Đã cập nhật tình trạng migration trong hướng dẫn import. Chưa thao tác bật bán/nhập kho hay đặt đơn thật; không chạy lại toàn bộ test DB.
 
 ## Sửa voucher công khai không hiện trong checkout (17/12/2026)
 - [x] Bổ sung `status_code` vào response voucher công khai để checkout nhận diện voucher active; `SalesListRepositoryTest` 2/2 qua và API live trả `CVX12332` active, đủ điều kiện checkout với giỏ 28.000đ.
@@ -717,6 +776,52 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [x] 16/12 — Dùng chung QR truy xuất cho tem SKU kho và Farm Owner. 8 kiểm thử kho và canh tác đạt. Đã kiểm tra SVG, chưa in thực tế.
 - [x] 16/12 — Hủy trước ngày không cần lý do, bỏ nguồn giống, ghi tay giai đoạn và mô tả công khai theo từng lần, bỏ duyệt ảnh và giữ riêng tư dữ liệu cũ. Đạt 23 kiểm thử Java liên quan và 78 kiểm thử JS.
 
+## Fix customer order list (16/12/2026)
+- [x] Removed six misplaced review-handler copies; retained detail review initialization. Nine Node tests passed (list render/search/status/empty/error and detail/complaint/review regressions). Live localhost serves updated JS; customer API returns existing order DH-261216-09E8D2, pending_confirm. Browser visual check not performed; no commit/push.
+
+## Order detail API and customer footer fix (16/12/2026)
+- [x] Confirmed live order detail API returns 409; read-only migration check shows reviews missing order_id/product_id/moderated_at and UNIQUE, with zero incompatible/duplicate/invalid-hidden rows. Existing migration ready; requested explicit schema approval per AGENTS.md, not applied yet.
+- [x] Customer footer uses viewport-height flex layout; API failures no longer claim order is missing. Eleven Node tests pass; localhost serves both updated CSS and JS. Visual browser check not performed. No commit/push.
+
+## Complete order detail repair (16/12/2026)
+- [x] User requested completing detail fix after schema explanation. Full private backup: C:/Users/Admin/.codex/reviews-migration-backup-20261216-2230 (55 tables, 495 rows). Applied existing reviews migration; recheck has all three columns and UNIQUE, zero incompatible/duplicate/invalid-hidden records. Customer detail /api/don-hang/1 now HTTP 200 for DH-261216-09E8D2, one item/history, total 175000; HTML 200.
+- [x] Added explicit width:100% for customer main.container to avoid shrink-to-content while preserving max-width and footer flow. Live CSS/JS match source; eleven Node tests and diff check pass. No visual browser check; no commit/push.
+
+## Sidebar group contrast (16/12/2026)
+- [x] Shared sidebar headings now use 12px bold dark green, normal case, pale green background and clearer spacing; active item has green left border. Live CSS matches source; text contrast exceeds 4.5:1 and diff check passes. CSS-only; no automated UI tests or visual browser check; no commit/push.
+
+## Sidebar hierarchy refinement (16/12/2026)
+- [x] Removed green heading backgrounds; use neutral bold headings and separators, first heading has no separator. Active navigation retains green background and left indicator. Live CSS matches source; diff check passes. CSS-only change; no browser visual check; no commit/push.
+
+## Refused delivery cannot be rescheduled (16/12/2026)
+- [x] Exposed latest failure reason; warehouse hides reschedule for refused and retains return request. Driver notice directs return. Service and conditional SQL reject refused retries. 13 focused Java tests (BUILD SUCCESS), 24 JS tests pass. Live API exposes refused shipment #28; direct retry POST returns 409 and leaves status/attempt count/appointment unchanged. No schema change, no commit/push; visual browser check not performed.
+
+## Complaint order deep link (16/12/2026)
+- [x] Customer don_id links now automatically open the create dialog with requested order after successful initial list load. Eligibility checks still block unavailable orders without fallback. Normal list/shop/detail remain unchanged. Eighteen focused Node tests and diff check pass; live JS matches source. No visual browser check; no commit/push.
+
+## Refund evidence input simplification (16/12/2026)
+- [x] Removed manual HTTPS link; confirmation now requires transfer image upload and transaction reference. Four focused JS tests pass, including missing proof and uploaded URL submission. Live owner HTML and JS have no refundProof field; diff check passes. Backend proof validation preserved; no schema change or real refund action, no visual browser check, no commit/push.
+
+## Full complaint refund includes shipping (16/12/2026)
+- [x] All-item complaints for damaged/spoiled/wrong/missing goods now allow full paid total including shipping; partial refunds remain goods-only. complaints.refund_amount stays goods-only (DB trigger compatibility); order_refunds.amount is total transfer. Existing locks and one-refund/order block duplicate shipping payouts. UI shows goods/ship breakdown and cap. No schema or historical refund changes.
+- [x] 25 distinct focused Java tests passed (7 service, 3 controller, 15 revenue calculations), 15 JS tests passed. Includes goods150k+ship25k=175k full refund, partial caps, duplicate/overpayment guards, completion and separate revenue shipping calculation. Read-only live SQL verified full coverage and goods cap on existing complaint; live updated HTML/JS confirmed. Existing completed refund remains150k; no real refund executed, no visual browser check, no commit/push.
+
+## Correct demo refund DH-261216-615C5D (16/12/2026)
+- [x] Scoped adjustment for order48 DH-261216-615C5D, refund3: total150000->175000, payment paid->refunded_outside. Goods compensation stays150000, shipping25000; original transfer reference/proof/time preserved, audit note appended stating demo correction/no external transfer. Private scoped backup C:/Users/Admin/.codex/refund-48-before-shipping-20261216.sql. Transaction pre/post asserts passed; live refund/order/report API verified. No other orders or schema changed; no actual transfer performed.
+
+## Publish future/ngoc (16/12/2026)
+- [x] Reviewed/staged 48 files: product reviews, order UI fixes, delivery refusal guard, full shipping refunds, migration docs and regressions. Maven offline verify excluding db passed418 tests; all122 Node tests passed under America/Los_Angeles. Secret scan found0 candidate secrets; staged diff check passes; application-local.yml ignored and DB backups outside Git. Publishing only future/ngoc by user request; no force push. Full DB test suite and visual browser regression not run.
+
+## Remove header registration link (17/12/2026)
+- [x] Removed desktop/mobile registration links from shared customer header. Live homepage header has no /dang-ky link; diff check passed. No tests needed for simple link removal; no visual browser check; no commit/push.
+
+## Delivery admin visual refresh (17/12/2026)
+- [x] User-authorized local outline SVG icons: added 21-symbol sprite and shared Thymeleaf icon fragment; updated admin navigation/header and delivery stats/search/refresh/driver visuals. Green active menu, blue/amber/green/red status cards, clearer tabs/table and responsive mobile styles. Updated icon convention in UI guide. Existing API/action hooks and pre-existing frontend changes preserved.
+- [x] 24 delivery JS regressions passed; SVG parses with unique symbol IDs. Actual authenticated Edge headless checks at1600x1050 and390x844: HTTP200, 36 rendered SVGs, no page JS errors or document horizontal overflow; live tab/search/refresh and mobile menu open/close pass. Desktop/mobile screenshots in private .codex directory. No backend/DB modifications and no commit/push in this task.
+
+## Merge latest develop preserving frontend (17/12/2026)
+- [x] Merged origin/develop db21813 into future/ngoc, preserving all current templates/static and JS tests. Private ZIP/SHA256 manifest covers231 files; all byte hashes unchanged. Local UI checkpoint d5692de and backup/ngoc-ui-before-develop-20261217 preserve pre-merge state. Resolved OrderService conflict by retaining review state and new COD limit together; reconciled plan.md and added missing ReviewService mock to incoming MyOrdersTest. Incoming frontend-only changes/tests intentionally kept out per user instruction.
+- [x] Offline Maven verify excluding db:422 tests passed; current JS:122 passed. Authenticated Edge desktop/mobile delivery render, search/tab/refresh and mobile menu pass; no page errors/overflow. No DB schema/data actions or push; full DB test suite not run.
 ## Chỉnh ưu đãi ở trang thanh toán (17/12/2026)
 - [x] Bỏ dấu tích dùng điểm; cho nhập số điểm trực tiếp, giới hạn theo số dư và trần server trả về.
 - [x] Chỉ giữ voucher khả dụng trong dropdown và dùng một lựa chọn "Không dùng voucher" khi không có voucher khả dụng.
@@ -726,3 +831,21 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 - [x] Gộp voucher công khai phù hợp hạng vào `/api/ho-so/voucher`; giữ voucher riêng/bồi thường và bỏ trùng.
 - [x] Bỏ bước Lưu voucher khỏi trang kho voucher, hiển thị voucher công khai trực tiếp.
 - [x] Cập nhật spec/API và test service cho luồng không cần lưu.
+
+## Recover stale export confirmation (17/12/2026)
+- [x] Verified live order DH-261217-8B73DF has shipment31 VD-261217-D6489D, created. Export failure/ambiguous response now reloads and verifies same-order shipment before closing stale modal and moving to handover. Successful/reconciled confirmation stays disabled and cannot POST twice. Real errors remain visible when no shipment is verified.
+- [x] 26 delivery JS tests passed, including committed409, lost network response, repeat submit and genuine error paths. Authenticated Edge test with intercepted APIs confirmed modal closes, handover tab and assignee selector appear, only one intercepted POST. No real export or DB mutation performed; no backend/design change; no commit/push.
+
+## Reveal complaint window after receipt confirmation (17/12/2026)
+- [x] Order detail complaint card/create link and deadline timer now activate only after completed; delivered keeps receipt button without deadline card. Original backend 24-hour origin from delivered retained. Twelve order JS tests pass, including receipt redraw, expired window and review regressions. Edge intercepted-API check verifies before/after receipt UI without changing real order53. Other uncommitted frontend work preserved; no commit/push.
+
+## Inventory list API performance (17/12/2026)
+- [x] Batched catalog images/selling counts and fetch category/seasons; batched variant availability/usage and fetch product/unit. Kept DTOs, ordering and exact CartRepository.CON_BAN formula. No frontend/schema/cache changes. Live snapshot comparison: all38 products and36 variants unchanged (season sets normalized). Catalog10.543s->0.555s; variants10.142s->0.823s.
+- [x] Offline Maven verify excluding db:425 tests passed, including new catalog batching/empty/missing-price regressions. Actual authenticated Edge inventory cards render in1.139s/1.455s across two navigations with no JS errors; filtered variants and individual product API also200. Performance measurements are current dataset/network samples. No shared DB writes or DB test suite; no commit/push.
+
+## Publish current branch (17/12/2026)
+- [x] User requested publishing all current code to future/ngoc. Reviewed current inventory batching, receipt/export recovery and existing UI/dashboard changes. Remote branch matches local HEAD before publish. Current104 Node tests and changed-JS syntax checks passed; latest Java verification425 tests passed excluding db. Conflict/added-secret scan clean. No local credentials or DB backups staged; no shared DB writes or schema changes. Full DB suite and full visual regression not run.
+
+## Merge develop updates with current structure preserved (17/12/2026)
+- [x] Merged origin/develop e36d7cf into future/ngoc. Combined shop-scoped promotion functionality with current batch availability/usage and eager unit loading. Current CSS/layout (9 files) are byte-identical;203 of213 existing UI files unchanged, only the10 previously described develop UI files updated. No unexpected changes outside incoming files and the adapted catalog regression. Backup branch backup/ngoc-before-develop-20261217-143249 and626-file SHA256 manifest saved before merge.
+- [x] Adapted catalog batching/empty regressions to authenticated variant-list signature. Offline Maven verify excluding db:435 passed; all133 Node tests passed. Read-only authenticated Edge checks on inventory, promotions, delivery, homepage, cart, checkout and voucher:all200, no JS errors/desktop overflow. Product API0.534s; variant API0.853s. Added-secret/conflict checks pass. No schema/data writes, full DB suite, mobile visual regression or push in this task.

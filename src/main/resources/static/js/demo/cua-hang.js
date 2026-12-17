@@ -344,12 +344,13 @@ function expireSales() {
     scheduleSaleExpiry(Math.min(nextEnd, nextOfferEnd));
 }
 
+let promotionProducts = [];
 function renderPromotions() {
     const grid = $('[data-promotion-products]');
     if (!grid) return;
     const cards = [];
     nextOfferEnd = Infinity;
-    for (const product of PRODUCTS) {
+    for (const product of promotionProducts) {
         const offer = product.variants.find(onSale);
         if (!offer) continue;
         nextOfferEnd = Math.min(nextOfferEnd, offer.until);
@@ -358,6 +359,24 @@ function renderPromotions() {
     $('#home-promotions').hidden = !cards.length;
     grid.innerHTML = cards.join('');
     bindProductGrid(grid);
+}
+
+function upcomingCard(v) {
+    const start = Date.parse(v.bat_dau);
+    const href = '/san-pham/' + Number(v.san_pham_id) + '?sku=' + Number(v.sku_id);
+    return `<article class="card product-card">
+        <a class="thumb" href="${href}">${thumbMarkup(v.anh, v.ten, v.ten)}</a>
+        <div class="body">
+            <div class="product-cat">${esc(v.quy_cach)}</div>
+            <h3><a class="link-plain" href="${href}">${esc(v.ten)}</a></h3>
+            <div class="muted small">Giá hiện tại ${money(v.gia)}</div>
+            <div class="foot">
+                <div class="sale-price">Giá dự kiến <strong>${money(v.gia_du_kien)}</strong>
+                    <time datetime="${esc(v.bat_dau)}">Bắt đầu lúc ${saleHour.format(start)} ngày ${saleDate.format(start)}</time>
+                </div>
+            </div>
+        </div>
+    </article>`;
 }
 
 function cardPrice(p, chosen) {
@@ -522,6 +541,24 @@ async function initHome() {
     const activeSeason = currentSeason();
     const state = { key: 'all', catId: '', season: '' };
     let seq = 0;
+    let startTimer;
+
+    function renderUpcoming(items) {
+        clearTimeout(startTimer);
+        $('#home-upcoming').hidden = !items.length;
+        $('[data-upcoming-products]').innerHTML = items.map(upcomingCard).join('');
+        if (!items.length) return;
+        const start = Date.parse(items[0].bat_dau);
+        function refreshAtStart() {
+            const delay = start - Date.now();
+            if (delay > 0) startTimer = setTimeout(refreshAtStart, Math.min(delay, 2147483647));
+            else {
+                $('#home-upcoming').hidden = true;
+                return loadHomeGroup(true);
+            }
+        }
+        startTimer = setTimeout(refreshAtStart, Math.max(1000, Math.min(start - Date.now(), 2147483647)));
+    }
 
     // Đánh dấu mùa hiện tại trên khối chọn nhanh 4 mùa vụ.
     $$('[data-season-now]').forEach((badge) => {
@@ -623,9 +660,11 @@ async function initHome() {
             const featured = Array.isArray(home.san_pham) ? home.san_pham.map(mapStore) : [];
             featured.forEach(upsertProduct);
 
+            promotionProducts = (home.khuyen_mai || []).map(mapStore);
+            promotionProducts.forEach(upsertProduct);
+            renderPromotions();
+            renderUpcoming(home.khuyen_mai_sap_dien_ra || []);
             if (initial) {
-                (home.khuyen_mai || []).map(mapStore).forEach(upsertProduct);
-                renderPromotions();
                 const categories = Array.isArray(home.danh_muc) ? home.danh_muc : [];
                 CATEGORIES.length = 0;
                 categories.forEach((c) => CATEGORIES.push({ id: String(c.id), name: c.ten }));
@@ -725,6 +764,25 @@ async function initHome() {
         });
     }
 
+    function setupHomeReveal() {
+        if (typeof IntersectionObserver === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+        const nodes = [...document.querySelectorAll('[data-home-reveal]')];
+        if (!nodes.length) return;
+        const io = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (!entry.isIntersecting) return;
+                entry.target.classList.remove('home-reveal-pending');
+                entry.target.classList.add('home-reveal-visible');
+                io.unobserve(entry.target);
+            });
+        }, { threshold: 0.01, rootMargin: '0px 0px 40px 0px' });
+        nodes.forEach((el) => {
+            el.classList.add('home-reveal-pending');
+            io.observe(el);
+        });
+    }
+
+    setupHomeReveal();
     await loadHomeGroup(true);
 }
 
@@ -792,25 +850,6 @@ async function initShop() {
 /* =====================================================================
    CHI TIẾT SẢN PHẨM
    ===================================================================== */
-// shortcut: dữ liệu mẫu dùng chung một plant_type_id, chuyển sang mã loại quả khi danh mục có mã riêng.
-const compoundFruits = new Set([
-    'dau tam', 'dau da', 'dua hau', 'dua luoi', 'dua le', 'dua gang', 'dua chuot',
-    'chanh day', 'chanh leo', 'hong xiem', 'tao tau', 'tao meo', 'thanh long',
-    'sau rieng', 'mang cut', 'vu sua', 'chom chom', 'so ri', 'bon bon', 'xuan dao',
-    'ma cau', 'viet quat', 'phuc bon'
-]);
-
-function fruitGroup(name) {
-    const words = String(name ?? '').normalize('NFC').toLowerCase()
-        .replace(/^(quả|trái)\s+/, '').match(/[\p{L}\d]+/gu) || [];
-    if (!words.length) return '';
-    const pair = boDau(words.slice(0, 2).join(' '));
-    if (compoundFruits.has(pair)) return pair;
-    // Bỏ dấu cả ba tên này sẽ cho cùng một khóa "dua".
-    if (['dừa', 'dứa', 'dưa'].includes(words[0])) return words[0];
-    return boDau(words[0]);
-}
-
 function relatedProducts(product, catalog) {
     const group = fruitGroup(product.name);
     if (!group) return [];

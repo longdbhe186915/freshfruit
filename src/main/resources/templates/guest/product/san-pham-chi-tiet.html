@@ -41,6 +41,17 @@
         </div>
     </section>
 
+    <section class="card mt-24" id="productReviewsSection">
+        <div class="card-header">
+            <h2>Đánh giá sản phẩm</h2>
+        </div>
+        <div class="card-body">
+            <div id="productReviewsSummary"></div>
+            <div id="productReviewsList" class="mt-16" aria-live="polite"></div>
+            <div id="productReviewsPager" class="pagination mt-16"></div>
+        </div>
+    </section>
+
     <section class="section" id="relatedProducts" hidden>
         <div class="section-head"><h2>Sản phẩm liên quan</h2></div>
         <div class="product-grid" id="relatedGrid"></div>
@@ -59,6 +70,7 @@
 <footer th:replace="~{layout/customer :: footer}"></footer>
 <th:block th:replace="~{layout/customer :: scripts}"></th:block>
 <script th:src="@{/js/customer/voucher-cong-khai.js}"></script>
+<script th:src="@{/js/guest/danh-gia-san-pham.js}"></script>
 </body>
 </html>
 

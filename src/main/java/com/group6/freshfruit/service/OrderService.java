@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.LongSupplier;
 import org.springframework.beans.factory.annotation.Value;
@@ -62,6 +63,7 @@ public class OrderService {
     private final Clock clock;
     private final NotificationService notifications;
     private final KhieuNaiService complaints;
+    private final ReviewService reviews;
     private final BigDecimal nguongLoKg;
     private final BigDecimal phuPhiLo;
     private final int hanThanhToanPhut;
@@ -69,7 +71,7 @@ public class OrderService {
     /** `hanThanhToanPhut`: số phút khách được trả online sau khi đặt (application.yml, freshfruit.thanh-toan.han-phut). */
     OrderService(OrderRepository orders, CartRepository cart, AddressRepository addresses, UserRepository people,
             VoucherService vouchers, RewardPointService points, ComboRepository combos, Clock clock,
-            NotificationService notifications, KhieuNaiService complaints,
+            NotificationService notifications, KhieuNaiService complaints, ReviewService reviews,
             @Value("${freshfruit.ship.nguong-lo-kg:10}") BigDecimal nguongLoKg,
             @Value("${freshfruit.ship.phu-phi-lo:20000}") BigDecimal phuPhiLo,
             @Value("${freshfruit.thanh-toan.han-phut:5}") int hanThanhToanPhut) {
@@ -83,6 +85,7 @@ public class OrderService {
         this.clock = clock;
         this.notifications = notifications;
         this.complaints = complaints;
+        this.reviews = reviews;
         this.nguongLoKg = nguongLoKg;
         this.phuPhiLo = phuPhiLo;
         this.hanThanhToanPhut = hanThanhToanPhut;
@@ -95,7 +98,17 @@ public class OrderService {
             @JsonProperty("loai_don") String loaiDon, @JsonProperty("phi_co_ban") BigDecimal phiCoBan,
             @JsonProperty("phu_phi_lo") BigDecimal phuPhiLo, @JsonProperty("con_thieu_de_mien_phi") BigDecimal conThieuDeMienPhi,
             @JsonProperty("giai_thich") String giaiThich) {
+
+        /** Trần COD gửi kèm để trang thanh toán tự tắt lựa chọn COD khi tổng vượt; server vẫn kiểm lại lúc đặt. */
+        @JsonProperty("cod_toi_da")
+        public BigDecimal codToiDa() {
+            return COD_TOI_DA;
+        }
     }
+
+    /** Đơn có tổng thanh toán trên mức này chỉ trả online (VNPay), không cho COD. */
+    public static final BigDecimal COD_TOI_DA = new BigDecimal("5000000");
+    static final String LOI_COD_VUOT = "Đơn trên 5.000.000 đ không thanh toán khi nhận hàng được. Vui lòng chọn VNPay.";
 
     // ---------- Khách ----------
 
@@ -137,6 +150,7 @@ public class OrderService {
         TienDon tien = tinhTien(userId, items, subtotal, phiShip(zone, subtotal, userId), form.voucher_id(), form.diem());
 
         boolean online = "online".equals(form.phuong_thuc());
+        if (!online && tien.tongTien().compareTo(COD_TOI_DA) > 0) throw ApiException.invalid("phuong_thuc", LOI_COD_VUOT);
         long shopId = people.shopId();
         // Hạn tính từ bean Clock (UTC khi ghi), cùng đồng hồ với PaymentService và job hủy quá hạn.
         LocalDateTime hanThanhToan = online ? TimeUtil.utc(clock).plusMinutes(hanThanhToanPhut) : null;
@@ -190,12 +204,18 @@ public class OrderService {
         return orders.list(userId, null).stream().map(row -> voiMon(voiHanIso(row), mon)).toList();
     }
 
+    @SuppressWarnings("unchecked")
     public Map<String, Object> detailForCustomer(long id, String email) {
         long userId = chuDon(id, email);
         huyDonQuaHanCua(userId);
         var order = detail(id);
         var complaintInfo = complaints.thongTinChoDon(id, userId);
         if (complaintInfo != null && !complaintInfo.isEmpty()) order.put("khieu_nai", complaintInfo);
+        var items = (List<Map<String, Object>>) order.get("dong");
+        if (items != null) {
+            reviews.ganTrangThaiChoDonHang(id, Objects.toString(order.get("trang_thai"), ""), items);
+        }
+        order.put("cod_toi_da", COD_TOI_DA); // trang "Đổi phương thức" tắt COD khi tổng vượt
         return order;
     }
 

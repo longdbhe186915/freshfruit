@@ -59,6 +59,15 @@ public class PaymentRepository {
                 .params(orderId, CONG, ma, soTien, hetHan).update();
     }
 
+    /**
+     * Khách đổi đơn sang COD: link VNPay còn mở của đơn thành `expired`. VNPay vẫn báo "đã trả" sau đó thì
+     * PaymentResult gặp đơn không còn chờ trả (KHONG_HOP_LE): không ghi, cửa hàng đối soát như tiền về muộn.
+     */
+    public void dongGiaoDichMo(long orderId) {
+        jdbc.sql("UPDATE payment_transactions SET status_code = 'expired' WHERE order_id = ? AND status_code = 'created'")
+                .param(orderId).update();
+    }
+
     /** Khóa giao dịch và đơn của nó (FOR UPDATE trên cả hai bảng của phép JOIN). */
     public Optional<GiaoDich> khoaGiaoDich(String ma) {
         return jdbc.sql("""

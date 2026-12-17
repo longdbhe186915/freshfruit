@@ -49,7 +49,7 @@ public class SecurityConfig {
                                  "/css/**", "/js/**", "/images/**", "/uploads/**", "/error").permitAll()
                 // PUBLIC ENDPOINT: khách chưa đăng nhập được xem trang chủ và sản phẩm.
                 .requestMatchers(HttpMethod.GET, "/truy-xuat/*", "/api/truy-xuat/*", "/", "/san-pham", "/san-pham/*",
-                                 "/api/trang-chu", "/api/san-pham", "/api/san-pham/*",
+                                 "/api/trang-chu", "/api/san-pham", "/api/san-pham/*", "/api/san-pham/*/danh-gia",
                                  "/api/voucher/cong-khai", "/api/combo/cong-khai", "/combo/*", "/api/combo/*").permitAll()
                 // PUBLIC ENDPOINT: giỏ tạm của khách chưa đăng nhập (cookie ff_guest, SPEC feat-dat-hang 2.2).
                 // /api/gio-hang/gop KHÔNG nằm ở đây: chỉ khách đã đăng nhập trả lời câu hỏi gộp.
@@ -62,6 +62,9 @@ public class SecurityConfig {
                 // Quản trị tài khoản: chỉ Admin. Đứng trước luật GET /api/quan-tri/** bên dưới.
                 .requestMatchers(ADMIN_ACCOUNT_APIS).hasRole("ADMIN")
                 .requestMatchers("/khieu-nai", "/api/khieu-nai", "/api/khieu-nai/**").hasRole("CUSTOMER")
+                .requestMatchers("/api/danh-gia", "/api/danh-gia/**").hasRole("CUSTOMER")
+                .requestMatchers("/api/quan-tri/danh-gia", "/api/quan-tri/danh-gia/**").hasRole("SHOP_OWNER")
+                .requestMatchers("/api/quan-tri/khuyen-mai", "/api/quan-tri/khuyen-mai/**").hasRole("SHOP_OWNER")
                 .requestMatchers("/api/quan-tri/khieu-nai", "/api/quan-tri/khieu-nai/**").hasRole("SHOP_OWNER")
                 // Số dư thành viên chỉ Shop Owner; không để Staff đọc qua luật GET quản trị chung.
                 .requestMatchers(HttpMethod.GET, "/api/quan-tri/diem/**").hasRole("SHOP_OWNER")
@@ -118,7 +121,8 @@ public class SecurityConfig {
     /**
      * Vai trò khác khách: về trang theo vai trò như cũ. Khách (home = "/"): gộp giỏ tạm (SPEC feat-dat-hang 2.2) rồi về
      * trang đã định vào trước khi bị đòi đăng nhập (yêu cầu ExceptionTranslationFilter lưu trong HttpSessionRequestCache),
-     * không có thì về "/". Đi từ /thanh-toan thì hai giỏ có hàng được gộp luôn thay vì hỏi.
+     * không có thì về "/". Đi từ /thanh-toan thì hai giỏ có hàng được gộp luôn thay vì hỏi; có gộp (hay chuyển giỏ tạm)
+     * thì mở /gio-hang thay vì /thanh-toan, để khách xem lại giỏ sau khi gộp rồi mới bấm thanh toán.
      * CartService lấy qua ObjectProvider: test lát cắt (@WebMvcTest) không có bean này thì bỏ qua bước gộp.
      */
     static AuthenticationSuccessHandler dangNhapThanhCong(ObjectProvider<CartService> gioHang) {
@@ -139,8 +143,9 @@ public class SecurityConfig {
             var token = GuestCartCookie.doc(request);
             if (service != null && token.isPresent()) {
                 var quyetDinh = service.sauDangNhap(token.get(), authentication.getName(), tuThanhToan);
-                if (quyetDinh == CartMerge.QuyetDinh.CHUYEN_HET || quyetDinh == CartMerge.QuyetDinh.GOP_VA_THANH_TOAN) {
+                if (quyetDinh == CartMerge.QuyetDinh.CHUYEN_HET || quyetDinh == CartMerge.QuyetDinh.GOP_LUON) {
                     GuestCartCookie.xoa(response);
+                    if (tuThanhToan) dich = request.getContextPath() + "/gio-hang";
                 }
             }
             response.sendRedirect(dich);

@@ -40,7 +40,7 @@ class RefundServiceTest {
         when(repo.order(1)).thenReturn(Optional.of(o));when(repo.candidates()).thenReturn(List.of(o));when(repo.complaints(1)).thenReturn(List.of(c));
         when(repo.lockComplaint(2)).thenReturn(Optional.of(Map.of("id",2L)));when(users.userId("owner@test")).thenReturn(Optional.of(7L));
         when(repo.approveComplaint(anyLong(),any(),anyString())).thenReturn(1);
-        return new Case(repo,new RefundService(repo,users,mock(NotificationService.class)),o,c);
+        return new Case(repo,new RefundService(repo,users,mock(NotificationService.class),mock(RewardPointService.class)),o,c);
     }
     @Test void fullDamagedOrderIncludesShipButComplaintStoresOnlyGoods(){
         var f=complaintCase(true,"damaged","150000.00");

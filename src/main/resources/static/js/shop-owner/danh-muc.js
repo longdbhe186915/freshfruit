@@ -4,17 +4,13 @@
  * Thêm / sửa / ẩn hiện / đổi thứ tự: POST hoặc PATCH -> tải lại bảng.
  */
 (() => {
-    const byOrder = () => table.all().slice().sort((a, b) => a.thu_tu - b.thu_tu);
     const table = BO.list(BO.app, {
-        heads: ['Tên', 'Số sản phẩm', 'Hiển thị', 'Thứ tự', 'Thao tác'],
+        heads: ['Tên', 'Số sản phẩm', 'Thao tác'],
         load: () => BO.get('/api/quan-tri/danh-muc').then((d) => d.sort((a, b) => a.thu_tu - b.thu_tu)),
         empty: 'Chưa có danh mục.',
         row: (c) => `<tr><td>${esc(c.ten)}</td><td>${BO.num(c.so_san_pham)}</td>
-            <td>${c.hien_thi ? BO.badge('Đang hiện', 'success') : BO.badge('Đang ẩn', 'warning')}</td>
-            <td>${BO.num(c.thu_tu)}</td>
             <td class="cell-actions">${BO.button('edit', 'Sửa', c.id)}
                 ${c.hien_thi ? '' : BO.button('toggle', 'Hiện', c.id)}
-                ${BO.button('up', 'Lên', c.id)}${BO.button('down', 'Xuống', c.id)}
                 ${c.so_san_pham === 0 ? BO.button('remove', 'Xóa', c.id, 'danger') : ''}</td></tr>`
     });
 
@@ -31,18 +27,6 @@
             });
     }
 
-    async function move(id, step) {
-        const rows = byOrder(), i = rows.findIndex((x) => String(x.id) === id), other = rows[i + step];
-        if (!other) throw new Error(step < 0 ? 'Danh mục đang ở đầu danh sách.' : 'Danh mục đang ở cuối danh sách.');
-        // shortcut: hai PATCH không nguyên tử, thay bằng một endpoint đổi thứ tự khi làm backend.
-        try {
-            await BO.send(`/api/quan-tri/danh-muc/${rows[i].id}`, { thu_tu: other.thu_tu }, 'PATCH');
-            await BO.send(`/api/quan-tri/danh-muc/${other.id}`, { thu_tu: rows[i].thu_tu }, 'PATCH');
-        } finally {
-            table.reload();
-        }
-    }
-
     BO.actions.innerHTML = '<button class="btn btn-primary" type="button">Thêm danh mục</button>';
     BO.actions.onclick = (e) => { if (e.target.closest('button')) edit(); };
     BO.on(BO.app, {
@@ -55,8 +39,6 @@
             await BO.send(`/api/quan-tri/danh-muc/${id}`, undefined, 'DELETE');
             toast('Đã xóa danh mục.');
             table.reload();
-        }),
-        up: (id) => move(id, -1),
-        down: (id) => move(id, 1)
+        })
     });
 })();

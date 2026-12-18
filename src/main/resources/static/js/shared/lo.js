@@ -3,6 +3,8 @@
  * Chi tiết một lô, mở từ màn tồn kho bằng ?id=. GET /lo/{id}; chủ shop xem giá nhập; GET /lo/{id}/tem?sku_id= để in tem QR.
  */
 (() => {
+    // Xem và in QR (stockQr, định nghĩa ở tem-qr.js): GET …/lo/{id} -> BatchController (hàm chưa xác minh)
+    //   -> BatchService (chưa xác minh). Gửi: không có body. Xong: mở hộp QR (có nút In tem).
     BO.on(BO.app, { stockQr });
     const listUrl = BO.owner ? '/shop-owner/ton-kho' : '/staff/ton-kho';
     const id = BO.params().get('id');
@@ -44,6 +46,9 @@
                         : '<div class="empty-state">Lô chưa từng bị khóa.</div>'}</div></div>`;
 
             const pause = $('#pause');
+            // Tạm dừng bán / Mở bán lại: PATCH …/lo/{id}/tam-dung -> BatchController.setSalesPaused
+            //   -> BatchService.setSalesPaused. Gửi: tam_dung (đảo giá trị). Xong: tải lại chi tiết.
+            // BE tự làm: đơn mới không lấy hàng từ lô đang dừng; hạn dùng vẫn chạy.
             if (pause) pause.onclick = async () => {
                 pause.disabled = true;
                 try {
@@ -71,6 +76,7 @@
                                 ${qr.local ? '<span class="text-danger">Mã dùng localhost. Hãy mở bằng địa chỉ điện thoại truy cập được trước khi in.</span>' : ''}`
                                 : `<span role="status">${message}</span>`}
                         </div>`;
+                    // In tem: chỉ chạy ở JS, không gọi BE (window.print()).
                     if ($('#print')) $('#print').onclick = () => window.print();
                 });
             };

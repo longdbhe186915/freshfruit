@@ -28,15 +28,24 @@
                 <td class="cell-actions"><a class="btn btn-outline btn-sm" href="?xem=${esc(p.id)}">Chi tiết</a>${BO.button('edit', 'Sửa', p.id)}
                     ${BO.button('toggle', p.dang_ban ? 'Tắt bán' : 'Bật bán', p.id)}${BO.button('remove', 'Xóa', p.id, 'danger')}</td></tr>`
         });
+        // Thêm sản phẩm: chỉ chạy ở JS, không gọi BE (mở form; API gọi ở nút Lưu).
         BO.actions.innerHTML = '<button class="btn btn-primary" type="button">Thêm sản phẩm</button>';
         BO.actions.onclick = (e) => { if (e.target.closest('button')) edit(); };
         BO.on(BO.app, {
+            // Sửa: GET …/san-pham/{id} -> ProductController.get
+            //   -> ProductService.get. Gửi: không có body. Xong: mở form có sẵn dữ liệu.
             edit: async (id) => edit(await BO.get(`/api/quan-tri/san-pham/${id}`)),
+            // Xóa: DELETE …/san-pham/{id} -> ProductController.delete
+            //   -> ProductService.delete. Gửi: không có body (có hộp xác nhận). Xong: toast, tải lại bảng.
+            // BE tự làm: chỉ xóa khi chưa có biến thể; không xóa file ảnh trong uploads/.
             remove: (id) => BO.confirm('Xóa sản phẩm', `Xóa sản phẩm "${table.find(id).ten}"? Chỉ xóa được khi chưa có biến thể. Không hoàn tác được.`, 'Xóa', async () => {
                 await BO.send(`/api/quan-tri/san-pham/${id}`, undefined, 'DELETE');
                 toast('Đã xóa sản phẩm.');
                 table.reload();
             }),
+            // Bật bán / Tắt bán: PATCH …/san-pham/{id}/trang-thai -> ProductController.setSelling
+            //   -> ProductService.setSelling. Gửi: dang_ban. Xong: toast, tải lại bảng.
+            // BE tự làm: bật bán cần ít nhất một biến thể đang bán; sản phẩm nháp mà tắt bán thì giữ nháp.
             toggle: async (id) => {
                 const p = table.find(id), on = !p.dang_ban;
                 if (on && missing(p).length) throw new Error(`Chưa bật bán được vì thiếu ${missing(p).join(' và ')}.`);
@@ -59,6 +68,9 @@
                  `${p?.anh_dai_dien ? `<img class="thumb-lg" src="${esc(p.anh_dai_dien)}" alt="${esc(p.ten)}">` : ''}
                   <input class="input" id="f-anh" name="anh" type="file" accept="image/*">`,
                  p?.anh_dai_dien ? 'Chọn ảnh mới để thay ảnh hiện tại.' : 'Mỗi sản phẩm một ảnh.', 'full')}</div>`,
+            // Lưu: POST …/san-pham | PUT …/san-pham/{id} -> ProductController.create | update
+            //   -> ProductService.save. Gửi: ten, mo_ta, danh_muc_id, mua[] (+ POST …/anh). Xong: tải lại.
+            // BE tự làm: mới là nháp, tự gán loại cây; ảnh mới thay ảnh cũ; Nhà vườn tạo giống.
             async (v, form) => {
                 const body = { ten: v.ten, mo_ta: v.mo_ta, danh_muc_id: Number(v.danh_muc_id), mua: new FormData(form).getAll('mua') };
                 const same = table.all().some((x) => x.id !== p?.id && x.ten.trim().toLowerCase() === v.ten.toLowerCase());

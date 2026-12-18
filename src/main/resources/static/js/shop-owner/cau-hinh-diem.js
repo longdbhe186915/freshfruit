@@ -40,7 +40,7 @@
                         type: 'number', value: rule.tran_phan_tram, attrs: 'min="0" max="100" step="1" required' })}
                 </div>
                 <h4 class="mt-24">Hạng và hệ số tích điểm</h4>
-                <p class="small muted">Điểm xét hạng lấy từ điểm tích lũy trên đơn đã hoàn tất. Hệ số từ x0,01 đến x10; hạng mới áp dụng từ lần tích điểm tiếp theo.</p>
+                <p class="small muted">Điểm xét hạng lấy từ điểm tích lũy trên đơn đã hoàn tất, trừ điểm bị thu hồi khi đơn được hoàn. Hệ số từ x0,01 đến x10; hạng mới áp dụng từ lần tích điểm tiếp theo.</p>
                 <div class="form-grid">
                     ${rule.hang_thanh_vien.map((tier) => `
                         ${BO.input(`diem_${tier.ma}`, `${tier.ten}: điểm xét hạng tối thiểu`, {

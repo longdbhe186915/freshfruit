@@ -35,12 +35,17 @@ public class RewardPointRepository {
                 .param(userId).query(Integer.class).single();
     }
 
-    /** Tổng điểm xét hạng chỉ lấy giao dịch earn dương, không tính hoàn hoặc điều chỉnh thủ công. */
+    /**
+     * Điểm xét hạng = earn dương trừ điểm thu hồi do hoàn đơn (adjust âm gắn đơn), để đơn đã hoàn không giữ hạng.
+     * Tiêu điểm, hoàn điểm khi hủy và điều chỉnh thủ công (không gắn đơn) không đổi hạng.
+     */
     public long diemXetHang(long userId) {
         return jdbc.sql("""
-                        SELECT COALESCE(SUM(points), 0)
+                        SELECT GREATEST(COALESCE(SUM(points), 0), 0)
                         FROM loyalty_transactions
-                        WHERE user_id = ? AND txn_type_code = 'earn' AND points > 0""")
+                        WHERE user_id = ?
+                          AND ((txn_type_code = 'earn' AND points > 0)
+                            OR (txn_type_code = 'adjust' AND points < 0 AND order_id IS NOT NULL))""")
                 .param(userId).query(Long.class).single();
     }
 

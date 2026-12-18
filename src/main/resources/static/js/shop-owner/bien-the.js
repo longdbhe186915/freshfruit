@@ -24,6 +24,9 @@
              ${priceOnly ? '' : BO.select('don_vi', 'Đơn vị cân', units.map((u) => [u.ma, u.ma]), v?.don_vi ?? 'kg', { attrs: 'required' })}
              ${BO.input('gia_von_toi_da', 'Giá vốn tối đa/kg (đ)', { type: 'number', value: v?.gia_von_toi_da ?? '', attrs: 'min="1" step="any"', hint: 'Bỏ trống là không giới hạn.' })}
              ${priceInput(v)}</div>`,
+            // Lưu: POST …/bien-the | PUT …/bien-the/{id} | POST …/gia -> ProductVariantController
+            //   -> ProductVariantService.create | update | setPrice. Gửi: so_luong, don_vi, gia. Xong: tải.
+            // BE tự làm: tự sinh SKU, mới tạo ở trạng thái ngừng bán, đổi giá chỉ thêm dòng lịch sử giá.
             async (values) => {
                 const kg = kgOf(values.so_luong ?? v.so_luong, values.don_vi ?? v.don_vi);
                 const gia = Math.round(Number(values.gia) * kg);
@@ -88,6 +91,7 @@
     function start() {
         BO.app.innerHTML = `<p class="muted small">Đơn vị cân (chỉ xem): ${units.map((u) => esc(`${u.ma} (hệ số ${BO.num(u.he_so)})`)).join(', ')}</p><div id="variantArea"></div>`;
         BO.actions.innerHTML = '<button class="btn btn-primary" type="button">Thêm biến thể</button>';
+        // Thêm biến thể: chỉ chạy ở JS, không gọi BE (mở form; API gọi ở nút Lưu).
         BO.actions.onclick = (e) => { if (e.target.closest('button')) edit(); };
         variants = BO.list($('#variantArea'), {
             heads: ['ID', 'SKU', 'Sản phẩm', 'Biến thể', 'Giá bán', 'Còn bán được (kg)', 'Trạng thái', 'Thao tác'],
@@ -105,8 +109,14 @@
                     ${BO.button('history', 'Lịch sử giá', v.id)}${BO.button('toggle', v.dang_ban ? 'Ngừng bán' : 'Mở lại', v.id)}</td></tr>`
         });
         BO.on(BO.app, {
+            // Sửa: chỉ chạy ở JS, không gọi BE (mở form có sẵn dữ liệu; API gọi ở nút Lưu).
             edit: (id) => edit(variants.find(id)),
+            // Lịch sử giá: GET …/gia?san_pham_id= -> ProductVariantController.priceHistory
+            //   -> ProductVariantService.priceHistory. Gửi: không có body. Xong: hộp thoại lịch sử giá.
             history: (id) => history(variants.find(id)),
+            // Ngừng bán / Mở lại: PATCH …/bien-the/{id}/trang-thai -> ProductVariantController.setSelling
+            //   -> ProductVariantService.setSelling. Gửi: dang_ban (đảo giá trị). Xong: tải lại bảng.
+            // BE tự làm: tắt biến thể đang bán cuối cùng thì sản phẩm cũng ngừng bán.
             toggle: async (id) => {
                 await BO.send(`/api/quan-tri/bien-the/${id}/trang-thai`, { dang_ban: !variants.find(id).dang_ban }, 'PATCH');
                 variants.reload();

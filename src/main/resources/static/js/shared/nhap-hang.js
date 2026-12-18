@@ -73,11 +73,15 @@
                 e.target.dataset.prev = e.target.value;
                 $$('[data-k="san_pham_id"]', lines).forEach(fill);
             });
+            // Thêm dòng / Bỏ dòng: chỉ chạy ở JS, không gọi BE.
             form.onclick = (e) => {
                 if (e.target.closest('[data-add]')) add();
                 const remove = e.target.closest('[data-remove]');
                 if (remove) { remove.closest('[data-line]').remove(); sync(); }
             };
+            // Lưu phiếu mua: POST …/phieu-mua -> PurchaseReceiptController.create
+            //   -> PurchaseReceiptService.create. Gửi: ncc_id, han_giao, link, dong[]. Xong: sang chi tiết.
+            // BE tự làm: sinh mã phiếu PM..., ngày lập = hôm nay; lô chưa sinh, chỉ sinh khi kiểm có kg đạt.
             form.onsubmit = async (e) => {
                 e.preventDefault();
                 const save = $('[type="submit"]', form);
@@ -140,6 +144,9 @@
                         : `Đạt ${BO.kg(d.kg_dat)}, không đạt ${BO.kg(d.kg_khong_dat)}${d.ly_do ? `<div class="muted small">${esc(d.ly_do)}</div>` : ''}`}</td></tr>`).join('')}
                 </tbody></table></div></div>`;
             const contractForm = $('#contractForm', BO.app);
+            // Lưu link: PUT …/phieu-mua/{id}/chung-tu -> PurchaseReceiptController.saveContractLink
+            //   -> PurchaseReceiptService.saveContractLink. Gửi: url. Xong: toast, tải lại chi tiết phiếu.
+            // BE tự làm: làm sạch link bằng DriveLink.clean (luật chi tiết chưa xác minh).
             if (contractForm) contractForm.onsubmit = async (e) => {
                 e.preventDefault();
                 const form = e.target, save = $('button', form);
@@ -157,6 +164,7 @@
             };
         });
         BO.on(BO.app, {
+            // Kiểm (staff): chỉ chạy ở JS, không gọi BE (mở form kiểm; API gọi ở nút Lưu trong form).
             check: (lineId) => {
                 const d = slip.dong.find((x) => String(x.id) === lineId);
                 BO.form(`Kiểm chất lượng ${d.ten_san_pham}`,
@@ -165,6 +173,9 @@
                      ${BO.input('kg_khong_dat', 'Kg không đạt', { type: 'number', value: 0, attrs: `required min="0" max="${d.khoi_luong_kg}" step="any"` })}
                      ${BO.input('han_dung', 'Hạn sử dụng thật (đọc trên hàng)', { type: 'date', value: d.han_dung, attrs: 'required', cls: 'full' })}
                      ${BO.input('ly_do', 'Lý do (phần không đạt, hoặc hạn thật sớm hơn phiếu)', { attrs: 'maxlength="255"', cls: 'full' })}</div>`,
+                    // Lưu kết quả kiểm: PATCH …/phieu-mua/dong/{id} -> PurchaseReceiptController.check
+                    // -> PurchaseReceiptService.check. Gửi: kg_dat, kg_khong_dat, ly_do, han_dung. Xong: tải
+                    // BE tự làm: kiểm một lần mỗi dòng; kg_dat > 0 thì sinh lô; bất thường thì báo chủ shop.
                     async (v) => {
                         const body = { kg_dat: Number(v.kg_dat), kg_khong_dat: Number(v.kg_khong_dat), ly_do: v.ly_do, han_dung: v.han_dung };
                         const reject = (field, message) => { throw Object.assign(new Error(message), { status: 422, data: { field } }); };

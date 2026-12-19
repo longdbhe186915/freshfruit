@@ -35,3 +35,6 @@ Giữ schema. FarmService và FarmExcelService kiểm tra nhóm. FarmLogService 
 
 ### Chăm sóc giữa các đợt thu
 FarmService khóa giống, kiểm tra crop_cycles khi đổi hình thức, bảo vệ quy trình đã dùng trong crop_cycle_stages. Cập nhật form giống và test thay đổi trước khi thu, sau khi kết thúc.
+
+### Lịch thực tế và xác nhận chất lượng một bước
+CropSeasonService, FarmExcelService kiểm tra ngày. FarmLogService cập nhật lịch trong giao dịch hoàn thành bước. HarvestService khóa lô, gộp giao và nhận, dùng ngày máy chủ. Sửa DTO, controller và màn hình theo vai trò, giữ schema. Theo yêu cầu tạm dừng chạy test.

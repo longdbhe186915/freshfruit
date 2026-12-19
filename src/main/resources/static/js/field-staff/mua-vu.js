@@ -34,9 +34,10 @@ if (id) {
             const action = btn.dataset.step;
             const path = 'mua-vu/' + id + '/giai-doan/' + step.id;
             if (action === 'log') return BO.actions.querySelector('[data-q="0"]').click();
-            const notice =
-                (!Number(step.has_photo) ? 'Chưa có ảnh. ' : '') +
-                (step.harvest_id ? 'Đóng nhật ký chăm sóc đợt này để có thể đề xuất đợt thu tiếp theo?' : 'Khi hoàn thành, giai đoạn này sẽ đóng và giai đoạn kế tiếp (nếu có) sẽ tự mở khi đến ngày.');
+            const hasNext = d.cycle_stages.some(s => Number(s.seq) > Number(step.seq) && s.status_code === 'pending');
+            const notice = (!Number(step.has_photo) ? 'Chưa có ảnh. ' : '') +
+                (hasNext ? 'Đóng nhật ký giai đoạn này? Giai đoạn tiếp theo sẽ mở ngày mai. Ngày thu dự kiến giữ nguyên.'
+                    : 'Hoàn thành giai đoạn cuối? Sau khi xác nhận, bạn không thể báo sự cố mới cho đợt này.');
             BO.confirm(step.name, notice, btn.textContent, () => CT.act(path, { action }, load));
         };
         if (active && !open && d.harvests?.length) BO.actions.querySelector('[data-q="2"]').textContent = 'Đề xuất đợt thu tiếp theo';

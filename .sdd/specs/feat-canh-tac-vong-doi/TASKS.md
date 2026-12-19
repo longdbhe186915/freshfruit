@@ -48,3 +48,7 @@ CropSeasonService trả active_stage_id cho bước đầu tiên chưa hoàn th�
 ### Chăm sóc giữa các đợt thu
 - [x] Đổi quy trình sau thu trong vụ và kiểm thử lịch sử.
 - Maven verify theo nhóm canh tác, thu hoạch và 24 kiểm thử JS đạt. Đã kiểm tra đổi sau khi duyệt, bảo vệ bước đã sinh, QR, chuyển về thu một lần sau khi kết thúc.
+
+### Lịch thực tế và xác nhận chất lượng một bước
+- [x] Sửa điều kiện ngày, dời lịch, quyết định duyệt và xác nhận kg.
+- Biên dịch Java thành công, đã kiểm tra cú pháp JS. Tạm dừng chạy kiểm thử theo yêu cầu. Không sửa schema.

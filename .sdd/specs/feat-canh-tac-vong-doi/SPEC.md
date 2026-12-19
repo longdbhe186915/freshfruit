@@ -49,8 +49,11 @@ CropSeasonService trả active_stage_id cho bước đầu tiên chưa hoàn th�
 
 
 ### Cập nhật canh tác và xử lý mất mùa
-Nhật ký đơn và nhóm lấy thời điểm máy chủ. Chặn báo sự cố mới khi không còn bước mở hay chờ, cho xử lý sự cố đã có. Chỉ Farm Owner được kết thúc mất mùa từ sự cố chưa xử lý của vụ đang chạy, có ảnh, lý do, mức nghiêm trọng hoặc báo không thể khắc phục, không có đề xuất chờ hoặc đã duyệt chưa thu. Giữ các lô và lịch sử. Thu hồi duyệt phải ghi lý do, không thu hồi lô đã thu.
+Nhật ký đơn và nhóm lấy thời điểm máy chủ. Chặn báo sự cố mới khi không còn bước mở hay chờ, cho xử lý sự cố đã có. Chỉ Farm Owner được kết thúc mất mùa từ sự cố chưa xử lý của vụ đang chạy, có ảnh, lý do, mức nghiêm trọng hoặc báo không thể khắc phục, không có đề xuất chờ hoặc đã duyệt chưa thu. Giữ các lô và lịch sử. Không thu hồi quyết định duyệt thu hoạch.
 Tên quy trình mới theo mẫu Nhóm cây · Tên quy trình, nhóm là tiền tố nguyên từ của giống. Kiểm tra nhóm và mục đích khi gắn giống trên web và Excel, bảo lưu liên kết cũ. Nhập số ngày để tính hạn từ ngày thu, xác nhận các thao tác quan trọng. Cải thiện biểu tượng, căn hàng và trang QR.
 
 ### Chăm sóc giữa các đợt thu
 Cho đổi quy trình chăm sóc khi đang có vụ. Khi ghi thu hoạch tiếp tục chăm sóc, lấy quy trình hiện gắn vào giống cho mọi vụ, giữ nguyên bước đã sinh. Chỉ khóa hình thức thu khi giống còn kế hoạch hoặc vụ chưa kết thúc.
+
+### Lịch thực tế và xác nhận chất lượng một bước
+Ngày theo Việt Nam. Chặn lập, sửa, duyệt kế hoạch có ngày trồng quá khứ, kể cả Excel. Khi hoàn thành, dời đồng đều các bước chờ để bước kế tiếp mở ngày mai. Giữ ngày thu dự kiến. Quyết định duyệt thu không thu hồi. Sau từ chối được tạo đề xuất mới. Thu đúng hôm nay, chốt giá tại lô. Staff xác nhận kg đạt một lần cho toàn bộ sản lượng. Giữ xử lý biên nhận cũ.

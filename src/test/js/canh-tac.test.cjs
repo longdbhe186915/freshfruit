@@ -212,7 +212,7 @@ test('Theo kỳ chỉ tính đúng hành động, tách kỳ trước, kỳ hi�
 test('Lô đã giao một phần không có nút bàn giao lần hai', () => {
     const lot = { id: 3, status_code: 'pending_qc', quantity_kg: 20, gia_nhap_kg: 30000, handed_kg: 10, pending_count: 1 };
     assert.equal(lotActions('field-staff', lot, {})['Bàn giao'], undefined);
-    assert.ok(lotActions('field-staff', { ...lot, handed_kg: 0, pending_count: 0 }, {})['Bàn giao']);
+    assert.ok(lotActions('field-staff', { ...lot, handed_kg: 0, pending_count: 0 }, {})['Xác nhận kg đạt']);
 });
 
 function searchPage(pathName, journal = false) {
@@ -287,9 +287,9 @@ test('Chỉ nhân viên thấy nút chuyển giai đoạn và ghi nhật ký đ�
 test('Chốt giá trước khi bàn giao lô', () => {
     const lot={id:7,quantity_kg:5,handed_kg:0,status_code:'pending_qc',gia_nhap_kg:null};
     assert.ok(lotActions('farm-owner',lot,{today:()=> '2026-12-18'})['Chốt giá xuất']);
-    assert.ok(!lotActions('field-staff',lot,{})['Bàn giao']);
+    assert.ok(!lotActions('field-staff',lot,{})['Xác nhận kg đạt']);
     lot.gia_nhap_kg=30000;
-    assert.ok(lotActions('field-staff',lot,{})['Bàn giao']);
+    assert.ok(lotActions('field-staff',lot,{})['Xác nhận kg đạt']);
     assert.ok(!lotActions('farm-owner',lot,{today:()=> '2026-12-18'})['Chốt giá xuất']);
 });
 

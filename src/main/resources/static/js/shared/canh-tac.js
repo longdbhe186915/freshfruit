@@ -65,7 +65,7 @@ const CT = (() => {
             if (extra.cycle_stage_id || batch) dialog.elements.note.maxLength = 1900;
             if (dialog.elements.harvested_on) {
                 const day = dialog.elements.harvested_on;
-                day.max = BO.today();
+                day.readOnly = true;
                 const days = dialog.elements.shelf_days;
                 day.onchange = days.oninput = () => {
                     const until = expiry(day.value, days.value);
@@ -84,7 +84,7 @@ const CT = (() => {
         if (x.status_code==='pending_qc' && x.gia_nhap_kg==null && !Number(x.handed_kg)) return ['Chờ chốt giá', 'warning'];
         if (Number(x.pending_count)) return ['Chờ nhận kho', 'warning'];
         if (Number(x.accepted_kg)) return ['Đã nhận đạt', 'success'];
-        return Number(x.handed_kg) ? ['Loại toàn bộ', 'danger'] : ['Chờ bàn giao', 'info'];
+        return Number(x.handed_kg) ? ['Loại toàn bộ', 'danger'] : ['Chờ xác nhận kg đạt', 'info'];
     }
 
     function filterSpec(path, journal) {
@@ -496,7 +496,7 @@ const CT = (() => {
                     + (Number(s.log_count) || logs.length ? button('complete',s.harvest_id ? 'Hoàn thành chăm sóc' : 'Hoàn thành')
                         : '<span class="muted small">Ghi ít nhất một nhật ký cho giai đoạn này để hoàn thành.</span>') + '</div>' : '';
             const dates = s.actual_start_date ? '<p>Thực tế từ ' + BO.date(s.actual_start_date) + (s.actual_end_date ? ' đến ' + BO.date(s.actual_end_date) : '') + '</p>' : '';
-            const plan = s.harvest_id ? '' : '<p>Dự kiến ' + BO.date(s.planned_start_date) + ' – ' + BO.date(s.planned_end_date) + '</p>';
+            const plan = '<p>Dự kiến ' + BO.date(s.planned_start_date) + ' – ' + BO.date(s.planned_end_date) + '</p>';
             return '<li><strong>' + s.seq + '. ' + esc(s.name) + ' · ' + states[s.status_code] + '</strong>' + plan + dates
                 + (s.note ? '<p>' + esc(s.note) + '</p>' : '') + checks(s, logs, BO.today()) + controls
                 + '<details' + (s === first ? ' open' : '') + '><summary>Nhật ký (' + logs.length + ')</summary>'
@@ -537,7 +537,7 @@ const CT = (() => {
         if (!reload || incident.incident_status_code === 'resolved' || incident.cycle_status === 'cancelled') return;
         const body = modal.querySelector('.modal-body');
         if (incident.pending_harvest) {
-            body.insertAdjacentHTML('beforeend','<p>Trước khi kết thúc mất mùa, cần <a href="/farm-owner/de-xuat">từ chối hoặc thu hồi đề xuất chưa thu</a>.</p>');
+            body.insertAdjacentHTML('beforeend','<p>Vụ còn <a href="/farm-owner/de-xuat">đề xuất đang chờ hoặc đã duyệt chưa thu</a>. Chỉ có thể từ chối đề xuất đang chờ.</p>');
             return;
         }
         if (!incident.loss_candidate) {
@@ -556,14 +556,14 @@ const CT = (() => {
         try {
             const lot = await get(`lo-thu-hoach/${x.id}`);
             const rows = [['Mã lô', lot.lot_code], ['Sản phẩm', lot.product_name], ['Mùa vụ', lot.crop_cycle_id && '#' + lot.crop_cycle_id], ['Ngày thu', BO.date(lot.harvested_on)],
-                ['Hạn dùng', BO.date(lot.expires_on)], ['Kg thu hoạch', lot.quantity_kg], ['Kg đạt', lot.accepted_kg], ['Kg loại', Number(lot.pending_count) ? 'Chưa nhận' : BO.kg(Number(lot.handed_kg) - Number(lot.accepted_kg))], ['Trạng thái', lot.status_code], ['Mã QR', lot.qr_code]];
+                ['Hạn dùng', BO.date(lot.expires_on)], ['Kg thu hoạch', lot.quantity_kg], ['Kg đạt', Number(lot.pending_count) || !Number(lot.handed_kg) ? 'Chưa xác nhận' : lot.accepted_kg], ['Kg loại', Number(lot.pending_count) || !Number(lot.handed_kg) ? 'Chưa xác nhận' : BO.kg(Number(lot.handed_kg) - Number(lot.accepted_kg))], ['Trạng thái', lot.status_code], ['Mã QR', lot.qr_code]];
             BO.modal('Lô ' + esc(lot.lot_code), `<div class="summary-list">${rows.map(([l, v]) => `<div class="summary-row"><span class="muted">${l}</span><span>${esc(v)}</span></div>`).join('')}</div>
                 
                 <ul class="timeline">${(lot.history || []).map((h) => `<li>${BO.date(h.recorded_at)} ${esc(h.note)}</li>`).join('')}</ul>`);
         } catch (e) { toast(e.message, 'error'); }
     }
     const lotCols = [['Mã lô', text('lot_code')], ['Sản phẩm', text('product_name')], ['Ngày thu', date('harvested_on')],
-        ['Kg thu hoạch', text('quantity_kg')], ['Kg giao', text('handed_kg')], ['Kg đạt', text('accepted_kg')],
+        ['Kg thu hoạch', text('quantity_kg')], ['Kg đạt', x => Number(x.pending_count) || !Number(x.handed_kg) ? '—' : BO.kg(x.accepted_kg)],
         ['Trạng thái', x => BO.badge(...lotStatus(x))]];
     return { expiry, upload, seasonUrl, filterSpec, filterIndex, filterRows, seasonBadge, checks, parseGuide, closeSeason, staffSeasons, catalog, showProcedure, gallery, api, get, badge, text, date, open, act, listPage, cycleCols, progressCols, seasonDetail, diary, INCIDENT, incidentLocation, incidentHistory, incidentMap, lotCols, lotDetail };
 })();

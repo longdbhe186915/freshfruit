@@ -43,6 +43,9 @@
              ${BO.input('hop_dong_url', 'Link hợp đồng (Drive)', { type: 'url', value: s?.hop_dong_url || '', attrs: 'maxlength="500" pattern="https://.+" title="Link phải bắt đầu bằng https://"', cls: 'full' })}
              ${BO.input('ngay_ky', 'Ngày ký', { type: 'date', value: s?.ngay_ky || '' })}
              ${BO.input('het_han', 'Hiệu lực đến', { type: 'date', value: s?.het_han || '' })}</div>`,
+            // Lưu: POST …/nha-cung-cap | PATCH …/nha-cung-cap/{id} -> SupplierController.create | update
+            //   -> SupplierService.create | update. Gửi: ten, sdt, dia_chi, hợp đồng (url, ngày). Xong: tải.
+            // BE tự làm: nhà cung cấp mới mặc định đang hợp tác; link hợp đồng làm sạch qua DriveLink.
             async (v) => {
                 if (table.all().some((x) => x.id !== s?.id && x.ten.trim().toLowerCase() === v.ten.trim().toLowerCase()))
                     throw Object.assign(new Error('Đã có nhà cung cấp cùng tên.'), { status: 409, data: { field: 'ten' } });
@@ -62,6 +65,9 @@
         const line = (p) => `<label class="check-row"><input type="checkbox" name="sp" value="${p.id}" ${p.ncc_ids.includes(s.id) ? 'checked' : ''}> ${esc(p.ten)}</label>`;
         BO.form(`Sản phẩm của ${s.ten}`,
             rows.length ? `<div style="max-height:50vh;overflow:auto">${rows.map(line).join('')}</div>` : '<div class="empty-state">Chưa có sản phẩm.</div>',
+            // Lưu (hộp Sản phẩm): PUT …/nha-cung-cap/{id}/san-pham -> SupplierController.setProducts
+            //   -> SupplierService.setProducts. Gửi: san_pham_ids (cả danh sách tích). Xong: tải lại.
+            // BE tự làm: thay cả tập sản phẩm (thêm mới, gỡ bỏ tích); nhà cung cấp ngừng thì không gắn thêm.
             async (v, f) => {
                 const ids = [...f.querySelectorAll('input[name="sp"]:checked')].map((x) => Number(x.value));
                 await BO.send(`/api/quan-tri/nha-cung-cap/${s.id}/san-pham`, { san_pham_ids: ids }, 'PUT');
@@ -87,17 +93,29 @@
     }
 
     BO.actions.innerHTML = '<button class="btn btn-primary" type="button">Thêm nhà cung cấp</button>';
+    // Thêm nhà cung cấp: chỉ chạy ở JS, không gọi BE (mở form; API gọi ở nút Lưu).
     BO.actions.onclick = (e) => { if (e.target.closest('button')) edit(); };
     BO.on(BO.app, {
+        // Sửa: chỉ chạy ở JS, không gọi BE (mở form có sẵn dữ liệu; API gọi ở nút Lưu).
         edit: (id) => edit(table.find(id)),
+        // Sản phẩm: GET …/nha-cung-cap/san-pham -> SupplierController.productAssignments
+        //   -> SupplierService.productAssignments. Gửi: không có body. Xong: mở hộp tích chọn sản phẩm.
         products: (id) => products(table.find(id)),
+        // Lịch sử mua: GET …/nha-cung-cap/{id}/phieu-mua -> SupplierController.receipts
+        //   -> SupplierService.receiptsOf. Gửi: không có body. Xong: hộp thoại liệt kê phiếu mua.
         history: (id) => history(table.find(id)),
         // Hợp đồng hết hạn thì máy chủ từ chối (409): gia hạn ở nút Sửa trước.
+        // Hợp tác lại: PATCH …/nha-cung-cap/{id} -> SupplierController.update
+        //   -> SupplierService.update. Gửi: hoat_dong = true. Xong: toast, tải lại bảng.
+        // BE tự làm: từ chối nếu hợp đồng của nhà cung cấp đã hết hạn.
         resume: async (id) => {
             await BO.send(`/api/quan-tri/nha-cung-cap/${id}`, { hoat_dong: true }, 'PATCH');
             toast('Đã hợp tác lại.');
             table.reload();
         },
+        // Ngừng hợp tác: PATCH …/nha-cung-cap/{id} -> SupplierController.update
+        //   -> SupplierService.update. Gửi: hoat_dong = false (có hộp xác nhận). Xong: tải lại bảng.
+        // BE tự làm: chỉ ngừng được khi không còn dòng phiếu mua nào chờ kiểm chất lượng.
         stop: (id) => BO.confirm('Ngừng hợp tác', `Ngừng hợp tác với "${table.find(id).ten}"? Nhà cung cấp này sẽ không chọn được ở phiếu mua mới.`, 'Ngừng hợp tác', async () => {
             await BO.send(`/api/quan-tri/nha-cung-cap/${id}`, { hoat_dong: false }, 'PATCH');
             table.reload();

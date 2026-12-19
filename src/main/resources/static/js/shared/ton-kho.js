@@ -212,12 +212,14 @@
         });
         applyFilters();
     });
+    // Mở rộng tất cả / Thu gọn tất cả: chỉ chạy ở JS, không gọi BE.
     toggleAllBtn.addEventListener('click', () => {
         const visibleIds = $$('tr[data-product]', productHost).filter((r) => !r.hidden).map((r) => r.dataset.product);
         const openNext = !visibleIds.every((id) => expandedIds.has(id));
         visibleIds.forEach((id) => setExpanded(id, openNext));
         syncToggleAllLabel();
     });
+    // Khả dụng ↕ (sắp xếp), mũi tên và click vào hàng (mở danh sách lô): chỉ chạy ở JS, không gọi BE.
     productHost.addEventListener('click', (e) => {
         const sortBtn = e.target.closest('[data-sort-avail]');
         if (sortBtn) {
@@ -240,6 +242,8 @@
             syncToggleAllLabel();
         }
     });
+    // Tải lại: GET …/bien-the, …/lo, …/san-pham, …/ton-kho, …/ton-kho/san-pham (5 API song song)
+    //   -> Variant, Batch, Product, InventoryController (service lô chưa xác minh). Xong: vẽ lại toàn màn.
     BO.actions?.addEventListener('click', (e) => {
         if (e.target.closest('[data-stock-reload]')) loadProducts();
     });
@@ -398,6 +402,9 @@
     }
 
     // Điều chỉnh theo kg của cả lô: gửi số kg đếm thực, server tự tính chênh lệch và xử lý phần gói bên dưới.
+    // Điều chỉnh (staff): POST …/phieu-kho -> InventoryController.create -> InventoryService.create
+    //   Gửi: loai = dieu_chinh, lo_id, khoi_luong_kg (kg đếm thực), ly_do. Xong: toast, tải lại màn.
+    // BE tự làm: tự tính chênh lệch với sổ kho; thiếu thì trừ kg thô rồi hủy gói trống; thừa thì cộng.
     function adjust(loId) {
         const lot = lotKg.get(Number(loId));
         const form = BO.form(`Điều chỉnh tồn, lô ${lot.ma}`,
@@ -422,6 +429,9 @@
     const saved = (message) => { toast(message); loadProducts(); };
 
     // Chủ shop chọn đơn vị gam hoặc kg trong hộp thoại; server luôn nhận kg.
+    // Đặt ngưỡng / Sửa (chủ shop): PUT …/ton-kho/san-pham/{id}/nguong -> InventoryController.setLowStock
+    //   -> InventoryService.setLowStock. Gửi: nguong_kg (FE đã đổi gam sang kg). Xong: toast, tải lại màn.
+    // BE tự làm: chỉ nhận sản phẩm của cửa hàng mình; nguong_kg = null nghĩa là bỏ ngưỡng.
     function threshold(id) {
         const t = total.get(Number(id)) ?? {};
         const current = t.nguong_kg == null ? null : Number(t.nguong_kg);
@@ -438,10 +448,14 @@
             });
     }
 
+    // Bỏ ngưỡng: PUT …/ton-kho/san-pham/{id}/nguong -> InventoryController.setLowStock
+    //   -> InventoryService.setLowStock. Gửi: nguong_kg = null (không hỏi lại). Xong: toast, tải lại.
     async function clearThreshold(id) {
         await BO.send(thresholdUrl(id), { nguong_kg: null }, 'PUT');
         saved('Đã bỏ ngưỡng cảnh báo.');
     }
 
+    // Xem và in QR (stockQr, định nghĩa ở tem-qr.js): GET …/lo/{id} -> BatchController (hàm chưa xác minh)
+    //   -> BatchService (chưa xác minh). Gửi: không có body. Xong: mở hộp QR (có nút In tem).
     BO.on(BO.app, { adjust, threshold, clearThreshold, stockQr });
 })();

@@ -89,13 +89,13 @@ public class RewardPointService {
         return new TrangKhachDiem(rows, soDiem.demKhachHang(query), page, size);
     }
 
-    /** Ghi điều chỉnh điểm có dấu vào sổ bất biến; không cho khách bị âm điểm. */
+    /** Ghi điều chỉnh điểm có dấu vào sổ bất biến; không cho trừ làm số dư âm (cộng cho khách đang âm thì được). */
     public int dieuChinhDiem(long userId, int diem) {
         if (diem == 0) throw ApiException.invalid("diem", "Số điểm điều chỉnh phải khác 0.");
         if (!soDiem.khoaKhachHoatDong(userId)) throw ApiException.notFound("Không có khách hàng đang hoạt động này.");
         int soDu = soDiem.soDu(userId);
         long soDuMoi = (long) soDu + diem;
-        if (soDuMoi < 0) throw ApiException.conflict("diem", "Không thể trừ nhiều hơn số điểm hiện có.");
+        if (diem < 0 && soDuMoi < 0) throw ApiException.conflict("diem", "Không thể trừ nhiều hơn số điểm hiện có.");
         if (soDuMoi > Integer.MAX_VALUE) throw ApiException.invalid("diem", "Số dư điểm vượt giới hạn.");
         soDiem.ghi(userId, null, "adjust", diem);
         return (int) soDuMoi;
@@ -211,18 +211,21 @@ public class RewardPointService {
     }
 
     /**
-     * Thu hồi toàn bộ điểm earn của đơn sau khi hoàn hàng/hoàn tiền hoàn tất.
-     * Giao dịch adjust âm cho phép số dư âm nếu khách đã tiêu điểm; hạng vẫn tính theo earn lịch sử.
+     * Gọi sau khi hoàn hàng/hoàn tiền hoàn tất (trạng thái đơn đã đổi).
+     * Thu hồi toàn bộ earn của đơn bằng adjust âm (số dư có thể âm, điểm xét hạng giảm theo).
+     * Đơn bị hoàn toàn bộ (giao thất bại hoặc đã hoàn hết tiền) thì trả lại điểm khách đã dùng.
+     * Hai phần chống trùng riêng. Trả số điểm earn đã thu hồi.
      */
     public int thuHoiDiemKhiHoanTat(long orderId) {
         var order = orders.find(orderId).orElse(null);
         if (order == null) return 0;
         long userId = ((Number) order.get("user_id")).longValue();
         soDiem.khoaNguoiDungChoGhi(userId);
-        if (soDiem.daCoChoDon(orderId, "adjust")) return 0;
-        int daTich = soDiem.diemEarnCuaDon(orderId);
-        if (daTich <= 0) return 0;
-        soDiem.ghi(userId, orderId, "adjust", -daTich);
-        return daTich;
+        int daTich = soDiem.daCoChoDon(orderId, "adjust") ? 0 : soDiem.diemEarnCuaDon(orderId);
+        if (daTich > 0) soDiem.ghi(userId, orderId, "adjust", -daTich);
+        if ("delivery_failed".equals(order.get("trang_thai")) || "refunded_outside".equals(order.get("thanh_toan"))) {
+            hoanDiemKhiHuy(orderId);
+        }
+        return Math.max(daTich, 0);
     }
 }

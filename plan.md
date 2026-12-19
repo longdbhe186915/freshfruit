@@ -1,5 +1,12 @@
 # plan.md — Việc đang làm
 
+## Điểm thưởng: trả điểm khi hoàn đơn, chặn hạng ảo (18/12/2026, Khánh)
+- [x] Chủ shop cộng điểm cho khách đang âm: `RewardPointService.dieuChinhDiem` chỉ chặn khi trừ làm số dư âm.
+- [x] Giao thất bại (`delivery_failed`) hoặc hoàn hết tiền (`refunded_outside`): `thuHoiDiemKhiHoanTat` trả lại điểm đã dùng qua `hoanDiemKhiHuy`; hoàn một phần giữ nguyên. Thu hồi earn và trả điểm chạy độc lập, mỗi phần chống trùng riêng.
+- [x] Chặn hạng ảo: `RewardPointRepository.diemXetHang` trừ các `adjust` âm có `order_id` (điểm thu hồi do hoàn đơn).
+- [x] Sửa SPEC `feat-loyalty-tiers`, `docs/api/CRMS-API.md`; test `RewardPointServiceTest`; `mvn verify -DexcludedGroups=db` qua, JS 126/126.
+- [ ] Chạy `RewardPointRepositoryDbTest` (test DB mới, tự hoàn tác) khi mạng vào được Railway; lần này cổng DB bị chặn nên chưa chạy. Chưa chạy `/ponytail-review branch`.
+
 ## Long: sửa lỗi review F4/F5 giỏ hàng, đặt đơn, thanh toán (17/12/2026)
 - [x] Voucher: dùng cách đếm lượt của develop (`VoucherRepository.TINH_LUOT`, `fn_meta_flag(..., 'counts_voucher_usage')`); bản sửa 8 câu đếm của Long đã bỏ khi merge. DB local: `cancelled`, `rejected`, `delivery_failed` không tính lượt. Test `VoucherReuseDbTest`. Đã sửa SPEC 2.7, mục 6, PLAN, TASKS T028, `docs/srs-f4f5/sections.md` theo.
 - [x] VNPay báo đã trả khi đơn đã qua bước chờ trả (vd khách đổi sang COD): ghi giao dịch `success` + `late_payment`, không đổi đơn (`PaymentService.xuLy`). Trước đây không ghi gì nên mất dấu tiền.

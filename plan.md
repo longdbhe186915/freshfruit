@@ -912,3 +912,7 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 ### Chăm sóc giữa các đợt thu
 - [x] Cập nhật quy trình sau thu theo giống, kiểm thử đổi giữa vụ và sau kết thúc.
 - Maven verify theo nhóm canh tác, thu hoạch và 24 kiểm thử JS đạt. Đã kiểm tra đổi sau khi duyệt, bảo vệ bước đã sinh, QR, chuyển về thu một lần sau khi kết thúc.
+
+### Lịch thực tế và xác nhận chất lượng một bước
+- [x] ThaiTQ cập nhật lịch theo ngày hoàn thành, thu hoạch đúng ngày, gộp bàn giao với kg đạt. Giữ chốt giá tại lô.
+- Biên dịch Java thành công, đã kiểm tra cú pháp JS. Tạm dừng chạy kiểm thử theo yêu cầu. Không sửa schema.

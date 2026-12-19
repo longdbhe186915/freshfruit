@@ -291,6 +291,7 @@ public class FarmExcelService {
                                     var proc=v[3].isBlank()?lists.get(3).get(variety.procedure()):choice(lists,3,v[3]);
                                     check(proc!=null && (proc.id()==variety.procedure() || proc.id()==variety.care()),"Chọn quy trình phù hợp với giống.");
                                     LocalDate date=LocalDate.parse(v[2]);
+                                    CropSeasonService.requireCurrentStart(date);
                                     var end=date.plusDays(Math.max(1,proc.days()-1));
                                     key=Long.toString(house.id());
                                     check(!db.exists("SELECT COUNT(*) FROM crop_cycles WHERE greenhouse_id=? AND status_code='planned' AND start_date<=? AND expected_harvest_date>=?",house.id(),end,date),"Nhà kính có kế hoạch trùng lịch.");

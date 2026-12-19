@@ -13,7 +13,7 @@ POST /api/quan-tri/mua-vu/tao-nhieu (Farm Owner) nhận {plans: [...]} với m�
 
 POST nhat-ky nhận cycle_stage_id và note bắt buộc, performed_at và photos tùy chọn. Mỗi lần ghi là một mục công khai riêng trên QR. Ghi chú riêng kiểu cũ không công khai.
 
-POST /api/quan-tri/ban-giao/{id}/nhan-kho chỉ dành cho Field Staff. received_kg là số kg đạt của lần bàn giao, từ 0 đến kg giao. Mỗi lần chỉ xác nhận một lần. Farm Owner quản lý QR sau khi lô đạt. GET /truy-xuat/{maQr} và GET /api/truy-xuat/{maQr} công khai giống, nhật ký chăm sóc được phép công bố, ngày thu và bàn giao của lô đang bật QR.
+POST /api/quan-tri/ban-giao/{id}/nhan-kho chỉ dành cho Field Staff xử lý biên nhận cũ. received_kg là số kg đạt của lần bàn giao, từ 0 đến kg giao. Mỗi lần chỉ xác nhận một lần. Farm Owner quản lý QR sau khi lô đạt. GET /truy-xuat/{maQr} và GET /api/truy-xuat/{maQr} công khai giống, nhật ký chăm sóc được phép công bố, ngày thu và bàn giao của lô đang bật QR.
 
 DELETE /api/quan-tri/quy-trinh-canh-tac/{id} chỉ cho Farm Owner, trả 409 nếu đã áp dụng. GET nha-kinh thêm thông tin mùa vụ, giống cây, quy trình và ngày thu. PATCH trạng thái trả 409 nếu ngừng nhà kính đang có mùa vụ.
 
@@ -35,7 +35,7 @@ Nhật ký nhận performed_at (giờ Việt Nam, yyyy-MM-ddTHH:mm) tùy chọn,
 
 Mỗi hướng dẫn giai đoạn lưu lịch theo dạng “Mỗi N ngày · Tên việc · Nội dung”. Hướng dẫn cũ vẫn hiển thị nguyên văn. GET truy-xuat công khai trả notice thay cho hồ sơ khi lô đã bật bị khóa hoặc hết hạn.
 
-Lô thu hoạch dùng chung lots với GET /api/quan-tri/lo. Hạn dùng sau ngày thu hoạch. POST lo/{id}/ban-giao nhận handed_kg, máy chủ ghi giờ hiện tại khi bỏ qua handed_at. Không lập phiếu mua, giá xuất do Farm Owner chốt trước bàn giao. Kg không đạt bằng kg giao trừ received_kg.
+Lô thu hoạch dùng chung lots với GET /api/quan-tri/lo. Hạn dùng sau ngày thu hoạch. POST lo/{id}/ban-giao nhận received_kg và rejection_reason nếu có kg loại. Máy chủ lấy lượng giao bằng toàn bộ sản lượng và ghi nhận cùng thời điểm. Không lập phiếu mua, giá xuất do Farm Owner chốt trước bàn giao. Kg không đạt bằng kg giao trừ received_kg.
 
 ## 17/12
 GET excel-canh-tac/{loai} tải mẫu. POST cùng URL multipart file và confirm=false để xem trước, confirm=true để kiểm tra lại và lưu nguyên lô. Loại gồm nha-kinh, quy-trinh-canh-tac, giong-cay, mua-vu.
@@ -68,4 +68,7 @@ CropSeasonService trả active_stage_id cho bước đầu tiên chưa hoàn th�
 
 
 ### Cập nhật canh tác và xử lý mất mùa
-Các đường dẫn dưới /api/quan-tri. POST mua-vu/{id}/mat-mua/{incidentId} cho FARM_OWNER, body {note} bắt buộc, chỉ dùng ảnh đã ghi của sự cố, khóa vụ và kiểm tra điều kiện. POST mua-vu/{id}/ket-thuc chỉ hủy kế hoạch. PATCH su-co/{id}/xu-ly nhận thêm incident_status_code=unrecoverable, lưu hành động [Không thể khắc phục] và giữ handling. POST de-xuat-thu-hoach/{id}/thu-hoi cho FARM_OWNER, body {note} bắt buộc, từ chối đề xuất đã duyệt chưa thu. Nhật ký dùng giờ máy chủ. Tên quy trình mới là Nhóm cây · Tên, nhóm là tiền tố nguyên từ của tên giống hiện có. Excel dùng cùng định dạng. Hạn dùng gửi expires_on tính từ số ngày.
+Các đường dẫn dưới /api/quan-tri. POST mua-vu/{id}/mat-mua/{incidentId} cho FARM_OWNER, body {note} bắt buộc, chỉ dùng ảnh đã ghi của sự cố, khóa vụ và kiểm tra điều kiện. POST mua-vu/{id}/ket-thuc chỉ hủy kế hoạch. PATCH su-co/{id}/xu-ly nhận thêm incident_status_code=unrecoverable, lưu hành động [Không thể khắc phục] và giữ handling. Nhật ký dùng giờ máy chủ. Tên quy trình mới là Nhóm cây · Tên, nhóm là tiền tố nguyên từ của tên giống hiện có. Excel dùng cùng định dạng. Hạn dùng gửi expires_on tính từ số ngày.
+
+### Lịch thực tế và xác nhận chất lượng một bước
+Thay thế quy định trước. Bỏ POST de-xuat-thu-hoach/{id}/thu-hoi. POST lo/{id}/ban-giao nhận received_kg, rejection_reason, tự lấy toàn bộ kg thu và ghi nhận trong cùng transaction. POST ban-giao/{id}/nhan-kho chỉ xử lý biên nhận cũ. POST mua-vu/{id}/thu-hoach tự lấy ngày Việt Nam, harvested_on nếu gửi phải trùng hôm nay. Kế hoạch tạo, sửa, nhập hoặc duyệt không được có ngày bắt đầu trước hôm nay.

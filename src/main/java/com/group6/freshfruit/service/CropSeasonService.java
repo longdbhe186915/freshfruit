@@ -183,7 +183,9 @@ public class CropSeasonService {
     }
 
     public void approve(long id, String email) {
-        long greenhouse = ((Number) requirePlanned(id).get("greenhouse_id")).longValue();
+        var plan = requirePlanned(id);
+        requireCurrentStart(LocalDate.parse(plan.get("start_date").toString()));
+        long greenhouse = ((Number) plan.get("greenhouse_id")).longValue();
         var house = requireFree(greenhouse);
         if (!farm.exists("SELECT COUNT(*) FROM crop_cycles c JOIN plant_varieties v ON v.id=c.variety_id "
                 + "JOIN cultivation_procedures p ON p.id=c.procedure_id JOIN products pr ON pr.id=v.product_id AND pr.shop_id=c.shop_id WHERE c.id=? AND v.is_active=1 "
@@ -196,7 +198,7 @@ public class CropSeasonService {
     }
 
     private Map<String, Object> requirePlanned(long id) {
-        var found = farm.rows("SELECT greenhouse_id, status_code FROM crop_cycles WHERE id = ? AND shop_id = ? FOR UPDATE", id, products.shopId());
+        var found = farm.rows("SELECT greenhouse_id, status_code, start_date FROM crop_cycles WHERE id = ? AND shop_id = ? FOR UPDATE", id, products.shopId());
         if (found.isEmpty()) throw ApiException.notFound("Không có mùa vụ này.");
         if (!"planned".equals(found.get(0).get("status_code"))) {
             throw ApiException.conflict(null, "Chỉ kế hoạch chờ duyệt mới thao tác được.");
@@ -227,7 +229,13 @@ public class CropSeasonService {
         return count.intValueExact();
     }
 
+    static void requireCurrentStart(LocalDate start) {
+        if (start.isBefore(LocalDate.now(TimeUtil.VN)))
+            throw ApiException.invalid("start_date", "Ngày bắt đầu đã qua. Chọn lại từ hôm nay trước khi lưu hoặc duyệt.");
+    }
+
     private Size check(CropSeasonRequest f) {
+        requireCurrentStart(f.start_date());
         if (!f.expected_harvest_date().isAfter(f.start_date())) {
             throw ApiException.invalid("expected_harvest_date", "Ngày thu dự kiến phải sau ngày bắt đầu.");
         }

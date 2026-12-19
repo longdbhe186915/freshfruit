@@ -115,6 +115,18 @@ public class FarmLogService {
             throw ApiException.conflict(null, "Hãy ghi ít nhất một nhật ký cho giai đoạn này trước khi hoàn thành.");
         farm.update("UPDATE crop_cycle_stages SET status_code='completed',actual_end_date=?,note=? WHERE id=?",
                 today, blank(form.note()), stageId);
+        // Dịch cả lịch chờ cùng một khoảng, giữ thời lượng mỗi bước và ngày thu dự kiến của vụ.
+        var next = farm.rows("SELECT planned_start_date FROM crop_cycle_stages WHERE crop_cycle_id=? "
+                + "AND status_code='pending' ORDER BY seq LIMIT 1 FOR UPDATE", id);
+        if (!next.isEmpty()) {
+            var planned = java.time.LocalDate.parse(next.getFirst().get("planned_start_date").toString());
+            long shift = java.time.temporal.ChronoUnit.DAYS.between(planned, today.plusDays(1));
+            if (shift != 0) farm.update("""
+                    UPDATE crop_cycle_stages SET planned_start_date=DATE_ADD(planned_start_date, INTERVAL ? DAY),
+                        planned_end_date=DATE_ADD(planned_end_date, INTERVAL ? DAY)
+                    WHERE crop_cycle_id=? AND status_code='pending'
+                    """, shift, shift, id);
+        }
     }
 
     public void batch(List<FarmLogRequest.Dong> entries, String email) {
@@ -161,7 +173,7 @@ public class FarmLogService {
             throw ApiException.conflict(null, "Cần ảnh và sự cố nghiêm trọng hoặc không thể khắc phục của vụ này.");
         if (!farm.rows("SELECT d.id FROM harvest_proposals d LEFT JOIN harvests h ON h.proposal_id=d.id "
                 + "WHERE d.crop_cycle_id=? AND (d.decision_code IS NULL OR (d.decision_code='approved' AND h.id IS NULL)) FOR UPDATE", id).isEmpty())
-            throw ApiException.conflict(null, "Hãy từ chối hoặc thu hồi đề xuất chưa thu trước khi xác nhận mất mùa.");
+            throw ApiException.conflict(null, "Không thể xác nhận mất mùa khi có đề xuất đang chờ hoặc đã duyệt chưa thu.");
         insert(id,"condition",null,f,null,"[Mất mùa] Sự cố #" + incidentId + " · " + f.note().trim(),email);
         finish(id);
     }

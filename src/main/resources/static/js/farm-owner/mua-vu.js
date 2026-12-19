@@ -28,7 +28,7 @@ if (id) {
             const html = `<div class="stack"><div class="form-grid">
                 ${BO.select('variety_id', 'Giống cây', active.map(v => [v.id, v.name + (v.product_status === 'off_sale' ? ' · sản phẩm ngừng bán' : v.product_name ? (v.product_name === v.name ? '' : ' · ' + v.product_name) : ' · chưa liên kết') + (Number(v.density) ? '' : ' · thiếu mật độ')]), current.variety_id, { attrs: 'required' })}
                 ${BO.select('procedure_id', 'Bắt đầu mùa vụ', [], '', { attrs: 'required' })}
-                ${BO.input('start_date', 'Ngày bắt đầu', { type: 'date', value: current.start_date || BO.today(), attrs: 'required' })}
+                ${BO.input('start_date', 'Ngày bắt đầu', { type: 'date', value: current.start_date || BO.today(), attrs: 'required min="' + BO.today() + '"' })}
                 ${BO.input('expected_harvest_date', 'Ngày thu dự kiến', { type: 'date', value: current.expected_harvest_date, attrs: 'required' })}
                 </div>
                 <p class="small muted">Ngày thu gợi ý theo quy trình hoặc thời gian sinh trưởng. <strong data-duration></strong></p>
@@ -45,6 +45,9 @@ if (id) {
             const form = BO.form(editing ? 'Sửa kế hoạch' : 'Tạo mùa vụ', html, async data => {
                 if (!Number(variety()?.density)) {
                     throw Object.assign(new Error('Mở Giống cây và bổ sung mật độ cây/m² cho giống này.'), { status: 400, data: { field: 'variety_id' } });
+                }
+                if (data.start_date < BO.today()) {
+                    throw Object.assign(new Error('Ngày bắt đầu phải từ hôm nay.'), {status: 400, data: {field: 'start_date'}});
                 }
                 if (data.expected_harvest_date <= data.start_date) {
                     throw Object.assign(new Error('Ngày thu phải sau ngày bắt đầu.'), { status: 400, data: { field: 'expected_harvest_date' } });
@@ -111,8 +114,9 @@ if (id) {
     }
 
     CT.listPage({ path: 'mua-vu', all: true, add: ['Tạo mùa vụ', plan],
-        cols: [['Duyệt', x => x.status_code === 'planned' ? '<input type="checkbox" aria-label="Duyệt vụ ' + x.id + '" data-approve value="' + x.id + '">' : ''], ...CT.cycleCols, ['Trạng thái', x => CT.seasonBadge(x)
+        cols: [['Duyệt', x => x.status_code === 'planned' && x.start_date >= BO.today() ? '<input type="checkbox" aria-label="Duyệt vụ ' + x.id + '" data-approve value="' + x.id + '">' : ''], ...CT.cycleCols, ['Trạng thái', x => CT.seasonBadge(x)
             + (x.status_code === 'planned' && Number(x.overlaps_plan) ? '<br><small>Trùng lịch kế hoạch khác</small>' : '')
+            + (x.status_code === 'planned' && x.start_date < BO.today() ? '<br><small>Sửa lại ngày bắt đầu trước khi duyệt</small>' : '')
             + (x.progress_status === 'late' ? '<br><small>Quá ngày thu dự kiến</small>' : '')]],
         acts: (x, reload) => [
             ['Chi tiết', () => { location.href = CT.seasonUrl(x.id); }],
@@ -120,7 +124,7 @@ if (id) {
                 [['Hủy kế hoạch', () => CT.closeSeason(x.id, reload, x.start_date > BO.today())]] : []),
             ...(x.status_code === 'planned' ? [
                 ['Sửa', () => plan(reload, x)],
-                ['Duyệt', () => BO.confirm('Duyệt kế hoạch', 'Duyệt mùa vụ #' + x.id + '?', 'Duyệt', () => CT.act('mua-vu/' + x.id + '/duyet', {}, reload))]
+                ...(x.start_date < BO.today() ? [] : [['Duyệt', () => BO.confirm('Duyệt kế hoạch', 'Duyệt mùa vụ #' + x.id + '?', 'Duyệt', () => CT.act('mua-vu/' + x.id + '/duyet', {}, reload))]])
             ] : [])
         ] });
     const bulk = document.createElement('button');

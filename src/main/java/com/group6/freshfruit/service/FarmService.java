@@ -83,26 +83,45 @@ public class FarmService {
     }
 
     public void updateVariety(long id, GiongCay f) {
-        var rows=farm.rows("SELECT v.* FROM plant_varieties v JOIN products p ON p.id=v.product_id WHERE v.id=? AND p.shop_id=? FOR UPDATE",id,products.shopId());
+        var rows=farm.rows("SELECT v.*,p.name AS product_name FROM plant_varieties v JOIN products p ON p.id=v.product_id WHERE v.id=? AND p.shop_id=? FOR UPDATE",id,products.shopId());
         if (rows.isEmpty()) throw ApiException.notFound("Không có giống liên kết sản phẩm.");
         var v=rows.getFirst();
         boolean multiple="multiple".equals(f.harvest_type());
         if (multiple != (f.aftercare_procedure_id()!=null))
             throw ApiException.invalid("aftercare_procedure_id","Chỉ giống thu nhiều lần mới cần quy trình chăm sóc.");
-        if (v.get("harvest_type")!=null && (!Objects.equals(v.get("harvest_type"),f.harvest_type())
-                || !Objects.equals(Objects.toString(v.get("aftercare_procedure_id")),Objects.toString(f.aftercare_procedure_id())))
-                && !farm.rows("SELECT id FROM crop_cycles WHERE variety_id=? LIMIT 1 FOR UPDATE",id).isEmpty())
-            throw ApiException.conflict(null,"Giống đã lập vụ, không thể đổi hình thức thu hoặc quy trình chăm sóc.");
-        requirePurpose(f.procedure_id(),"initial");
-        if (multiple) requirePurpose(f.aftercare_procedure_id(),"aftercare");
+        if (v.get("harvest_type") != null && !Objects.equals(v.get("harvest_type"), f.harvest_type())
+                && !farm.rows("SELECT id FROM crop_cycles WHERE variety_id=? AND "
+                    + "(occupies_greenhouse=1 OR status_code NOT IN ('completed','cancelled')) LIMIT 1 FOR UPDATE", id).isEmpty())
+            throw ApiException.conflict("harvest_type","Chỉ đổi hình thức thu khi không còn kế hoạch hoặc mùa vụ đang thực hiện.");
+        requirePurpose(f.procedure_id(),"initial",v,"default_procedure_id");
+        if (multiple) requirePurpose(f.aftercare_procedure_id(),"aftercare",v,"aftercare_procedure_id");
         farm.update("UPDATE plant_varieties SET is_active=IF(harvest_type IS NULL,1,is_active),density=?,expected_growth_days=?,"
                 +"harvest_type=?,default_procedure_id=?,aftercare_procedure_id=? WHERE id=?",
                 f.density(), f.expected_growth_days(), f.harvest_type(), f.procedure_id(), f.aftercare_procedure_id(), id);
     }
 
-    private void requirePurpose(long id,String purpose) {
-        if (farm.rows("SELECT id FROM cultivation_procedures WHERE id=? AND status_code='active' AND procedure_type=? FOR UPDATE",id,purpose).isEmpty())
-            throw ApiException.invalid("procedure_id","Kiểm tra lại mục đích và trạng thái quy trình.");
+    private static String words(String text) {
+        return java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFC)
+                .strip().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+    }
+
+    static boolean matchesGroup(String variety, String procedure) {
+        String[] parts = words(procedure).split(" · ", 2);
+        return parts.length == 2 && (words(variety) + " ").startsWith(parts[0] + " ");
+    }
+
+    void validateGroup(String name) {
+        var varieties = farm.rows("SELECT p.name FROM plant_varieties v JOIN products p ON p.id=v.product_id WHERE p.shop_id=?", products.shopId());
+        if (varieties.stream().noneMatch(v -> matchesGroup(v.get("name").toString(), name)))
+            throw ApiException.invalid("name","Dùng định dạng Nhóm cây · Tên quy trình. Nhóm phải là phần đầu tên giống.");
+    }
+
+    private void requirePurpose(long id,String purpose,Map<String,Object> variety,String key) {
+        var rows = farm.rows("SELECT name FROM cultivation_procedures WHERE id=? AND status_code='active' AND procedure_type=? FOR UPDATE",id,purpose);
+        if (rows.isEmpty()) throw ApiException.invalid("procedure_id","Kiểm tra lại mục đích và trạng thái quy trình.");
+        if (!String.valueOf(id).equals(String.valueOf(variety.get(key)))
+                && !matchesGroup(variety.get("product_name").toString(), rows.getFirst().get("name").toString()))
+            throw ApiException.invalid("initial".equals(purpose) ? "procedure_id" : key,"Nhóm cây của quy trình không khớp tên giống.");
     }
 
     public void setVarietyActive(long id, boolean active) {
@@ -124,13 +143,16 @@ public class FarmService {
         var result = new java.util.LinkedHashMap<>(found.get(0));
         result.put("applied", farm.rows("SELECT c.id, g.name AS greenhouse_name, v.name AS variety_name FROM crop_cycles c "
                 + "JOIN greenhouses g ON g.id=c.greenhouse_id JOIN plant_varieties v ON v.id=c.variety_id "
-                + "WHERE c.shop_id=? AND c.procedure_id=? ORDER BY c.id DESC", products.shopId(), id));
+                + "WHERE c.shop_id=? AND (c.procedure_id=? OR EXISTS (SELECT 1 FROM crop_cycle_stages cs "
+                + "JOIN procedure_stages ps ON ps.id=cs.procedure_stage_id WHERE cs.crop_cycle_id=c.id AND ps.procedure_id=?)) "
+                + "ORDER BY c.id DESC", products.shopId(), id, id));
         result.put("stages", farm.rows("SELECT id, seq, name, expected_days, watering_guide, fertilizing_guide, pest_guide, environment_guide "
                 + "FROM procedure_stages WHERE procedure_id = ? ORDER BY seq", id));
         return result;
     }
 
     public long createProcedure(QuyTrinh f) {
+        validateGroup(f.name());
         long type=genericType();
         if (farm.exists("SELECT COUNT(*) FROM cultivation_procedures WHERE plant_type_id = ? AND name = ?", type, f.name().trim())) {
             throw ApiException.conflict("name", "Quy trình đã tồn tại.");
@@ -144,7 +166,9 @@ public class FarmService {
     private Map<String, Object> unusedProcedure(long id) {
         var rows = farm.rows("SELECT name, plant_type_id FROM cultivation_procedures WHERE id = ? FOR UPDATE", id);
         if (rows.isEmpty()) throw ApiException.notFound("Không có quy trình này.");
-        if (!farm.rows("SELECT id FROM crop_cycles WHERE procedure_id = ? LIMIT 1 FOR UPDATE", id).isEmpty()) {
+        if (!farm.rows("SELECT id FROM crop_cycles WHERE procedure_id = ? LIMIT 1 FOR UPDATE", id).isEmpty()
+                || !farm.rows("SELECT cs.id FROM crop_cycle_stages cs JOIN procedure_stages ps ON ps.id=cs.procedure_stage_id "
+                    + "WHERE ps.procedure_id=? LIMIT 1 FOR UPDATE", id).isEmpty()) {
             throw ApiException.conflict(null, "Quy trình đã áp dụng cho mùa vụ, không thể sửa hoặc xóa.");
         }
         if (!farm.rows("SELECT id FROM plant_varieties WHERE default_procedure_id=? OR aftercare_procedure_id=? LIMIT 1 FOR UPDATE", id,id).isEmpty()) {
@@ -160,6 +184,7 @@ public class FarmService {
     }
 
     public void updateProcedure(long id, QuyTrinh f) {
+        validateGroup(f.name());
         var current = unusedProcedure(id);
         if (!Objects.equals(current.get("name"),f.name().trim()) && farm.exists("SELECT COUNT(*) FROM cultivation_procedures WHERE name=? AND id<>?",f.name().trim(),id))
             throw ApiException.conflict("name","Quy trình đã tồn tại.");

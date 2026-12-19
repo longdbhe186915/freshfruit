@@ -153,7 +153,7 @@ test('Hủy trước ngày chỉ xác nhận và gửi yêu cầu trống', asyn
     let request;
     const BO = { confirm: (_, __, ___, apply) => apply(), send: async (url, body) => { request = { url, body }; } };
     const ct = vm.runInNewContext(source + '\nCT', { BO, document: { addEventListener() {} } });
-    await ct.closeSeason(12, () => {}, false, true);
+    await ct.closeSeason(12, () => {}, true);
     assert.match(request.url, /mua-vu\/12\/ket-thuc$/);
     assert.equal(Object.keys(request.body).length, 0);
 });
@@ -174,7 +174,7 @@ test('Nhật ký tải đủ 101 mùa vụ, chỉ cho ghi ở vụ đang hoạt 
     const ct = vm.runInNewContext(source + '\nCT', { BO, document: { addEventListener() {} }, URLSearchParams,
         esc: String, boDau: s => s.toLowerCase(), URL, location, history: { replaceState(_, __, url) { location.href = url.href; } },
         renderPagination() {}, $: selector => nodes[selector] });
-    assert.equal(ct.diary().map(field => field[0]).join(','), 'performed_at,note,photos');
+    assert.equal(ct.diary().map(field => field[0]).join(','), 'note,photos');
     assert.equal(ct.diary().some(field => field[2] === 'select'), false);
     ct.staffSeasons(true);
     await new Promise(resolve => setImmediate(resolve));
@@ -315,7 +315,7 @@ test('Field Staff nhập ngày hết hạn và không được quyết định �
     vm.runInNewContext(source,{CT,BO:{today:()=> '2026-12-17'}});
     for (const note of ['Thu một lần','Thu nhiều lần','Nội dung đề xuất cũ']) {
         const [,fields,,opts]=config.acts({id:1,decision_code:'approved',final_harvest:1,note})[0][1]();
-        assert.equal(fields.some(x=>x[0]==='expires_on'),true);
+        assert.equal(fields.some(x=>x[0]==='shelf_days'),true);
         assert.equal(fields.some(x=>x[0]==='final_harvest'),false);
         assert.equal(opts.shelfDays,undefined);
     }
@@ -346,4 +346,51 @@ test('Nút đề xuất chỉ mở khi không còn đơn chờ hoặc đợt ch�
         assert.equal(submit.hidden,blocked);
         assert.equal(submit.disabled,blocked);
     }
+});
+
+test('Hạn dùng tính theo ngày lịch, kể cả năm nhuận', () => {
+    const source = fs.readFileSync(path.join(__dirname, '../../main/resources/static/js/shared/canh-tac.js'), 'utf8');
+    const ct = vm.runInNewContext(source + '\nCT', { BO:{}, document:{addEventListener(){}} });
+    assert.equal(ct.expiry('2028-02-28',1),'2028-02-29');
+    assert.equal(ct.expiry('2026-12-31','2'),'2027-01-02');
+    for (const n of [0,-1,1.5,'',Infinity]) assert.equal(ct.expiry('2026-12-31',n),'');
+});
+
+test('Xác nhận chốt giá nêu đúng đơn giá và lô trước khi lưu', () => {
+    let config, message;
+    const CT = {lotCols:[], listPage: value => { config = value; }};
+    const BO = {input:()=>'', form:(_,body,save,options)=>{message=options.confirmMessage({gia_nhap_kg:'25700'});}};
+    const source = fs.readFileSync(path.join(__dirname, '../../main/resources/static/js/farm-owner/lo-thu-hoach.js'), 'utf8');
+    vm.runInNewContext(source, {BO, CT});
+    const actions = Object.fromEntries(config.acts({id:1,lot_code:'TH-01'}));
+    actions['Chốt giá xuất']();
+    assert.match(message,/25\.700 đ\/kg.*TH-01/);
+    assert.ok(!Object.fromEntries(config.acts({id:1,gia_nhap_kg:25700}))['Chốt giá xuất']);
+});
+
+test('Giống đang có vụ vẫn lưu được quy trình chăm sóc mới, chỉ khóa hình thức thu', async () => {
+    const source = fs.readFileSync(path.join(__dirname, '../../main/resources/static/js/farm-owner/giong-cay.js'), 'utf8');
+    const procedures = [1,2].map(id => ({id, name:'Bưởi · Đợt '+id, procedure_type:'aftercare', status_code:'active'}));
+    let page, submit, saved;
+    const attrs = {};
+    const CT = {text:()=>String, listPage: p => {page=p;}, catalog: async()=>procedures, act:async (_,data)=>{saved=data;}};
+    const BO = {
+        input:()=>'', select:(name,label,options,value,config)=>{attrs[name]=config?.attrs;return '';},
+        form:(_,html,save)=>{
+            submit=save;
+            return {elements:{harvest_type:{value:'multiple'},aftercare_procedure_id:{},procedure_id:{}},querySelector:()=>({})};
+        }
+    };
+    vm.runInNewContext(source,{CT,BO,esc:String});
+    const variety = {name:'Bưởi xanh',id:3,harvest_type:'multiple',used:1,aftercare_procedure_id:1};
+    await page.acts({...variety,in_use:1})[0][1]();
+    assert.equal(attrs.harvest_type,'disabled');
+    assert.notEqual(attrs.aftercare_procedure_id,'disabled');
+    await submit({aftercare_procedure_id:'2'});
+    assert.equal(saved.aftercare_procedure_id,'2');
+    assert.equal(saved.harvest_type,'multiple');
+    await page.acts({...variety,in_use:0})[0][1]();
+    assert.equal(attrs.harvest_type,'required');
+    await submit({harvest_type:'single',aftercare_procedure_id:'2'});
+    assert.equal(saved.aftercare_procedure_id,null);
 });

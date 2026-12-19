@@ -1043,3 +1043,10 @@ body:has(main.ord-page) { background: var(--color-bg-soft); }
 @media (max-width: 400px) {
     .cm-page .stat-grid { grid-template-columns: 1fr; }
 }
+
+[data-page="farm-nha-kinh"] .data-table td { vertical-align: middle; }
+[data-page="farm-nha-kinh"] .data-table td:nth-last-child(2) {
+    min-width: 10rem; max-width: 22rem; white-space: normal; overflow-wrap: anywhere;
+}
+[data-page="farm-nha-kinh"] .data-table td.cell-actions { display: table-cell; white-space: nowrap; }
+[data-page="farm-nha-kinh"] .cell-actions button + button { margin-left: 6px; }

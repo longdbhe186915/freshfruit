@@ -61,21 +61,21 @@
         </th:block>
         <th:block th:if="${#strings.startsWith(active, 'farm-')}">
             <div class="nav-label">Farm Owner</div>
-            <a th:href="@{/farm-owner/mua-vu}" class="nav-item" th:classappend="${active == 'farm-mua-vu'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Mùa vụ</a>
-            <a th:href="@{/farm-owner/nha-kinh}" class="nav-item" th:classappend="${active == 'farm-nha-kinh'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Nhà kính</a>
-            <a th:href="@{/farm-owner/giong-cay}" class="nav-item" th:classappend="${active == 'farm-giong-cay'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Giống cây</a>
-            <a th:href="@{/farm-owner/quy-trinh}" class="nav-item" th:classappend="${active == 'farm-quy-trinh'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Quy trình canh tác</a>
-            <a th:href="@{/farm-owner/su-co}" class="nav-item" th:classappend="${active == 'farm-su-co'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Sự cố</a>
-            <a th:href="@{/farm-owner/de-xuat}" class="nav-item" th:classappend="${active == 'farm-de-xuat'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Đề xuất thu hoạch</a>
-            <a th:href="@{/farm-owner/lo-thu-hoach}" class="nav-item" th:classappend="${active == 'farm-lo-thu-hoach'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Lô thu hoạch</a>
+            <a th:href="@{/farm-owner/mua-vu}" class="nav-item" th:classappend="${active == 'farm-mua-vu'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('farm-mua-vu')}"></th:block>Mùa vụ</a>
+            <a th:href="@{/farm-owner/nha-kinh}" class="nav-item" th:classappend="${active == 'farm-nha-kinh'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('farm-nha-kinh')}"></th:block>Nhà kính</a>
+            <a th:href="@{/farm-owner/giong-cay}" class="nav-item" th:classappend="${active == 'farm-giong-cay'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('farm-giong-cay')}"></th:block>Giống cây</a>
+            <a th:href="@{/farm-owner/quy-trinh}" class="nav-item" th:classappend="${active == 'farm-quy-trinh'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('farm-quy-trinh')}"></th:block>Quy trình canh tác</a>
+            <a th:href="@{/farm-owner/su-co}" class="nav-item" th:classappend="${active == 'farm-su-co'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('farm-su-co')}"></th:block>Sự cố</a>
+            <a th:href="@{/farm-owner/de-xuat}" class="nav-item" th:classappend="${active == 'farm-de-xuat'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('farm-de-xuat')}"></th:block>Đề xuất thu hoạch</a>
+            <a th:href="@{/farm-owner/lo-thu-hoach}" class="nav-item" th:classappend="${active == 'farm-lo-thu-hoach'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('farm-lo-thu-hoach')}"></th:block>Lô thu hoạch</a>
         </th:block>
         <th:block th:if="${#strings.startsWith(active, 'field-')}">
             <div class="nav-label">Field Staff</div>
-            <a th:href="@{/field-staff/mua-vu}" class="nav-item" th:classappend="${active == 'field-mua-vu'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Mùa vụ</a>
-            <a th:href="@{/field-staff/nhat-ky}" class="nav-item" th:classappend="${active == 'field-nhat-ky'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Nhật ký canh tác</a>
-            <a th:href="@{/field-staff/su-co}" class="nav-item" th:classappend="${active == 'field-su-co'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Sự cố</a>
-            <a th:href="@{/field-staff/de-xuat}" class="nav-item" th:classappend="${active == 'field-de-xuat'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Đề xuất thu hoạch</a>
-            <a th:href="@{/field-staff/lo-thu-hoach}" class="nav-item" th:classappend="${active == 'field-lo-thu-hoach'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('grid')}"></th:block>Lô thu hoạch</a>
+            <a th:href="@{/field-staff/mua-vu}" class="nav-item" th:classappend="${active == 'field-mua-vu'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('farm-mua-vu')}"></th:block>Mùa vụ</a>
+            <a th:href="@{/field-staff/nhat-ky}" class="nav-item" th:classappend="${active == 'field-nhat-ky'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('farm-nhat-ky')}"></th:block>Nhật ký canh tác</a>
+            <a th:href="@{/field-staff/su-co}" class="nav-item" th:classappend="${active == 'field-su-co'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('farm-su-co')}"></th:block>Sự cố</a>
+            <a th:href="@{/field-staff/de-xuat}" class="nav-item" th:classappend="${active == 'field-de-xuat'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('farm-de-xuat')}"></th:block>Đề xuất thu hoạch</a>
+            <a th:href="@{/field-staff/lo-thu-hoach}" class="nav-item" th:classappend="${active == 'field-lo-thu-hoach'} ? 'active' : ''"><th:block th:replace="~{shared/icons :: icon('farm-lo-thu-hoach')}"></th:block>Lô thu hoạch</a>
         </th:block>
         <th:block th:if="${!#strings.startsWith(active, 'owner-') and !#strings.startsWith(active, 'staff-') and !#strings.startsWith(active, 'farm-') and !#strings.startsWith(active, 'field-')}">
             <div class="nav-label">Quản trị hệ thống</div>

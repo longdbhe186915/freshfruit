@@ -116,8 +116,8 @@ if (id) {
             + (x.progress_status === 'late' ? '<br><small>Quá ngày thu dự kiến</small>' : '')]],
         acts: (x, reload) => [
             ['Chi tiết', () => { location.href = CT.seasonUrl(x.id); }],
-            ...(['planned', 'approved', 'growing', 'harvesting'].includes(x.status_code) ? [[x.status_code === 'planned' || x.progress_status === 'upcoming' ? 'Hủy kế hoạch' : 'Mất mùa',
-                () => CT.closeSeason(x.id, reload, x.status_code === 'planned', ['planned', 'approved'].includes(x.status_code) && x.start_date > BO.today())]] : []),
+            ...(x.status_code === 'planned' || (x.status_code === 'approved' && x.start_date > BO.today()) ?
+                [['Hủy kế hoạch', () => CT.closeSeason(x.id, reload, x.start_date > BO.today())]] : []),
             ...(x.status_code === 'planned' ? [
                 ['Sửa', () => plan(reload, x)],
                 ['Duyệt', () => BO.confirm('Duyệt kế hoạch', 'Duyệt mùa vụ #' + x.id + '?', 'Duyệt', () => CT.act('mua-vu/' + x.id + '/duyet', {}, reload))]

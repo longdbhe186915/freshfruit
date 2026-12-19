@@ -65,3 +65,7 @@ CropSeasonService trả active_stage_id cho bước đầu tiên chưa hoàn th�
 - POST mua-vu/{id}/de-xuat-thu-hoach nhận {}. Máy chủ lấy hình thức từ giống. POST de-xuat-thu-hoach/{id}/xac-nhan nhận decision_code và final_harvest bắt buộc khi duyệt giống multiple. Giống single luôn kết thúc sau thu.
 - POST mua-vu/{id}/thu-hoach nhận proposal_id, harvested_on, expires_on, quantity_kg và photos. Mỗi bước chăm sóc sau thu liên kết cả harvest_id và procedure_stage_id. Dùng cycle_stage_id khi ghi nhật ký để phân biệt các đợt.
 - GET excel-canh-tac/giong-cay điền tối đa 300 dòng chờ. Bỏ qua dòng chưa chọn hình thức thu. Khóa theo product_id và kiểm tra lại tên khi xác nhận. Hai cột quy trình dùng mã hoặc lựa chọn từ danh sách.
+
+
+### Cập nhật canh tác và xử lý mất mùa
+Các đường dẫn dưới /api/quan-tri. POST mua-vu/{id}/mat-mua/{incidentId} cho FARM_OWNER, body {note} bắt buộc, chỉ dùng ảnh đã ghi của sự cố, khóa vụ và kiểm tra điều kiện. POST mua-vu/{id}/ket-thuc chỉ hủy kế hoạch. PATCH su-co/{id}/xu-ly nhận thêm incident_status_code=unrecoverable, lưu hành động [Không thể khắc phục] và giữ handling. POST de-xuat-thu-hoach/{id}/thu-hoi cho FARM_OWNER, body {note} bắt buộc, từ chối đề xuất đã duyệt chưa thu. Nhật ký dùng giờ máy chủ. Tên quy trình mới là Nhóm cây · Tên, nhóm là tiền tố nguyên từ của tên giống hiện có. Excel dùng cùng định dạng. Hạn dùng gửi expires_on tính từ số ngày.

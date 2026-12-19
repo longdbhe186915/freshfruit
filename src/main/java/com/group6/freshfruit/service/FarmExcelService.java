@@ -24,7 +24,7 @@ public class FarmExcelService {
     private static final Map<String,String> HEAD = Map.of(
             "nha-kinh","Tên nhà kính*|Diện tích m²*|Mô tả",
             "giong-cay","Mã sản phẩm*|Tên sản phẩm*|Mật độ cây/m²*|Số ngày*|Hình thức thu*|Quy trình ban đầu*|Quy trình chăm sóc",
-            "quy-trinh-canh-tac","Mã tham chiếu*|Tên quy trình*|Mục đích*|Ghi chú",
+            "quy-trinh-canh-tac","Mã tham chiếu*|Nhóm cây · Tên quy trình*|Mục đích*|Ghi chú",
             "giai-doan","Mã tham chiếu*|STT*|Giai đoạn*|Số ngày*|Tưới nước|Bón phân|Sâu bệnh|Môi trường",
             "mua-vu","Nhà kính*|Giống*|Ngày trồng (yyyy-MM-dd)*|Quy trình (trống để trồng mới)");
     private final FarmRepository db;
@@ -261,6 +261,7 @@ public class FarmExcelService {
                                     data=new NhaKinh(null,key,new BigDecimal(v[1].replace(',','.')),v[2]);
                                 }
                                 case "quy-trinh-canh-tac" -> {
+                                    farm.validateGroup(v[1]);
                                     long type=farm.genericType();
                                     check(List.of("Ban đầu","Chăm sóc").contains(v[2]),"Chọn Ban đầu hoặc Chăm sóc.");
                                     check(references.add(v[0]),"Trùng mã tham chiếu.");
@@ -279,6 +280,8 @@ public class FarmExcelService {
                                     check(multiple==!v[6].isBlank(),"Chỉ giống thu nhiều lần cần quy trình chăm sóc.");
                                     var form=new GiongCay(new BigDecimal(v[2].replace(',','.')),Integer.valueOf(v[3]),
                                             multiple?"multiple":"single",choice(lists,5,v[5]).id(),multiple?choice(lists,6,v[6]).id():null);
+                                    check(FarmService.matchesGroup(v[1],choice(lists,5,v[5]).name()),"Sai nhóm cây của quy trình ban đầu.");
+                                    if (multiple) check(FarmService.matchesGroup(v[1],choice(lists,6,v[6]).name()),"Sai nhóm cây của quy trình chăm sóc.");
                                     valid(form);
                                     data=new Supplement(number(rowData,"id"),form);
                                 }

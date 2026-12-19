@@ -39,3 +39,12 @@ CropSeasonService trả active_stage_id cho bước đầu tiên chưa hoàn th�
 - Mùa vụ chọn quy trình ban đầu hoặc chăm sóc đã liên kết. Đề xuất tự lấy hình thức thu, Farm Owner quyết định final_harvest khi duyệt. Staff ghi expires_on. Đợt tiếp mở lại các bước chăm sóc theo lịch. Đợt cuối trả nhà kính.
 - PATCH /api/quan-tri/lo/{id} với gia_nhap_kg dành cho Farm Owner, chốt một lần trước bàn giao. Giữ giá lô đã ghi. Kiểm tra quyền, giá, vòng lặp, Excel và QR.
 - [x] 18/12 áp dụng UpdateGarden --add-fields và --stage-rules. Dữ liệu cũ giữ nguyên, một danh mục Nhà vườn. Đã kiểm tra Excel, giai đoạn lặp, quyền chốt giá, hạn lô và QR. 47 kiểm thử Java theo nhóm và 21 kiểm thử JS farm/QR đạt. Hai kiểm thử voucher ở ho-so.test.js thiếu con_luot_cua_toi, ngoài phạm vi.
+
+
+### Cập nhật canh tác và xử lý mất mùa
+- [x] Kiểm tra nhóm cây, nhật ký, báo sự cố, mất mùa, thu hồi duyệt, thời hạn và QR.
+- 21 kiểm thử Java canh tác và thu hoạch cùng 23 kiểm thử JS canh tác/QR đạt. Đã rà soát nhánh theo ponytail-review. Maven verify toàn dự án còn lỗi kiểm thử tích hợp ngoài canh tác (kho, hoàn tiền, doanh thu). Chưa kiểm tra trực quan trên điện thoại.
+
+### Chăm sóc giữa các đợt thu
+- [x] Đổi quy trình sau thu trong vụ và kiểm thử lịch sử.
+- Maven verify theo nhóm canh tác, thu hoạch và 24 kiểm thử JS đạt. Đã kiểm tra đổi sau khi duyệt, bảo vệ bước đã sinh, QR, chuyển về thu một lần sau khi kết thúc.

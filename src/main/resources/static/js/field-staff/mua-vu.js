@@ -15,7 +15,7 @@ if (id) {
         const open = d.cycle_stages?.find(s => ['pending','in_progress'].includes(s.status_code));
         const waiting = d.proposal_status === 'pending' || d.proposal_status === 'approved';
         for (const btn of BO.actions.querySelectorAll('[data-q]')) {
-            btn.hidden = !active || (btn.dataset.q === '0' && !d.active_stage_id) || (btn.dataset.q === '2' && waiting);
+            btn.hidden = !active || (btn.dataset.q === '1' && !Number(d.has_open_stage)) || (btn.dataset.q === '0' && !d.active_stage_id) || (btn.dataset.q === '2' && waiting);
             btn.disabled = btn.dataset.q === '2' && (!!open || waiting);
         }
         if (active && waiting) {

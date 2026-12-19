@@ -5,15 +5,24 @@
 
     async function edit(reload, row) {
         const p = row ? await CT.get(path + '/' + row.id) : {};
+        const groups = new Set();
+        for (const v of await CT.catalog('giong-cay')) {
+            const words = v.name.trim().normalize().split(/\s+/);
+            words.forEach((_,i) => groups.add(words.slice(0,i+1).join(' ')));
+        }
+        if (!groups.size) return toast('Cần có giống từ danh mục Nhà vườn trước khi tạo quy trình.', 'error');
+        const parts = (p.name || '').split(' · ');
+        const group = parts.length > 1 ? parts.shift() : '';
         const form = BO.form(row ? 'Sửa quy trình' : 'Tạo quy trình',
             `<div class="stack">
+            ${BO.select('crop_group','Nhóm cây · chọn đủ cụm từ, ví dụ Dưa lưới',[...groups].sort((a,b)=>a.localeCompare(b,'vi')).map(g=>[g,g]),group,{attrs:'required'})}
             ${BO.select('procedure_type','Mục đích',[['initial','Canh tác ban đầu'],['aftercare','Chăm sóc sau thu hoạch']],p.procedure_type,{attrs:'required'})}
-            ${BO.input('name', 'Tên quy trình', { value: p.name, attrs: 'required maxlength="200"' })}
+            ${BO.input('name', 'Tên quy trình', { value: parts.join(" · "), attrs: 'required maxlength="200"' })}
             ${BO.input('standards_note', 'Tiêu chuẩn áp dụng (nếu có)', { value: p.standards_note, attrs: 'maxlength="1000"' })}
             <div data-stages class="stack"></div>
             <div class="row"><button type="button" class="btn btn-outline" data-add>+ Thêm giai đoạn</button>
             <strong data-total aria-live="polite"></strong></div></div>`, async data => {
-                const payload = { name: data.name, procedure_type: data.procedure_type,
+                const payload = { name: data.crop_group + " · " + data.name, procedure_type: data.procedure_type,
                     standards_note: data.standards_note, stages: Array.from(list.children, read) };
                 const update = !!row;
                 await BO.send(CT.api(update ? path + '/' + row.id : path), payload, update ? 'PUT' : 'POST');

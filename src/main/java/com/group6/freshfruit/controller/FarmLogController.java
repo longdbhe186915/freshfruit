@@ -41,6 +41,12 @@ class FarmLogController {
         return Map.of("data", form.entries().size());
     }
 
+    @PostMapping("/mua-vu/{id}/mat-mua/{incidentId}")
+    Object loss(@PathVariable long incidentId, @PathVariable long id, @Valid @RequestBody FarmLogRequest form, Principal user) {
+        service.loss(id, incidentId, form, user.getName());
+        return Map.of("data", id);
+    }
+
     @PostMapping("/mua-vu/{id}/ket-thuc")
     Object close(@PathVariable long id, @Valid @RequestBody FarmLogRequest form, Principal user) {
         service.close(id, form, user.getName());

@@ -5,7 +5,10 @@ CT.listPage({ path: 'su-co', add: ['Xem mùa vụ để báo sự cố', () => {
     acts: (x, reload) => [['Lịch sử', () => CT.incidentHistory(x.id)], ...(x.cycle_status === 'cancelled' || x.incident_status_code === 'resolved' ? [] : [['Cập nhật', () => CT.open('Cập nhật xử lý',
         [['note','Biện pháp đang thực hiện','area'],['photos','Hình ảnh','file',true]],
         'su-co/'+x.id+'/xu-ly',{method:'PATCH',extra:{incident_status_code:'handling'},done:reload})],
+        ['Không thể khắc phục', () => CT.open('Không thể khắc phục',
+        [['note','Biện pháp và kết quả','area'],['photos','Hình ảnh','file',true]],
+        'su-co/'+x.id+'/xu-ly',{method:'PATCH',extra:{incident_status_code:'unrecoverable'},done:reload,confirmMessage:()=> 'Báo cho chủ trại rằng sự cố không thể khắc phục?'})],
         ['Xác nhận đã xử lý', () => CT.open('Xác nhận đã xử lý',
         [['note','Biện pháp và kết quả','area'],['photos','Hình ảnh','file',true]],
-        'su-co/'+x.id+'/xu-ly',{method:'PATCH',extra:{incident_status_code:'resolved'},done:reload})]])] });
+        'su-co/'+x.id+'/xu-ly',{method:'PATCH',extra:{incident_status_code:'resolved'},done:reload,confirmMessage:()=> 'Đóng sự cố này?'})]])] });
 })();

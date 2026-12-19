@@ -89,11 +89,11 @@ class CultivationDataTest {
         assertFalse(excel.process(kind,file,true).saved());
         String type="Ban đầu";
         kind="quy-trinh-canh-tac";
-        var proc=workbook(kind,new String[][]{{"A",key,type}},new String[][]{{"A","1","Gieo","3"},{"A","2","Chăm sóc","5"}});
-        assertTrue(excel.process(kind,proc,true).saved());
-        String procedure=sql.sql("SELECT id FROM cultivation_procedures WHERE name=?").param(key).query(String.class).single();
-        kind="giong-cay";
         String product=Long.toString(gardenProduct(key));
+        var proc=workbook(kind,new String[][]{{"A",key+" · Trồng",type}},new String[][]{{"A","1","Gieo","3"},{"A","2","Chăm sóc","5"}});
+        assertTrue(excel.process(kind,proc,true).saved());
+        String procedure=sql.sql("SELECT id FROM cultivation_procedures WHERE name=?").param(key+" · Trồng").query(String.class).single();
+        kind="giong-cay";
         var data=workbook(kind,new String[][]{{product,key,"2","8","Một lần",procedure}});
         assertFalse(excel.process(kind,workbook(kind,new String[][]{{product,key,"2","8","Nhiều lần",procedure}}),true).saved());
         var imported=excel.process(kind,data,true);
@@ -193,13 +193,13 @@ class CultivationDataTest {
         assertTrue(generated.startsWith("NK-"));
         farm.updateGreenhouse(house, new NhaKinh("KHAC", key, BigDecimal.TEN, ""));
         assertEquals(generated, jdbc.sql("SELECT code FROM greenhouses WHERE id=?").param(house).query(String.class).single());
-        var request = new QuyTrinh("initial", key, "", List.of(new GiaiDoan("Ra quả", 5, "", "", "", "")));
+        long link=gardenProduct(key);
+        var request = new QuyTrinh("initial", key+" · Trồng", "", List.of(new GiaiDoan("Ra quả", 5, "", "", "", "")));
         long procedure = farm.createProcedure(request);
         String photo = "/uploads/" + java.util.UUID.randomUUID() + ".jpg";
-        long link=gardenProduct(key);
         jdbc.sql("INSERT INTO product_images(product_id,url,is_primary) VALUES (?,?,1)").params(link,photo).update();
         long variety=jdbc.sql("SELECT id FROM plant_varieties WHERE product_id=?").param(link).query(Long.class).single();
-        long careProc=farm.createProcedure(new QuyTrinh("aftercare",key+" care","",List.of(new GiaiDoan("Phục hồi",1,"","","",""),new GiaiDoan("Nuôi quả",2,"","","",""))));
+        long careProc=farm.createProcedure(new QuyTrinh("aftercare",key+" · care","",List.of(new GiaiDoan("Phục hồi",1,"","","",""),new GiaiDoan("Nuôi quả",2,"","","",""))));
         farm.updateVariety(variety,new GiongCay(new BigDecimal("1.25"),5,"multiple",procedure,careProc));
         jdbc.sql("INSERT INTO product_variants(product_id,sku,quantity,weight_unit_id,status_code) SELECT ?,?,quantity,weight_unit_id,'on_sale' FROM product_variants WHERE status_code='on_sale' LIMIT 1").params(link,key).update();
         LocalDate day = LocalDate.now(TimeUtil.VN);
@@ -245,7 +245,13 @@ class CultivationDataTest {
         records.handle(incident, resolution, field);
         assertEquals("resolved", records.incident(incident).get("incident_status_code"));
         assertThrows(ApiException.class, () -> records.close(failed, blank, owner));
-        records.close(failed, entry, owner);
+        assertThrows(ApiException.class, () -> records.close(failed, entry, owner));
+        assertThrows(ApiException.class, () -> records.loss(failed, incident, entry, owner));
+        long loss = records.report(failed, entry, field);
+        assertThrows(ApiException.class, () -> records.loss(failed, loss, entry, owner));
+        records.handle(loss, new FarmLogRequest(null,null,null,null,null,null,null,"unrecoverable","Cây chết",List.of(photo),null),field);
+        assertThrows(ApiException.class, () -> records.loss(cycle, loss, entry, owner));
+        records.loss(failed, loss, entry, owner);
         assertEquals("cancelled", seasons.detail(failed).get("status_code"));
         assertEquals(0, jdbc.sql("SELECT occupies_greenhouse FROM crop_cycles WHERE id=?").param(failed).query(Integer.class).single());
         assertThrows(ApiException.class, () -> records.diary(failed, entry, field));
@@ -266,18 +272,21 @@ class CultivationDataTest {
         assertTrue(seasons.detail(cycle).toString().contains("Ra quả"));
         long product = ((Number) harvest.productsOf(cycle).getFirst().get("id")).longValue();
         records.transition(cycle,stage,new FarmLogRequest.Transition("complete", null));
+        long revoked = harvest.propose(cycle, new DeXuat(HarvestService.MULTIPLE), field);
+        harvest.decide(revoked, new QuyetDinh("approved",null,false), owner);
+        harvest.revoke(revoked,"Hoãn thu",owner);
+        assertThrows(ApiException.class, () -> harvest.revoke(revoked,"Lặp",owner));
         long proposal = harvest.propose(cycle, new DeXuat(HarvestService.MULTIPLE), field);
         assertThrows(ApiException.class,()->harvest.decide(proposal,new QuyetDinh("approved",null,null),owner));
         harvest.decide(proposal, new QuyetDinh("approved",null,false), owner);
         assertEquals("harvesting",seasons.detail(cycle).get("status_code"));
         assertThrows(ApiException.class,()->harvest.propose(cycle,new DeXuat(HarvestService.MULTIPLE),field));
-        long afterApproval = records.report(cycle, entry, field);
-        assertThrows(ApiException.class, () -> harvest.harvest(cycle,
-                new ThuHoach(proposal, product, day,day.plusDays(7),BigDecimal.ONE, List.of()), field));
-        records.handle(afterApproval, resolution, field);
+        assertThrows(ApiException.class, () -> records.report(cycle, entry, field));
+
         assertThrows(ApiException.class, () -> harvest.harvest(cycle,
                 new ThuHoach(proposal, product, day, day, BigDecimal.ONE, List.of()), field));
         long rejected = harvest.harvest(cycle, new ThuHoach(proposal, product, day,day.plusDays(7),BigDecimal.ONE, List.of()), field);
+        assertThrows(ApiException.class, () -> harvest.revoke(proposal,"Đã thu",owner));
         var price=new com.group6.freshfruit.dto.CostPriceRequest(new BigDecimal("20000"));
         assertThrows(ApiException.class,()->harvest.handOver(rejected,new BanGiao(BigDecimal.ONE,null,null),field));
         warehouse.setCost(rejected,price);
@@ -299,12 +308,18 @@ class CultivationDataTest {
         completeNextCare(cycle,field,day);
         long middleProposal=harvest.propose(cycle,new DeXuat(HarvestService.MULTIPLE),field);
         harvest.decide(middleProposal,new QuyetDinh("approved",null,false),owner);
+        long newCare = farm.createProcedure(new QuyTrinh("aftercare",key+" · Sau mưa","",List.of(
+                new GiaiDoan("Sau mưa",1,"","","",""),new GiaiDoan("Nuôi quả",2,"","","",""))));
+        farm.updateVariety(variety,new GiongCay(new BigDecimal("1.25"),5,"multiple",procedure,newCare));
         long middle=harvest.harvest(cycle,new ThuHoach(middleProposal,null,day,day.plusDays(7),BigDecimal.ONE,List.of()),field);
         warehouse.setCost(middle,price);
         long handover=harvest.handOver(middle,new BanGiao(BigDecimal.ONE,null,null),field);
         harvest.receive(handover,BigDecimal.ONE,field,null);
         var secondCare=seasons.detail(cycle);
-        assertEquals("Chăm sóc sau thu hoạch đợt 2 · Phục hồi",secondCare.get("active_stage_name"));
+        assertEquals("Chăm sóc sau thu hoạch đợt 2 · Sau mưa",secondCare.get("active_stage_name"));
+        farm.updateVariety(variety,new GiongCay(new BigDecimal("1.25"),5,"multiple",procedure,careProc));
+        assertEquals(secondCare.get("active_stage_id"),seasons.detail(cycle).get("active_stage_id"));
+        assertThrows(ApiException.class, () -> farm.deleteProcedure(newCare));
         long care2=((Number)secondCare.get("active_stage_id")).longValue();
         assertNotEquals(care,care2);
         records.diary(cycle,new FarmLogRequest(null,null,null,null,null,null,null,null,"Tưới sau đợt hai",List.of("/uploads/care2.jpg"),null,care2),field);
@@ -319,6 +334,7 @@ class CultivationDataTest {
         assertThrows(ApiException.class, () -> harvest.harvest(cycle,new ThuHoach(next,product+1,day,day.plusDays(7),BigDecimal.ONE,List.of()),field));
         long lot = harvest.harvest(cycle, new ThuHoach(next, null, day,day.plusDays(7),BigDecimal.TEN,
                 List.of("/uploads/fruit.jpg")), field);
+        farm.updateVariety(variety,new GiongCay(new BigDecimal("1.25"),5,"single",procedure,null));
         warehouse.setCost(lot,price);
         long transfer = harvest.handOver(lot, new BanGiao(BigDecimal.TEN, null, null), field);
         assertThrows(ApiException.class, () -> harvest.handOver(lot, new BanGiao(BigDecimal.ONE, TimeUtil.sangVn(TimeUtil.nowUtc()), null), field));
@@ -350,7 +366,7 @@ class CultivationDataTest {
         assertFalse(trace.find(code).orElseThrow().containsKey("seed_source"));
         assertTrue(proof.contains("Ra quả") && proof.contains("Tưới sáng") && proof.contains("Tỉa lá chiều"));
         assertNull(seasons.detail(cycle).get("active_stage_id"));
-        assertTrue(proof.contains("Chăm sóc sau thu hoạch đợt 2 · Phục hồi") && proof.contains("Tưới sau đợt hai") && proof.contains("care2.jpg"));
+        assertTrue(proof.contains("Chăm sóc sau thu hoạch đợt 2 · Sau mưa") && proof.contains("Tưới sau đợt hai") && proof.contains("care2.jpg"));
         assertTrue(proof.contains("new.jpg") && proof.contains("fruit.jpg"));
         assertFalse(proof.contains("private.jpg") || proof.contains("Riêng tư"));
         harvest.publicTrace(lot, false);

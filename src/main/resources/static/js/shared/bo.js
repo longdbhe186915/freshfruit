@@ -193,7 +193,7 @@ const BO = (() => {
         return m;
     }
     // submit(values, form) ném lỗi thì hiện tại chỗ và giữ modal mở.
-    function form(title, body, submit, { ok = 'Lưu', danger = false } = {}) {
+    function form(title, body, submit, { ok = 'Lưu', danger = false, confirmMessage } = {}) {
         const m = modal(title, `<form novalidate>${body}</form>`,
             `<div class="modal-footer"><div><button class="btn btn-outline" type="button" data-modal-close>Hủy</button>
              <button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" type="button" data-ok>${esc(ok)}</button></div></div>`);
@@ -202,6 +202,7 @@ const BO = (() => {
             if (button.disabled) return;
             clearErrors(m);
             if (!validate(f)) return;
+            if (confirmMessage && !window.confirm(confirmMessage(Object.fromEntries(new FormData(f))))) return;
             button.disabled = true;
             try {
                 await submit(Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])), f);

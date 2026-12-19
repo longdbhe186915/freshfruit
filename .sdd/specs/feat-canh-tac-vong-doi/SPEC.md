@@ -46,3 +46,11 @@ CropSeasonService trả active_stage_id cho bước đầu tiên chưa hoàn th�
 - GET giong-cay và PUT giong-cay/{id} dùng density, expected_growth_days, harvest_type (single/multiple), procedure_id và aftercare_procedure_id. Excel điền sẵn sản phẩm thiếu dữ liệu, xác thực theo ID trong giao dịch. Quy trình có procedure_type initial/aftercare. Giữ lịch sử cũ.
 - Mùa vụ chọn quy trình ban đầu hoặc chăm sóc đã liên kết. Đề xuất tự lấy hình thức thu, Farm Owner quyết định final_harvest khi duyệt. Staff ghi expires_on. Đợt tiếp mở lại các bước chăm sóc theo lịch. Đợt cuối trả nhà kính.
 - PATCH /api/quan-tri/lo/{id} với gia_nhap_kg dành cho Farm Owner, chốt một lần trước bàn giao. Giữ giá lô đã ghi. Kiểm tra quyền, giá, vòng lặp, Excel và QR.
+
+
+### Cập nhật canh tác và xử lý mất mùa
+Nhật ký đơn và nhóm lấy thời điểm máy chủ. Chặn báo sự cố mới khi không còn bước mở hay chờ, cho xử lý sự cố đã có. Chỉ Farm Owner được kết thúc mất mùa từ sự cố chưa xử lý của vụ đang chạy, có ảnh, lý do, mức nghiêm trọng hoặc báo không thể khắc phục, không có đề xuất chờ hoặc đã duyệt chưa thu. Giữ các lô và lịch sử. Thu hồi duyệt phải ghi lý do, không thu hồi lô đã thu.
+Tên quy trình mới theo mẫu Nhóm cây · Tên quy trình, nhóm là tiền tố nguyên từ của giống. Kiểm tra nhóm và mục đích khi gắn giống trên web và Excel, bảo lưu liên kết cũ. Nhập số ngày để tính hạn từ ngày thu, xác nhận các thao tác quan trọng. Cải thiện biểu tượng, căn hàng và trang QR.
+
+### Chăm sóc giữa các đợt thu
+Cho đổi quy trình chăm sóc khi đang có vụ. Khi ghi thu hoạch tiếp tục chăm sóc, lấy quy trình hiện gắn vào giống cho mọi vụ, giữ nguyên bước đã sinh. Chỉ khóa hình thức thu khi giống còn kế hoạch hoặc vụ chưa kết thúc.

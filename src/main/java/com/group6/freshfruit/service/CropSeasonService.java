@@ -34,7 +34,7 @@ public class CropSeasonService {
             + "EXISTS(SELECT 1 FROM crop_cycles other WHERE other.greenhouse_id=c.greenhouse_id AND other.id<>c.id "
             + "AND other.status_code='planned' AND other.start_date<=c.expected_harvest_date AND other.expected_harvest_date>=c.start_date) AS overlaps_plan, "
             + "EXISTS(SELECT 1 FROM farm_records r0 WHERE r0.crop_cycle_id=c.id AND r0.record_type_code='condition' AND r0.note LIKE '[Mất mùa] %') AS lost, "
-            + "g.name AS greenhouse_name, v.name AS variety_name, v.harvest_type, v.product_id, pr.name AS product_name, cs.id AS active_stage_id, cs.harvest_id AS care_harvest_id, " + FarmRepository.STAGE_NAME + " AS active_stage_name, p.name AS procedure_name, p.standards_note, "
+            + "g.name AS greenhouse_name, v.name AS variety_name, v.harvest_type, v.product_id, pr.name AS product_name, EXISTS(SELECT 1 FROM crop_cycle_stages st WHERE st.crop_cycle_id=c.id AND st.status_code IN ('pending','in_progress')) AS has_open_stage, cs.id AS active_stage_id, cs.harvest_id AS care_harvest_id, " + FarmRepository.STAGE_NAME + " AS active_stage_name, p.name AS procedure_name, p.standards_note, "
             + "r.stage_id, CASE WHEN r.stage_id IS NULL AND r.cycle_stage_id IS NULL THEN r.note END AS diary_text, CAST(DATE(r.recorded_at + INTERVAL 7 HOUR) AS CHAR) AS last_record ";
     // Cùng điều kiện cho danh sách, chi tiết và lần ghi nhật ký đầu tiên. Không ghi DB khi đọc.
     static final String CURRENT_STAGE = """

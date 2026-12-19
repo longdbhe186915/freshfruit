@@ -20,4 +20,12 @@
 <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 <symbol id="leaf" viewBox="0 0 24 24"><path d="M12 21C1 19 3 8 10 7c4 0 6 3 5 7 M12 21c11-2 10-12 8-17-6 0-12 4-10 11 M7 13l5 8 5-11"/></symbol>
 <symbol id="driver" viewBox="0 0 24 24"><circle cx="8" cy="5" r="3"/><path d="M3 21v-6a5 5 0 0 1 7-4 M6 15v6 M12 12h9v9h-9v-9Z M15 12v4h3v-4"/></symbol>
+<symbol id="farm-mua-vu" viewBox="0 0 24 24"><path d="M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 14h2m4 0h2m-8 3h2"/></symbol>
+<symbol id="farm-nha-kinh" viewBox="0 0 24 24"><path d="M2 10l10-7 10 7M4 9v12h16V9M9 21V11h6v10"/></symbol>
+<symbol id="farm-giong-cay" viewBox="0 0 24 24"><path d="M12 21v-8Q12 3 22 3Q22 13 12 13M12 17Q2 17 2 7Q12 7 12 17M7 21h10"/></symbol>
+<symbol id="farm-quy-trinh" viewBox="0 0 24 24"><path d="M3 4h6v5H3zM15 15h6v5h-6zM9 6h6a4.5 4.5 0 0 1 0 9M3 18h7m-3-3 3 3-3 3"/></symbol>
+<symbol id="farm-su-co" viewBox="0 0 24 24"><path d="M12 3 2 21h20zM12 10v4m0 3v.5"/></symbol>
+<symbol id="farm-de-xuat" viewBox="0 0 24 24"><path d="M8 5H4v16h16V5h-4M8 3h8v4H8zM8 14l3 3 5-6"/></symbol>
+<symbol id="farm-lo-thu-hoach" viewBox="0 0 24 24"><path d="M2 8h20l-3 12H5zM6 8l4-5m8 5-4-5M9 12v4m6-4v4"/></symbol>
+<symbol id="farm-nhat-ky" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14"/></symbol>
 </svg>

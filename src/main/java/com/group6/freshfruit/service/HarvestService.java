@@ -142,6 +142,18 @@ public class HarvestService {
                 + "SET c.status_code='harvesting' WHERE d.id=? AND c.status_code IN ('approved','growing')", id);
     }
 
+    public void revoke(long id, String reason, String email) {
+        if (reason == null || reason.isBlank() || reason.length() > 500)
+            throw ApiException.invalid("note","Nhập lý do thu hồi trong 500 ký tự.");
+        int changed = farm.update("""
+                UPDATE harvest_proposals d JOIN crop_cycles c ON c.id=d.crop_cycle_id
+                SET d.decision_code='rejected', d.final_harvest=NULL, d.decision_reason=?, d.decided_by=?, d.decided_at=?, c.status_code='growing'
+                WHERE d.id=? AND c.shop_id=? AND c.status_code='harvesting' AND d.decision_code='approved'
+                AND NOT EXISTS(SELECT 1 FROM harvests h WHERE h.proposal_id=d.id)
+                """,reason.trim(),userId(email),TimeUtil.nowUtc(),id,products.shopId());
+        if (changed == 0) throw ApiException.conflict(null,"Chỉ thu hồi được đề xuất đã duyệt chưa thu.");
+    }
+
     public long harvest(long cycleId, ThuHoach f, String email) {
         requireRunning(cycleId);
         requireStagesClosed(cycleId);
@@ -240,8 +252,8 @@ public class HarvestService {
                 SELECT b.condition_note, b.handed_kg, b.received_at, l.id AS lot_id
                 FROM handovers b JOIN harvests h ON h.id = b.harvest_id JOIN lots l ON l.id = h.lot_id
                 WHERE b.id = ? AND l.shop_id = ? AND l.status_code IN ('pending_qc','passed')
-                  AND l.expires_on >= ? AND b.handed_at <= UTC_TIMESTAMP(3) FOR UPDATE
-                """, id, products.shopId(), DocumentCode.homNay());
+                  AND l.expires_on >= ? AND b.handed_at <= ? FOR UPDATE
+                """, id, products.shopId(), DocumentCode.homNay(), TimeUtil.nowUtc());
         if (found.isEmpty() || found.getFirst().get("received_at") != null) {
             throw ApiException.conflict(null, "Lần bàn giao không còn chờ nhận hoặc lô không hợp lệ.");
         }

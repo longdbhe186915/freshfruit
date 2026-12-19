@@ -23,7 +23,14 @@ const CT = (() => {
         return urls;
     }
     // Ô nhập [tên, nhãn, kiểu, không bắt buộc]. Kiểu: text|number|date|area|file|[[mã,nhãn]]|hàm trả danh sách.
-    async function open(title, fields, path, { values = {}, method = 'POST', extra = {}, map, done, batch } = {}) {
+    function expiry(day, days) {
+        const date = new Date(day + 'T00:00:00Z');
+        if (!Number.isInteger(+days) || +days < 1) return '';
+        date.setUTCDate(date.getUTCDate() + Number(days));
+        return Number.isFinite(+date) && date.getUTCFullYear() <= 9999 ? date.toISOString().slice(0,10) : '';
+    }
+
+    async function open(title, fields, path, { values = {}, method = 'POST', extra = {}, map, done, batch, confirmMessage } = {}) {
         try {
             const html = await Promise.all(fields.map(async ([name, label, type = 'text', optional]) => {
                 const value = values[name] ?? '', req = optional ? '' : 'required';
@@ -31,15 +38,21 @@ const CT = (() => {
                 if (Array.isArray(type)) return BO.select(name, label, type, value, { attrs: req });
                 if (type === 'area') return BO.field(name, label, `<textarea class="textarea" id="f-${name}" name="${name}" ${req}>${esc(value)}</textarea>`);
                 if (type === 'file') return BO.field(name, label, `<input class="input" id="f-${name}" name="${name}" type="file" accept="image/*" multiple>`);
+                if (name === 'shelf_days') return BO.input(name, label, {type, attrs:'required min="1" step="1"'}) + '<output data-expiry></output>';
                 return BO.input(name, label, { type, value, attrs: req + (type === 'number' ? ' min="0" step="any"' : '') });
             }));
             const dialog = BO.form(title, html.join(''), async (data, form) => {
+                if (form.elements.shelf_days) {
+                    data.expires_on = expiry(data.harvested_on, data.shelf_days);
+                    if (data.expires_on < BO.today()) throw new Error('Kiểm tra số ngày sử dụng và ngày thu hoạch.');
+                    delete data.shelf_days;
+                }
                 if (form.elements.photos) data.photos = await upload(form.elements.photos.files);
                 if (batch) {
                     const entries = [];
                     for (const row of batch) {
                         const photos = await upload(form.elements['photo_' + row.id].files);
-                        entries.push({ cycle_id: row.id, diary: { performed_at: data.performed_at, cycle_stage_id: row.stage, note: data.note, photos } });
+                        entries.push({ cycle_id: row.id, diary: { cycle_stage_id: row.stage, note: data.note, photos } });
                     }
                     await BO.send(api('mua-vu/nhat-ky-nhieu'), { entries });
                     return done();
@@ -48,16 +61,15 @@ const CT = (() => {
                 await BO.send(api(typeof path === 'function' ? path(body) : path), map ? map(body) : body, method);
                 toast('Đã lưu.');
                 done?.();
-            });
+            }, {confirmMessage});
             if (extra.cycle_stage_id || batch) dialog.elements.note.maxLength = 1900;
             if (dialog.elements.harvested_on) {
                 const day = dialog.elements.harvested_on;
                 day.max = BO.today();
-                day.onchange = () => {
-                    const date = day.valueAsDate;
-                    if (!date) return;
-                    date.setUTCDate(date.getUTCDate()+1);
-                    dialog.elements.expires_on.min = [BO.today(),date.toISOString().slice(0,10)].sort().pop();
+                const days = dialog.elements.shelf_days;
+                day.onchange = days.oninput = () => {
+                    const until = expiry(day.value, days.value);
+                    dialog.querySelector('[data-expiry]').textContent = until ? 'Dùng đến ' + BO.date(until) : 'Nhập số ngày nguyên dương kể từ ngày thu hoạch.';
                 };
                 day.onchange();
             }
@@ -144,9 +156,9 @@ const CT = (() => {
     }
 
     function excelDialog(path, reload) {
-        const help = path === 'quy-trinh-canh-tac' ? 'Điền hai sheet với cùng mã tham chiếu. Đánh số giai đoạn liên tục từ 1.'
+        const help = path === 'quy-trinh-canh-tac' ? 'Tên quy trình viết theo mẫu “Dưa lưới · Trồng vụ hè”. Phần trước dấu · phải là cụm từ đầu tên giống. Điền hai sheet với cùng mã tham chiếu. Đánh số giai đoạn liên tục từ 1.'
             : path === 'mua-vu' ? 'Chọn nhà kính, giống và ngày trồng. Để trống quy trình nếu dùng mặc định của giống.'
-            : path === 'giong-cay' ? 'Mẫu có sẵn tối đa 300 giống chờ bổ sung. Giữ nguyên mã và tên sản phẩm, chọn hình thức thu, quy trình ban đầu và thêm quy trình chăm sóc nếu thu nhiều lần. Để trống hình thức thu ở dòng chưa muốn nhập.' : 'Mã nhà kính sẽ được tạo tự động.';
+            : path === 'giong-cay' ? 'Mẫu có sẵn tối đa 300 giống chờ bổ sung. Giữ nguyên mã và tên sản phẩm, chọn hình thức thu, quy trình ban đầu cùng nhóm cây và thêm quy trình chăm sóc nếu thu nhiều lần. Để trống hình thức thu ở dòng chưa muốn nhập.' : 'Mã nhà kính sẽ được tạo tự động.';
         const m = BO.modal('Nhập từ Excel',
             '<p>' + help + '</p><p>Tệp .xlsx tối đa 2 MB, 300 dòng mỗi sheet. Cột có dấu * là bắt buộc. Không dùng công thức.</p>'
             + '<input class="input" aria-label="Chọn file Excel" type="file" accept=".xlsx"><p role="status"></p>'
@@ -334,10 +346,10 @@ const CT = (() => {
     const actual = (x) => x.stage_name ? esc(x.stage_name) + '<br><small>' + BO.date(x.last_record) + '</small>' : 'Chưa ghi nhận';
     const progressCols = [...cycleCols, ['Thực tế gần nhất', actual], ['Dự kiến hôm nay', (x) => esc(x.expected_stage || '—')],
         ['Tình trạng', (x) => badge(x.status_code) + alert_(x)]];
-    function closeSeason(id, reload, planned = false, future = false) {
+    function closeSeason(id, reload, future) {
         if (future) return BO.confirm('Hủy kế hoạch #' + id, 'Hủy kế hoạch này và giải phóng nhà kính?', 'Hủy kế hoạch',
             () => act('mua-vu/' + id + '/ket-thuc', {}, reload));
-        open((planned ? 'Hủy kế hoạch' : 'Kết thúc do mất mùa') + ' #' + id,
+        open('Hủy kế hoạch #' + id,
             [['note', 'Lý do · giải phóng nhà kính và dừng ghi nhận vụ này', 'area'], ['photos', 'Ảnh minh chứng', 'file', true]],
             'mua-vu/' + id + '/ket-thuc', { done: reload });
     }
@@ -421,7 +433,7 @@ const CT = (() => {
                     const label = ' · ' + x.greenhouse_name + ' · ' + x.variety_name + ' (#' + x.id + ')';
                     if (x.active_stage_id) actions.push(['Ghi nhật ký', () => open('Ghi nhật ký · ' + x.active_stage_name + label, diary(), base + 'nhat-ky', { extra: { cycle_stage_id: x.active_stage_id }, done: reload })]);
                     else actions.push(['Xem giai đoạn', () => { location.href = seasonUrl(x.id, journal); }]);
-                    actions.push(
+                    if (Number(x.has_open_stage)) actions.push(
                         ['Báo sự cố', () => open('Báo sự cố' + label, INCIDENT, base + 'su-co', { map: incidentMap, done: reload })]);
                 }
                 return actions;
@@ -506,7 +518,7 @@ const CT = (() => {
             ${card('Sự cố và lịch sử xử lý', list(of('incident', 'incident_action'), (r) => join(r.note) + (r.incident_status_code ? ' ' + badge(r.incident_status_code) : '')))}
 </div>`;
     }
-    const diary = () => [['performed_at', 'Thực hiện lúc · mặc định là hiện tại', 'datetime-local', true],
+    const diary = () => [
         ['note', 'Công việc trong ngày, vật tư và liều lượng nếu có · hiển thị trên QR', 'area'],
         ['photos', 'Ảnh công khai trên QR', 'file', true]];
     // Database không có cột loại sự cố nên loại được ghép vào đầu note.
@@ -517,11 +529,25 @@ const CT = (() => {
             + esc(house) + ' · Vụ #' + esc(x.crop_cycle_id) + '</a><div class="muted small">' + esc(x.variety_name) + '</div>';
     }
 
-    async function incidentHistory(id) {
+    async function incidentHistory(id, reload) {
         const incident = await get('su-co/' + id);
-        BO.modal('Lịch sử xử lý', incidentLocation(incident) + '<ul class="timeline">' + incident.history.map((h,i) =>
+        const modal = BO.modal('Lịch sử xử lý', incidentLocation(incident) + '<ul class="timeline">' + incident.history.map((h,i) =>
             '<li><strong>' + (i ? 'Cập nhật' : 'Báo sự cố') + ' · ' + BO.date(h.recorded_at)
-            + '</strong><p>' + esc(h.note) + '</p></li>').join('') + '</ul>');
+            + '</strong><p>' + esc(h.note) + '</p>' + gallery(h.photos) + '</li>').join('') + '</ul>');
+        if (!reload || incident.incident_status_code === 'resolved' || incident.cycle_status === 'cancelled') return;
+        const body = modal.querySelector('.modal-body');
+        if (incident.pending_harvest) {
+            body.insertAdjacentHTML('beforeend','<p>Trước khi kết thúc mất mùa, cần <a href="/farm-owner/de-xuat">từ chối hoặc thu hồi đề xuất chưa thu</a>.</p>');
+            return;
+        }
+        if (!incident.loss_candidate) {
+            body.insertAdjacentHTML('beforeend','<p>Cần ảnh minh chứng và sự cố nghiêm trọng hoặc báo cáo không thể khắc phục để xác nhận mất mùa.</p>');
+            return;
+        }
+        body.insertAdjacentHTML('beforeend','<button type="button" class="btn btn-danger" data-loss>Xác nhận mất mùa</button>');
+        body.querySelector('[data-loss]').onclick = () => open('Mất mùa · Sự cố #' + id, [['note','Lý do kết thúc vụ','area']],
+            'mua-vu/' + incident.crop_cycle_id + '/mat-mua/' + id, {done:reload,
+                confirmMessage: () => 'Kết thúc vụ #' + incident.crop_cycle_id + ' và trả nhà kính? Không thể hoàn tác.'});
     }
     const INCIDENT = [['kind', 'Loại sự cố', ['Sâu bệnh', 'Cây chết', 'Thiếu nước', 'Môi trường không phù hợp', 'Khác'].map((k) => [k, k])], ['severity', 'Mức độ', ['Nhẹ', 'Trung bình', 'Nghiêm trọng'].map(k => [k, k])], ['note', 'Mô tả sự cố', 'area', true], ['photos', 'Hình ảnh', 'file', true]];
     const incidentMap = ({ kind, severity, crop_cycle_id, ...b }) => ({ ...b, note: `[${severity}] [${kind}] ${b.note || ''}` });
@@ -539,5 +565,5 @@ const CT = (() => {
     const lotCols = [['Mã lô', text('lot_code')], ['Sản phẩm', text('product_name')], ['Ngày thu', date('harvested_on')],
         ['Kg thu hoạch', text('quantity_kg')], ['Kg giao', text('handed_kg')], ['Kg đạt', text('accepted_kg')],
         ['Trạng thái', x => BO.badge(...lotStatus(x))]];
-    return { upload, seasonUrl, filterSpec, filterIndex, filterRows, seasonBadge, checks, parseGuide, closeSeason, staffSeasons, catalog, showProcedure, gallery, api, get, badge, text, date, open, act, listPage, cycleCols, progressCols, seasonDetail, diary, INCIDENT, incidentLocation, incidentHistory, incidentMap, lotCols, lotDetail };
+    return { expiry, upload, seasonUrl, filterSpec, filterIndex, filterRows, seasonBadge, checks, parseGuide, closeSeason, staffSeasons, catalog, showProcedure, gallery, api, get, badge, text, date, open, act, listPage, cycleCols, progressCols, seasonDetail, diary, INCIDENT, incidentLocation, incidentHistory, incidentMap, lotCols, lotDetail };
 })();

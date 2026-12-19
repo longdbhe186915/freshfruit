@@ -32,8 +32,11 @@ public class FarmRepository {
                 + "EXISTS(SELECT 1 FROM crop_cycles c WHERE c.variety_id=v.id) AS used, v.density, v.product_id, (SELECT i.url FROM product_images i WHERE i.product_id=pr.id ORDER BY i.is_primary DESC,i.id LIMIT 1) AS photo, pr.name AS product_name, pr.status_code AS product_status, p.id AS procedure_id, p.name AS procedure_name",
                 "plant_varieties v JOIN products pr ON pr.id=v.product_id AND pr.shop_id=:shop "
                 + "LEFT JOIN cultivation_procedures p ON p.id=v.default_procedure_id LEFT JOIN cultivation_procedures care ON care.id=v.aftercare_procedure_id WHERE pr.name LIKE :q", "v.harvest_type IS NOT NULL,pr.name"),
-        QUY_TRINH("p.procedure_type,p.id, p.plant_type_id, p.name, p.version, p.standards_note, p.status_code, (SELECT SUM(expected_days) FROM procedure_stages WHERE procedure_id=p.id) AS days, (SELECT COUNT(*) FROM crop_cycles WHERE procedure_id=p.id) AS cycles, "
+        QUY_TRINH("p.procedure_type,p.id, p.plant_type_id, p.name, p.version, p.standards_note, p.status_code, (SELECT SUM(expected_days) FROM procedure_stages WHERE procedure_id=p.id) AS days, (SELECT COUNT(*) FROM crop_cycles c WHERE c.procedure_id=p.id "
+                + "OR EXISTS (SELECT 1 FROM crop_cycle_stages cs JOIN procedure_stages ps ON ps.id=cs.procedure_stage_id "
+                + "WHERE cs.crop_cycle_id=c.id AND ps.procedure_id=p.id)) AS cycles, "
                 + "(EXISTS (SELECT 1 FROM crop_cycles c WHERE c.procedure_id = p.id) OR EXISTS "
+                + "(SELECT 1 FROM crop_cycle_stages cs JOIN procedure_stages ps ON ps.id=cs.procedure_stage_id WHERE ps.procedure_id=p.id) OR EXISTS "
                 + "(SELECT 1 FROM plant_varieties v WHERE v.default_procedure_id=p.id OR v.aftercare_procedure_id=p.id)) AS used",
                 "cultivation_procedures p WHERE p.name LIKE :q", "p.name, p.version DESC");
 

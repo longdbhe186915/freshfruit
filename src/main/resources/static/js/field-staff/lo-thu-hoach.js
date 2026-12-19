@@ -18,7 +18,7 @@
                 await BO.send(CT.api('ban-giao/' + data.handover + '/nhan-kho'), { received_kg: data.received_kg, rejection_reason: Number(data.received_kg) < Number(kg.max) ? data.rejection_reason.trim() : null });
                 toast('Đã xác nhận số kg đạt.');
                 reload();
-            }, { ok: 'Xác nhận kg đạt' });
+            }, { ok: 'Xác nhận kg đạt', confirmMessage:d=>'Xác nhận '+d.received_kg+' kg đạt yêu cầu?' });
         const { handover, received_kg: kg, loss, rejection_reason: reason } = form.elements;
         kg.oninput = () => {
             const valid = kg.value !== '' && kg.validity.valid;
@@ -42,7 +42,7 @@
         const remaining = Math.round((x.quantity_kg - x.handed_kg) * 1000) / 1000;
         if (x.gia_nhap_kg!=null && remaining > 0 && Number(x.handed_kg) === 0 && x.status_code === 'pending_qc') actions.push(['Bàn giao', () => CT.open('Chỉ bàn giao một lần · ' + x.lot_code,
             [['handed_kg', 'Khối lượng bàn giao (kg)', 'number']],
-            'lo/' + x.id + '/ban-giao', { done: reload, values: { handed_kg: remaining } })]);
+            'lo/' + x.id + '/ban-giao', { done: reload, confirmMessage:d=>'Bàn giao '+d.handed_kg+' kg của lô '+x.lot_code+'? Chỉ bàn giao một lần.', values: { handed_kg: remaining } })]);
         if (Number(x.pending_count)) actions.push(['Xác nhận kg đạt', () => receive(x, reload)]);
         return actions;
     } });

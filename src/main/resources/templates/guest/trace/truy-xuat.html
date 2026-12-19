@@ -19,17 +19,26 @@
     <h1 th:if="${lot != null and lot['notice'] != null}" th:text="${lot['notice']}"></h1>
     <th:block th:if="${lot != null and lot['notice'] == null}">
         <header>
+            <svg class="orchard" viewBox="0 0 240 120" aria-hidden="true">
+                <circle cx="168" cy="48" r="27" fill="#ffdb85"/>
+                <path fill="#70b589" d="M0 120Q80 15 240 83V120Z"/>
+                <path fill="#429268" d="M48 120Q125 52 240 56V120Z"/>
+                <path stroke="#a4d49d" stroke-width="2" fill="none" d="M80 120Q145 64 240 62M125 120Q160 78 240 70M174 120Q198 88 240 81"/>
+                <path fill="#bfe39a" d="M83 89Q49 85 48 51Q85 52 83 89M84 75Q83 32 121 32Q122 69 84 75"/>
+                <path stroke="#bfe39a" stroke-width="4" d="M84 69V103"/>
+            </svg>
             <p>NHẬT KÝ TỪ VƯỜN</p>
             <h1 th:text="${lot['product_name'] ?: 'Nguồn gốc sản phẩm'}"></h1>
             <span th:if="${lot['lot_code'] != null}" th:text="|Lô ${lot['lot_code']}|"></span>
             <dl>
+                <div th:if="${lot['harvested_on'] != null}"><dt>Ngày thu hoạch</dt><dd th:text="${#temporals.format(lot['harvested_on'], 'dd/MM/yyyy')}"></dd></div>
                 <div th:if="${lot['variety_name'] != null}"><dt>Giống cây</dt><dd th:text="${lot['variety_name']}"></dd></div>
                 <div th:if="${lot['greenhouse_code'] != null}"><dt>Nhà kính</dt><dd th:text="${lot['greenhouse_code']}"></dd></div>
                 <div th:if="${lot['expires_on'] != null}"><dt>Hạn dùng</dt><dd th:text="${#temporals.format(lot['expires_on'], 'dd/MM/yyyy')}"></dd></div>
             </dl>
         </header>
         <section>
-            <h2>Hành trình chăm sóc</h2>
+            <h2>Từ vườn đến kho</h2>
             <p th:if="${lot['journal'].isEmpty()}">Lô này chưa có nhật ký chăm sóc để hiển thị.</p>
             <ol>
                 <li data-log th:attr="data-stage=${log['cycle_stage_id']}" th:each="log : ${lot['journal']}">

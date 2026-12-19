@@ -1,5 +1,5 @@
 body { background: #f2f6ef; color: #183b30; }
-main { width: min(100% - 32px, 620px); margin: 24px auto 48px; overflow-wrap: anywhere; }
+main { width: min(100% - 32px, 820px); margin: 24px auto 48px; overflow-wrap: anywhere; }
 header, section { margin-top: 18px; border-radius: 20px; padding: clamp(18px, 5vw, 32px); }
 header { color: white; background: #164b39; }
 header p { color: #c5e9ae; font-size: 12px; font-weight: 700; letter-spacing: .12em; }
@@ -33,3 +33,24 @@ dialog img { display: block; max-width: 86vw; max-height: 76vh; object-fit: cont
 details summary { cursor: pointer; font-weight: 650; padding: 4px 0; }
 details article { padding-block: 8px; }
 dialog .row { justify-content: space-between; align-items: center; margin-top: 10px; }
+
+.orchard { display: none; }
+@media screen {
+    body { background: linear-gradient(#deeee0, #f6f8f2 28rem); }
+    header { position: relative; overflow: hidden; background: linear-gradient(118deg,#123f32,#22684b); }
+    header h1, header > span, header > p { display: block; width: 68%; }
+    .orchard { display: block; position: absolute; top: 0; right: 0; width: 32%; }
+    header > span { font-variant-numeric: tabular-nums; color: #e0f0de; }
+    dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(135px,100%),1fr)); gap: 12px; }
+    dl div { padding: 10px 12px; background: #ffffff14; border-radius: 12px; }
+    section { box-shadow: 0 8px 28px #17392508; }
+    time { display: inline-block; color: #20593f; background: #e8f5e9; padding: 3px 10px; border-radius: 20px; font-weight: 600; }
+    li { padding-left: clamp(16px,4vw,32px); }
+    li:last-child::before { background: #df9328; box-shadow: 0 0 0 5px #fff1cd; }
+    li p { line-height: 1.65; }
+    details { background: #f5f9f3; padding: 12px 16px; border-radius: 14px; }
+    details article { border-top: 1px solid #dce8da; margin-top: 8px; }
+    main img { width: min(46%,210px); border-radius: 14px; }
+    .evidence { background: #fffdf6; border: 1px dashed #c7cfab; }
+    #traceCode { margin: 18px auto; }
+}

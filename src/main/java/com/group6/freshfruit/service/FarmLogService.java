@@ -60,8 +60,13 @@ public class FarmLogService {
     @Transactional(readOnly = true)
     public Map<String, Object> incident(long id) {
         var result = local(requireIncident(id));
-        result.put("history", farm.rows("SELECT recorded_at, note, incident_status_code FROM farm_records WHERE id = ? OR parent_record_id = ? ORDER BY recorded_at, id", id, id)
-                .stream().map(this::local).toList());
+        var history = farm.rows("SELECT recorded_at, note, photos, parent_record_id, incident_status_code FROM farm_records WHERE id = ? OR parent_record_id = ? ORDER BY recorded_at, id", id, id)
+                .stream().map(this::local).toList();
+        history.forEach(h -> h.put("photos", TraceabilityService.urls(json, h.get("photos"))));
+        result.put("history", history);
+        result.put("pending_harvest", farm.exists("SELECT COUNT(*) FROM harvest_proposals d LEFT JOIN harvests h ON h.proposal_id=d.id "
+                + "WHERE d.crop_cycle_id=? AND (d.decision_code IS NULL OR (d.decision_code='approved' AND h.id IS NULL))", result.get("crop_cycle_id")));
+        result.put("loss_candidate", lossCandidate(String.valueOf(result.get("note")), history));
         return result;
     }
 
@@ -128,17 +133,40 @@ public class FarmLogService {
         var found = farm.rows("SELECT status_code, start_date > DATE(UTC_TIMESTAMP() + INTERVAL 7 HOUR) AS future_start FROM crop_cycles WHERE id=? AND shop_id=? FOR UPDATE", id, products.shopId());
         if (found.isEmpty()) throw ApiException.notFound("Không có mùa vụ này.");
         String status = found.getFirst().get("status_code").toString();
-        if (!List.of("planned", "approved", "growing", "harvesting").contains(status)) {
-            throw ApiException.conflict(null, "Vụ đã kết thúc.");
-        }
-        boolean future = List.of("planned", "approved").contains(status)
-                && "1".equals(String.valueOf(found.getFirst().get("future_start")));
+        boolean future = "1".equals(String.valueOf(found.getFirst().get("future_start")));
+        if (!"planned".equals(status) && !("approved".equals(status) && future))
+            throw ApiException.conflict(null, "Chỉ có thể hủy kế hoạch chưa triển khai.");
         if (!future) require(f.note(), "note");
-        String reason = future ? "[Hủy kế hoạch]" : ("planned".equals(status) ? "[Hủy kế hoạch] " : "[Mất mùa] ") + f.note().trim();
-        insert(id, "condition", null, f, null, reason, email);
-        farm.update("UPDATE harvest_proposals SET decision_code='rejected', decided_by=?, decided_at=?, decision_reason=? "
-                + "WHERE crop_cycle_id=? AND decision_code IS NULL", users.userId(email).orElseThrow(), TimeUtil.nowUtc(),
-                "Đã kết thúc vụ. Xem lý do trong hồ sơ mùa vụ.", id);
+        insert(id, "condition", null, f, null, future ? "[Hủy kế hoạch]" : "[Hủy kế hoạch] " + f.note().trim(), email);
+        finish(id);
+    }
+
+    static boolean lossCandidate(String note, List<Map<String,Object>> history) {
+        boolean evidence = false, failed = false;
+        for (var h : history) {
+            if (h.get("photos") instanceof List<?> photos && !photos.isEmpty()) evidence = true;
+            if (h.containsKey("parent_record_id") && h.get("parent_record_id") == null) continue;
+            String action = String.valueOf(h.get("note"));
+            if (action.startsWith("[Cập nhật]")) failed = false;
+            if (action.startsWith("[Không thể khắc phục]")) failed = true;
+        }
+        return evidence && (note.startsWith("[Nghiêm trọng]") || failed);
+    }
+
+    public void loss(long id, long incidentId, FarmLogRequest f, String email) {
+        require(f.note(), "note");
+        requireRunning(id);
+        var issue = requireOpen(incidentId);
+        if (((Number)issue.get("crop_cycle_id")).longValue() != id || !Boolean.TRUE.equals(incident(incidentId).get("loss_candidate")))
+            throw ApiException.conflict(null, "Cần ảnh và sự cố nghiêm trọng hoặc không thể khắc phục của vụ này.");
+        if (!farm.rows("SELECT d.id FROM harvest_proposals d LEFT JOIN harvests h ON h.proposal_id=d.id "
+                + "WHERE d.crop_cycle_id=? AND (d.decision_code IS NULL OR (d.decision_code='approved' AND h.id IS NULL)) FOR UPDATE", id).isEmpty())
+            throw ApiException.conflict(null, "Hãy từ chối hoặc thu hồi đề xuất chưa thu trước khi xác nhận mất mùa.");
+        insert(id,"condition",null,f,null,"[Mất mùa] Sự cố #" + incidentId + " · " + f.note().trim(),email);
+        finish(id);
+    }
+
+    private void finish(long id) {
         farm.update("UPDATE crop_cycle_stages SET status_code='cancelled',actual_end_date=IF(actual_start_date IS NULL,NULL,?) "
                 + "WHERE crop_cycle_id=? AND status_code IN ('pending','in_progress')", java.time.LocalDate.now(TimeUtil.VN), id);
         farm.update("UPDATE crop_cycles SET status_code='cancelled', occupies_greenhouse=0 WHERE id=?", id);
@@ -164,11 +192,6 @@ public class FarmLogService {
                 WHERE cs.id=? AND c.id=? AND cs.id=
                 """ + CropSeasonService.CURRENT_STAGE + " FOR UPDATE", f.cycle_stage_id(), cycleId);
         if (rows.isEmpty()) throw ApiException.conflict(null, "Giai đoạn chưa đến lịch, đã đóng hoặc chưa hoàn thành bước trước.");
-        if (f.performed_at() != null && !f.performed_at().isBlank()) {
-            var actual = TimeUtil.docNgay(f.performed_at()).orElseThrow(() -> ApiException.invalid("performed_at", "Thời điểm không hợp lệ."));
-            if (actual.atZone(java.time.ZoneOffset.UTC).withZoneSameInstant(TimeUtil.VN).toLocalDate().isBefore(java.time.LocalDate.parse(rows.getFirst().get("actual_start_date").toString())))
-                throw ApiException.invalid("performed_at", "Chưa bắt đầu giai đoạn vào ngày này.");
-        }
         var row=rows.getFirst();
         if ("pending".equals(row.get("status_code")))
             farm.update("UPDATE crop_cycle_stages SET status_code='in_progress',actual_start_date=? WHERE id=?",
@@ -187,6 +210,8 @@ public class FarmLogService {
     public long report(long cycleId, FarmLogRequest f, String email) {
         requireRunning(cycleId);
         require(f.note(), "note");
+        if (farm.rows("SELECT id FROM crop_cycle_stages WHERE crop_cycle_id=? AND status_code IN ('pending','in_progress') LIMIT 1 FOR UPDATE",cycleId).isEmpty())
+            throw ApiException.conflict(null,"Vụ đã hết giai đoạn canh tác, không thể báo sự cố mới.");
         return insert(cycleId, "incident", null, f, "handling", f.note(), email);
     }
 
@@ -194,10 +219,14 @@ public class FarmLogService {
     public void handle(long id, FarmLogRequest f, String email) {
         var incident = requireOpen(id);
         require(f.note(), "note");
-        if (!"handling".equals(f.incident_status_code()) && !"resolved".equals(f.incident_status_code()))
-            throw ApiException.invalid("incident_status_code","Chọn cập nhật hoặc xác nhận đã xử lý.");
-        insert(((Number) incident.get("crop_cycle_id")).longValue(), "incident_action", id, f, null, ("resolved".equals(f.incident_status_code()) ? "[Đã xử lý] " : "[Cập nhật] ") + f.note().trim(), email);
-        farm.update("UPDATE farm_records SET incident_status_code = ? WHERE id = ?", f.incident_status_code(), id);
+        String prefix = switch (String.valueOf(f.incident_status_code())) {
+            case "handling" -> "[Cập nhật] ";
+            case "resolved" -> "[Đã xử lý] ";
+            case "unrecoverable" -> "[Không thể khắc phục] ";
+            default -> throw ApiException.invalid("incident_status_code","Chọn kết quả xử lý.");
+        };
+        insert(((Number) incident.get("crop_cycle_id")).longValue(), "incident_action", id, f, null, prefix + f.note().trim(), email);
+        farm.update("UPDATE farm_records SET incident_status_code = ? WHERE id = ?", "resolved".equals(f.incident_status_code()) ? "resolved" : "handling", id);
     }
 
     /** Farm Owner ghi hướng xử lý vào lịch sử. */
@@ -216,13 +245,8 @@ public class FarmLogService {
         String photos = f.photos() == null || f.photos().isEmpty() ? null : json.writeValueAsString(f.photos());
         LocalDateTime at = TimeUtil.nowUtc();
         if ("log".equals(type)) {
-            if (f.performed_at() != null && !f.performed_at().isBlank()) {
-                var actual = TimeUtil.docNgay(f.performed_at()).orElseThrow(() -> ApiException.invalid("performed_at", "Thời điểm không hợp lệ."));
-                if (actual.isAfter(at) || farm.exists("SELECT COUNT(*) FROM crop_cycles WHERE id=? AND start_date>DATE(? + INTERVAL 7 HOUR)", cycleId, actual)) {
-                    throw ApiException.invalid("performed_at", "Thời điểm phải từ ngày trồng đến hiện tại.");
-                }
-                at = actual;
-            }
+            if (f.performed_at() != null && !f.performed_at().isBlank())
+                throw ApiException.invalid("performed_at","Nhật ký tự ghi thời gian hiện tại.");
             var repeated = farm.rows("SELECT id FROM farm_records WHERE crop_cycle_id=? AND record_type_code='log' "
                     + "AND recorded_by=? AND cycle_stage_id <=> ? AND note=? AND inputs_used <=> ? AND pest_note <=> ? "
                     + "AND recorded_at BETWEEN ? - INTERVAL 3 SECOND AND ? + INTERVAL 3 SECOND LIMIT 1 FOR UPDATE",

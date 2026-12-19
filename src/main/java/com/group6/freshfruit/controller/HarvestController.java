@@ -29,6 +29,12 @@ class HarvestController {
         return Map.of("data", Map.of("id", service.propose(id, form, user.getName())));
     }
 
+    @PostMapping("/de-xuat-thu-hoach/{id}/thu-hoi")
+    Object revoke(@PathVariable long id, @Valid @RequestBody com.group6.freshfruit.dto.FarmLogRequest form, Principal user) {
+        service.revoke(id, form.note(), user.getName());
+        return Map.of("data", Map.of("id", id));
+    }
+
     @PostMapping("/de-xuat-thu-hoach/{id}/xac-nhan")
     Object decide(@PathVariable long id, @Valid @RequestBody QuyetDinh form, Principal user) {
         service.decide(id, form, user.getName());

@@ -6,7 +6,7 @@ CT.listPage({ path: 'de-xuat-thu-hoach', cols: [['Sản phẩm', CT.text('produc
         + (Number(x.unresolved) && !x.harvest_id ? '<br>Cần xử lý sự cố' : '')], ['Lý do', CT.text('decision_reason')]],
     acts: (x, reload) => !Number(x.unfinished) && !Number(x.unresolved) && x.cycle_status !== 'cancelled' && x.decision_code === 'approved' && x.final_harvest!=null && !x.harvest_id ? [['Ghi thu hoạch', () => CT.open('Thu hoạch · ' + (x.product_name || 'Chưa liên kết sản phẩm'),
         [['harvested_on', Number(x.final_harvest) ? 'Ngày thu hoạch · kết thúc vụ và trả nhà kính' : 'Ngày thu hoạch · tiếp tục chăm sóc', 'date'],
-        ['expires_on','Hạn sử dụng','date'],
+        ['shelf_days','Hạn sử dụng (ngày)','number'],
         ['quantity_kg', 'Sản lượng (kg)', 'number'], ['photos', 'Ảnh thu hoạch · hiển thị khi bật QR', 'file', true]],
-        `mua-vu/${x.crop_cycle_id}/thu-hoach`, { values: { harvested_on: BO.today() }, extra: { proposal_id: x.id }, done: reload })]] : [] });
+        `mua-vu/${x.crop_cycle_id}/thu-hoach`, { confirmMessage:d=>'Ghi thu hoạch '+d.quantity_kg+' kg, hạn dùng '+BO.date(CT.expiry(d.harvested_on,d.shelf_days))+(Number(x.final_harvest)?' và kết thúc vụ?':' và chăm sóc tiếp?'), values: { harvested_on: BO.today() }, extra: { proposal_id: x.id }, done: reload })]] : [] });
 })();

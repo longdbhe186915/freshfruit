@@ -1,5 +1,13 @@
 # plan.md — Việc đang làm
 
+## Chia lại package Java theo luồng (21/12/2026, TanPTH)
+- [x] Giữ chia theo tầng, chia folder con theo luồng trong 5 tầng `controller`, `service`, `repository`, `entity`, `dto` (209 class main, 103 file test). `config/` và `util/` giữ nguyên. Danh sách luồng: `AGENTS.md` mục 2.
+- [x] Class và member trước đây cùng package nay gọi chéo luồng nên thêm `public`: `ShippingFee`, `DeliveryAddressCatalog`, `StorefrontStock`, `StockCostReconciliation`, vài controller, `CongVnpay`, `CartRepository`, `VoucherService`, `OrderService.LOI_COD_VUOT/hanIso`, `OrderFlowTest`.
+- [x] `mvn clean verify`: biên dịch sạch; 12 test DB lỗi, cả 12 cũng lỗi ở code gốc (DB dùng chung, số lỗi đổi theo lần chạy). Chưa chứng minh được 100%.
+- [ ] Chạy lại `mvn verify` khi DB ổn định, rồi mở PR. Chưa commit. `tools/demo/DemoData.java` đã sửa import nhưng chưa biên dịch.
+- [ ] Các luồng đoán, nhóm xác nhận: `DoiQuyCach` ở `cart`, `ShippingFee` ở `delivery`, `SalesSettingsRepository` ở `shop`, `ReturnToStock*` ở `inventory`.
+- Các mục bên dưới còn ghi đường dẫn cũ (ví dụ `service/PaymentService`); đối chiếu tên class, folder luồng nằm sau tầng.
+
 ## Điểm thưởng: trả điểm khi hoàn đơn, chặn hạng ảo (18/12/2026, Khánh)
 - [x] Chủ shop cộng điểm cho khách đang âm: `RewardPointService.dieuChinhDiem` chỉ chặn khi trừ làm số dư âm.
 - [x] Giao thất bại (`delivery_failed`) hoặc hoàn hết tiền (`refunded_outside`): `thuHoiDiemKhiHoanTat` trả lại điểm đã dùng qua `hoanDiemKhiHuy`; hoàn một phần giữ nguyên. Thu hồi earn và trả điểm chạy độc lập, mỗi phần chống trùng riêng.
@@ -916,3 +924,5 @@ Thứ tự: 1 giờ mở cửa → 2 thanh toán giả lập → 3 mở online t
 ### Lịch thực tế và xác nhận chất lượng một bước
 - [x] ThaiTQ cập nhật lịch theo ngày hoàn thành, thu hoạch đúng ngày, gộp bàn giao với kg đạt. Giữ chốt giá tại lô.
 - Biên dịch Java thành công, đã kiểm tra cú pháp JS. Tạm dừng chạy kiểm thử theo yêu cầu. Không sửa schema.
+
+- [x] Kiểm chất lượng dòng phiếu mua chỉ còn Đạt / Không đạt cho cả dòng: đạt nhận hết và sinh lô, không đạt từ chối nhập kho (cần lý do). `LineCheckRequest` đổi thành `dat`, `ly_do`, `han_dung`; sửa `PurchaseReceiptService.check`, `nhap-hang.js`, `docs/api/CRMS-API.md`, `feat-kho/SPEC.md`. InventoryFlowTest và PurchaseReceiptApiPermissionTest đạt.

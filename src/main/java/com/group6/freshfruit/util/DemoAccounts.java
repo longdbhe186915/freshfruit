@@ -1,7 +1,7 @@
 package com.group6.freshfruit.util;
 
-import com.group6.freshfruit.repository.UserRepository;
-import com.group6.freshfruit.service.AuthService;
+import com.group6.freshfruit.repository.auth.UserRepository;
+import com.group6.freshfruit.service.auth.AuthService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;

@@ -1,14 +1,14 @@
 //package com.group6.freshfruit.util;
 //
-//import com.group6.freshfruit.dto.ProductRequest;
-//import com.group6.freshfruit.entity.Product;
-//import com.group6.freshfruit.repository.ProductImageRepository;
-//import com.group6.freshfruit.repository.CategoryRepository;
-//import com.group6.freshfruit.repository.UserRepository;
-//import com.group6.freshfruit.repository.ProductRepository;
-//import com.group6.freshfruit.service.ProductVariantService;
-//import com.group6.freshfruit.service.CategoryService;
-//import com.group6.freshfruit.service.ProductService;
+//import com.group6.freshfruit.dto.catalog.ProductRequest;
+//import com.group6.freshfruit.entity.catalog.Product;
+//import com.group6.freshfruit.repository.catalog.ProductImageRepository;
+//import com.group6.freshfruit.repository.catalog.CategoryRepository;
+//import com.group6.freshfruit.repository.auth.UserRepository;
+//import com.group6.freshfruit.repository.catalog.ProductRepository;
+//import com.group6.freshfruit.service.catalog.ProductVariantService;
+//import com.group6.freshfruit.service.catalog.CategoryService;
+//import com.group6.freshfruit.service.catalog.ProductService;
 //import java.math.BigDecimal;
 //import java.util.HashMap;
 //import java.util.List;

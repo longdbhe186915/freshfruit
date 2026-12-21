@@ -1,6 +1,6 @@
 package com.group6.freshfruit.config;
 
-import com.group6.freshfruit.controller.CultivationPageController;
+import com.group6.freshfruit.controller.farm.CultivationPageController;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;

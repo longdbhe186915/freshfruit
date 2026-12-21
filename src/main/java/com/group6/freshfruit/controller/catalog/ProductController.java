@@ -1,0 +1,84 @@
+package com.group6.freshfruit.controller.catalog;
+
+import com.group6.freshfruit.dto.catalog.ProductRequest;
+import com.group6.freshfruit.dto.catalog.SellingStatusRequest;
+import com.group6.freshfruit.service.catalog.ProductService;
+import jakarta.validation.Valid;
+import java.util.List;
+import java.util.Map;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+/** API sản phẩm và ảnh, gọi từ static/js/shop-owner/san-pham.js. Quyền kiểm ở config/SecurityConfig. */
+@RestController
+@RequestMapping("/api")
+class ProductController {
+
+    private final ProductService service;
+
+    ProductController(ProductService service) {
+        this.service = service;
+    }
+
+    @GetMapping("/quan-tri/loai-cay")
+    Object plantTypes() {
+        return service.plantTypes();
+    }
+
+    @GetMapping("/mua")
+    Object seasons() {
+        return List.of(Map.of("ma", "spring", "ten", "Xuân"), Map.of("ma", "summer", "ten", "Hạ"),
+                Map.of("ma", "autumn", "ten", "Thu"), Map.of("ma", "winter", "ten", "Đông"));
+    }
+
+    @GetMapping("/quan-tri/san-pham")
+    Object list() {
+        return service.list();
+    }
+
+    @GetMapping("/quan-tri/san-pham/{id}")
+    Object get(@PathVariable Long id) {
+        return service.get(id);
+    }
+
+    @PostMapping("/quan-tri/san-pham")
+    Object create(@Valid @RequestBody ProductRequest form) {
+        return Map.of("id", service.save(null, form));
+    }
+
+    @PutMapping("/quan-tri/san-pham/{id}")
+    Object update(@PathVariable Long id, @Valid @RequestBody ProductRequest form) {
+        service.save(id, form);
+        return Map.of("ok", true);
+    }
+
+    @DeleteMapping("/quan-tri/san-pham/{id}")
+    Object delete(@PathVariable Long id) {
+        service.delete(id);
+        return Map.of("ok", true);
+    }
+
+    @PatchMapping("/quan-tri/san-pham/{id}/trang-thai")
+    Object setSelling(@PathVariable Long id, @Valid @RequestBody SellingStatusRequest form) {
+        service.setSelling(id, form.dang_ban());
+        return Map.of("ok", true);
+    }
+
+    @PostMapping("/quan-tri/san-pham/{id}/anh")
+    Object addImage(@PathVariable Long id, @RequestParam("file") MultipartFile file) {
+        service.addImage(id, file);
+        return Map.of("ok", true);
+    }
+
+    @PatchMapping("/quan-tri/san-pham/{id}/anh/{imageId}")
+    Object setPrimaryImage(@PathVariable Long id, @PathVariable Long imageId) {
+        service.setPrimaryImage(id, imageId);
+        return Map.of("ok", true);
+    }
+
+    @DeleteMapping("/quan-tri/san-pham/{id}/anh/{imageId}")
+    Object deleteImage(@PathVariable Long id, @PathVariable Long imageId) {
+        service.deleteImage(id, imageId);
+        return Map.of("ok", true);
+    }
+}

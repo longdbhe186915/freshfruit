@@ -1,7 +1,7 @@
 package com.group6.freshfruit.config;
 
-import com.group6.freshfruit.service.CartService;
-import com.group6.freshfruit.service.CartMerge;
+import com.group6.freshfruit.service.cart.CartService;
+import com.group6.freshfruit.service.cart.CartMerge;
 import com.group6.freshfruit.util.GuestCartCookie;
 import java.net.URI;
 import java.util.Arrays;

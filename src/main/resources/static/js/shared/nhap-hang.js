@@ -141,7 +141,7 @@
                     <td>${d.lo_id ? `<a href="${lotBase}?id=${esc(d.lo_id)}">${esc(d.ma_lo)}</a>` : '<span class="muted small">Chờ kiểm</span>'}</td>
                     <td>${d.qr_url ? `<img class="thumb-sm" src="${esc(d.qr_url)}" alt="QR của lô ${esc(d.ma_lo)}">` : '<span class="muted small">Chưa có</span>'}</td>
                     <td>${d.kg_dat == null ? (BO.owner ? '<span class="muted small">Chờ nhân viên kiểm</span>' : BO.button('check', 'Kiểm', d.id))
-                        : `Đạt ${BO.kg(d.kg_dat)}, không đạt ${BO.kg(d.kg_khong_dat)}${d.ly_do ? `<div class="muted small">${esc(d.ly_do)}</div>` : ''}`}</td></tr>`).join('')}
+                        : `${Number(d.kg_dat) > 0 ? BO.badge('Đạt', 'success') : BO.badge('Không đạt', 'danger')}${d.ly_do ? `<div class="muted small">${esc(d.ly_do)}</div>` : ''}`}</td></tr>`).join('')}
                 </tbody></table></div></div>`;
             const contractForm = $('#contractForm', BO.app);
             // Lưu link: PUT …/phieu-mua/{id}/chung-tu -> PurchaseReceiptController.saveContractLink
@@ -168,24 +168,22 @@
             check: (lineId) => {
                 const d = slip.dong.find((x) => String(x.id) === lineId);
                 BO.form(`Kiểm chất lượng ${d.ten_san_pham}`,
-                    `<p class="muted">Khối lượng nhập: ${BO.kg(d.khoi_luong_kg)}. Chỉ lô đạt mới bán được.</p><div class="form-grid">
-                     ${BO.input('kg_dat', 'Kg đạt', { type: 'number', attrs: `required min="0" max="${d.khoi_luong_kg}" step="any"` })}
-                     ${BO.input('kg_khong_dat', 'Kg không đạt', { type: 'number', value: 0, attrs: `required min="0" max="${d.khoi_luong_kg}" step="any"` })}
-                     ${BO.input('han_dung', 'Hạn sử dụng thật (đọc trên hàng)', { type: 'date', value: d.han_dung, attrs: 'required', cls: 'full' })}
-                     ${BO.input('ly_do', 'Lý do (phần không đạt, hoặc hạn thật sớm hơn phiếu)', { attrs: 'maxlength="255"', cls: 'full' })}</div>`,
+                    `<p class="muted">Khối lượng nhập: ${BO.kg(d.khoi_luong_kg)}. Đạt thì nhận cả ${BO.kg(d.khoi_luong_kg)} vào kho; không đạt thì từ chối nhập kho.</p><div class="form-grid">
+                     ${BO.select('dat', 'Kết quả kiểm', [['1', 'Đạt'], ['0', 'Không đạt']], '1', { attrs: 'required', cls: 'full' })}
+                     ${BO.input('han_dung', 'Hạn sử dụng thật (đọc trên hàng, chỉ khi đạt)', { type: 'date', value: d.han_dung, cls: 'full' })}
+                     ${BO.input('ly_do', 'Lý do (bắt buộc khi không đạt, hoặc khi hạn thật sớm hơn phiếu)', { attrs: 'maxlength="255"', cls: 'full' })}</div>`,
                     // Lưu kết quả kiểm: PATCH …/phieu-mua/dong/{id} -> PurchaseReceiptController.check
-                    // -> PurchaseReceiptService.check. Gửi: kg_dat, kg_khong_dat, ly_do, han_dung. Xong: tải
-                    // BE tự làm: kiểm một lần mỗi dòng; kg_dat > 0 thì sinh lô; bất thường thì báo chủ shop.
+                    // -> PurchaseReceiptService.check. Gửi: dat (true/false), ly_do, han_dung. Xong: tải lại phiếu.
+                    // BE tự làm: kiểm một lần mỗi dòng; đạt thì sinh lô cả dòng; không đạt thì từ chối, báo chủ shop.
                     async (v) => {
-                        const body = { kg_dat: Number(v.kg_dat), kg_khong_dat: Number(v.kg_khong_dat), ly_do: v.ly_do, han_dung: v.han_dung };
+                        const dat = v.dat === '1';
+                        const body = { dat, ly_do: v.ly_do, han_dung: dat ? v.han_dung : null };
                         const reject = (field, message) => { throw Object.assign(new Error(message), { status: 422, data: { field } }); };
-                        // Cộng theo gam để 0,1 + 0,2 không vượt 0,3 do số thực.
-                        if (Math.round(body.kg_dat * 1000) + Math.round(body.kg_khong_dat * 1000) > Math.round(d.khoi_luong_kg * 1000))
-                            reject('kg_khong_dat', 'Đạt cộng không đạt vượt khối lượng nhập.');
-                        if (body.kg_khong_dat > 0 && !body.ly_do) reject('ly_do', 'Cần ghi lý do cho phần không đạt.');
-                        if (body.kg_dat > 0 && body.han_dung <= d.ngay_thu_hoach) reject('han_dung', 'Hạn sử dụng phải sau ngày nhập.');
-                        if (body.kg_dat > 0 && body.han_dung < BO.today()) reject('han_dung', 'Hạn sử dụng đã quá hạn, không thể nhận là hàng đạt.');
-                        if (body.kg_dat > 0 && body.han_dung < d.han_dung && !body.ly_do) reject('ly_do', 'Hạn sử dụng thật sớm hơn hạn trên phiếu, cần ghi lý do.');
+                        if (!dat && !body.ly_do) reject('ly_do', 'Cần ghi lý do khi không đạt.');
+                        if (dat && !body.han_dung) reject('han_dung', 'Bắt buộc nhập hạn sử dụng.');
+                        if (dat && body.han_dung <= d.ngay_thu_hoach) reject('han_dung', 'Hạn sử dụng phải sau ngày nhập.');
+                        if (dat && body.han_dung < BO.today()) reject('han_dung', 'Hạn sử dụng đã quá hạn, không thể nhận là hàng đạt.');
+                        if (dat && body.han_dung < d.han_dung && !body.ly_do) reject('ly_do', 'Hạn sử dụng thật sớm hơn hạn trên phiếu, cần ghi lý do.');
                         await BO.send(`/api/quan-tri/phieu-mua/dong/${d.id}`, body, 'PATCH');
                         toast('Đã ghi kết quả kiểm.');
                         load();

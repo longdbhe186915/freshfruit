@@ -1,8 +1,7 @@
 import com.group6.freshfruit.FreshFruitApplication;
-import com.group6.freshfruit.dto.CompleteDeliveryRequest;
-import com.group6.freshfruit.dto.StockOutRequest;
-import com.group6.freshfruit.repository.OrderRepository;
-import com.group6.freshfruit.service.*;
+import com.group6.freshfruit.dto.delivery.CompleteDeliveryRequest;
+import com.group6.freshfruit.dto.inventory.StockOutRequest;
+import com.group6.freshfruit.repository.order.OrderRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -15,6 +14,10 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import com.group6.freshfruit.service.delivery.DeliveryService;
+import com.group6.freshfruit.service.inventory.StockOutService;
+import com.group6.freshfruit.service.order.OrderService;
+import com.group6.freshfruit.service.reward.RewardPointService;
 
 /** Import thủ công: không tự chạy cùng ứng dụng, không sửa schema, một transaction cho cả bộ. */
 class DemoData {

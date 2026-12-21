@@ -1,6 +1,6 @@
 # AGENTS.md — Hướng dẫn cho AI agent
 
-Dự án: FreshFruit (SWP BL5 Group 6) | Cập nhật: 2026-12-10
+Dự án: FreshFruit (SWP BL5 Group 6) | Cập nhật: 2026-12-21
 
 Trước mỗi phiên, đọc: file này → `.sdd/constitution.md` → `.sdd/shared_context.md` → `.sdd/constraints/business.md` → spec đang làm (`.sdd/specs/feat-*/SPEC.md`) → `plan.md`.
 
@@ -24,6 +24,9 @@ Java 25 · Spring Boot 4.2.0 · Thymeleaf (theo Spring Boot) · HTML, CSS, JS ·
 Một project Spring Boot, không tách thư mục frontend/backend:
 
 - Backend: chia theo tầng trong `src/main/java/com/group6/freshfruit/`: `controller/`, `service/`, `repository/`, `entity/`, `dto/`, `config/` (bảo mật, xử lý lỗi), `util/` (dữ liệu mẫu, tiện ích). Không tạo thư mục Java ngoài package này vì Spring không quét tới.
+  - Trong `controller/`, `service/`, `repository/`, `entity/`, `dto/` chia tiếp folder con theo luồng, tên luồng giống nhau ở mọi tầng: `auth`, `account`, `catalog`, `cart`, `order`, `payment`, `delivery`, `refund`, `complaint`, `inventory`, `promotion`, `reward`, `review`, `farm`, `report`, `notification`, `shop`, `common`. Ví dụ `service/order/OrderService.java`, `controller/order/OrderController.java`. `config/` và `util/` không chia.
+  - Class mới đặt vào folder luồng của nó và khai báo `package com.group6.freshfruit.<tầng>.<luồng>;`. Class của luồng khác gọi tới thì phải `public` và import. Test đặt cùng package với class được test.
+  - Luồng mới chưa có trong danh sách: thêm vào đây trước khi tạo folder.
 - Frontend: chia theo actor (người dùng màn hình), bên trong mỗi actor chia theo feature. Backend chia theo tầng như trên.
   - `templates/<actor>/<feature>/*.html` (Thymeleaf).
   - `static/css/<actor>/`, `static/js/<actor>/`.

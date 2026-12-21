@@ -19,19 +19,19 @@ Spec: [SPEC.md](SPEC.md). Việc chia nhỏ: [TASKS.md](TASKS.md).
 
 | Component | Trách nhiệm | File |
 |---|---|---|
-| CartService | Thêm SKU/combo, đổi số lượng, đổi gói, kiểm tồn và tối đa 99, gộp giỏ sau đăng nhập | `service/CartService.java`, `service/CartMerge.java`, `service/DoiQuyCach.java` |
-| CartRepository | SQL giỏ, khóa giỏ khi đặt (`khoaGio`) | `repository/CartRepository.java` |
-| CartController | API `/api/gio-hang/**` | `controller/CartController.java` |
-| OrderService | Tính tạm, đặt đơn, hủy, quá hạn, mua lại, duyệt/từ chối, ghi phiếu giữ/nhả | `service/OrderService.java`, `service/ShippingFee.java` |
-| OrderRepository | SQL đơn, dòng đơn, phiếu kho, khóa lô (`lotsFor`) | `repository/OrderRepository.java` |
-| OrderController | API `/api/dat-hang/**`, `/api/don-hang/**`; bắt gửi trùng khóa | `controller/OrderController.java` |
-| OverdueOrderCancelJob | Mỗi phút hủy đơn online quá hạn | `service/OverdueOrderCancelJob.java` |
-| PaymentService | Tạo giao dịch, URL VNPay, xử lý IPN/trang trả về, đổi sang COD | `service/PaymentService.java`, `service/CongVnpay.java` |
-| PaymentResult | Quyết định thuần theo trạng thái đơn, giao dịch, kết quả cổng | `service/PaymentResult.java` |
-| PaymentRepository | Khóa đơn/giao dịch, ghi kết quả có điều kiện, `signature_valid` | `repository/PaymentRepository.java` |
-| PaymentController | API `/api/thanh-toan/**`, trang `/thanh-toan/vnpay-tra-ve` | `controller/PaymentController.java` |
-| VoucherService | Kiểm và khóa voucher khi đặt (`kiemTra`, `khoaChoDatHang`); lượt dùng chỉ đếm đơn có cờ `counts_voucher_usage` (`fn_meta_flag`). Code của develop (Khánh), F4/F5 chỉ gọi | `service/VoucherService.java`, `repository/VoucherRepository.java` |
-| RewardPointService | Tính, trừ, hoàn, tích điểm | `service/RewardPointService.java` |
+| CartService | Thêm SKU/combo, đổi số lượng, đổi gói, kiểm tồn và tối đa 99, gộp giỏ sau đăng nhập | `service/cart/CartService.java`, `service/cart/CartMerge.java`, `service/cart/DoiQuyCach.java` |
+| CartRepository | SQL giỏ, khóa giỏ khi đặt (`khoaGio`) | `repository/cart/CartRepository.java` |
+| CartController | API `/api/gio-hang/**` | `controller/cart/CartController.java` |
+| OrderService | Tính tạm, đặt đơn, hủy, quá hạn, mua lại, duyệt/từ chối, ghi phiếu giữ/nhả | `service/order/OrderService.java`, `service/delivery/ShippingFee.java` |
+| OrderRepository | SQL đơn, dòng đơn, phiếu kho, khóa lô (`lotsFor`) | `repository/order/OrderRepository.java` |
+| OrderController | API `/api/dat-hang/**`, `/api/don-hang/**`; bắt gửi trùng khóa | `controller/order/OrderController.java` |
+| OverdueOrderCancelJob | Mỗi phút hủy đơn online quá hạn | `service/order/OverdueOrderCancelJob.java` |
+| PaymentService | Tạo giao dịch, URL VNPay, xử lý IPN/trang trả về, đổi sang COD | `service/payment/PaymentService.java`, `service/payment/CongVnpay.java` |
+| PaymentResult | Quyết định thuần theo trạng thái đơn, giao dịch, kết quả cổng | `service/payment/PaymentResult.java` |
+| PaymentRepository | Khóa đơn/giao dịch, ghi kết quả có điều kiện, `signature_valid` | `repository/payment/PaymentRepository.java` |
+| PaymentController | API `/api/thanh-toan/**`, trang `/thanh-toan/vnpay-tra-ve` | `controller/payment/PaymentController.java` |
+| VoucherService | Kiểm và khóa voucher khi đặt (`kiemTra`, `khoaChoDatHang`); lượt dùng chỉ đếm đơn có cờ `counts_voucher_usage` (`fn_meta_flag`). Code của develop (Khánh), F4/F5 chỉ gọi | `service/promotion/VoucherService.java`, `repository/promotion/VoucherRepository.java` |
+| RewardPointService | Tính, trừ, hoàn, tích điểm | `service/reward/RewardPointService.java` |
 | SecurityConfig | Luật công khai cho giỏ khách và VNPay; chỉ CUSTOMER gọi đặt đơn, đơn, thanh toán | `config/SecurityConfig.java` |
 | Giao diện giỏ | Trang giỏ, +/-, đổi gói, gộp giỏ | `templates/customer/cart/gio-hang.html`, `static/js/customer/gio-hang.js` |
 | Giao diện thanh toán | Tính tạm, đặt đơn, kết quả VNPay | `templates/customer/checkout/thanh-toan.html`, `dat-hang-thanh-cong.html`, `static/js/customer/thanh-toan.js`, `templates/customer/payment/ket-qua-thanh-toan.html`, `static/js/customer/ket-qua-thanh-toan.js` |

@@ -1,6 +1,6 @@
 package com.group6.freshfruit.util;
 
-import com.group6.freshfruit.dto.Promotion;
+import com.group6.freshfruit.dto.promotion.Promotion;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;

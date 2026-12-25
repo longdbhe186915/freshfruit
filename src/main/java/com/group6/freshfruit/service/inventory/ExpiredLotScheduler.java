@@ -35,6 +35,7 @@ class ExpiredLotScheduler {
         this.notifications = notifications;
     }
 
+    /** Tự chạy 00:05 giờ Việt Nam: hủy hàng quá hạn, khóa lô, rồi báo chủ shop. */
     @Scheduled(cron = "0 5 0 * * *", zone = "Asia/Ho_Chi_Minh")
     void lockExpiredLots() {
         // Hủy trước khi khóa; hủy lỗi thì vẫn khóa lô để hàng quá hạn không bán được, lượt sau sẽ hủy tiếp.
@@ -82,6 +83,7 @@ class ExpiredLotScheduler {
         }
     }
 
+    /** Gửi một thông báo cho mọi chủ shop. */
     private void send(String type, String title, String body) {
         notifications.guiChoVaiTro("shop_owner", type, title, body, null);
     }

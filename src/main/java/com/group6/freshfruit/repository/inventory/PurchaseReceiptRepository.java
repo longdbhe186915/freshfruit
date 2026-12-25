@@ -22,6 +22,7 @@ public class PurchaseReceiptRepository {
         this.jdbc = jdbc;
     }
 
+    /** Mọi phiếu mua, mới nhất trước, kèm tên nhà cung cấp, tổng tiền (kg x đơn giá) và số dòng chưa kiểm. LEFT JOIN để phiếu chưa có dòng vẫn hiện. */
     public List<Map<String, Object>> list() {
         return jdbc.sql("""
                 SELECT r.id, r.receipt_no AS ma, r.supplier_id AS ncc_id, s.name AS ten_ncc,
@@ -60,6 +61,7 @@ public class PurchaseReceiptRepository {
         return out;
     }
 
+    /** Lưu link hợp đồng của phiếu; url null là xóa link. */
     public void updateDocumentUrl(long id, String url) {
         jdbc.sql("UPDATE purchase_receipts SET document_url = ? WHERE id = ?").params(url, id).update();
     }
@@ -71,6 +73,7 @@ public class PurchaseReceiptRepository {
                 WHERE r.supplier_id = ? AND l.passed_kg IS NULL""").param(supplierId).query(Long.class).single();
     }
 
+    /** Thông tin chung của một phiếu; rỗng nếu không có phiếu. */
     public Optional<Map<String, Object>> find(long id) {
         return jdbc.sql("""
                 SELECT r.id, r.receipt_no AS ma, s.name AS ten_ncc, DATE_FORMAT(r.receipt_date, '%Y-%m-%d') AS ngay,
@@ -79,6 +82,7 @@ public class PurchaseReceiptRepository {
                 .param(id).query().listOfRows().stream().findFirst();
     }
 
+    /** Các dòng của phiếu; LEFT JOIN lots vì dòng chưa kiểm hoặc không đạt thì không có lô. */
     public List<Map<String, Object>> lines(long receiptId) {
         return jdbc.sql("""
                 SELECT l.id, p.name AS ten_san_pham, l.quantity_kg AS khoi_luong_kg, l.unit_price_per_kg AS don_gia,
@@ -91,6 +95,7 @@ public class PurchaseReceiptRepository {
                 WHERE l.receipt_id = ? ORDER BY l.id""").param(receiptId).query().listOfRows();
     }
 
+    /** Nhà cung cấp có tồn tại và đang hợp tác không. */
     public boolean supplierActive(long supplierId) {
         return jdbc.sql("SELECT COUNT(*) FROM suppliers WHERE id = ? AND is_active = 1").param(supplierId)
                 .query(Long.class).single() > 0;
@@ -102,10 +107,12 @@ public class PurchaseReceiptRepository {
                 .query(Long.class).single() > 0;
     }
 
+    /** Sản phẩm có tồn tại không. */
     public boolean productExists(long productId) {
         return jdbc.sql("SELECT COUNT(*) FROM products WHERE id = ?").param(productId).query(Long.class).single() > 0;
     }
 
+    /** Thêm phần đầu phiếu mua, trả id vừa sinh để gắn các dòng. */
     public long insertReceipt(long shopId, long supplierId, String receiptNo, LocalDate date, long userId,
                               String documentUrl, LocalDate deliveredOn) {
         var key = new GeneratedKeyHolder();
@@ -115,6 +122,7 @@ public class PurchaseReceiptRepository {
         return key.getKey().longValue();
     }
 
+    /** Thêm một dòng hàng vào phiếu; lúc này chưa kiểm nên passed_kg còn trống. */
     public void insertLine(long receiptId, long productId, BigDecimal kg, BigDecimal pricePerKg, LocalDate harvested,
                            LocalDate expires) {
         jdbc.sql("""
@@ -136,6 +144,7 @@ public class PurchaseReceiptRepository {
                 .query((rs, i) -> new LocalDate[] {rs.getObject(1, LocalDate.class), rs.getObject(2, LocalDate.class)}).optional();
     }
 
+    /** Ghi kết quả kiểm: kg đạt, kg không đạt, lý do, người kiểm và thời điểm. */
     public void markChecked(long lineId, BigDecimal passed, BigDecimal failed, String reason, long userId) {
         jdbc.sql("""
                 UPDATE purchase_receipt_lines

@@ -19,11 +19,13 @@ class SupplierController {
         this.service = service;
     }
 
+    /** GET /nha-cung-cap: danh sách nhà cung cấp cho bảng ở màn Nhà cung cấp và ô chọn ở màn Nhập hàng. */
     @GetMapping("/quan-tri/nha-cung-cap")
     Object list() {
         return service.list();
     }
 
+    /** GET /nha-cung-cap/{id}/phieu-mua: lịch sử mua, dùng cho nút "Lịch sử mua". */
     @GetMapping("/quan-tri/nha-cung-cap/{id}/phieu-mua")
     Object receipts(@PathVariable Long id) {
         return service.receiptsOf(id);
@@ -42,11 +44,13 @@ class SupplierController {
         return Map.of("ok", true);
     }
 
+    /** POST /nha-cung-cap: chủ shop thêm nhà cung cấp, trả id mới. */
     @PostMapping("/quan-tri/nha-cung-cap")
     Object create(@Valid @RequestBody AddSupplierRequest form) {
         return Map.of("id", service.create(form));
     }
 
+    /** PATCH /nha-cung-cap/{id}: chủ shop sửa thông tin, ngừng hợp tác hoặc hợp tác lại. */
     @PatchMapping("/quan-tri/nha-cung-cap/{id}")
     Object update(@PathVariable Long id, @Valid @RequestBody UpdateSupplierRequest form) {
         service.update(id, form);

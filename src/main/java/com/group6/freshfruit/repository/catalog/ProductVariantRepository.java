@@ -13,10 +13,12 @@ import org.springframework.data.repository.query.Param;
 /** Đọc/ghi biến thể. */
 public interface ProductVariantRepository extends JpaRepository<ProductVariant, Long> {
 
+    /** Mọi biến thể, nạp sẵn sản phẩm và đơn vị. */
     @Override
     @EntityGraph(attributePaths = {"product", "unit"})
     List<ProductVariant> findAll(Sort sort);
 
+    /** Biến thể của một sản phẩm. */
     @EntityGraph(attributePaths = {"product", "unit"})
     List<ProductVariant> findByProduct_IdOrderById(Long productId);
 
@@ -25,6 +27,7 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
         Long getSellingCount();
     }
 
+    /** Số biến thể đang bán của từng sản phẩm. */
     @Query("SELECT v.product.id AS productId, COUNT(v) AS sellingCount FROM ProductVariant v "
             + "WHERE v.product.id IN :ids AND v.statusCode='on_sale' GROUP BY v.product.id")
     List<SellingCountRow> sellingCounts(@Param("ids") List<Long> productIds);
@@ -34,6 +37,7 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
         Long getUsageCount();
     }
 
+    /** Số dòng phiếu kho và đơn hàng đã dùng từng biến thể. */
     @Query(value = """
             SELECT v.id AS variantId,
                    (SELECT COUNT(*) FROM stock_document_lines s WHERE s.variant_id=v.id)
@@ -42,9 +46,11 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
             """, nativeQuery = true)
     List<UsageRow> usageCounts(@Param("ids") List<Long> variantIds);
 
+    /** Số ngày cảnh báo sắp hết hạn của cửa hàng, mặc định 2. */
     @Query(value = "SELECT COALESCE(fn_setting_int(:shop, 'expiry_warning_days'), 2)", nativeQuery = true)
     int expiryWarningDays(@Param("shop") long shop);
 
+    /** Biến thể của cửa hàng; productId null là lấy tất cả. */
     @Query("SELECT v FROM ProductVariant v JOIN FETCH v.product p JOIN FETCH p.category JOIN FETCH v.unit WHERE p.shopId = :shop "
             + "AND (:productId IS NULL OR p.id = :productId) ORDER BY v.id")
     List<ProductVariant> forShop(@Param("shop") long shop, @Param("productId") Long productId);
@@ -78,8 +84,10 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
         Long getAvailable();
     }
 
+    /** Số biến thể của sản phẩm, kể cả đã ngừng. */
     long countByProduct_Id(Long productId);
 
+    /** Số biến thể của sản phẩm theo trạng thái. */
     long countByProduct_IdAndStatusCode(Long productId, String statusCode);
 
     /** Biến thể đã vào phiếu kho hoặc đơn hàng thì không được đổi số lượng và đơn vị. */
@@ -97,6 +105,7 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
         BigDecimal getPackKg();
     }
 
+    /** Các lô còn bán được của từng biến thể, lô gần hết hạn trước. */
     @Query(value = """
             SELECT v.id AS variantId, lt.id AS lotId, lt.expires_on AS expiry,
                    GREATEST(0, COALESCE(s.available, 0)) AS packed,

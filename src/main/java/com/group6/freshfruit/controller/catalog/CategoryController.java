@@ -18,22 +18,26 @@ class CategoryController {
         this.service = service;
     }
 
+    /** GET /danh-muc: danh sách danh mục kèm số sản phẩm. */
     @GetMapping("/quan-tri/danh-muc")
     Object list() {
         return service.list();
     }
 
+    /** POST /danh-muc: thêm danh mục, trả id mới. */
     @PostMapping("/quan-tri/danh-muc")
     Object create(@Valid @RequestBody AddCategoryRequest form) {
         return Map.of("id", service.create(form.ten().trim(), form.mo_ta()));
     }
 
+    /** DELETE /danh-muc/{id}: xóa danh mục chưa có sản phẩm. */
     @DeleteMapping("/quan-tri/danh-muc/{id}")
     Object delete(@PathVariable Long id) {
         service.delete(id);
         return Map.of("ok", true);
     }
 
+    /** PATCH /danh-muc/{id}: sửa tên, mô tả, thứ tự, ẩn hoặc hiện. */
     @PatchMapping("/quan-tri/danh-muc/{id}")
     Object update(@PathVariable Long id, @Valid @RequestBody UpdateCategoryRequest form) {
         service.update(id, form);

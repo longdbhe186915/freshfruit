@@ -24,12 +24,14 @@ public class BatchService {
         this.lots = lots;
     }
 
+    /** Mọi lô, mỗi lô kèm các SKU đang bán của sản phẩm và lịch sử khóa. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> list() {
         var skus = skuByProduct();
         return lots.list().stream().map(l -> withSku(l, skus)).toList();
     }
 
+    /** Chi tiết một lô, dữ liệu kèm giống danh sách. */
     @Transactional(readOnly = true)
     public Map<String, Object> get(long id) {
         return withSku(find(id), skuByProduct());
@@ -46,6 +48,7 @@ public class BatchService {
                 "qr_code", lot.getOrDefault("qr_code", ""));
     }
 
+    /** Nhập giá cho lô thu hoạch; lô mua ngoài hoặc đã có giá thì từ chối. */
     public void setCost(long id, CostPriceRequest form) {
         find(id);
         if (lots.setCost(id, form.gia_nhap_kg()) == 0) {
@@ -53,6 +56,7 @@ public class BatchService {
         }
     }
 
+    /** Tạm dừng hoặc mở bán lại một lô. */
     public void setSalesPaused(long id, boolean paused) {
         find(id);
         if (lots.setSalesPaused(id, paused) == 0) {
@@ -60,18 +64,22 @@ public class BatchService {
         }
     }
 
+    /** Khóa mọi lô quá hạn, trả số lô vừa khóa. Dùng bởi ExpiredLotScheduler (tự động) và BatchController (bằng tay). */
     public Map<String, Object> lockExpired() {
         return Map.of("so_lo_khoa", lots.lockExpired());
     }
 
+    /** Tìm lô theo id, không có thì báo lỗi. */
     private Map<String, Object> find(long id) {
         return lots.find(id).orElseThrow(() -> ApiException.notFound("Không có lô này."));
     }
 
+    /** Gom các SKU đang bán theo sản phẩm, lấy một lượt để không truy vấn từng lô. */
     private Map<Object, List<Map<String, Object>>> skuByProduct() {
         return lots.sellingVariants().stream().collect(Collectors.groupingBy(v -> v.get("product_id")));
     }
 
+    /** Thêm vào lô danh sách SKU và lịch sử khóa (suy từ ngày khóa). */
     private static Map<String, Object> withSku(Map<String, Object> lot, Map<Object, List<Map<String, Object>>> skus) {
         var out = new LinkedHashMap<>(lot);
         out.put("sku", skus.getOrDefault(lot.get("product_id"), List.of()));

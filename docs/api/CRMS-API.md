@@ -103,7 +103,7 @@ Tổng 218 API, chia 14 nhóm. Dấu ★ là API dùng chung (28 API): viết m�
 | Method và đường dẫn                                | Làm gì                                                                                       |
 |----------------------------------------------------|----------------------------------------------------------------------------------------------|
 | GET `/api/quan-tri/nha-cung-cap`                   | Danh sách nhà cung cấp, mỗi dòng có `so_phieu`, `lan_mua_cuoi` (null nếu chưa mua), `hop_dong_url`, `ngay_ky`, `het_han` (null nếu chưa ghi) |
-| POST `/api/quan-tri/nha-cung-cap`                  | Thêm (check trùng SĐT); nhận thêm `hop_dong_url`, `ngay_ky`, `het_han` tuỳ chọn như PATCH      |
+| POST `/api/quan-tri/nha-cung-cap`                  | Thêm (check trùng SĐT); nhận thêm `ngay_ky`, `het_han` (bắt buộc, dạng yyyy-MM-dd) và `hop_dong_url` (tuỳ chọn)      |
 | PUT `/api/quan-tri/nha-cung-cap/{id}`              | Sửa                                                                                          |
 | PATCH `/api/quan-tri/nha-cung-cap/{id}/trang-thai` | Ngừng nhà cung cấp                                                                           |
 | GET `/api/quan-tri/nha-cung-cap/{id}/phieu-mua`    | Phiếu mua của nhà cung cấp: `{id, ma, ngay, so_dong, tong_kg, tong_tien, chua_kiem, hop_dong_url, han_giao}`, mới nhất trước |

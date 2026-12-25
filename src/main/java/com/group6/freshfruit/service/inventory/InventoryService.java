@@ -44,11 +44,13 @@ public class InventoryService {
         this.kho = kho;
     }
 
+    /** Tồn theo lô và SKU cho màn tồn kho. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> stock() {
         return kho.stock();
     }
 
+    /** Số liệu tổng quan, dùng cho màn tổng quan và thông báo hằng ngày. */
     @Transactional(readOnly = true)
     public Map<String, Object> overview() {
         return kho.overview();
@@ -66,12 +68,14 @@ public class InventoryService {
      */
     @Transactional(readOnly = true)
     public Map<String, Object> productDetail(long productId, boolean owner) {
+        // Sản phẩm không thuộc cửa hàng của người đăng nhập thì coi như không tồn tại.
         if (kho.productShop(productId).filter(s -> s == people.shopId()).isEmpty()) throw ApiException.notFound("Không có sản phẩm này.");
         var variants = kho.variantSales(productId).stream().map(row -> {
             var v = new LinkedHashMap<>(row);
             var money = (BigDecimal) v.remove("doanh_thu");
             var cost = (BigDecimal) v.remove("gia_von");
             long sold = ((Number) v.get("da_ban")).longValue();
+            // Chỉ chủ shop nhận các trường tiền; với nhân viên, JSON không có các trường này.
             if (owner) {
                 v.put("doanh_thu", money);
                 v.put("gia_von", cost);
@@ -87,17 +91,20 @@ public class InventoryService {
     /** Chủ shop đặt ngưỡng cảnh báo cho một sản phẩm; null là bỏ ngưỡng. */
     public void setLowStock(long productId, LowStockRequest form) {
         long shopId = people.shopId();
+        // Không cho đặt ngưỡng cho sản phẩm của cửa hàng khác.
         if (kho.productShop(productId).filter(s -> s == shopId).isEmpty()) {
             throw ApiException.notFound("Không có sản phẩm này.");
         }
         kho.saveLowStockKg(shopId, productId, form.nguong_kg());
     }
 
+    /** Danh sách phiếu kho, đổi mã loại sang mã màn hình. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> docs() {
         return kho.docs().stream().map(InventoryService::screenType).toList();
     }
 
+    /** Một phiếu kho kèm các dòng của nó. */
     @Transactional(readOnly = true)
     public Map<String, Object> doc(long id) {
         var doc = screenType(kho.doc(id).orElseThrow(() -> ApiException.notFound("Không có phiếu kho này.")));
@@ -110,12 +117,14 @@ public class InventoryService {
         long userId = people.userId(email).orElseThrow(() -> ApiException.invalid(null, "Không xác định được người dùng."));
         var lot = kho.lot(form.lo_id()).orElseThrow(() -> ApiException.invalid("lo_id", "Không có lô này."));
         String reason = form.ly_do() == null || form.ly_do().isBlank() ? null : form.ly_do().trim();
+        // Điều chỉnh mà không chọn SKU nghĩa là đếm cả lô theo kg.
         if ("dieu_chinh".equals(form.loai()) && form.sku_id() == null) return adjustLot(form, lot, reason, userId);
         String type;
         Long variantId = null;
         int quantity = 0;
         BigDecimal kg = BigDecimal.ZERO, cost;
         switch (form.loai()) {
+            // Hao hụt: trừ kg thô, không vượt kg còn lại, ghi số âm.
             case "hao_hut" -> {
                 type = "loss";
                 kg = form.khoi_luong_kg() == null || form.khoi_luong_kg().signum() <= 0 ? bad("khoi_luong_kg") : form.khoi_luong_kg();
@@ -124,6 +133,7 @@ public class InventoryService {
                 kg = kg.negate();
                 cost = costPerKg(lot);
             }
+            // Hủy: bỏ gói đã đóng, chỉ hủy được gói rảnh (tồn trừ số đang giữ cho đơn).
             case "huy" -> {
                 type = "disposal";
                 var variant = variantOf(form, lot);
@@ -135,6 +145,7 @@ public class InventoryService {
                 variantId = form.sku_id();
                 cost = perUnit(lot, variant);
             }
+            // Điều chỉnh theo SKU: nhập số gói đếm được, ghi phần chênh; không được thấp hơn số đang giữ.
             default -> {
                 type = "adjustment";
                 var variant = variantOf(form, lot);
@@ -148,6 +159,7 @@ public class InventoryService {
                 cost = perUnit(lot, variant);
             }
         }
+        // Qua hết kiểm tra mới ghi: một phiếu và một dòng.
         String docNo = DocumentCode.tao("PK");
         long docId = kho.insertDoc(people.shopId(), docNo, type, reason, userId);
         kho.insertLine(docId, lot.id(), variantId, quantity, kg, cost);
@@ -167,6 +179,7 @@ public class InventoryService {
         record Pack(long variantId, BigDecimal kgPer, long onHand, long free, BienTheKho variant) {}
         var packs = new java.util.ArrayList<Pack>();
         BigDecimal total = raw;
+        // Tổng tồn của lô = kg thô + kg nằm trong các gói.
         for (long variantId : kho.packedVariants(lot.id())) {
             var variant = kho.variant(variantId).orElseThrow();
             long onHand = kho.onHand(lot.id(), variantId);
@@ -175,16 +188,19 @@ public class InventoryService {
         }
         BigDecimal diff = form.khoi_luong_kg().subtract(total);
         if (diff.signum() == 0) throw ApiException.invalid("khoi_luong_kg", "Số đếm trùng tồn hệ thống, không cần điều chỉnh.");
+        // loss: kg thô bị trừ; dispose: số gói phải hủy; back: kg cộng vào kg thô.
         BigDecimal loss = BigDecimal.ZERO, back = BigDecimal.ZERO;
         var dispose = new LinkedHashMap<Pack, Integer>();
         if (diff.signum() > 0) back = diff;
         else {
+            // Thiếu: trừ kg thô trước, còn thiếu mới hủy gói rảnh.
             BigDecimal need = diff.negate();
             loss = need.min(raw);
             BigDecimal rest = need.subtract(loss);
             for (var p : packs) {
                 if (rest.signum() <= 0) break;
                 if (p.free() <= 0) continue;
+                // Làm tròn lên số gói; kg hủy dư được cộng lại vào kg thô.
                 int n = (int) Math.min(p.free(), rest.divide(p.kgPer(), 0, RoundingMode.CEILING).longValue());
                 dispose.put(p, n);
                 rest = rest.subtract(p.kgPer().multiply(BigDecimal.valueOf(n)));
@@ -192,6 +208,7 @@ public class InventoryService {
             if (rest.signum() > 0) throw ApiException.invalid("khoi_luong_kg", "Số đếm thấp hơn phần hàng đang giữ cho đơn, không điều chỉnh được.");
             back = rest.negate();
         }
+        // Ghi tối đa ba phiếu: hao hụt, hủy gói, điều chỉnh tăng.
         Map<String, Object> first = null;
         if (loss.signum() > 0) first = slip(lot, "loss", reason, userId, null, 0, loss.negate(), cost);
         if (!dispose.isEmpty()) {
@@ -205,6 +222,7 @@ public class InventoryService {
         return first != null ? first : Map.of();
     }
 
+    /** Lập một phiếu có một dòng, trả {id, ma}. */
     private Map<String, Object> slip(LoKho lot, String type, String reason, long userId, Long variantId, int quantity, BigDecimal kg, BigDecimal cost) {
         String docNo = DocumentCode.tao("PK");
         long docId = kho.insertDoc(people.shopId(), docNo, type, reason, userId);
@@ -222,8 +240,10 @@ public class InventoryService {
         long shopId = people.shopId();
         long owner = people.ownerId().orElseThrow(() -> ApiException.notFound("Không có chủ shop đang hoạt động để lập phiếu."));
         int lots = 0, slips = 0, noCost = 0;
+        // Duyệt từng lô quá hạn còn hàng.
         for (long lotId : kho.expiredLotsWithStock()) {
             var lot = kho.lot(lotId).orElseThrow();
+            // Đếm số lô thiếu giá nhập để báo chủ shop xử lý.
             if (lot.costPerKg() == null) { noCost++; continue; }
             int made = 0;
             for (long variantId : kho.packedVariants(lotId)) {
@@ -256,6 +276,7 @@ public class InventoryService {
         if(lines.isEmpty()) return null;
         long actor=people.userId(email).orElseThrow(()->ApiException.notFound("Không có tài khoản."));
         long doc=kho.insertReturnDoc(people.shopId(),orderId,DocumentCode.tao("PK"),reason,actor);
+        // Mỗi dòng: khôi phục lô đã hết hàng (nếu cần) rồi cộng số gói đạt về kho.
         for(var line:lines) {
             kho.restoreDepleted(line.loId());
             kho.insertLine(doc,line.loId(),line.skuId(),line.dat(),BigDecimal.ZERO,line.giaVon());
@@ -263,6 +284,7 @@ public class InventoryService {
         return doc;
     }
 
+    /** SKU phải tồn tại và thuộc đúng sản phẩm của lô. */
     private BienTheKho variantOf(StockSlipRequest form, LoKho lot) {
         if (form.sku_id() == null) throw ApiException.invalid("sku_id", "Chọn SKU.");
         var variant = kho.variant(form.sku_id()).orElseThrow(() -> ApiException.invalid("sku_id", "Không có SKU này."));
@@ -270,20 +292,24 @@ public class InventoryService {
         return variant;
     }
 
+    /** Số lượng bắt buộc lớn hơn 0. */
     private static int positive(Integer value, String field) {
         if (value == null || value <= 0) throw ApiException.invalid(field, "Số lượng phải lớn hơn 0.");
         return value;
     }
 
+    /** Ném lỗi giá trị không hợp lệ; khai báo trả BigDecimal để dùng được trong biểu thức. */
     private static BigDecimal bad(String field) {
         throw ApiException.invalid(field, "Giá trị không hợp lệ.");
     }
 
+    /** Bắt buộc có lý do. */
     private static String required(String reason) {
         if (reason == null) throw ApiException.invalid("ly_do", "Loại phiếu này cần lý do.");
         return reason;
     }
 
+    /** Giá nhập mỗi kg; lô chưa có giá thì từ chối. */
     private static BigDecimal costPerKg(LoKho lot) {
         if (lot.costPerKg() == null) throw ApiException.conflict("lo_id", "Lô chưa có giá nhập.");
         return lot.costPerKg();
@@ -294,6 +320,7 @@ public class InventoryService {
         return costPerKg(lot).multiply(variant.kgPerUnit()).setScale(2, RoundingMode.HALF_UP);
     }
 
+    /** Đổi mã loại phiếu trong DB sang mã màn hình dùng. */
     private static Map<String, Object> screenType(Map<String, Object> doc) {
         var out = new LinkedHashMap<>(doc);
         out.compute("loai", (k, v) -> LOAI.getOrDefault(String.valueOf(v), String.valueOf(v)));

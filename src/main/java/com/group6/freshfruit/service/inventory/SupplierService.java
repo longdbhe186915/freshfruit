@@ -38,17 +38,24 @@ public class SupplierService {
         this.supplierProducts = supplierProducts;
     }
 
+    /** Lịch sử mua: các phiếu mua của một nhà cung cấp, dùng cho nút "Lịch sử mua". */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> receiptsOf(Long id) {
         suppliers.findById(id).orElseThrow(() -> ApiException.notFound("Không có nhà cung cấp này."));
         return receipts.listBySupplier(id);
     }
-
+    /**
+     * Lấy danh sách nhà cung cấp cho màn Nhà cung cấp và màn Nhập hàng:
+     * thông tin liên hệ, hợp đồng, trạng thái, kèm số phiếu đã mua và ngày mua cuối.
+     */
     @Transactional(readOnly = true)
     public List<SupplierDto> list() {
+        // Đếm số phiếu mua và ngày mua cuối của từng nhà cung cấp
         var summary = receipts.summaryBySupplier();
+        // Với mỗi nhà cung cấp, tạo một dòng dữ liệu cho bảng trên màn hình
         return suppliers.findAllByOrderByName().stream().map(s -> {
             var r = summary.get(s.getId());
+            // Chưa có phiếu mua nào thì số phiếu là 0, ngày mua cuối để trống
             return new SupplierDto(s.getId(), s.getName(), s.getPhone(), s.getAddress(), s.isActive(),
                     r == null ? 0 : ((Number) r.get("so_phieu")).longValue(), r == null ? null : (String) r.get("lan_cuoi"),
                     s.getContractUrl(),
@@ -74,11 +81,13 @@ public class SupplierService {
         if (!wanted.isEmpty() && supplierProducts.existing(List.copyOf(wanted)).size() != wanted.size()) {
             throw ApiException.notFound("Có sản phẩm không tồn tại.");
         }
+        // So với danh sách đang gắn: sản phẩm mới tích thì thêm, sản phẩm bỏ tích thì gỡ
         var current = new HashSet<>(supplierProducts.productIdsOf(id));
         var toAdd = new java.util.ArrayList<>(wanted);
         toAdd.removeAll(current);
         var toRemove = new java.util.ArrayList<>(current);
         toRemove.removeAll(wanted);
+        // Đã ngừng hợp tác: chỉ được gỡ, không được gắn thêm
         if (!toAdd.isEmpty() && !supplier.isActive()) {
             throw ApiException.conflict(null, "Nhà cung cấp đã ngừng hợp tác, không gắn thêm sản phẩm được.");
         }
@@ -86,6 +95,7 @@ public class SupplierService {
         if (!toAdd.isEmpty()) supplierProducts.add(id, toAdd);
     }
 
+    /** Thêm nhà cung cấp mới (SĐT, tên không trùng; mặc định đang hợp tác). Trả về id. */
     public Long create(AddSupplierRequest form) {
         checkPhone(form.sdt(), null);
         checkName(form.ten(), null);
@@ -99,6 +109,7 @@ public class SupplierService {
         return suppliers.save(supplier).getId();
     }
 
+    /** Sửa thông tin, hợp đồng; ngừng hợp tác hoặc hợp tác lại. Trường null thì giữ nguyên. */
     public void update(Long id, UpdateSupplierRequest form) {
         var supplier = suppliers.findById(id).orElseThrow(() -> ApiException.notFound("Không có nhà cung cấp này."));
         if (form.sdt() != null) {
@@ -112,10 +123,12 @@ public class SupplierService {
         if (form.dia_chi() != null) supplier.setAddress(form.dia_chi());
         setContract(supplier, form.hop_dong_url(), form.ngay_ky(), form.het_han());
         if (form.hoat_dong() != null) {
+            // Muốn ngừng hợp tác: không được còn dòng phiếu mua chưa kiểm chất lượng
             long unchecked = Boolean.FALSE.equals(form.hoat_dong()) ? receipts.uncheckedLines(id) : 0;
             if (unchecked > 0) {
                 throw ApiException.conflict(null, "Còn " + unchecked + " dòng phiếu mua chưa kiểm chất lượng, kiểm xong mới ngừng hợp tác được.");
             }
+            // Muốn hợp tác lại: hợp đồng không được hết hạn
             if (Boolean.TRUE.equals(form.hoat_dong()) && supplier.getContractValidTo() != null
                     && supplier.getContractValidTo().isBefore(com.group6.freshfruit.util.DocumentCode.homNay())) {
                 throw ApiException.conflict("het_han", "Hợp đồng đã hết hạn, gia hạn hợp đồng trước khi hợp tác lại.");
@@ -147,12 +160,14 @@ public class SupplierService {
         }
     }
 
+    /** Báo lỗi nếu tên đã thuộc nhà cung cấp khác. exceptId là nhà cung cấp đang sửa, null khi thêm mới. */
     private void checkName(String name, Long exceptId) {
         suppliers.findByNameIgnoreCase(name.trim()).filter(s -> !s.getId().equals(exceptId)).ifPresent(s -> {
             throw ApiException.conflict("ten", "Đã có nhà cung cấp cùng tên.");
         });
     }
 
+    /** Báo lỗi nếu số điện thoại đã thuộc nhà cung cấp khác. exceptId như checkName. */
     private void checkPhone(String phone, Long exceptId) {
         suppliers.findByPhone(phone).filter(s -> !s.getId().equals(exceptId)).ifPresent(s -> {
             throw ApiException.conflict("sdt", "Số điện thoại đã thuộc nhà cung cấp khác.");

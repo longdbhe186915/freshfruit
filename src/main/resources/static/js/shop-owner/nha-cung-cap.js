@@ -41,8 +41,8 @@
              ${BO.input('sdt', 'Số điện thoại', { type: 'tel', value: s?.sdt, attrs: 'required maxlength="11" pattern="0[0-9]{9,10}" title="Bắt đầu bằng 0, có 10 hoặc 11 chữ số"' })}
              ${BO.input('dia_chi', 'Địa chỉ', { value: s?.dia_chi, attrs: 'required maxlength="255"', cls: 'full' })}
              ${BO.input('hop_dong_url', 'Link hợp đồng (Drive)', { type: 'url', value: s?.hop_dong_url || '', attrs: 'maxlength="500" pattern="https://.+" title="Link phải bắt đầu bằng https://"', cls: 'full' })}
-             ${BO.input('ngay_ky', 'Ngày ký', { type: 'date', value: s?.ngay_ky || '' })}
-             ${BO.input('het_han', 'Hiệu lực đến', { type: 'date', value: s?.het_han || '' })}</div>`,
+             ${BO.input('ngay_ky', 'Ngày ký', { type: 'date', value: s?.ngay_ky || '', attrs: s ? '' : 'required' })}
+             ${BO.input('het_han', 'Hiệu lực đến', { type: 'date', value: s?.het_han || '', attrs: s ? '' : 'required' })}</div>`,
             // Lưu: POST …/nha-cung-cap | PATCH …/nha-cung-cap/{id} -> SupplierController.create | update
             //   -> SupplierService.create | update. Gửi: ten, sdt, dia_chi, hợp đồng (url, ngày). Xong: tải.
             // BE tự làm: nhà cung cấp mới mặc định đang hợp tác; link hợp đồng làm sạch qua DriveLink.
@@ -117,7 +117,10 @@
         //   -> SupplierService.update. Gửi: hoat_dong = false (có hộp xác nhận). Xong: tải lại bảng.
         // BE tự làm: chỉ ngừng được khi không còn dòng phiếu mua nào chờ kiểm chất lượng.
         stop: (id) => BO.confirm('Ngừng hợp tác', `Ngừng hợp tác với "${table.find(id).ten}"? Nhà cung cấp này sẽ không chọn được ở phiếu mua mới.`, 'Ngừng hợp tác', async () => {
-            await BO.send(`/api/quan-tri/nha-cung-cap/${id}`, { hoat_dong: false }, 'PATCH');
+            await BO.send(`/api/quan-tri/nha-cung-cap/${id}
+            
+            
+            `, { hoat_dong: false }, 'PATCH');
             table.reload();
         })
     });

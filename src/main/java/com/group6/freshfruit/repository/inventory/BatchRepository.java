@@ -47,10 +47,12 @@ public class BatchRepository {
         this.jdbc = jdbc;
     }
 
+    /** Mọi lô, mới nhất trước. */
     public List<Map<String, Object>> list() {
         return jdbc.sql(SELECT + " ORDER BY lt.id DESC").query().listOfRows();
     }
 
+    /** Một lô theo id; rỗng nếu không có. */
     public Optional<Map<String, Object>> find(long id) {
         return jdbc.sql(SELECT + " WHERE lt.id = ?").param(id).query().listOfRows().stream().findFirst();
     }
@@ -76,6 +78,7 @@ public class BatchRepository {
         return jdbc.sql("UPDATE lots SET sales_paused = ? WHERE id = ? AND status_code IN ('pending_qc', 'passed')").params(paused, lotId).update();
     }
 
+    /** Khóa lô có hạn dùng trước hôm nay (theo ngày của DB) mà đang chờ kiểm hoặc đạt; trả số lô bị khóa. */
     public int lockExpired() {
         return jdbc.sql("""
                 UPDATE lots SET status_code = 'locked', locked_at = NOW(3)

@@ -27,27 +27,32 @@ class PurchaseReceiptController {
         this.service = service;
     }
 
+    /** GET /phieu-mua: danh sách phiếu mua cho bảng ở màn Nhập hàng. */
     @GetMapping
     Object list() {
         return service.list();
     }
 
+    /** GET /phieu-mua/{id}: chi tiết một phiếu và các dòng hàng. */
     @GetMapping("/{id}")
     Object get(@PathVariable Long id) {
         return service.get(id);
     }
 
+    /** POST /phieu-mua: chủ shop lập phiếu; kiểm dữ liệu đầu vào rồi trả id phiếu mới. */
     @PostMapping
     Object create(@Valid @RequestBody PurchaseReceiptRequest form, Principal user) {
         return Map.of("id", service.create(form, user.getName()));
     }
 
+    /** PUT /phieu-mua/{id}/chung-tu: chủ shop lưu hoặc xóa link hợp đồng của phiếu. */
     @PutMapping("/{id}/chung-tu")
     Object saveContractLink(@PathVariable Long id, @Valid @RequestBody ContractLinkRequest form) {
         var url = service.saveContractLink(id, form.url());
         return url == null ? Map.of() : Map.of("hop_dong_url", url);
     }
 
+    /** PATCH /phieu-mua/dong/{lineId}: nhân viên kho ghi kết quả kiểm chất lượng một dòng. */
     @PatchMapping("/dong/{lineId}")
     Object check(@PathVariable Long lineId, @Valid @RequestBody LineCheckRequest form, Principal user) {
         service.check(lineId, form, user.getName());

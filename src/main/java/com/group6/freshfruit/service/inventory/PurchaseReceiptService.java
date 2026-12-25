@@ -44,11 +44,13 @@ public class PurchaseReceiptService {
         this.kho = kho;
     }
 
+    /** Danh sách phiếu mua cho màn Nhập hàng: mã, nhà cung cấp, ngày, tổng tiền, số dòng chưa kiểm. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> list() {
         return receipts.list();
     }
 
+    /** Chi tiết một phiếu mua: thông tin chung kèm các dòng hàng (khóa "dong"). */
     @Transactional(readOnly = true)
     public Map<String, Object> get(long id) {
         var detail = new LinkedHashMap<>(receipts.find(id).orElseThrow(() -> ApiException.notFound("Không có phiếu mua này.")));
@@ -64,7 +66,9 @@ public class PurchaseReceiptService {
         return url;
     }
 
+    /** Lập phiếu mua (chủ shop): kiểm hết điều kiện rồi mới lưu phiếu và các dòng. Chưa sinh lô. Trả về id phiếu. */
     public long create(PurchaseReceiptRequest form, String email) {
+        // Nhà cung cấp phải đang hợp tác và hợp đồng còn hạn
         if (!receipts.supplierActive(form.ncc_id())) {
             throw ApiException.invalid("ncc_id", "Nhà cung cấp không tồn tại hoặc đã ngừng.");
         }
@@ -76,6 +80,7 @@ public class PurchaseReceiptService {
         if (form.han_giao() != null && form.han_giao().isBefore(today)) {
             throw ApiException.invalid("han_giao", "Hạn giao hàng không được ở quá khứ.");
         }
+        // Kiểm từng dòng: sản phẩm phải gắn với nhà cung cấp này và các ngày phải hợp lệ
         for (int i = 0; i < form.dong().size(); i++) {
             var line = form.dong().get(i);
             String at = "dong[" + i + "].";
@@ -91,6 +96,7 @@ public class PurchaseReceiptService {
                 throw ApiException.invalid("han_giao", "Hạn giao hàng phải trước hạn sử dụng.");
             }
         }
+        // Mọi dòng hợp lệ mới lưu: phiếu trước, rồi từng dòng theo id phiếu
         long userId = user(email);
         long id = receipts.insertReceipt(people.shopId(), form.ncc_id(), DocumentCode.tao("PM"), today, userId,
                 contractUrl, form.han_giao());
@@ -102,12 +108,14 @@ public class PurchaseReceiptService {
     }
 
     // shortcut: ngày thu hoạch nằm trong hợp đồng nên không nhập ở form; lô lấy ngày lập phiếu thay, nên ngày thu hoạch của lô là ngày nhập. Đổi khi nhóm cho phép cột harvested_on nhận NULL.
+    /** Ngày thu hoạch của dòng; form không gửi thì lấy hôm nay. */
     private static java.time.LocalDate harvestDate(com.group6.freshfruit.dto.inventory.PurchaseReceiptLineRequest line, java.time.LocalDate today) {
         return line.ngay_thu_hoach() == null ? today : line.ngay_thu_hoach();
     }
 
     /** Kiểm một lần cả dòng: đạt thì nhận hết và sinh lô; không đạt thì từ chối nhập kho (không sinh lô). */
     public void check(long lineId, LineCheckRequest form, String email) {
+        // Chỉ lấy được khối lượng khi dòng chưa kiểm, nên mỗi dòng chỉ kiểm một lần
         var quantity = receipts.uncheckedQuantity(lineId)
                 .orElseThrow(() -> ApiException.conflict("dat", "Dòng không tồn tại hoặc đã được kiểm."));
         boolean passed = form.dat();
@@ -123,6 +131,7 @@ public class PurchaseReceiptService {
             if (!expiry.isAfter(harvested)) throw ApiException.invalid("han_dung", "Hạn sử dụng phải sau ngày nhập.");
             if (expiry.isBefore(DocumentCode.homNay())) throw ApiException.invalid("han_dung", "Hạn sử dụng đã quá hạn, không thể nhận là hàng đạt.");
         }
+        // Đạt hay không đạt đều tính cho cả dòng; chỉ dòng đạt mới sinh lô vào kho
         var passedKg = passed ? quantity : java.math.BigDecimal.ZERO;
         var failedKg = passed ? java.math.BigDecimal.ZERO : quantity;
         receipts.markChecked(lineId, passedKg, failedKg, noReason ? null : form.ly_do().trim(), user(email));
@@ -139,6 +148,7 @@ public class PurchaseReceiptService {
         }
     }
 
+    /** Đổi email đăng nhập thành id người dùng, để ghi ai lập phiếu hoặc ai kiểm. */
     private long user(String email) {
         return people.userId(email).orElseThrow(() -> ApiException.invalid(null, "Không xác định được người dùng."));
     }

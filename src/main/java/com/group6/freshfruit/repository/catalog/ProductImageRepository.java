@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 /** Đọc/ghi ảnh sản phẩm. */
 public interface ProductImageRepository extends JpaRepository<ProductImage, Long> {
 
+    /** Ảnh của một sản phẩm theo thứ tự thêm. */
     List<ProductImage> findByProductIdOrderById(Long productId);
 
     /** Lấy ảnh của toàn bộ danh sách sản phẩm trong một lượt, giữ thứ tự ảnh ổn định. */

@@ -48,16 +48,19 @@ public class SupplierProductRepository {
         return jdbc.sql("SELECT id FROM products WHERE id IN (:ids)").param("ids", productIds).query(Long.class).list();
     }
 
+    /** Gắn thêm sản phẩm cho nhà cung cấp; cặp đã gắn rồi thì bỏ qua. */
     public void add(long supplierId, List<Long> productIds) {
         jdbc.sql("INSERT IGNORE INTO supplier_products (supplier_id, product_id) SELECT :s, id FROM products WHERE id IN (:ids)")
                 .param("s", supplierId).param("ids", productIds).update();
     }
 
+    /** Gỡ sản phẩm khỏi nhà cung cấp. */
     public void remove(long supplierId, List<Long> productIds) {
         jdbc.sql("DELETE FROM supplier_products WHERE supplier_id = :s AND product_id IN (:ids)")
                 .param("s", supplierId).param("ids", productIds).update();
     }
 
+    /** Sản phẩm có gắn với nhà cung cấp này không, dùng khi lập phiếu mua. FOR SHARE: khóa dòng đó đến khi lưu xong phiếu. */
     public boolean belongs(long productId, long supplierId) {
         return jdbc.sql("SELECT COUNT(*) FROM supplier_products WHERE product_id = ? AND supplier_id = ? FOR SHARE")
                 .params(productId, supplierId).query(Long.class).single() > 0;

@@ -62,11 +62,13 @@ public class ProductService {
         this.prices = prices;
     }
 
+    /** Danh sách sản phẩm cho màn quản lý; ảnh và số biến thể đang bán lấy một lượt cho cả danh sách. */
     @Transactional(readOnly = true)
     public List<ProductDto> list() {
         var rows = products.findAllByOrderByIdDesc();
         if (rows.isEmpty()) return List.of();
         var ids = rows.stream().map(Product::getId).toList();
+        // Lấy ảnh và số biến thể đang bán một lượt cho mọi sản phẩm, tránh truy vấn từng dòng.
         var imagesByProduct = images.findByProductIdInOrderByProductIdAscIdAsc(ids).stream()
                 .collect(Collectors.groupingBy(ProductImage::getProductId));
         var sellingCounts = variants.sellingCounts(ids).stream().collect(Collectors.toMap(
@@ -76,6 +78,7 @@ public class ProductService {
                 sellingCounts.getOrDefault(p.getId(), 0L))).toList();
     }
 
+    /** Chi tiết một sản phẩm cho màn quản lý. */
     @Transactional(readOnly = true)
     public ProductDto get(Long id) {
         return toDto(find(id));
@@ -88,11 +91,13 @@ public class ProductService {
         return storefront(null);
     }
 
+    /** Sản phẩm hiển thị ở cửa hàng, lọc theo từ khóa (tên hoặc danh mục) nếu có. */
     @Transactional(readOnly = true)
     public List<ShopProductDto> storefront(String tuKhoa) {
         var availableProducts = products.findStorefrontProducts();
         if (availableProducts.isEmpty()) return List.of();
 
+        // Bước 1: lấy biến thể, giá, tồn, lô, ảnh của cả danh sách, mỗi thứ một lượt.
         var productIds = availableProducts.stream().map(Product::getId).toList();
         var variantsByProduct = variants.findSellingByProductIds(productIds).stream()
                 .collect(Collectors.groupingBy(v -> v.getProduct().getId()));
@@ -103,6 +108,7 @@ public class ProductService {
         var imagesByProduct = images.findByProductIdInOrderByProductIdAscIdAsc(productIds).stream()
                 .collect(Collectors.groupingBy(ProductImage::getProductId));
 
+        // Bước 2: ghép từng sản phẩm, bỏ sản phẩm không có gì để bán (null), rồi lọc theo từ khóa.
         return availableProducts.stream()
                 .map(product -> toStoreDto(product,
                         variantsByProduct.getOrDefault(product.getId(), List.of()),
@@ -119,6 +125,7 @@ public class ProductService {
     public List<CategorySummary> homepageCategories(List<ShopProductDto> all) {
         record Acc(Long id, String ten, String anh, int count) {}
         Map<Long, Acc> grouped = new LinkedHashMap<>();
+        // Gom theo danh mục: đếm sản phẩm, lấy ảnh đầu tiên có được làm ảnh danh mục.
         for (var p : all) {
             grouped.compute(p.danh_muc_id(), (k, cur) -> cur == null
                     ? new Acc(p.danh_muc_id(), p.ten_danh_muc(), p.anh(), 1)
@@ -129,15 +136,18 @@ public class ProductService {
                 .toList();
     }
 
+    /** Sản phẩm nổi bật, chỉ ưu tiên theo mùa, không lọc danh mục. */
     @Transactional(readOnly = true)
     public List<ShopProductDto> featuredProducts(List<ShopProductDto> all, String season, int limit) {
         return featuredProducts(all, season, null, null, limit);
     }
 
+    /** Sản phẩm nổi bật: lọc theo danh mục và mùa, xếp còn hàng trước, đúng mùa sau, rồi mới nhất. */
     @Transactional(readOnly = true)
     public List<ShopProductDto> featuredProducts(List<ShopProductDto> all, String season,
                                                  Long categoryId, String filterSeason, int limit) {
         String normalizedSeason = filterSeason == null || filterSeason.isBlank() ? null : filterSeason.trim();
+        // Lọc trước, xếp điểm cao trước, cùng điểm thì id lớn (mới hơn) trước, rồi cắt theo limit.
         return all.stream()
                 .filter(p -> categoryId == null || Objects.equals(p.danh_muc_id(), categoryId))
                 .filter(p -> normalizedSeason == null || (p.mua() != null && p.mua().contains(normalizedSeason)))
@@ -149,8 +159,10 @@ public class ProductService {
                 .toList();
     }
 
+    /** Điểm xếp hạng: còn hàng được 2, đúng mùa được 1. */
     private static int featuredScore(ShopProductDto p, String season) {
         boolean inSeason = season != null && p.mua() != null && p.mua().contains(season);
+        // Tồn null được coi là còn hàng.
         boolean hasStock = p.bien_the() != null && !p.bien_the().isEmpty()
                 ? p.bien_the().stream().anyMatch(v -> v.ton_kha_dung() == null || v.ton_kha_dung() > 0)
                 : (p.ton_kha_dung() == null || p.ton_kha_dung() > 0);
@@ -161,6 +173,7 @@ public class ProductService {
     @Transactional(readOnly = true)
     public ShopProductDto storefrontProduct(Long id) {
         var product = find(id);
+        // Sản phẩm bị ẩn hoặc ngừng bán thì trả lỗi như không tồn tại.
         if (!visibleOnStore(product)) throw ApiException.notFound("Không có sản phẩm này.");
         var selling = variants.findByProduct_IdOrderById(product.getId()).stream()
                 .filter(ProductVariant::isOnSale)
@@ -172,14 +185,17 @@ public class ProductService {
         return dto;
     }
 
+    /** Giá đang bán của các biến thể, đã tính khuyến mãi. */
     private Map<Long, Price> storefrontPrices(List<Long> ids) {
         if (ids.isEmpty()) return Map.of();
+        // Một mốc thời gian chung để mọi biến thể tính khuyến mãi như nhau.
         var now = pricing.now();
         return prices.currentPrices(ids).stream().collect(Collectors.toMap(
                 VariantPriceRepository.CurrentPriceRow::getVariantId,
                 row -> pricing.quote(row.getPrice(), row.getPromotion(), now)));
     }
 
+    /** Số lượng còn bán được của từng biến thể. */
     private Map<Long, Long> loadSellable(List<Long> variantIds) {
         if (variantIds.isEmpty()) return Map.of();
         return variants.sellableByVariantIds(variantIds).stream()
@@ -190,18 +206,22 @@ public class ProductService {
                         (a, b) -> a));
     }
 
+    /** Các lô còn bán được của từng biến thể, dùng để tính hạn dùng. */
     private Map<Long, List<SellableLot>> stockByVariant(List<Long> ids) {
         return ids.isEmpty() ? Map.of() : variants.sellableLots(ids, StorefrontStock.today()).stream()
                 .collect(Collectors.groupingBy(SellableLot::getVariantId));
     }
 
+    /** Cửa hàng chỉ thấy sản phẩm đang bán trong danh mục đang hiện. */
     private boolean visibleOnStore(Product product) {
         return product.isOnSale() && product.getCategory().isVisible();
     }
 
+    /** Ghép dữ liệu cho cửa hàng; trả null nếu không có biến thể đang bán đã đặt giá. */
     private ShopProductDto toStoreDto(Product product, List<ProductVariant> productVariants,
                                              Map<Long, Price> priceMap, Map<Long, Long> sellableMap, Map<Long, List<SellableLot>> lots,
                                              List<ProductImage> productImages) {
+        // Chỉ giữ biến thể đang bán và đã có giá; xếp còn hàng trước, rồi giá rẻ trước.
         List<VariantDto> options = productVariants.stream()
                 .filter(ProductVariant::isOnSale)
                 .filter(v -> priceMap.containsKey(v.getId()))
@@ -218,6 +238,7 @@ public class ProductService {
                 })
                 .toList();
         if (options.isEmpty()) return null;
+        // Biến thể đứng đầu cho giá và quy cách hiển thị trên thẻ sản phẩm.
         var primary = options.get(0);
         return new ShopProductDto(product.getId(), product.getName(), product.getDescription(),
                 product.getCategory().getId(), product.getCategory().getName(),
@@ -226,11 +247,13 @@ public class ProductService {
                 primary.ton_kha_dung(), options);
     }
 
+    /** Đường dẫn ảnh đại diện; không có thì lấy ảnh đầu tiên. */
     private static String primaryImage(List<ProductImage> list) {
         return list.stream().filter(ProductImage::isPrimaryImage).findFirst()
                 .or(() -> list.stream().findFirst()).map(ProductImage::getUrl).orElse(null);
     }
 
+    /** Các loại cây đang dùng, sắp theo tên. */
     @Transactional(readOnly = true)
     public List<IdName> plantTypes() {
         return plantTypes.findByActiveTrueOrderByName().stream().map(t -> new IdName(t.getId(), t.getName())).toList();
@@ -239,6 +262,7 @@ public class ProductService {
     /** id = null là thêm mới (trạng thái nháp, chưa bán). */
     public Long save(Long id, ProductRequest form) {
         String name = form.ten().trim();
+        // Trùng tên với bất kỳ sản phẩm nào khác (trừ chính nó) thì từ chối.
         boolean duplicated = products.findByName(name).stream().anyMatch(p -> !p.getId().equals(id));
         if (duplicated) throw ApiException.conflict("ten", "Đã có sản phẩm cùng tên.");
 
@@ -257,6 +281,7 @@ public class ProductService {
         // Sản phẩm cũ đang ở danh mục đã ẩn vẫn được sửa; chỉ chặn chọn danh mục ẩn mới.
         boolean changed = product.getCategory() == null || !product.getCategory().getId().equals(category.getId());
         if (changed && !category.isVisible()) throw ApiException.invalid("danh_muc_id", "Danh mục này đang ẩn.");
+        // Sản phẩm thuộc Nhà vườn gắn với một giống cây; đã gắn rồi thì không được chuyển danh mục khác.
         boolean garden = com.group6.freshfruit.util.DefaultFruitTypes.GARDEN.equals(category.getName());
         boolean linked = id != null && products.varietyCount(id)>0;
         if (changed && linked && !garden) throw ApiException.conflict("danh_muc_id","Sản phẩm đã liên kết giống, không thể chuyển sang nguồn nhập ngoài.");
@@ -267,6 +292,7 @@ public class ProductService {
         product.getSeasons().clear();
         if (form.mua() != null) product.getSeasons().addAll(form.mua());
         Long saved = products.save(product).getId();
+        // Đồng bộ giống cây: đã có thì cập nhật, chưa có thì tạo.
         if (garden) {
             if (linked) products.syncGardenVariety(saved);
             else products.createGardenVariety(saved);
@@ -274,6 +300,7 @@ public class ProductService {
         return saved;
     }
 
+    /** Loại cây mặc định cho sản phẩm mới (loại đầu tiên đang dùng). */
     private Long defaultPlantType() {
         return plantTypes.findByActiveTrueOrderByName().stream().findFirst().map(t -> t.getId())
                 .orElseThrow(() -> ApiException.conflict(null, "Chưa có loại cây nào để gán cho sản phẩm."));
@@ -287,6 +314,7 @@ public class ProductService {
         var product = find(id);
         if (variants.countByProduct_Id(id) > 0) throw ApiException.conflict(null, "Sản phẩm đã có biến thể, không xóa được.");
         try {
+            // flush để DB kiểm khóa ngoại ngay trong try, nhờ đó bắt được lỗi.
             products.delete(product);
             products.flush();
         } catch (DataIntegrityViolationException e) {
@@ -324,20 +352,25 @@ public class ProductService {
         images.save(image);
     }
 
+    /** Đặt ảnh đại diện: bỏ cờ ảnh cũ trước, rồi đánh dấu ảnh được chọn. */
     public void setPrimaryImage(Long productId, Long imageId) {
+        // Bỏ cờ ảnh cũ trước vì DB chỉ cho một ảnh đại diện; ảnh chọn không tồn tại thì giao dịch hoàn tác.
         images.clearPrimary(productId);
         findImage(productId, imageId).setPrimaryImage(true);
     }
 
+    /** Xóa một ảnh của sản phẩm. */
     public void deleteImage(Long productId, Long imageId) {
         images.delete(findImage(productId, imageId));
     }
 
+    /** Tìm ảnh đúng của sản phẩm này, không có thì báo lỗi. */
     private ProductImage findImage(Long productId, Long imageId) {
         return images.findById(imageId).filter(i -> i.getProductId().equals(productId))
                 .orElseThrow(() -> ApiException.notFound("Không có ảnh này."));
     }
 
+    /** Tìm sản phẩm theo id, không có thì báo lỗi. */
     private Product find(Long id) {
         return products.findById(id).orElseThrow(() -> ApiException.notFound("Không có sản phẩm này."));
     }
@@ -348,6 +381,7 @@ public class ProductService {
                 variants.countByProduct_IdAndStatusCode(p.getId(), "on_sale"));
     }
 
+    /** Ghép sản phẩm, ảnh và số biến thể đang bán thành DTO. */
     private ProductDto toDto(Product p, List<ProductImage> list, long sellingCount) {
         return new ProductDto(p.getId(), p.getName(), p.getDescription(), p.getCategory().getId(),
                 p.getCategory().getName(), p.getPlantTypeId(), p.isOnSale(), DemoProductImages.resolve(p.getName(), primaryImage(list)),

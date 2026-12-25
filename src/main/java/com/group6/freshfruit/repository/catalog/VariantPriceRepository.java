@@ -41,6 +41,7 @@ public interface VariantPriceRepository extends JpaRepository<VariantPrice, Long
         Long getProductId();
     }
 
+    /** Mọi lịch khuyến mãi của cửa hàng, gồm cả lịch sử. */
     @Query(value = """
             SELECT a.setting_key AS settingKey, a.value_text AS promotion, v.id AS variantId, v.product_id AS productId
             FROM app_settings a JOIN product_variants v ON v.id =
@@ -53,6 +54,7 @@ public interface VariantPriceRepository extends JpaRepository<VariantPrice, Long
             """, nativeQuery = true)
     List<ScheduleRow> schedules(@Param("shop") long shop);
 
+    /** Thêm dòng khuyến mãi theo sự kiện. */
     @Modifying
     @Query(value = """
             INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description)
@@ -60,10 +62,12 @@ public interface VariantPriceRepository extends JpaRepository<VariantPrice, Long
             """, nativeQuery = true)
     int insertEventLine(@Param("shop") long shop, @Param("key") String key, @Param("value") String value);
 
+    /** Sửa dòng khuyến mãi theo sự kiện. */
     @Modifying
     @Query(value = "UPDATE app_settings SET value_text = :value WHERE shop_id = :shop AND setting_key = :key", nativeQuery = true)
     int updateEventLine(@Param("shop") long shop, @Param("key") String key, @Param("value") String value);
 
+    /** Xóa dòng khuyến mãi theo sự kiện. */
     @Modifying
     @Query(value = "DELETE FROM app_settings WHERE shop_id = :shop AND setting_key = :key", nativeQuery = true)
     int deleteEventLine(@Param("shop") long shop, @Param("key") String key);
@@ -77,6 +81,7 @@ public interface VariantPriceRepository extends JpaRepository<VariantPrice, Long
             """ + LEGACY_JOIN + " WHERE v.id = :id AND p.shop_id = :shop FOR UPDATE", nativeQuery = true)
     Optional<CurrentPriceRow> lockPromotion(@Param("shop") long shop, @Param("id") long id);
 
+    /** Thêm hoặc ghi đè lịch giảm giá của biến thể. */
     @Modifying
     @Query(value = """
             INSERT INTO app_settings (shop_id, setting_key, value_text, data_type_code, description)
@@ -85,6 +90,7 @@ public interface VariantPriceRepository extends JpaRepository<VariantPrice, Long
             """, nativeQuery = true)
     int savePromotion(@Param("shop") long shop, @Param("id") long id, @Param("schedule") String schedule);
 
+    /** Chuyển lịch đã kết thúc sang lịch sử. */
     @Modifying
     @Query(value = """
             UPDATE app_settings SET setting_key = CONCAT('promotion_history_', :id, '_', id)
@@ -92,6 +98,7 @@ public interface VariantPriceRepository extends JpaRepository<VariantPrice, Long
             """, nativeQuery = true)
     int archivePromotion(@Param("shop") long shop, @Param("id") long id);
 
+    /** Xóa lịch giảm giá của biến thể. */
     @Modifying
     @Query(value = "DELETE FROM app_settings WHERE shop_id = :shop AND setting_key = CONCAT('promotion_variant_', :id)", nativeQuery = true)
     int removePromotion(@Param("shop") long shop, @Param("id") long id);
@@ -119,6 +126,7 @@ public interface VariantPriceRepository extends JpaRepository<VariantPrice, Long
             SELECT :variantId, :price, NOW(3), id FROM users WHERE email = :email""", nativeQuery = true)
     void add(@Param("variantId") Long variantId, @Param("price") BigDecimal price, @Param("email") String email);
 
+    /** Lịch sử giá của sản phẩm, mới nhất trước, kèm giá cũ và người đổi. */
     @Query(value = """
             SELECT DATE_FORMAT(vp.effective_from, '%Y-%m-%dT%H:%i:%s') AS thoiDiem, v.sku AS sku, u.full_name AS nguoiDoi, vp.price AS giaMoi,
                    LAG(vp.price) OVER (PARTITION BY vp.variant_id ORDER BY vp.effective_from) AS giaCu
